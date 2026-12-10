@@ -1,0 +1,852 @@
+{
+  "videoId": "vid_ai_agents_tools",
+  "lessonId": "lesson_rag_agents",
+  "slug": "ai_agents_tools",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.04,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_tool_loop",
+      "sceneNumber": 1,
+      "titleEn": "Agents Use Real Tools in a Loop",
+      "titleVi": "Agent Tự Gọi Công cụ Theo Vòng lặp",
+      "startSec": 0.0,
+      "endSec": 11.333,
+      "learningPurposeEn": "Contrast passive text output with search, test-runner execution, patching, and verification.",
+      "cameraStyle": "Zoom onto Agent core -> pan right across live Search/Test/QA tool calls",
+      "keyConcepts": [
+        "AGENT",
+        "TOOL",
+        "PASS"
+      ]
+    },
+    {
+      "id": "s2_guardrails",
+      "sceneNumber": 2,
+      "titleEn": "Scoped Tool Safety & HITL Gates",
+      "titleVi": "Hàng rào Quyền hạn & Cổng Duyệt Con người",
+      "startSec": 11.333,
+      "endSec": 19.375,
+      "learningPurposeEn": "Show safe workspace tools vs actions gated by Human-in-the-Loop approval.",
+      "cameraStyle": "Balanced wide inspection",
+      "keyConcepts": [
+        "AGENT",
+        "TOOL"
+      ]
+    },
+    {
+      "id": "s3_verify_loop",
+      "sceneNumber": 3,
+      "titleEn": "Verify Every Change With Tools",
+      "titleVi": "Agent Luôn Kiểm chứng Bằng Công cụ",
+      "startSec": 19.375,
+      "endSec": 27.042,
+      "learningPurposeEn": "Show why real QA tool checks catch defects before delivery.",
+      "cameraStyle": "Zoom onto allowed test tools column",
+      "keyConcepts": [
+        "AGENT",
+        "TOOL",
+        "PASS"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_tool_loop_seg_1",
+      "sceneId": "s1_tool_loop",
+      "startSec": 0.1,
+      "endSec": 5.603,
+      "placement": "bottom",
+      "en": {
+        "text": "Unlike a plain chat window, an AI Agent acts with real tools: reading files,",
+        "words": [
+          {
+            "text": "Unlike",
+            "startSec": 0.1,
+            "endSec": 0.488
+          },
+          {
+            "text": "a",
+            "startSec": 0.5,
+            "endSec": 0.575
+          },
+          {
+            "text": "plain",
+            "startSec": 0.588,
+            "endSec": 0.938
+          },
+          {
+            "text": "chat",
+            "startSec": 0.95,
+            "endSec": 1.225
+          },
+          {
+            "text": "window",
+            "startSec": 1.238,
+            "endSec": 1.725,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "an",
+            "startSec": 1.988,
+            "endSec": 2.15
+          },
+          {
+            "text": "AI",
+            "startSec": 2.163,
+            "endSec": 2.638,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "Agent",
+            "startSec": 2.65,
+            "endSec": 3.012,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "acts",
+            "startSec": 3.025,
+            "endSec": 3.337
+          },
+          {
+            "text": "with",
+            "startSec": 3.35,
+            "endSec": 3.513
+          },
+          {
+            "text": "real",
+            "startSec": 3.525,
+            "endSec": 3.8
+          },
+          {
+            "text": "tools",
+            "startSec": 3.812,
+            "endSec": 4.3,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "reading",
+            "startSec": 4.612,
+            "endSec": 4.925
+          },
+          {
+            "text": "files",
+            "startSec": 4.938,
+            "endSec": 5.463,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khác với khung chat thuần túy, AI Agent tự động dùng công cụ đọc file,",
+        "words": [
+          {
+            "text": "Khác",
+            "startSec": 0.1,
+            "endSec": 0.493
+          },
+          {
+            "text": "với",
+            "startSec": 0.493,
+            "endSec": 0.788
+          },
+          {
+            "text": "khung",
+            "startSec": 0.788,
+            "endSec": 1.279
+          },
+          {
+            "text": "chat",
+            "startSec": 1.279,
+            "endSec": 1.672
+          },
+          {
+            "text": "thuần",
+            "startSec": 1.672,
+            "endSec": 2.163
+          },
+          {
+            "text": "túy,",
+            "startSec": 2.163,
+            "endSec": 2.556
+          },
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 2.556,
+            "endSec": 2.753
+          },
+          {
+            "text": "Agent",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 2.753,
+            "endSec": 3.244
+          },
+          {
+            "text": "tự",
+            "startSec": 3.244,
+            "endSec": 3.441
+          },
+          {
+            "text": "động",
+            "startSec": 3.441,
+            "endSec": 3.834
+          },
+          {
+            "text": "dùng",
+            "startSec": 3.834,
+            "endSec": 4.227
+          },
+          {
+            "text": "công",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 4.227,
+            "endSec": 4.62
+          },
+          {
+            "text": "cụ",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 4.62,
+            "endSec": 4.816
+          },
+          {
+            "text": "đọc",
+            "startSec": 4.816,
+            "endSec": 5.111
+          },
+          {
+            "text": "file,",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 5.111,
+            "endSec": 5.603
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_tool_loop_seg_2",
+      "sceneId": "s1_tool_loop",
+      "startSec": 5.725,
+      "endSec": 10.078,
+      "placement": "bottom",
+      "en": {
+        "text": "running failing tests, patching code, and verifying pass results.",
+        "words": [
+          {
+            "text": "running",
+            "startSec": 5.725,
+            "endSec": 6.0
+          },
+          {
+            "text": "failing",
+            "startSec": 6.013,
+            "endSec": 6.4
+          },
+          {
+            "text": "tests",
+            "startSec": 6.412,
+            "endSec": 6.938
+          },
+          {
+            "text": "patching",
+            "startSec": 7.15,
+            "endSec": 7.575
+          },
+          {
+            "text": "code",
+            "startSec": 7.588,
+            "endSec": 7.95,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 8.213,
+            "endSec": 8.375
+          },
+          {
+            "text": "verifying",
+            "startSec": 8.387,
+            "endSec": 8.975
+          },
+          {
+            "text": "pass",
+            "startSec": 8.988,
+            "endSec": 9.3,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "results",
+            "startSec": 9.312,
+            "endSec": 9.938
+          }
+        ]
+      },
+      "vi": {
+        "text": "chạy kiểm thử lỗi, sửa mã nguồn và xác nhận đạt.",
+        "words": [
+          {
+            "text": "chạy",
+            "startSec": 5.725,
+            "endSec": 6.183
+          },
+          {
+            "text": "kiểm",
+            "startSec": 6.183,
+            "endSec": 6.641
+          },
+          {
+            "text": "thử",
+            "startSec": 6.641,
+            "endSec": 6.985
+          },
+          {
+            "text": "lỗi,",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 6.985,
+            "endSec": 7.443
+          },
+          {
+            "text": "sửa",
+            "startSec": 7.443,
+            "endSec": 7.787
+          },
+          {
+            "text": "mã",
+            "startSec": 7.787,
+            "endSec": 8.016
+          },
+          {
+            "text": "nguồn",
+            "startSec": 8.016,
+            "endSec": 8.588
+          },
+          {
+            "text": "và",
+            "startSec": 8.588,
+            "endSec": 8.818
+          },
+          {
+            "text": "xác",
+            "startSec": 8.818,
+            "endSec": 9.161
+          },
+          {
+            "text": "nhận",
+            "startSec": 9.161,
+            "endSec": 9.619
+          },
+          {
+            "text": "đạt.",
+            "startSec": 9.619,
+            "endSec": 10.078
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_guardrails_seg_1",
+      "sceneId": "s2_guardrails",
+      "startSec": 11.433,
+      "endSec": 18.098,
+      "placement": "bottom",
+      "en": {
+        "text": "Smart studios scope agent tools to workspace tasks while keeping spending and releases behind human approval gates.",
+        "words": [
+          {
+            "text": "Smart",
+            "startSec": 11.433,
+            "endSec": 11.871
+          },
+          {
+            "text": "studios",
+            "startSec": 11.883,
+            "endSec": 12.421
+          },
+          {
+            "text": "scope",
+            "startSec": 12.433,
+            "endSec": 12.771
+          },
+          {
+            "text": "agent",
+            "startSec": 12.783,
+            "endSec": 13.108,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "tools",
+            "startSec": 13.121,
+            "endSec": 13.458,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "to",
+            "startSec": 13.471,
+            "endSec": 13.571
+          },
+          {
+            "text": "workspace",
+            "startSec": 13.583,
+            "endSec": 14.133
+          },
+          {
+            "text": "tasks",
+            "startSec": 14.146,
+            "endSec": 14.633
+          },
+          {
+            "text": "while",
+            "startSec": 14.646,
+            "endSec": 14.821
+          },
+          {
+            "text": "keeping",
+            "startSec": 14.833,
+            "endSec": 15.208
+          },
+          {
+            "text": "spending",
+            "startSec": 15.221,
+            "endSec": 15.696
+          },
+          {
+            "text": "and",
+            "startSec": 15.708,
+            "endSec": 15.808
+          },
+          {
+            "text": "releases",
+            "startSec": 15.821,
+            "endSec": 16.296
+          },
+          {
+            "text": "behind",
+            "startSec": 16.308,
+            "endSec": 16.683
+          },
+          {
+            "text": "human",
+            "startSec": 16.696,
+            "endSec": 16.958
+          },
+          {
+            "text": "approval",
+            "startSec": 16.971,
+            "endSec": 17.421
+          },
+          {
+            "text": "gates",
+            "startSec": 17.433,
+            "endSec": 17.958
+          }
+        ]
+      },
+      "vi": {
+        "text": "Xưởng chuyên nghiệp giới hạn công cụ Agent trong vùng an toàn và giữ quyền chi tiêu hay phát hành cho con người duyệt.",
+        "words": [
+          {
+            "text": "Xưởng",
+            "startSec": 11.433,
+            "endSec": 11.784
+          },
+          {
+            "text": "chuyên",
+            "startSec": 11.784,
+            "endSec": 12.205
+          },
+          {
+            "text": "nghiệp",
+            "startSec": 12.205,
+            "endSec": 12.626
+          },
+          {
+            "text": "giới",
+            "startSec": 12.626,
+            "endSec": 12.907
+          },
+          {
+            "text": "hạn",
+            "startSec": 12.907,
+            "endSec": 13.117
+          },
+          {
+            "text": "công",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 13.117,
+            "endSec": 13.398
+          },
+          {
+            "text": "cụ",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 13.398,
+            "endSec": 13.538
+          },
+          {
+            "text": "Agent",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 13.538,
+            "endSec": 13.889
+          },
+          {
+            "text": "trong",
+            "startSec": 13.889,
+            "endSec": 14.24
+          },
+          {
+            "text": "vùng",
+            "startSec": 14.24,
+            "endSec": 14.52
+          },
+          {
+            "text": "an",
+            "startSec": 14.52,
+            "endSec": 14.661
+          },
+          {
+            "text": "toàn",
+            "startSec": 14.661,
+            "endSec": 14.941
+          },
+          {
+            "text": "và",
+            "startSec": 14.941,
+            "endSec": 15.082
+          },
+          {
+            "text": "giữ",
+            "startSec": 15.082,
+            "endSec": 15.292
+          },
+          {
+            "text": "quyền",
+            "startSec": 15.292,
+            "endSec": 15.643
+          },
+          {
+            "text": "chi",
+            "startSec": 15.643,
+            "endSec": 15.853
+          },
+          {
+            "text": "tiêu",
+            "startSec": 15.853,
+            "endSec": 16.134
+          },
+          {
+            "text": "hay",
+            "startSec": 16.134,
+            "endSec": 16.344
+          },
+          {
+            "text": "phát",
+            "startSec": 16.344,
+            "endSec": 16.625
+          },
+          {
+            "text": "hành",
+            "startSec": 16.625,
+            "endSec": 16.906
+          },
+          {
+            "text": "cho",
+            "startSec": 16.906,
+            "endSec": 17.116
+          },
+          {
+            "text": "con",
+            "startSec": 17.116,
+            "endSec": 17.327
+          },
+          {
+            "text": "người",
+            "startSec": 17.327,
+            "endSec": 17.677
+          },
+          {
+            "text": "duyệt.",
+            "startSec": 17.677,
+            "endSec": 18.098
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_verify_loop_seg_1",
+      "sceneId": "s3_verify_loop",
+      "startSec": 19.475,
+      "endSec": 22.602,
+      "placement": "bottom",
+      "en": {
+        "text": "When Agents verify every change through real tests,",
+        "words": [
+          {
+            "text": "When",
+            "startSec": 19.475,
+            "endSec": 19.725
+          },
+          {
+            "text": "Agents",
+            "startSec": 19.738,
+            "endSec": 20.113,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "verify",
+            "startSec": 20.125,
+            "endSec": 20.675
+          },
+          {
+            "text": "every",
+            "startSec": 20.688,
+            "endSec": 21.012
+          },
+          {
+            "text": "change",
+            "startSec": 21.025,
+            "endSec": 21.462
+          },
+          {
+            "text": "through",
+            "startSec": 21.475,
+            "endSec": 21.713
+          },
+          {
+            "text": "real",
+            "startSec": 21.725,
+            "endSec": 21.95
+          },
+          {
+            "text": "tests",
+            "startSec": 21.962,
+            "endSec": 22.462
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi Agent kiểm chứng từng chỉnh sửa bằng bộ test thật,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 19.475,
+            "endSec": 19.688
+          },
+          {
+            "text": "Agent",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 19.688,
+            "endSec": 20.044
+          },
+          {
+            "text": "kiểm",
+            "startSec": 20.044,
+            "endSec": 20.328
+          },
+          {
+            "text": "chứng",
+            "startSec": 20.328,
+            "endSec": 20.683
+          },
+          {
+            "text": "từng",
+            "startSec": 20.683,
+            "endSec": 20.968
+          },
+          {
+            "text": "chỉnh",
+            "startSec": 20.968,
+            "endSec": 21.323
+          },
+          {
+            "text": "sửa",
+            "startSec": 21.323,
+            "endSec": 21.536
+          },
+          {
+            "text": "bằng",
+            "startSec": 21.536,
+            "endSec": 21.821
+          },
+          {
+            "text": "bộ",
+            "startSec": 21.821,
+            "endSec": 21.963
+          },
+          {
+            "text": "test",
+            "startSec": 21.963,
+            "endSec": 22.247
+          },
+          {
+            "text": "thật,",
+            "startSec": 22.247,
+            "endSec": 22.602
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_verify_loop_seg_2",
+      "sceneId": "s3_verify_loop",
+      "startSec": 22.712,
+      "endSec": 25.753,
+      "placement": "bottom",
+      "en": {
+        "text": "your team ships cleaner builds without blind guesswork.",
+        "words": [
+          {
+            "text": "your",
+            "startSec": 22.712,
+            "endSec": 22.862
+          },
+          {
+            "text": "team",
+            "startSec": 22.875,
+            "endSec": 23.175
+          },
+          {
+            "text": "ships",
+            "startSec": 23.188,
+            "endSec": 23.55
+          },
+          {
+            "text": "cleaner",
+            "startSec": 23.562,
+            "endSec": 23.95
+          },
+          {
+            "text": "builds",
+            "startSec": 23.962,
+            "endSec": 24.325
+          },
+          {
+            "text": "without",
+            "startSec": 24.337,
+            "endSec": 24.688
+          },
+          {
+            "text": "blind",
+            "startSec": 24.7,
+            "endSec": 25.025
+          },
+          {
+            "text": "guesswork",
+            "startSec": 25.038,
+            "endSec": 25.613
+          }
+        ]
+      },
+      "vi": {
+        "text": "đội ngũ bàn giao sản phẩm sạch lỗi mà không đoán mò.",
+        "words": [
+          {
+            "text": "đội",
+            "startSec": 22.712,
+            "endSec": 22.935
+          },
+          {
+            "text": "ngũ",
+            "startSec": 22.935,
+            "endSec": 23.157
+          },
+          {
+            "text": "bàn",
+            "startSec": 23.157,
+            "endSec": 23.38
+          },
+          {
+            "text": "giao",
+            "startSec": 23.38,
+            "endSec": 23.676
+          },
+          {
+            "text": "sản",
+            "startSec": 23.676,
+            "endSec": 23.899
+          },
+          {
+            "text": "phẩm",
+            "startSec": 23.899,
+            "endSec": 24.195
+          },
+          {
+            "text": "sạch",
+            "startSec": 24.195,
+            "endSec": 24.492
+          },
+          {
+            "text": "lỗi",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 24.492,
+            "endSec": 24.714
+          },
+          {
+            "text": "mà",
+            "startSec": 24.714,
+            "endSec": 24.863
+          },
+          {
+            "text": "không",
+            "startSec": 24.863,
+            "endSec": 25.233
+          },
+          {
+            "text": "đoán",
+            "startSec": 25.233,
+            "endSec": 25.53
+          },
+          {
+            "text": "mò.",
+            "startSec": 25.53,
+            "endSec": 25.753
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "AGENT",
+      "timeSec": 0.0
+    },
+    {
+      "term": "TOOL",
+      "timeSec": 0.0
+    },
+    {
+      "term": "PASS",
+      "timeSec": 0.0
+    }
+  ],
+  "references": [
+    "Tool-Using AI Agents & Human-in-the-Loop Governance"
+  ]
+}

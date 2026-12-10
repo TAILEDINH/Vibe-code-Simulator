@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:05.177
+Dự án web dùng thư mục để phân loại: thư mục nguồn chứa code,
+
+2
+00:00:05.263 --> 00:00:09.315
+thư mục asset chứa ảnh và config lưu cấu hình.
+
+3
+00:00:10.725 --> 00:00:15.015
+Mở theme.json và đổi tên thương hiệu sang Sunrise Cafe.
+
+4
+00:00:15.738 --> 00:00:20.002
+Tiêu đề website cập nhật ngay mà không phải viết lại code logic.
+
+5
+00:00:21.392 --> 00:00:22.282
+Tách bạch mã nguồn,
+
+6
+00:00:22.404 --> 00:00:29.419
+tài nguyên và cấu hình giúp cả lập trình viên lẫn AI Agent chỉnh sửa an toàn không phát sinh lỗi.

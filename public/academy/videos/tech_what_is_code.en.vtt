@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.278
+Code is the written set of instructions behind your interface.
+
+2
+00:00:04.000 --> 00:00:08.190
+Clicking Order Coffee triggers the exact onClick function inside your code.
+
+3
+00:00:09.600 --> 00:00:11.553
+Edit the color and label in code,
+
+4
+00:00:11.662 --> 00:00:15.265
+run the app again, and the live interface updates immediately.
+
+5
+00:00:16.642 --> 00:00:18.994
+Once you see how code connects to buttons,
+
+6
+00:00:19.129 --> 00:00:22.782
+reading and fixing software features feels clear and predictable.

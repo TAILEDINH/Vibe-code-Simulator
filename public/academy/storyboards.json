@@ -1,0 +1,833 @@
+{
+  "contentVersion": 2,
+  "videoCount": 15,
+  "narrationLanguage": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "videos": [
+    {
+      "videoId": "vid_ai_agents_tools",
+      "lessonId": "lesson_rag_agents",
+      "slug": "ai_agents_tools",
+      "durationSec": 27.04,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_tool_loop",
+          "sceneNumber": 1,
+          "titleEn": "Agents Use Real Tools in a Loop",
+          "titleVi": "Agent Tự Gọi Công cụ Theo Vòng lặp",
+          "startSec": 0.0,
+          "endSec": 11.333,
+          "learningPurposeEn": "Contrast passive text output with search, test-runner execution, patching, and verification.",
+          "cameraStyle": "Zoom onto Agent core -> pan right across live Search/Test/QA tool calls",
+          "keyConcepts": [
+            "AGENT",
+            "TOOL",
+            "PASS"
+          ]
+        },
+        {
+          "id": "s2_guardrails",
+          "sceneNumber": 2,
+          "titleEn": "Scoped Tool Safety & HITL Gates",
+          "titleVi": "Hàng rào Quyền hạn & Cổng Duyệt Con người",
+          "startSec": 11.333,
+          "endSec": 19.375,
+          "learningPurposeEn": "Show safe workspace tools vs actions gated by Human-in-the-Loop approval.",
+          "cameraStyle": "Balanced wide inspection",
+          "keyConcepts": [
+            "AGENT",
+            "TOOL"
+          ]
+        },
+        {
+          "id": "s3_verify_loop",
+          "sceneNumber": 3,
+          "titleEn": "Verify Every Change With Tools",
+          "titleVi": "Agent Luôn Kiểm chứng Bằng Công cụ",
+          "startSec": 19.375,
+          "endSec": 27.042,
+          "learningPurposeEn": "Show why real QA tool checks catch defects before delivery.",
+          "cameraStyle": "Zoom onto allowed test tools column",
+          "keyConcepts": [
+            "AGENT",
+            "TOOL",
+            "PASS"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_context_window",
+      "lessonId": "lesson_context_window",
+      "slug": "ai_context_window",
+      "durationSec": 24.08,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_overflow",
+          "sceneNumber": 1,
+          "titleEn": "Context Window Overflow",
+          "titleVi": "Hiện tượng Tràn Context Window",
+          "startSec": 0.0,
+          "endSec": 9.542,
+          "learningPurposeEn": "Show old system rules getting pushed out when noisy logs fill capacity.",
+          "cameraStyle": "Zoom in on full tray -> track evicted block & red meter",
+          "keyConcepts": [
+            "CONTEXT",
+            "WINDOW",
+            "MEMORY"
+          ]
+        },
+        {
+          "id": "s2_curated",
+          "sceneNumber": 2,
+          "titleEn": "Curating Clean Context",
+          "titleVi": "Giữ Ngữ cảnh Sạch & Tóm tắt Lịch sử",
+          "startSec": 9.542,
+          "endSec": 16.958,
+          "learningPurposeEn": "Demonstrate keeping pinned instructions + compact summaries.",
+          "cameraStyle": "Calm wide push-in showing 68% breathing room",
+          "keyConcepts": [
+            "CONTEXT",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s3_studio_rule",
+          "sceneNumber": 3,
+          "titleEn": "Keep Context Lean in Projects",
+          "titleVi": "Quy tắc Vàng Trong Xưởng AI",
+          "startSec": 16.958,
+          "endSec": 24.083,
+          "learningPurposeEn": "Connect curated context directly to fewer hallucinations and lower token cost.",
+          "cameraStyle": "Gentle zoom out recap",
+          "keyConcepts": [
+            "CONTEXT",
+            "COST",
+            "OUTPUT"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_prompt_engineering",
+      "lessonId": "lesson_prompt_eng",
+      "slug": "ai_prompt_engineering",
+      "durationSec": 21.21,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_vague",
+          "sceneNumber": 1,
+          "titleEn": "Why Vague Prompts Fail",
+          "titleVi": "Vì sao Prompt Mơ hồ Gây Lỗi",
+          "startSec": 0.0,
+          "endSec": 6.375,
+          "learningPurposeEn": "Demonstrate ambiguous prompt causing generic placeholder output.",
+          "cameraStyle": "Zoom onto broken card output",
+          "keyConcepts": [
+            "PROMPT",
+            "ERROR",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s2_blueprint",
+          "sceneNumber": 2,
+          "titleEn": "Building the 4-Layer Prompt",
+          "titleVi": "Xây dựng Prompt 4 Tầng Chuẩn",
+          "startSec": 6.375,
+          "endSec": 13.958,
+          "learningPurposeEn": "Assemble Role, Context, Constraints, and Output Format live into a crisp UI result.",
+          "cameraStyle": "Pan left across structured prompt layers -> pan right into rendered pricing card",
+          "keyConcepts": [
+            "PROMPT",
+            "CONTEXT",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s3_first_shot",
+          "sceneNumber": 3,
+          "titleEn": "One Clean Shot Beats Ten Retries",
+          "titleVi": "Một Lần Chuẩn Hơn Mười Lần Sửa",
+          "startSec": 13.958,
+          "endSec": 21.208,
+          "learningPurposeEn": "Reinforce why structured specs reduce token burn across parallel AI builds.",
+          "cameraStyle": "Hold and slow pull-back on finished pricing card",
+          "keyConcepts": [
+            "PROMPT",
+            "TOKENS",
+            "OUTPUT"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_rag_systems",
+      "lessonId": "lesson_hallucination",
+      "slug": "ai_rag_systems",
+      "durationSec": 24.26,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_hallucination",
+          "sceneNumber": 1,
+          "titleEn": "Without RAG: Guessing",
+          "titleVi": "Không có RAG: AI Tự Đoán Mò",
+          "startSec": 0.0,
+          "endSec": 7.75,
+          "learningPurposeEn": "Show why isolated LLMs fabricate private business facts.",
+          "cameraStyle": "Zoom in onto Hallucination warning",
+          "keyConcepts": [
+            "HALLUCINATION",
+            "MODEL"
+          ]
+        },
+        {
+          "id": "s2_live_rag",
+          "sceneNumber": 2,
+          "titleEn": "Retrieving Real Chunks Into Context",
+          "titleVi": "Truy xuất Đúng Mảnh Tài liệu vào Context",
+          "startSec": 7.75,
+          "endSec": 16.958,
+          "learningPurposeEn": "Trace query -> Policy.pdf Chunk #2 retrieval -> context injection -> cited answer.",
+          "cameraStyle": "Pan left-to-right following retrieved document chunk into context & final cited answer",
+          "keyConcepts": [
+            "RAG",
+            "RETRIEVAL",
+            "CONTEXT",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s3_cited_trust",
+          "sceneNumber": 3,
+          "titleEn": "Why Cited Retrieval Matters",
+          "titleVi": "Vì sao Trích dẫn Nguồn Tạo Độ tin cậy",
+          "startSec": 16.958,
+          "endSec": 24.208,
+          "learningPurposeEn": "Highlight exact source citation badge protecting customers from fabricated answers.",
+          "cameraStyle": "Close-up on Grounded Output & Source Badge -> pull back",
+          "keyConcepts": [
+            "RAG",
+            "RETRIEVAL",
+            "OUTPUT"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_tokens_context",
+      "lessonId": "lesson_tokens_context",
+      "slug": "ai_tokens_context",
+      "durationSec": 25.67,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_split",
+          "sceneNumber": 1,
+          "titleEn": "Splitting a Sentence Into Tokens",
+          "titleVi": "Tách Một Câu Thành Các Mảnh Token",
+          "startSec": 0.0,
+          "endSec": 10.208,
+          "learningPurposeEn": "Show concrete sub-word tokenization on a coffee-shop prompt.",
+          "cameraStyle": "Zoom in as sentence splits into individual token tiles",
+          "keyConcepts": [
+            "TOKEN",
+            "TOKENIZER"
+          ]
+        },
+        {
+          "id": "s2_in_out",
+          "sceneNumber": 2,
+          "titleEn": "Input Tokens -> Model -> Output Tokens",
+          "titleVi": "Input Tokens -> Mô hình -> Output Tokens",
+          "startSec": 10.208,
+          "endSec": 18.667,
+          "learningPurposeEn": "Trace input tokens entering the LLM and output tokens streaming back.",
+          "cameraStyle": "Tracking pan from Input card across LLM core to streaming Output tokens",
+          "keyConcepts": [
+            "INPUT",
+            "MODEL",
+            "OUTPUT",
+            "TOKENS"
+          ]
+        },
+        {
+          "id": "s3_cost_compare",
+          "sceneNumber": 3,
+          "titleEn": "Why Longer Context Burns More Quota",
+          "titleVi": "Vì sao Gửi Thừa Ngữ cảnh Tốn Quota Gấp Bội",
+          "startSec": 18.667,
+          "endSec": 25.667,
+          "learningPurposeEn": "Compare focused vs bloated token usage bars visually.",
+          "cameraStyle": "Zoom out across comparative token bars",
+          "keyConcepts": [
+            "TOKENS",
+            "COST"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_what_is_ai",
+      "lessonId": "lesson_ai_l1_foundations",
+      "slug": "ai_what_is_ai",
+      "durationSec": 23.3,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_hook_rules",
+          "sceneNumber": 1,
+          "titleEn": "Why Rigid Rules Break",
+          "titleVi": "Vì sao Code Luật cứng Dễ Vỡ",
+          "startSec": 0.0,
+          "endSec": 7.875,
+          "learningPurposeEn": "Contrast brittle string-matching code with real messy user language.",
+          "cameraStyle": "Wide establish -> Zoom onto failing else error",
+          "keyConcepts": [
+            "AI",
+            "ERROR",
+            "CODE"
+          ]
+        },
+        {
+          "id": "s2_pattern_weights",
+          "sceneNumber": 2,
+          "titleEn": "How AI Learns Patterns",
+          "titleVi": "Cách AI Học Quy luật từ Dữ liệu",
+          "startSec": 7.875,
+          "endSec": 15.75,
+          "learningPurposeEn": "Visualize examples adjusting neural weights to map messy input to structured output.",
+          "cameraStyle": "Pan left-to-right from training examples across neural weights to output",
+          "keyConcepts": [
+            "INPUT",
+            "NEURAL",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s3_studio_impact",
+          "sceneNumber": 3,
+          "titleEn": "From One Model to Studio Agents",
+          "titleVi": "Một Nền tảng cho Toàn Xưởng AI",
+          "startSec": 15.75,
+          "endSec": 23.292,
+          "learningPurposeEn": "Connect foundational AI pattern matching to Designer, Coder, and QA roles in game.",
+          "cameraStyle": "Zoom out across 3 specialized studio roles",
+          "keyConcepts": [
+            "MODEL",
+            "AGENT"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_ai_what_is_model",
+      "lessonId": "lesson_ai_l2_models",
+      "slug": "ai_what_is_model",
+      "durationSec": 22.46,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_model_types",
+          "sceneNumber": 1,
+          "titleEn": "Provider vs. Model Engines",
+          "titleVi": "Nhà cung cấp và Từng Lõi Model",
+          "startSec": 0.0,
+          "endSec": 7.542,
+          "learningPurposeEn": "Distinguish a Provider account from specialized models inside it.",
+          "cameraStyle": "Overview -> pan across Mini, Coder, and Reasoning cards",
+          "keyConcepts": [
+            "PROVIDER",
+            "MODEL"
+          ]
+        },
+        {
+          "id": "s2_wrong_model_cost",
+          "sceneNumber": 2,
+          "titleEn": "Wrong Model = Buggy Rework",
+          "titleVi": "Chọn Nhầm Model Gây Sửa Lỗi Lặp",
+          "startSec": 7.542,
+          "endSec": 15.042,
+          "learningPurposeEn": "Show why tiny models on hard bugs cause costly rework compared to balanced models.",
+          "cameraStyle": "Track progress bars top-to-bottom",
+          "keyConcepts": [
+            "ERROR",
+            "MODEL",
+            "COST"
+          ]
+        },
+        {
+          "id": "s3_stage_matching",
+          "sceneNumber": 3,
+          "titleEn": "Right-Sizing Models by Stage",
+          "titleVi": "Chọn Đúng Model Theo Từng Giai đoạn",
+          "startSec": 15.042,
+          "endSec": 22.458,
+          "learningPurposeEn": "Establish practical stage-based model selection rule.",
+          "cameraStyle": "Smooth pull-back showing 3-stage pipeline",
+          "keyConcepts": [
+            "COST",
+            "MODEL"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_business_unit_economics",
+      "lessonId": "lesson_biz_m4_unit_economics",
+      "slug": "business_unit_economics",
+      "durationSec": 29.59,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_funnel",
+          "sceneNumber": 1,
+          "titleEn": "Traffic -> Paid Conversion Funnel",
+          "titleVi": "Phễu Chuyển đổi Từ Khách Tham quan Tới Trả phí",
+          "startSec": 0.0,
+          "endSec": 9.25,
+          "learningPurposeEn": "Visualize narrowing percentages down a 3-stage customer funnel.",
+          "cameraStyle": "Zoom smoothly down the funnel",
+          "keyConcepts": [
+            "FUNNEL",
+            "COST"
+          ]
+        },
+        {
+          "id": "s2_ltv_cac",
+          "sceneNumber": 2,
+          "titleEn": "LTV vs. CAC & Token Margin",
+          "titleVi": "So sánh Giá trị Vòng đời (LTV) & Chi phí (CAC + Token)",
+          "startSec": 9.25,
+          "endSec": 21.083,
+          "learningPurposeEn": "Show healthy LTV exceeding CAC + variable AI token burn.",
+          "cameraStyle": "Pan left cost card -> pan right LTV profit bar",
+          "keyConcepts": [
+            "LTV",
+            "CAC",
+            "COST",
+            "PROFIT"
+          ]
+        },
+        {
+          "id": "s3_breakeven",
+          "sceneNumber": 3,
+          "titleEn": "Crossing the Break-Even Line",
+          "titleVi": "Vượt Điểm Hòa vốn Tiến Vào Lãi Bền vững",
+          "startSec": 21.083,
+          "endSec": 29.583,
+          "learningPurposeEn": "Trace cumulative cash flow crossing break-even into green profit.",
+          "cameraStyle": "Tracking zoom out along rising profit curve",
+          "keyConcepts": [
+            "PROFIT",
+            "COST"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_design_responsive_a11y",
+      "lessonId": "lesson_design_m6_responsive",
+      "slug": "design_responsive_a11y",
+      "durationSec": 29.08,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_viewport_morph",
+          "sceneNumber": 1,
+          "titleEn": "Desktop -> Tablet -> Mobile Morph",
+          "titleVi": "Biến đổi Bố cục Desktop -> Tablet -> Mobile",
+          "startSec": 0.0,
+          "endSec": 11.125,
+          "learningPurposeEn": "Continuously morph grid columns and navigation from desktop down to 375px phone.",
+          "cameraStyle": "Center zoom following responsive viewport contraction",
+          "keyConcepts": [
+            "RESPONSIVE",
+            "DESKTOP",
+            "UI"
+          ]
+        },
+        {
+          "id": "s2_touch_targets",
+          "sceneNumber": 2,
+          "titleEn": "44px+ Accessible Touch Targets",
+          "titleVi": "Kích thước Nút Chạm & Trợ năng Chuẩn",
+          "startSec": 11.125,
+          "endSec": 21.0,
+          "learningPurposeEn": "Compare clipped tiny links against accessible mobile button sizing.",
+          "cameraStyle": "Pan left-to-right across bad vs accessible targets",
+          "keyConcepts": [
+            "UX",
+            "RESPONSIVE"
+          ]
+        },
+        {
+          "id": "s3_verify_all",
+          "sceneNumber": 3,
+          "titleEn": "Three-Breakpoint Verification",
+          "titleVi": "Kiểm tra Đủ 3 Kích thước Trước Khi Bàn giao",
+          "startSec": 21.0,
+          "endSec": 29.083,
+          "learningPurposeEn": "Summarize verifying all three breakpoints cleanly.",
+          "cameraStyle": "Wide zoom out",
+          "keyConcepts": [
+            "RESPONSIVE",
+            "DESKTOP"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_design_ui_hierarchy",
+      "lessonId": "lesson_ui_hierarchy",
+      "slug": "design_ui_hierarchy",
+      "durationSec": 28.27,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_flawed",
+          "sceneNumber": 1,
+          "titleEn": "Examining the Flawed Interface",
+          "titleVi": "Kiểm tra Giao diện Rối & Khách bấm nhầm",
+          "startSec": 0.0,
+          "endSec": 9.583,
+          "learningPurposeEn": "Zoom into poor contrast and equal-weight buttons causing accidental Cancel click.",
+          "cameraStyle": "Zoom toward weak contrast buttons & misclick",
+          "keyConcepts": [
+            "UI",
+            "UX",
+            "CONTRAST"
+          ]
+        },
+        {
+          "id": "s2_redesign",
+          "sceneNumber": 2,
+          "titleEn": "Applying Hierarchy & Clear CTA",
+          "titleVi": "Áp dụng Phân cấp Thị giác & Nút CTA Chính",
+          "startSec": 9.583,
+          "endSec": 20.333,
+          "learningPurposeEn": "Show redesigned checkout leading eye smoothly to single bright primary action.",
+          "cameraStyle": "Glide across price focal point to primary teal button click",
+          "keyConcepts": [
+            "HIERARCHY",
+            "CONTRAST",
+            "UX"
+          ]
+        },
+        {
+          "id": "s3_outcome",
+          "sceneNumber": 3,
+          "titleEn": "Comparing Real UX Outcomes",
+          "titleVi": "So sánh Kết quả Trải nghiệm Thực tế",
+          "startSec": 20.333,
+          "endSec": 28.25,
+          "learningPurposeEn": "Contrast 4 confused steps vs 1 direct click cleanly.",
+          "cameraStyle": "Balanced pull-back comparison",
+          "keyConcepts": [
+            "UI",
+            "UX"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_product_mvp_discovery",
+      "lessonId": "lesson_prod_m5_mvp",
+      "slug": "product_mvp_discovery",
+      "durationSec": 24.21,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_bloat",
+          "sceneNumber": 1,
+          "titleEn": "The 18-Feature Bloat Trap",
+          "titleVi": "Cái bẫy Tham Tính năng (Feature Creep)",
+          "startSec": 0.0,
+          "endSec": 8.625,
+          "learningPurposeEn": "Illustrate bloated v1 scope burning tokens and delaying validation.",
+          "cameraStyle": "Pan across crowded backlog cards",
+          "keyConcepts": [
+            "MVP",
+            "COST"
+          ]
+        },
+        {
+          "id": "s2_mvp_core",
+          "sceneNumber": 2,
+          "titleEn": "Keeping Only Core Pain Solvers",
+          "titleVi": "Giữ Lại Đúng 3 Tính năng Cốt lõi",
+          "startSec": 8.625,
+          "endSec": 16.458,
+          "learningPurposeEn": "Select the 3 essential steps forming a complete working MVP.",
+          "cameraStyle": "Sequential pop-in across 3 MVP pillars",
+          "keyConcepts": [
+            "MVP",
+            "UX"
+          ]
+        },
+        {
+          "id": "s3_loop",
+          "sceneNumber": 3,
+          "titleEn": "Launch -> Feedback -> Version 2",
+          "titleVi": "Ra mắt -> Đo lường -> Nâng cấp v2",
+          "startSec": 16.458,
+          "endSec": 24.208,
+          "learningPurposeEn": "Connect lean launch to real user reviews and v2 upgrades.",
+          "cameraStyle": "Left-to-right loop pan",
+          "keyConcepts": [
+            "MVP"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_tech_api_flow",
+      "lessonId": "lesson_tech_m4_backend",
+      "slug": "tech_api_flow",
+      "durationSec": 25.83,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_request",
+          "sceneNumber": 1,
+          "titleEn": "Click -> API Request -> Database",
+          "titleVi": "Click -> Gửi API Request -> Truy vấn Database",
+          "startSec": 0.0,
+          "endSec": 9.667,
+          "learningPurposeEn": "Track button click turning into GET /api/menu hitting server and database.",
+          "cameraStyle": "Track from Frontend click across API packet right into DB table",
+          "keyConcepts": [
+            "FRONTEND",
+            "API",
+            "REQUEST",
+            "DATABASE"
+          ]
+        },
+        {
+          "id": "s2_response",
+          "sceneNumber": 2,
+          "titleEn": "200 OK JSON -> UI Updates",
+          "titleVi": "Server Trả JSON -> Giao diện Tự Cập nhật",
+          "startSec": 9.667,
+          "endSec": 17.625,
+          "learningPurposeEn": "Show JSON response returning to hydrate frontend menu items.",
+          "cameraStyle": "Pan right-to-left following JSON response back into updated UI cards",
+          "keyConcepts": [
+            "SERVER",
+            "RESPONSE",
+            "FRONTEND"
+          ]
+        },
+        {
+          "id": "s3_contract",
+          "sceneNumber": 3,
+          "titleEn": "Clean Security Boundary",
+          "titleVi": "Ranh giới Bảo mật & Hợp đồng Dữ liệu",
+          "startSec": 17.625,
+          "endSec": 25.833,
+          "learningPurposeEn": "Summarize why secrets and database rules stay on the API backend.",
+          "cameraStyle": "Wide zoom out showing 3-tier boundary",
+          "keyConcepts": [
+            "API",
+            "DATABASE"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_tech_load_balancing",
+      "lessonId": "lesson_tech_m6_architecture",
+      "slug": "tech_load_balancing",
+      "durationSec": 29.46,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_single_crash",
+          "sceneNumber": 1,
+          "titleEn": "Single Server Crash",
+          "titleVi": "Sập Hệ thống Khi Chỉ Có 1 Máy chủ",
+          "startSec": 0.0,
+          "endSec": 9.833,
+          "learningPurposeEn": "Show CPU hitting 100% and dropping all users when no load balancer exists.",
+          "cameraStyle": "Zoom in onto overloaded server CPU & 503 outage",
+          "keyConcepts": [
+            "SERVER",
+            "CRASH",
+            "OVERLOADED"
+          ]
+        },
+        {
+          "id": "s2_failover",
+          "sceneNumber": 2,
+          "titleEn": "Health Check Failover in Action",
+          "titleVi": "Health Check Phát hiện Lỗi & Chuyển tải Tự động",
+          "startSec": 9.833,
+          "endSec": 21.792,
+          "learningPurposeEn": "Demonstrate Server C dropping to 0% while Load Balancer splits 50%/50% across A and B.",
+          "cameraStyle": "Zoom out across 3-node fleet -> push in onto failing Server C & healthy A/B",
+          "keyConcepts": [
+            "BALANCER",
+            "SERVER",
+            "FAILOVER"
+          ]
+        },
+        {
+          "id": "s3_studio_router",
+          "sceneNumber": 3,
+          "titleEn": "Connection to AI Factory Router",
+          "titleVi": "Ứng dụng Vào AI Router trong Xưởng",
+          "startSec": 21.792,
+          "endSec": 29.458,
+          "learningPurposeEn": "Connect infrastructure failover directly to multi-account AI quota routing.",
+          "cameraStyle": "Calm wide frame",
+          "keyConcepts": [
+            "BALANCER",
+            "FAILOVER"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_tech_what_is_code",
+      "lessonId": "lesson_tech_m1_programming",
+      "slug": "tech_what_is_code",
+      "durationSec": 24.08,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_click_to_code",
+          "sceneNumber": 1,
+          "titleEn": "Click Action -> Code Definition",
+          "titleVi": "Từ Cú Click Nút Tới Dòng Code",
+          "startSec": 0.0,
+          "endSec": 9.5,
+          "learningPurposeEn": "Connect clicking a button in an app to the exact onClick code lines.",
+          "cameraStyle": "Start on app click -> zoom right into highlighted button handler code",
+          "keyConcepts": [
+            "CODE",
+            "BUTTON"
+          ]
+        },
+        {
+          "id": "s2_edit_rerun",
+          "sceneNumber": 2,
+          "titleEn": "Change Code -> Watch Result Change",
+          "titleVi": "Sửa Một Dòng Code -> Giao diện Đổi Theo",
+          "startSec": 9.5,
+          "endSec": 16.542,
+          "learningPurposeEn": "Demonstrate editing label & color in code immediately updating the live application.",
+          "cameraStyle": "Pan from edited code lines right onto updated orange button",
+          "keyConcepts": [
+            "CODE",
+            "BUTTON",
+            "OUTPUT"
+          ]
+        },
+        {
+          "id": "s3_mental_model",
+          "sceneNumber": 3,
+          "titleEn": "Code Controls Behavior Predictably",
+          "titleVi": "Code Quyết định Hành vi Ứng dụng",
+          "startSec": 16.542,
+          "endSec": 24.083,
+          "learningPurposeEn": "Summarize how reading small lines of code gives full control over bugs and UI changes.",
+          "cameraStyle": "Zoom out across code + live running UI",
+          "keyConcepts": [
+            "CODE",
+            "BUTTON"
+          ]
+        }
+      ]
+    },
+    {
+      "videoId": "vid_tech_what_is_file",
+      "lessonId": "lesson_tech_m2_web",
+      "slug": "tech_what_is_file",
+      "durationSec": 30.71,
+      "aspectRatio": "16:9",
+      "resolution": "1280x720",
+      "fps": 24,
+      "chapters": [
+        {
+          "id": "s1_folder_tree",
+          "sceneNumber": 1,
+          "titleEn": "Folders, Code, Assets & Config",
+          "titleVi": "Phân biệt Thư mục, Mã nguồn, Tài nguyên & Cấu hình",
+          "startSec": 0.0,
+          "endSec": 10.625,
+          "learningPurposeEn": "Explore a real coffee-shop project tree identifying each file role.",
+          "cameraStyle": "Zoom in on project folder explorer",
+          "keyConcepts": [
+            "FOLDER",
+            "FILE",
+            "CODE"
+          ]
+        },
+        {
+          "id": "s2_open_config",
+          "sceneNumber": 2,
+          "titleEn": "Opening and Editing theme.json",
+          "titleVi": "Mở và Sửa File Cấu hình Trực tiếp",
+          "startSec": 10.625,
+          "endSec": 21.292,
+          "learningPurposeEn": "Click theme.json, inspect key-value JSON settings, and rename the brand to Sunrise Cafe.",
+          "cameraStyle": "Pan right to opened theme.json & live header update",
+          "keyConcepts": [
+            "FILE",
+            "CONFIG"
+          ]
+        },
+        {
+          "id": "s3_clean_separation",
+          "sceneNumber": 3,
+          "titleEn": "Why File Separation Scales",
+          "titleVi": "Tại sao Tách Biệt File Giúp Dự án Bền vững",
+          "startSec": 21.292,
+          "endSec": 30.708,
+          "learningPurposeEn": "Pull back to show clean separation between logic, assets, and editable config.",
+          "cameraStyle": "Wide zoom out",
+          "keyConcepts": [
+            "CODE",
+            "CONFIG",
+            "FILE"
+          ]
+        }
+      ]
+    }
+  ]
+}

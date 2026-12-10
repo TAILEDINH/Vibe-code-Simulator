@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:01.940
+Khi người dùng bấm Tải Menu,
+
+2
+00:00:02.025 --> 00:00:08.365
+frontend gửi request tới API endpoint để máy chủ truy vấn cơ sở dữ liệu an toàn.
+
+3
+00:00:09.767 --> 00:00:12.469
+Máy chủ trả về phản hồi JSON chuẩn,
+
+4
+00:00:12.604 --> 00:00:16.332
+và frontend lập tức hiển thị thực đơn cà phê mới trên màn hình.
+
+5
+00:00:17.725 --> 00:00:24.540
+Tách biệt frontend và database qua lớp API giúp bảo vệ khóa bí mật và dùng chung cho cả web lẫn di động.

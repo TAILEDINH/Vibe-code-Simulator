@@ -1,0 +1,792 @@
+{
+  "videoId": "vid_product_mvp_discovery",
+  "lessonId": "lesson_prod_m5_mvp",
+  "slug": "product_mvp_discovery",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 24.21,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_bloat",
+      "sceneNumber": 1,
+      "titleEn": "The 18-Feature Bloat Trap",
+      "titleVi": "Cái bẫy Tham Tính năng (Feature Creep)",
+      "startSec": 0.0,
+      "endSec": 8.625,
+      "learningPurposeEn": "Illustrate bloated v1 scope burning tokens and delaying validation.",
+      "cameraStyle": "Pan across crowded backlog cards",
+      "keyConcepts": [
+        "MVP",
+        "COST"
+      ]
+    },
+    {
+      "id": "s2_mvp_core",
+      "sceneNumber": 2,
+      "titleEn": "Keeping Only Core Pain Solvers",
+      "titleVi": "Giữ Lại Đúng 3 Tính năng Cốt lõi",
+      "startSec": 8.625,
+      "endSec": 16.458,
+      "learningPurposeEn": "Select the 3 essential steps forming a complete working MVP.",
+      "cameraStyle": "Sequential pop-in across 3 MVP pillars",
+      "keyConcepts": [
+        "MVP",
+        "UX"
+      ]
+    },
+    {
+      "id": "s3_loop",
+      "sceneNumber": 3,
+      "titleEn": "Launch -> Feedback -> Version 2",
+      "titleVi": "Ra mắt -> Đo lường -> Nâng cấp v2",
+      "startSec": 16.458,
+      "endSec": 24.208,
+      "learningPurposeEn": "Connect lean launch to real user reviews and v2 upgrades.",
+      "cameraStyle": "Left-to-right loop pan",
+      "keyConcepts": [
+        "MVP"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_bloat_seg_1",
+      "sceneId": "s1_bloat",
+      "startSec": 0.1,
+      "endSec": 7.327,
+      "placement": "bottom",
+      "en": {
+        "text": "Cramming eighteen extra features into version one burns weeks of time and tokens before a single customer ever tests your core idea.",
+        "words": [
+          {
+            "text": "Cramming",
+            "startSec": 0.1,
+            "endSec": 0.588
+          },
+          {
+            "text": "eighteen",
+            "startSec": 0.6,
+            "endSec": 1.075
+          },
+          {
+            "text": "extra",
+            "startSec": 1.087,
+            "endSec": 1.425
+          },
+          {
+            "text": "features",
+            "startSec": 1.438,
+            "endSec": 1.887
+          },
+          {
+            "text": "into",
+            "startSec": 1.9,
+            "endSec": 2.087
+          },
+          {
+            "text": "version",
+            "startSec": 2.1,
+            "endSec": 2.525
+          },
+          {
+            "text": "one",
+            "startSec": 2.538,
+            "endSec": 2.775
+          },
+          {
+            "text": "burns",
+            "startSec": 2.788,
+            "endSec": 3.087
+          },
+          {
+            "text": "weeks",
+            "startSec": 3.1,
+            "endSec": 3.388
+          },
+          {
+            "text": "of",
+            "startSec": 3.4,
+            "endSec": 3.487
+          },
+          {
+            "text": "time",
+            "startSec": 3.5,
+            "endSec": 3.837
+          },
+          {
+            "text": "and",
+            "startSec": 3.85,
+            "endSec": 3.95
+          },
+          {
+            "text": "tokens",
+            "startSec": 3.962,
+            "endSec": 4.425,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "before",
+            "startSec": 4.438,
+            "endSec": 4.775
+          },
+          {
+            "text": "a",
+            "startSec": 4.787,
+            "endSec": 4.847
+          },
+          {
+            "text": "single",
+            "startSec": 4.85,
+            "endSec": 5.225
+          },
+          {
+            "text": "customer",
+            "startSec": 5.237,
+            "endSec": 5.712
+          },
+          {
+            "text": "ever",
+            "startSec": 5.725,
+            "endSec": 5.938
+          },
+          {
+            "text": "tests",
+            "startSec": 5.95,
+            "endSec": 6.312
+          },
+          {
+            "text": "your",
+            "startSec": 6.325,
+            "endSec": 6.45
+          },
+          {
+            "text": "core",
+            "startSec": 6.463,
+            "endSec": 6.688
+          },
+          {
+            "text": "idea",
+            "startSec": 6.7,
+            "endSec": 7.188
+          }
+        ]
+      },
+      "vi": {
+        "text": "Nhồi nhét mười tám tính năng phụ vào bản đầu làm cháy hàng tuần và tốn token trước khi khách thật dùng thử.",
+        "words": [
+          {
+            "text": "Nhồi",
+            "startSec": 0.1,
+            "endSec": 0.44
+          },
+          {
+            "text": "nhét",
+            "startSec": 0.44,
+            "endSec": 0.78
+          },
+          {
+            "text": "mười",
+            "startSec": 0.78,
+            "endSec": 1.12
+          },
+          {
+            "text": "tám",
+            "startSec": 1.12,
+            "endSec": 1.375
+          },
+          {
+            "text": "tính",
+            "startSec": 1.375,
+            "endSec": 1.716
+          },
+          {
+            "text": "năng",
+            "startSec": 1.716,
+            "endSec": 2.056
+          },
+          {
+            "text": "phụ",
+            "startSec": 2.056,
+            "endSec": 2.311
+          },
+          {
+            "text": "vào",
+            "startSec": 2.311,
+            "endSec": 2.566
+          },
+          {
+            "text": "bản",
+            "startSec": 2.566,
+            "endSec": 2.821
+          },
+          {
+            "text": "đầu",
+            "startSec": 2.821,
+            "endSec": 3.076
+          },
+          {
+            "text": "làm",
+            "startSec": 3.076,
+            "endSec": 3.331
+          },
+          {
+            "text": "cháy",
+            "startSec": 3.331,
+            "endSec": 3.671
+          },
+          {
+            "text": "hàng",
+            "startSec": 3.671,
+            "endSec": 4.011
+          },
+          {
+            "text": "tuần",
+            "startSec": 4.011,
+            "endSec": 4.351
+          },
+          {
+            "text": "và",
+            "startSec": 4.351,
+            "endSec": 4.522
+          },
+          {
+            "text": "tốn",
+            "startSec": 4.522,
+            "endSec": 4.777
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 4.777,
+            "endSec": 5.202
+          },
+          {
+            "text": "trước",
+            "startSec": 5.202,
+            "endSec": 5.627
+          },
+          {
+            "text": "khi",
+            "startSec": 5.627,
+            "endSec": 5.882
+          },
+          {
+            "text": "khách",
+            "startSec": 5.882,
+            "endSec": 6.307
+          },
+          {
+            "text": "thật",
+            "startSec": 6.307,
+            "endSec": 6.647
+          },
+          {
+            "text": "dùng",
+            "startSec": 6.647,
+            "endSec": 6.987
+          },
+          {
+            "text": "thử.",
+            "startSec": 6.987,
+            "endSec": 7.327
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_mvp_core_seg_1",
+      "sceneId": "s2_mvp_core",
+      "startSec": 8.725,
+      "endSec": 15.165,
+      "placement": "bottom",
+      "en": {
+        "text": "A disciplined MVP strips away nice-to-haves and keeps only the essential loop needed to solve the real user problem.",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 8.725,
+            "endSec": 8.875
+          },
+          {
+            "text": "disciplined",
+            "startSec": 8.887,
+            "endSec": 9.5
+          },
+          {
+            "text": "MVP",
+            "startSec": 9.512,
+            "endSec": 10.1,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "strips",
+            "startSec": 10.113,
+            "endSec": 10.463
+          },
+          {
+            "text": "away",
+            "startSec": 10.475,
+            "endSec": 10.725
+          },
+          {
+            "text": "nice-to-haves",
+            "startSec": 10.738,
+            "endSec": 11.463
+          },
+          {
+            "text": "and",
+            "startSec": 11.475,
+            "endSec": 11.6
+          },
+          {
+            "text": "keeps",
+            "startSec": 11.613,
+            "endSec": 11.925
+          },
+          {
+            "text": "only",
+            "startSec": 11.938,
+            "endSec": 12.175
+          },
+          {
+            "text": "the",
+            "startSec": 12.188,
+            "endSec": 12.262
+          },
+          {
+            "text": "essential",
+            "startSec": 12.275,
+            "endSec": 12.775
+          },
+          {
+            "text": "loop",
+            "startSec": 12.787,
+            "endSec": 13.012
+          },
+          {
+            "text": "needed",
+            "startSec": 13.025,
+            "endSec": 13.338
+          },
+          {
+            "text": "to",
+            "startSec": 13.35,
+            "endSec": 13.425
+          },
+          {
+            "text": "solve",
+            "startSec": 13.438,
+            "endSec": 13.787
+          },
+          {
+            "text": "the",
+            "startSec": 13.8,
+            "endSec": 13.888
+          },
+          {
+            "text": "real",
+            "startSec": 13.9,
+            "endSec": 14.188
+          },
+          {
+            "text": "user",
+            "startSec": 14.2,
+            "endSec": 14.5
+          },
+          {
+            "text": "problem",
+            "startSec": 14.512,
+            "endSec": 15.025
+          }
+        ]
+      },
+      "vi": {
+        "text": "Một MVP kỷ luật loại bỏ phần rườm rà và giữ đúng luồng cốt lõi giải quyết trọn vẹn nỗi đau người dùng.",
+        "words": [
+          {
+            "text": "Một",
+            "startSec": 8.725,
+            "endSec": 8.966
+          },
+          {
+            "text": "MVP",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 8.966,
+            "endSec": 9.208
+          },
+          {
+            "text": "kỷ",
+            "startSec": 9.208,
+            "endSec": 9.369
+          },
+          {
+            "text": "luật",
+            "startSec": 9.369,
+            "endSec": 9.691
+          },
+          {
+            "text": "loại",
+            "startSec": 9.691,
+            "endSec": 10.013
+          },
+          {
+            "text": "bỏ",
+            "startSec": 10.013,
+            "endSec": 10.174
+          },
+          {
+            "text": "phần",
+            "startSec": 10.174,
+            "endSec": 10.496
+          },
+          {
+            "text": "rườm",
+            "startSec": 10.496,
+            "endSec": 10.818
+          },
+          {
+            "text": "rà",
+            "startSec": 10.818,
+            "endSec": 10.979
+          },
+          {
+            "text": "và",
+            "startSec": 10.979,
+            "endSec": 11.14
+          },
+          {
+            "text": "giữ",
+            "startSec": 11.14,
+            "endSec": 11.381
+          },
+          {
+            "text": "đúng",
+            "startSec": 11.381,
+            "endSec": 11.703
+          },
+          {
+            "text": "luồng",
+            "startSec": 11.703,
+            "endSec": 12.106
+          },
+          {
+            "text": "cốt",
+            "startSec": 12.106,
+            "endSec": 12.347
+          },
+          {
+            "text": "lõi",
+            "startSec": 12.347,
+            "endSec": 12.589
+          },
+          {
+            "text": "giải",
+            "startSec": 12.589,
+            "endSec": 12.911
+          },
+          {
+            "text": "quyết",
+            "startSec": 12.911,
+            "endSec": 13.313
+          },
+          {
+            "text": "trọn",
+            "startSec": 13.313,
+            "endSec": 13.635
+          },
+          {
+            "text": "vẹn",
+            "startSec": 13.635,
+            "endSec": 13.877
+          },
+          {
+            "text": "nỗi",
+            "startSec": 13.877,
+            "endSec": 14.118
+          },
+          {
+            "text": "đau",
+            "startSec": 14.118,
+            "endSec": 14.36
+          },
+          {
+            "text": "người",
+            "startSec": 14.36,
+            "endSec": 14.762
+          },
+          {
+            "text": "dùng.",
+            "startSec": 14.762,
+            "endSec": 15.165
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_loop_seg_1",
+      "sceneId": "s3_loop",
+      "startSec": 16.558,
+      "endSec": 18.373,
+      "placement": "bottom",
+      "en": {
+        "text": "Ship lean version one early,",
+        "words": [
+          {
+            "text": "Ship",
+            "startSec": 16.558,
+            "endSec": 16.921
+          },
+          {
+            "text": "lean",
+            "startSec": 16.933,
+            "endSec": 17.233
+          },
+          {
+            "text": "version",
+            "startSec": 17.246,
+            "endSec": 17.633
+          },
+          {
+            "text": "one",
+            "startSec": 17.646,
+            "endSec": 17.871
+          },
+          {
+            "text": "early",
+            "startSec": 17.883,
+            "endSec": 18.233
+          }
+        ]
+      },
+      "vi": {
+        "text": "Phát hành sớm bản v1 tinh gọn,",
+        "words": [
+          {
+            "text": "Phát",
+            "startSec": 16.558,
+            "endSec": 16.861
+          },
+          {
+            "text": "hành",
+            "startSec": 16.861,
+            "endSec": 17.163
+          },
+          {
+            "text": "sớm",
+            "startSec": 17.163,
+            "endSec": 17.39
+          },
+          {
+            "text": "bản",
+            "startSec": 17.39,
+            "endSec": 17.617
+          },
+          {
+            "text": "v1",
+            "startSec": 17.617,
+            "endSec": 17.768
+          },
+          {
+            "text": "tinh",
+            "startSec": 17.768,
+            "endSec": 18.071
+          },
+          {
+            "text": "gọn,",
+            "startSec": 18.071,
+            "endSec": 18.373
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_loop_seg_2",
+      "sceneId": "s3_loop",
+      "startSec": 18.471,
+      "endSec": 22.948,
+      "placement": "bottom",
+      "en": {
+        "text": "watch what real users ask for, and let real evidence guide version two.",
+        "words": [
+          {
+            "text": "watch",
+            "startSec": 18.471,
+            "endSec": 18.771
+          },
+          {
+            "text": "what",
+            "startSec": 18.783,
+            "endSec": 19.008
+          },
+          {
+            "text": "real",
+            "startSec": 19.021,
+            "endSec": 19.271
+          },
+          {
+            "text": "users",
+            "startSec": 19.283,
+            "endSec": 19.721
+          },
+          {
+            "text": "ask",
+            "startSec": 19.733,
+            "endSec": 20.033
+          },
+          {
+            "text": "for",
+            "startSec": 20.046,
+            "endSec": 20.371
+          },
+          {
+            "text": "and",
+            "startSec": 20.646,
+            "endSec": 20.758
+          },
+          {
+            "text": "let",
+            "startSec": 20.771,
+            "endSec": 20.971
+          },
+          {
+            "text": "real",
+            "startSec": 20.983,
+            "endSec": 21.283
+          },
+          {
+            "text": "evidence",
+            "startSec": 21.296,
+            "endSec": 21.683
+          },
+          {
+            "text": "guide",
+            "startSec": 21.696,
+            "endSec": 21.996
+          },
+          {
+            "text": "version",
+            "startSec": 22.008,
+            "endSec": 22.383
+          },
+          {
+            "text": "two",
+            "startSec": 22.396,
+            "endSec": 22.808
+          }
+        ]
+      },
+      "vi": {
+        "text": "theo dõi phản hồi thật và dùng dữ liệu đó dẫn đường cho bản v2.",
+        "words": [
+          {
+            "text": "theo",
+            "startSec": 18.471,
+            "endSec": 18.836
+          },
+          {
+            "text": "dõi",
+            "startSec": 18.836,
+            "endSec": 19.11
+          },
+          {
+            "text": "phản",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 19.11,
+            "endSec": 19.476
+          },
+          {
+            "text": "hồi",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 19.476,
+            "endSec": 19.75
+          },
+          {
+            "text": "thật",
+            "startSec": 19.75,
+            "endSec": 20.116
+          },
+          {
+            "text": "và",
+            "startSec": 20.116,
+            "endSec": 20.298
+          },
+          {
+            "text": "dùng",
+            "startSec": 20.298,
+            "endSec": 20.664
+          },
+          {
+            "text": "dữ",
+            "startSec": 20.664,
+            "endSec": 20.847
+          },
+          {
+            "text": "liệu",
+            "startSec": 20.847,
+            "endSec": 21.212
+          },
+          {
+            "text": "đó",
+            "startSec": 21.212,
+            "endSec": 21.395
+          },
+          {
+            "text": "dẫn",
+            "startSec": 21.395,
+            "endSec": 21.669
+          },
+          {
+            "text": "đường",
+            "startSec": 21.669,
+            "endSec": 22.126
+          },
+          {
+            "text": "cho",
+            "startSec": 22.126,
+            "endSec": 22.4
+          },
+          {
+            "text": "bản",
+            "startSec": 22.4,
+            "endSec": 22.674
+          },
+          {
+            "text": "v2.",
+            "startSec": 22.674,
+            "endSec": 22.948
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "MVP",
+      "timeSec": 0.0
+    },
+    {
+      "term": "COST",
+      "timeSec": 0.0
+    },
+    {
+      "term": "UX",
+      "timeSec": 8.62
+    }
+  ],
+  "references": [
+    "Lean MVP Discovery & Product Management"
+  ]
+}

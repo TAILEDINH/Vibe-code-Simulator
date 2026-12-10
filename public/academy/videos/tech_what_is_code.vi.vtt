@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.278
+Code là tập chỉ dẫn đứng sau giao diện.
+
+2
+00:00:04.000 --> 00:00:08.190
+Cú click nút Order Coffee kích hoạt chính xác hàm onClick trong mã lệnh.
+
+3
+00:00:09.600 --> 00:00:11.553
+Sửa màu và nhãn trong code rồi chạy lại ứng dụng,
+
+4
+00:00:11.662 --> 00:00:15.265
+giao diện trực tiếp sẽ biến đổi ngay lập tức.
+
+5
+00:00:16.642 --> 00:00:18.994
+Khi hiểu code liên kết trực tiếp với nút bấm ra sao,
+
+6
+00:00:19.129 --> 00:00:22.782
+việc đọc và sửa tính năng phần mềm trở nên cực kỳ rõ ràng.

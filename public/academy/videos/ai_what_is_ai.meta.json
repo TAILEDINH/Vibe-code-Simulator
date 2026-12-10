@@ -1,0 +1,740 @@
+{
+  "videoId": "vid_ai_what_is_ai",
+  "lessonId": "lesson_ai_l1_foundations",
+  "slug": "ai_what_is_ai",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 23.3,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_hook_rules",
+      "sceneNumber": 1,
+      "titleEn": "Why Rigid Rules Break",
+      "titleVi": "Vì sao Code Luật cứng Dễ Vỡ",
+      "startSec": 0.0,
+      "endSec": 7.875,
+      "learningPurposeEn": "Contrast brittle string-matching code with real messy user language.",
+      "cameraStyle": "Wide establish -> Zoom onto failing else error",
+      "keyConcepts": [
+        "AI",
+        "ERROR",
+        "CODE"
+      ]
+    },
+    {
+      "id": "s2_pattern_weights",
+      "sceneNumber": 2,
+      "titleEn": "How AI Learns Patterns",
+      "titleVi": "Cách AI Học Quy luật từ Dữ liệu",
+      "startSec": 7.875,
+      "endSec": 15.75,
+      "learningPurposeEn": "Visualize examples adjusting neural weights to map messy input to structured output.",
+      "cameraStyle": "Pan left-to-right from training examples across neural weights to output",
+      "keyConcepts": [
+        "INPUT",
+        "NEURAL",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s3_studio_impact",
+      "sceneNumber": 3,
+      "titleEn": "From One Model to Studio Agents",
+      "titleVi": "Một Nền tảng cho Toàn Xưởng AI",
+      "startSec": 15.75,
+      "endSec": 23.292,
+      "learningPurposeEn": "Connect foundational AI pattern matching to Designer, Coder, and QA roles in game.",
+      "cameraStyle": "Zoom out across 3 specialized studio roles",
+      "keyConcepts": [
+        "MODEL",
+        "AGENT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_hook_rules_seg_1",
+      "sceneId": "s1_hook_rules",
+      "startSec": 0.1,
+      "endSec": 2.715,
+      "placement": "bottom",
+      "en": {
+        "text": "Traditional code relies on rigid rules.",
+        "words": [
+          {
+            "text": "Traditional",
+            "startSec": 0.1,
+            "endSec": 0.675
+          },
+          {
+            "text": "code",
+            "startSec": 0.688,
+            "endSec": 0.988,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "relies",
+            "startSec": 1.0,
+            "endSec": 1.5
+          },
+          {
+            "text": "on",
+            "startSec": 1.512,
+            "endSec": 1.688
+          },
+          {
+            "text": "rigid",
+            "startSec": 1.7,
+            "endSec": 1.987
+          },
+          {
+            "text": "rules",
+            "startSec": 2.0,
+            "endSec": 2.575
+          }
+        ]
+      },
+      "vi": {
+        "text": "Code truyền thống dựa vào luật cứng.",
+        "words": [
+          {
+            "text": "Code",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 0.1,
+            "endSec": 0.449
+          },
+          {
+            "text": "truyền",
+            "startSec": 0.449,
+            "endSec": 0.972
+          },
+          {
+            "text": "thống",
+            "startSec": 0.972,
+            "endSec": 1.407
+          },
+          {
+            "text": "dựa",
+            "startSec": 1.407,
+            "endSec": 1.669
+          },
+          {
+            "text": "vào",
+            "startSec": 1.669,
+            "endSec": 1.931
+          },
+          {
+            "text": "luật",
+            "startSec": 1.931,
+            "endSec": 2.279
+          },
+          {
+            "text": "cứng.",
+            "startSec": 2.279,
+            "endSec": 2.715
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_hook_rules_seg_2",
+      "sceneId": "s1_hook_rules",
+      "startSec": 3.438,
+      "endSec": 6.59,
+      "placement": "bottom",
+      "en": {
+        "text": "One unexpected phrase causes an immediate crash.",
+        "words": [
+          {
+            "text": "One",
+            "startSec": 3.438,
+            "endSec": 3.775
+          },
+          {
+            "text": "unexpected",
+            "startSec": 3.788,
+            "endSec": 4.4
+          },
+          {
+            "text": "phrase",
+            "startSec": 4.412,
+            "endSec": 4.787
+          },
+          {
+            "text": "causes",
+            "startSec": 4.8,
+            "endSec": 5.237
+          },
+          {
+            "text": "an",
+            "startSec": 5.25,
+            "endSec": 5.362
+          },
+          {
+            "text": "immediate",
+            "startSec": 5.375,
+            "endSec": 5.825
+          },
+          {
+            "text": "crash",
+            "startSec": 5.838,
+            "endSec": 6.45,
+            "highlight": "red",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Chỉ một câu hỏi lệch mẫu là hệ thống báo lỗi ngay.",
+        "words": [
+          {
+            "text": "Chỉ",
+            "startSec": 3.438,
+            "endSec": 3.68
+          },
+          {
+            "text": "một",
+            "startSec": 3.68,
+            "endSec": 3.923
+          },
+          {
+            "text": "câu",
+            "startSec": 3.923,
+            "endSec": 4.165
+          },
+          {
+            "text": "hỏi",
+            "startSec": 4.165,
+            "endSec": 4.407
+          },
+          {
+            "text": "lệch",
+            "startSec": 4.407,
+            "endSec": 4.731
+          },
+          {
+            "text": "mẫu",
+            "startSec": 4.731,
+            "endSec": 4.973
+          },
+          {
+            "text": "là",
+            "startSec": 4.973,
+            "endSec": 5.135
+          },
+          {
+            "text": "hệ",
+            "startSec": 5.135,
+            "endSec": 5.297
+          },
+          {
+            "text": "thống",
+            "startSec": 5.297,
+            "endSec": 5.701
+          },
+          {
+            "text": "báo",
+            "startSec": 5.701,
+            "endSec": 5.943
+          },
+          {
+            "text": "lỗi",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 5.943,
+            "endSec": 6.186
+          },
+          {
+            "text": "ngay.",
+            "startSec": 6.186,
+            "endSec": 6.59
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_pattern_weights_seg_1",
+      "sceneId": "s2_pattern_weights",
+      "startSec": 7.975,
+      "endSec": 11.24,
+      "placement": "bottom",
+      "en": {
+        "text": "Artificial Intelligence learns patterns across examples,",
+        "words": [
+          {
+            "text": "Artificial",
+            "startSec": 7.975,
+            "endSec": 8.588
+          },
+          {
+            "text": "Intelligence",
+            "startSec": 8.6,
+            "endSec": 9.237
+          },
+          {
+            "text": "learns",
+            "startSec": 9.25,
+            "endSec": 9.588
+          },
+          {
+            "text": "patterns",
+            "startSec": 9.6,
+            "endSec": 10.062
+          },
+          {
+            "text": "across",
+            "startSec": 10.075,
+            "endSec": 10.462
+          },
+          {
+            "text": "examples",
+            "startSec": 10.475,
+            "endSec": 11.1
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trí tuệ Nhân tạo học quy luật từ dữ liệu,",
+        "words": [
+          {
+            "text": "Trí",
+            "startSec": 7.975,
+            "endSec": 8.281
+          },
+          {
+            "text": "tuệ",
+            "startSec": 8.281,
+            "endSec": 8.587
+          },
+          {
+            "text": "Nhân",
+            "startSec": 8.587,
+            "endSec": 8.995
+          },
+          {
+            "text": "tạo",
+            "startSec": 8.995,
+            "endSec": 9.301
+          },
+          {
+            "text": "học",
+            "startSec": 9.301,
+            "endSec": 9.608
+          },
+          {
+            "text": "quy",
+            "startSec": 9.608,
+            "endSec": 9.914
+          },
+          {
+            "text": "luật",
+            "startSec": 9.914,
+            "endSec": 10.322
+          },
+          {
+            "text": "từ",
+            "startSec": 10.322,
+            "endSec": 10.526
+          },
+          {
+            "text": "dữ",
+            "startSec": 10.526,
+            "endSec": 10.73
+          },
+          {
+            "text": "liệu,",
+            "startSec": 10.73,
+            "endSec": 11.24
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_pattern_weights_seg_2",
+      "sceneId": "s2_pattern_weights",
+      "startSec": 11.375,
+      "endSec": 14.453,
+      "placement": "bottom",
+      "en": {
+        "text": "turning messy human input into clean structured output.",
+        "words": [
+          {
+            "text": "turning",
+            "startSec": 11.375,
+            "endSec": 11.675
+          },
+          {
+            "text": "messy",
+            "startSec": 11.688,
+            "endSec": 12.012
+          },
+          {
+            "text": "human",
+            "startSec": 12.025,
+            "endSec": 12.325
+          },
+          {
+            "text": "input",
+            "startSec": 12.338,
+            "endSec": 12.775,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "into",
+            "startSec": 12.787,
+            "endSec": 12.987
+          },
+          {
+            "text": "clean",
+            "startSec": 13.0,
+            "endSec": 13.312,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "structured",
+            "startSec": 13.325,
+            "endSec": 13.762
+          },
+          {
+            "text": "output",
+            "startSec": 13.775,
+            "endSec": 14.312,
+            "highlight": "green",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "biến đầu vào tự nhiên thành kết quả có cấu trúc.",
+        "words": [
+          {
+            "text": "biến",
+            "startSec": 11.375,
+            "endSec": 11.699
+          },
+          {
+            "text": "đầu",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 11.699,
+            "endSec": 11.942
+          },
+          {
+            "text": "vào",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 11.942,
+            "endSec": 12.185
+          },
+          {
+            "text": "tự",
+            "startSec": 12.185,
+            "endSec": 12.347
+          },
+          {
+            "text": "nhiên",
+            "startSec": 12.347,
+            "endSec": 12.752
+          },
+          {
+            "text": "thành",
+            "startSec": 12.752,
+            "endSec": 13.157
+          },
+          {
+            "text": "kết",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 13.157,
+            "endSec": 13.4
+          },
+          {
+            "text": "quả",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 13.4,
+            "endSec": 13.643
+          },
+          {
+            "text": "có",
+            "startSec": 13.643,
+            "endSec": 13.805
+          },
+          {
+            "text": "cấu",
+            "startSec": 13.805,
+            "endSec": 14.048
+          },
+          {
+            "text": "trúc.",
+            "startSec": 14.048,
+            "endSec": 14.453
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_impact_seg_1",
+      "sceneId": "s3_studio_impact",
+      "startSec": 15.85,
+      "endSec": 19.89,
+      "placement": "bottom",
+      "en": {
+        "text": "Inside your studio, that single pattern engine powers your Designer,",
+        "words": [
+          {
+            "text": "Inside",
+            "startSec": 15.85,
+            "endSec": 16.375
+          },
+          {
+            "text": "your",
+            "startSec": 16.387,
+            "endSec": 16.5
+          },
+          {
+            "text": "studio",
+            "startSec": 16.512,
+            "endSec": 17.05
+          },
+          {
+            "text": "that",
+            "startSec": 17.288,
+            "endSec": 17.5
+          },
+          {
+            "text": "single",
+            "startSec": 17.512,
+            "endSec": 17.887
+          },
+          {
+            "text": "pattern",
+            "startSec": 17.9,
+            "endSec": 18.287
+          },
+          {
+            "text": "engine",
+            "startSec": 18.3,
+            "endSec": 18.637
+          },
+          {
+            "text": "powers",
+            "startSec": 18.65,
+            "endSec": 19.062
+          },
+          {
+            "text": "your",
+            "startSec": 19.075,
+            "endSec": 19.188
+          },
+          {
+            "text": "Designer",
+            "startSec": 19.2,
+            "endSec": 19.75
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trong Xưởng AI,",
+        "words": [
+          {
+            "text": "Trong",
+            "startSec": 15.85,
+            "endSec": 17.404
+          },
+          {
+            "text": "Xưởng",
+            "startSec": 17.404,
+            "endSec": 18.958
+          },
+          {
+            "text": "AI,",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 18.958,
+            "endSec": 19.89
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_impact_seg_2",
+      "sceneId": "s3_studio_impact",
+      "startSec": 19.975,
+      "endSec": 22.015,
+      "placement": "bottom",
+      "en": {
+        "text": "Coder, and QA Agents.",
+        "words": [
+          {
+            "text": "Coder",
+            "startSec": 19.975,
+            "endSec": 20.413
+          },
+          {
+            "text": "and",
+            "startSec": 20.613,
+            "endSec": 20.738
+          },
+          {
+            "text": "QA",
+            "startSec": 20.75,
+            "endSec": 21.238
+          },
+          {
+            "text": "Agents",
+            "startSec": 21.25,
+            "endSec": 21.875,
+            "highlight": "teal",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "cùng một cơ chế học quy luật vận hành cả Agent Thiết kế, Lập trình và Kiểm thử.",
+        "words": [
+          {
+            "text": "cùng",
+            "startSec": 19.975,
+            "endSec": 20.107
+          },
+          {
+            "text": "một",
+            "startSec": 20.107,
+            "endSec": 20.205
+          },
+          {
+            "text": "cơ",
+            "startSec": 20.205,
+            "endSec": 20.271
+          },
+          {
+            "text": "chế",
+            "startSec": 20.271,
+            "endSec": 20.37
+          },
+          {
+            "text": "học",
+            "startSec": 20.37,
+            "endSec": 20.469
+          },
+          {
+            "text": "quy",
+            "startSec": 20.469,
+            "endSec": 20.567
+          },
+          {
+            "text": "luật",
+            "startSec": 20.567,
+            "endSec": 20.699
+          },
+          {
+            "text": "vận",
+            "startSec": 20.699,
+            "endSec": 20.798
+          },
+          {
+            "text": "hành",
+            "startSec": 20.798,
+            "endSec": 20.929
+          },
+          {
+            "text": "cả",
+            "startSec": 20.929,
+            "endSec": 20.995
+          },
+          {
+            "text": "Agent",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 20.995,
+            "endSec": 21.16
+          },
+          {
+            "text": "Thiết",
+            "startSec": 21.16,
+            "endSec": 21.324
+          },
+          {
+            "text": "kế,",
+            "startSec": 21.324,
+            "endSec": 21.423
+          },
+          {
+            "text": "Lập",
+            "startSec": 21.423,
+            "endSec": 21.521
+          },
+          {
+            "text": "trình",
+            "startSec": 21.521,
+            "endSec": 21.686
+          },
+          {
+            "text": "và",
+            "startSec": 21.686,
+            "endSec": 21.752
+          },
+          {
+            "text": "Kiểm",
+            "startSec": 21.752,
+            "endSec": 21.883
+          },
+          {
+            "text": "thử.",
+            "startSec": 21.883,
+            "endSec": 22.015
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "AI",
+      "timeSec": 0.0
+    },
+    {
+      "term": "ERROR",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CODE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "INPUT",
+      "timeSec": 7.88
+    },
+    {
+      "term": "NEURAL",
+      "timeSec": 7.88
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 7.88
+    },
+    {
+      "term": "MODEL",
+      "timeSec": 15.75
+    },
+    {
+      "term": "AGENT",
+      "timeSec": 15.75
+    }
+  ],
+  "references": [
+    "AI Factory AI Curriculum — Level 1 Foundations"
+  ]
+}

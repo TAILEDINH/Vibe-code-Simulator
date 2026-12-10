@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.853
+Take the sentence: Build a simple website for my coffee shop.
+
+2
+00:00:04.575 --> 00:00:08.928
+A tokenizer splits it into sub-word tokens, not strict whole words.
+
+3
+00:00:10.308 --> 00:00:12.611
+Your prompt enters as input tokens,
+
+4
+00:00:12.658 --> 00:00:17.398
+the model processes them, and generated code streams out as output tokens.
+
+5
+00:00:18.767 --> 00:00:21.244
+Both input and output count toward usage,
+
+6
+00:00:21.317 --> 00:00:24.369
+so trimming noisy logs keeps your token budget healthy.

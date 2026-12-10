@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:05.177
+A web project uses folders to stay organized: source folders hold code files,
+
+2
+00:00:05.263 --> 00:00:09.315
+asset folders hold images, and config folders store settings.
+
+3
+00:00:10.725 --> 00:00:15.015
+Open theme dot json and change the brand name to Sunrise Cafe.
+
+4
+00:00:15.738 --> 00:00:20.002
+Notice the website header updates immediately without rewriting app logic.
+
+5
+00:00:21.392 --> 00:00:22.282
+Keeping code,
+
+6
+00:00:22.404 --> 00:00:29.419
+assets, and configuration in clean files helps humans and AI Agents update projects without accidental bugs.

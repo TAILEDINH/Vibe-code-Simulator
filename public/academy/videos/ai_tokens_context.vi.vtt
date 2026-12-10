@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.853
+Xét câu: Xây dựng website đơn giản cho quán cà phê.
+
+2
+00:00:04.575 --> 00:00:08.928
+Tokenizer tách nó thành các mảnh token nhỏ thay vì từng từ nguyên vẹn.
+
+3
+00:00:10.308 --> 00:00:12.611
+Câu lệnh đi vào dạng input tokens,
+
+4
+00:00:12.658 --> 00:00:17.398
+mô hình xử lý, và mã nguồn trả về dần dưới dạng output tokens.
+
+5
+00:00:18.767 --> 00:00:21.244
+Cả input và output đều tính vào hạn mức,
+
+6
+00:00:21.317 --> 00:00:24.369
+nên cắt bỏ log thừa giúp tiết kiệm đáng kể token và chi phí.

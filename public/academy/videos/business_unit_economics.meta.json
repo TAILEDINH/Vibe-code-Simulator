@@ -1,0 +1,903 @@
+{
+  "videoId": "vid_business_unit_economics",
+  "lessonId": "lesson_biz_m4_unit_economics",
+  "slug": "business_unit_economics",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 29.59,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_funnel",
+      "sceneNumber": 1,
+      "titleEn": "Traffic -> Paid Conversion Funnel",
+      "titleVi": "Phễu Chuyển đổi Từ Khách Tham quan Tới Trả phí",
+      "startSec": 0.0,
+      "endSec": 9.25,
+      "learningPurposeEn": "Visualize narrowing percentages down a 3-stage customer funnel.",
+      "cameraStyle": "Zoom smoothly down the funnel",
+      "keyConcepts": [
+        "FUNNEL",
+        "COST"
+      ]
+    },
+    {
+      "id": "s2_ltv_cac",
+      "sceneNumber": 2,
+      "titleEn": "LTV vs. CAC & Token Margin",
+      "titleVi": "So sánh Giá trị Vòng đời (LTV) & Chi phí (CAC + Token)",
+      "startSec": 9.25,
+      "endSec": 21.083,
+      "learningPurposeEn": "Show healthy LTV exceeding CAC + variable AI token burn.",
+      "cameraStyle": "Pan left cost card -> pan right LTV profit bar",
+      "keyConcepts": [
+        "LTV",
+        "CAC",
+        "COST",
+        "PROFIT"
+      ]
+    },
+    {
+      "id": "s3_breakeven",
+      "sceneNumber": 3,
+      "titleEn": "Crossing the Break-Even Line",
+      "titleVi": "Vượt Điểm Hòa vốn Tiến Vào Lãi Bền vững",
+      "startSec": 21.083,
+      "endSec": 29.583,
+      "learningPurposeEn": "Trace cumulative cash flow crossing break-even into green profit.",
+      "cameraStyle": "Tracking zoom out along rising profit curve",
+      "keyConcepts": [
+        "PROFIT",
+        "COST"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_funnel_seg_1",
+      "sceneId": "s1_funnel",
+      "startSec": 0.1,
+      "endSec": 3.315,
+      "placement": "bottom",
+      "en": {
+        "text": "Only a fraction of visitors become paying subscribers.",
+        "words": [
+          {
+            "text": "Only",
+            "startSec": 0.1,
+            "endSec": 0.45
+          },
+          {
+            "text": "a",
+            "startSec": 0.463,
+            "endSec": 0.525
+          },
+          {
+            "text": "fraction",
+            "startSec": 0.537,
+            "endSec": 1.012
+          },
+          {
+            "text": "of",
+            "startSec": 1.025,
+            "endSec": 1.137
+          },
+          {
+            "text": "visitors",
+            "startSec": 1.15,
+            "endSec": 1.6
+          },
+          {
+            "text": "become",
+            "startSec": 1.613,
+            "endSec": 1.975
+          },
+          {
+            "text": "paying",
+            "startSec": 1.988,
+            "endSec": 2.288
+          },
+          {
+            "text": "subscribers",
+            "startSec": 2.3,
+            "endSec": 3.175
+          }
+        ]
+      },
+      "vi": {
+        "text": "Chỉ một tỷ lệ nhỏ khách truy cập trở thành người trả phí.",
+        "words": [
+          {
+            "text": "Chỉ",
+            "startSec": 0.1,
+            "endSec": 0.314
+          },
+          {
+            "text": "một",
+            "startSec": 0.314,
+            "endSec": 0.529
+          },
+          {
+            "text": "tỷ",
+            "startSec": 0.529,
+            "endSec": 0.672
+          },
+          {
+            "text": "lệ",
+            "startSec": 0.672,
+            "endSec": 0.814
+          },
+          {
+            "text": "nhỏ",
+            "startSec": 0.814,
+            "endSec": 1.029
+          },
+          {
+            "text": "khách",
+            "startSec": 1.029,
+            "endSec": 1.386
+          },
+          {
+            "text": "truy",
+            "startSec": 1.386,
+            "endSec": 1.672
+          },
+          {
+            "text": "cập",
+            "startSec": 1.672,
+            "endSec": 1.886
+          },
+          {
+            "text": "trở",
+            "startSec": 1.886,
+            "endSec": 2.1
+          },
+          {
+            "text": "thành",
+            "startSec": 2.1,
+            "endSec": 2.458
+          },
+          {
+            "text": "người",
+            "startSec": 2.458,
+            "endSec": 2.815
+          },
+          {
+            "text": "trả",
+            "startSec": 2.815,
+            "endSec": 3.029
+          },
+          {
+            "text": "phí.",
+            "startSec": 3.029,
+            "endSec": 3.315
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_funnel_seg_2",
+      "sceneId": "s1_funnel",
+      "startSec": 4.037,
+      "endSec": 7.952,
+      "placement": "bottom",
+      "en": {
+        "text": "Modeling the funnel prevents unrealistic revenue expectations.",
+        "words": [
+          {
+            "text": "Modeling",
+            "startSec": 4.037,
+            "endSec": 4.562
+          },
+          {
+            "text": "the",
+            "startSec": 4.575,
+            "endSec": 4.675
+          },
+          {
+            "text": "funnel",
+            "startSec": 4.688,
+            "endSec": 5.05,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "prevents",
+            "startSec": 5.062,
+            "endSec": 5.513
+          },
+          {
+            "text": "unrealistic",
+            "startSec": 5.525,
+            "endSec": 6.338
+          },
+          {
+            "text": "revenue",
+            "startSec": 6.35,
+            "endSec": 6.75
+          },
+          {
+            "text": "expectations",
+            "startSec": 6.763,
+            "endSec": 7.812
+          }
+        ]
+      },
+      "vi": {
+        "text": "Mô phỏng phễu giúp dự báo doanh thu sát thực tế.",
+        "words": [
+          {
+            "text": "Mô",
+            "startSec": 4.037,
+            "endSec": 4.244
+          },
+          {
+            "text": "phỏng",
+            "startSec": 4.244,
+            "endSec": 4.759
+          },
+          {
+            "text": "phễu",
+            "startSec": 4.759,
+            "endSec": 5.171
+          },
+          {
+            "text": "giúp",
+            "startSec": 5.171,
+            "endSec": 5.583
+          },
+          {
+            "text": "dự",
+            "startSec": 5.583,
+            "endSec": 5.789
+          },
+          {
+            "text": "báo",
+            "startSec": 5.789,
+            "endSec": 6.098
+          },
+          {
+            "text": "doanh",
+            "startSec": 6.098,
+            "endSec": 6.613
+          },
+          {
+            "text": "thu",
+            "startSec": 6.613,
+            "endSec": 6.922
+          },
+          {
+            "text": "sát",
+            "startSec": 6.922,
+            "endSec": 7.231
+          },
+          {
+            "text": "thực",
+            "startSec": 7.231,
+            "endSec": 7.643
+          },
+          {
+            "text": "tế.",
+            "startSec": 7.643,
+            "endSec": 7.952
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_ltv_cac_seg_1",
+      "sceneId": "s2_ltv_cac",
+      "startSec": 9.35,
+      "endSec": 14.79,
+      "placement": "bottom",
+      "en": {
+        "text": "Compare acquisition cost plus monthly AI token cost against customer lifetime value.",
+        "words": [
+          {
+            "text": "Compare",
+            "startSec": 9.35,
+            "endSec": 9.85
+          },
+          {
+            "text": "acquisition",
+            "startSec": 9.863,
+            "endSec": 10.488
+          },
+          {
+            "text": "cost",
+            "startSec": 10.5,
+            "endSec": 10.875,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "plus",
+            "startSec": 10.887,
+            "endSec": 11.15
+          },
+          {
+            "text": "monthly",
+            "startSec": 11.162,
+            "endSec": 11.6
+          },
+          {
+            "text": "AI",
+            "startSec": 11.613,
+            "endSec": 12.038,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "token",
+            "startSec": 12.05,
+            "endSec": 12.475,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "cost",
+            "startSec": 12.488,
+            "endSec": 12.85,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "against",
+            "startSec": 12.863,
+            "endSec": 13.2
+          },
+          {
+            "text": "customer",
+            "startSec": 13.213,
+            "endSec": 13.625
+          },
+          {
+            "text": "lifetime",
+            "startSec": 13.637,
+            "endSec": 14.137
+          },
+          {
+            "text": "value",
+            "startSec": 14.15,
+            "endSec": 14.65
+          }
+        ]
+      },
+      "vi": {
+        "text": "So sánh chi phí tìm khách cùng tiền AI token hàng tháng với giá trị vòng đời.",
+        "words": [
+          {
+            "text": "So",
+            "startSec": 9.35,
+            "endSec": 9.528
+          },
+          {
+            "text": "sánh",
+            "startSec": 9.528,
+            "endSec": 9.885
+          },
+          {
+            "text": "chi",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 9.885,
+            "endSec": 10.153
+          },
+          {
+            "text": "phí",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 10.153,
+            "endSec": 10.42
+          },
+          {
+            "text": "tìm",
+            "startSec": 10.42,
+            "endSec": 10.688
+          },
+          {
+            "text": "khách",
+            "startSec": 10.688,
+            "endSec": 11.134
+          },
+          {
+            "text": "cùng",
+            "startSec": 11.134,
+            "endSec": 11.49
+          },
+          {
+            "text": "tiền",
+            "startSec": 11.49,
+            "endSec": 11.847
+          },
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 11.847,
+            "endSec": 12.025
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 12.025,
+            "endSec": 12.471
+          },
+          {
+            "text": "hàng",
+            "startSec": 12.471,
+            "endSec": 12.828
+          },
+          {
+            "text": "tháng",
+            "startSec": 12.828,
+            "endSec": 13.274
+          },
+          {
+            "text": "với",
+            "startSec": 13.274,
+            "endSec": 13.541
+          },
+          {
+            "text": "giá",
+            "startSec": 13.541,
+            "endSec": 13.809
+          },
+          {
+            "text": "trị",
+            "startSec": 13.809,
+            "endSec": 14.077
+          },
+          {
+            "text": "vòng",
+            "startSec": 14.077,
+            "endSec": 14.433
+          },
+          {
+            "text": "đời.",
+            "startSec": 14.433,
+            "endSec": 14.79
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_ltv_cac_seg_2",
+      "sceneId": "s2_ltv_cac",
+      "startSec": 15.512,
+      "endSec": 19.79,
+      "placement": "bottom",
+      "en": {
+        "text": "A healthy business earns at least three times what it spends to acquire a user.",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 15.512,
+            "endSec": 15.625
+          },
+          {
+            "text": "healthy",
+            "startSec": 15.637,
+            "endSec": 16.0,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "business",
+            "startSec": 16.012,
+            "endSec": 16.45
+          },
+          {
+            "text": "earns",
+            "startSec": 16.462,
+            "endSec": 16.8
+          },
+          {
+            "text": "at",
+            "startSec": 16.812,
+            "endSec": 16.913
+          },
+          {
+            "text": "least",
+            "startSec": 16.925,
+            "endSec": 17.188
+          },
+          {
+            "text": "three",
+            "startSec": 17.2,
+            "endSec": 17.425
+          },
+          {
+            "text": "times",
+            "startSec": 17.438,
+            "endSec": 17.887
+          },
+          {
+            "text": "what",
+            "startSec": 17.9,
+            "endSec": 18.0
+          },
+          {
+            "text": "it",
+            "startSec": 18.012,
+            "endSec": 18.087
+          },
+          {
+            "text": "spends",
+            "startSec": 18.1,
+            "endSec": 18.45
+          },
+          {
+            "text": "to",
+            "startSec": 18.462,
+            "endSec": 18.575
+          },
+          {
+            "text": "acquire",
+            "startSec": 18.587,
+            "endSec": 19.087
+          },
+          {
+            "text": "a",
+            "startSec": 19.1,
+            "endSec": 19.16
+          },
+          {
+            "text": "user",
+            "startSec": 19.125,
+            "endSec": 19.65
+          }
+        ]
+      },
+      "vi": {
+        "text": "Kinh doanh bền vững cần LTV gấp từ ba lần CAC.",
+        "words": [
+          {
+            "text": "Kinh",
+            "startSec": 15.512,
+            "endSec": 15.988
+          },
+          {
+            "text": "doanh",
+            "startSec": 15.988,
+            "endSec": 16.582
+          },
+          {
+            "text": "bền",
+            "startSec": 16.582,
+            "endSec": 16.938
+          },
+          {
+            "text": "vững",
+            "startSec": 16.938,
+            "endSec": 17.414
+          },
+          {
+            "text": "cần",
+            "startSec": 17.414,
+            "endSec": 17.77
+          },
+          {
+            "text": "LTV",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 17.77,
+            "endSec": 18.127
+          },
+          {
+            "text": "gấp",
+            "startSec": 18.127,
+            "endSec": 18.483
+          },
+          {
+            "text": "từ",
+            "startSec": 18.483,
+            "endSec": 18.721
+          },
+          {
+            "text": "ba",
+            "startSec": 18.721,
+            "endSec": 18.958
+          },
+          {
+            "text": "lần",
+            "startSec": 18.958,
+            "endSec": 19.315
+          },
+          {
+            "text": "CAC.",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 19.315,
+            "endSec": 19.79
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_breakeven_seg_1",
+      "sceneId": "s3_breakeven",
+      "startSec": 21.183,
+      "endSec": 24.961,
+      "placement": "bottom",
+      "en": {
+        "text": "Once net subscriber margin covers fixed hosting and subscriptions,",
+        "words": [
+          {
+            "text": "Once",
+            "startSec": 21.183,
+            "endSec": 21.521
+          },
+          {
+            "text": "net",
+            "startSec": 21.533,
+            "endSec": 21.733
+          },
+          {
+            "text": "subscriber",
+            "startSec": 21.746,
+            "endSec": 22.308
+          },
+          {
+            "text": "margin",
+            "startSec": 22.321,
+            "endSec": 22.733
+          },
+          {
+            "text": "covers",
+            "startSec": 22.746,
+            "endSec": 23.121
+          },
+          {
+            "text": "fixed",
+            "startSec": 23.133,
+            "endSec": 23.471
+          },
+          {
+            "text": "hosting",
+            "startSec": 23.483,
+            "endSec": 23.933
+          },
+          {
+            "text": "and",
+            "startSec": 23.946,
+            "endSec": 24.046
+          },
+          {
+            "text": "subscriptions",
+            "startSec": 24.058,
+            "endSec": 24.821
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi biên lợi nhuận từ người trả phí vượt chi phí cố định,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 21.183,
+            "endSec": 21.435
+          },
+          {
+            "text": "biên",
+            "startSec": 21.435,
+            "endSec": 21.771
+          },
+          {
+            "text": "lợi",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 21.771,
+            "endSec": 22.023
+          },
+          {
+            "text": "nhuận",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 22.023,
+            "endSec": 22.443
+          },
+          {
+            "text": "từ",
+            "startSec": 22.443,
+            "endSec": 22.61
+          },
+          {
+            "text": "người",
+            "startSec": 22.61,
+            "endSec": 23.03
+          },
+          {
+            "text": "trả",
+            "startSec": 23.03,
+            "endSec": 23.282
+          },
+          {
+            "text": "phí",
+            "startSec": 23.282,
+            "endSec": 23.534
+          },
+          {
+            "text": "vượt",
+            "startSec": 23.534,
+            "endSec": 23.87
+          },
+          {
+            "text": "chi",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 23.87,
+            "endSec": 24.121
+          },
+          {
+            "text": "phí",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 24.121,
+            "endSec": 24.373
+          },
+          {
+            "text": "cố",
+            "startSec": 24.373,
+            "endSec": 24.541
+          },
+          {
+            "text": "định,",
+            "startSec": 24.541,
+            "endSec": 24.961
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_breakeven_seg_2",
+      "sceneId": "s3_breakeven",
+      "startSec": 25.108,
+      "endSec": 28.323,
+      "placement": "bottom",
+      "en": {
+        "text": "your studio crosses break-even into sustainable profit.",
+        "words": [
+          {
+            "text": "your",
+            "startSec": 25.108,
+            "endSec": 25.271
+          },
+          {
+            "text": "studio",
+            "startSec": 25.283,
+            "endSec": 25.733
+          },
+          {
+            "text": "crosses",
+            "startSec": 25.746,
+            "endSec": 26.246
+          },
+          {
+            "text": "break-even",
+            "startSec": 26.258,
+            "endSec": 26.796
+          },
+          {
+            "text": "into",
+            "startSec": 26.808,
+            "endSec": 27.021
+          },
+          {
+            "text": "sustainable",
+            "startSec": 27.033,
+            "endSec": 27.633
+          },
+          {
+            "text": "profit",
+            "startSec": 27.646,
+            "endSec": 28.183,
+            "highlight": "green",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "xưởng của bạn vượt điểm hòa vốn sang tăng trưởng lãi thật.",
+        "words": [
+          {
+            "text": "xưởng",
+            "startSec": 25.108,
+            "endSec": 25.45
+          },
+          {
+            "text": "của",
+            "startSec": 25.45,
+            "endSec": 25.656
+          },
+          {
+            "text": "bạn",
+            "startSec": 25.656,
+            "endSec": 25.861
+          },
+          {
+            "text": "vượt",
+            "startSec": 25.861,
+            "endSec": 26.134
+          },
+          {
+            "text": "điểm",
+            "startSec": 26.134,
+            "endSec": 26.408
+          },
+          {
+            "text": "hòa",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 26.408,
+            "endSec": 26.613
+          },
+          {
+            "text": "vốn",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 26.613,
+            "endSec": 26.818
+          },
+          {
+            "text": "sang",
+            "startSec": 26.818,
+            "endSec": 27.092
+          },
+          {
+            "text": "tăng",
+            "startSec": 27.092,
+            "endSec": 27.366
+          },
+          {
+            "text": "trưởng",
+            "startSec": 27.366,
+            "endSec": 27.776
+          },
+          {
+            "text": "lãi",
+            "startSec": 27.776,
+            "endSec": 27.981
+          },
+          {
+            "text": "thật.",
+            "startSec": 27.981,
+            "endSec": 28.323
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "FUNNEL",
+      "timeSec": 0.0
+    },
+    {
+      "term": "COST",
+      "timeSec": 0.0
+    },
+    {
+      "term": "LTV",
+      "timeSec": 9.25
+    },
+    {
+      "term": "CAC",
+      "timeSec": 9.25
+    },
+    {
+      "term": "PROFIT",
+      "timeSec": 9.25
+    }
+  ],
+  "references": [
+    "SaaS Unit Economics & Break-Even Analysis"
+  ]
+}

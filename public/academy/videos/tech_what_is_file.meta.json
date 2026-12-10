@@ -1,0 +1,904 @@
+{
+  "videoId": "vid_tech_what_is_file",
+  "lessonId": "lesson_tech_m2_web",
+  "slug": "tech_what_is_file",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 30.71,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_folder_tree",
+      "sceneNumber": 1,
+      "titleEn": "Folders, Code, Assets & Config",
+      "titleVi": "Phân biệt Thư mục, Mã nguồn, Tài nguyên & Cấu hình",
+      "startSec": 0.0,
+      "endSec": 10.625,
+      "learningPurposeEn": "Explore a real coffee-shop project tree identifying each file role.",
+      "cameraStyle": "Zoom in on project folder explorer",
+      "keyConcepts": [
+        "FOLDER",
+        "FILE",
+        "CODE"
+      ]
+    },
+    {
+      "id": "s2_open_config",
+      "sceneNumber": 2,
+      "titleEn": "Opening and Editing theme.json",
+      "titleVi": "Mở và Sửa File Cấu hình Trực tiếp",
+      "startSec": 10.625,
+      "endSec": 21.292,
+      "learningPurposeEn": "Click theme.json, inspect key-value JSON settings, and rename the brand to Sunrise Cafe.",
+      "cameraStyle": "Pan right to opened theme.json & live header update",
+      "keyConcepts": [
+        "FILE",
+        "CONFIG"
+      ]
+    },
+    {
+      "id": "s3_clean_separation",
+      "sceneNumber": 3,
+      "titleEn": "Why File Separation Scales",
+      "titleVi": "Tại sao Tách Biệt File Giúp Dự án Bền vững",
+      "startSec": 21.292,
+      "endSec": 30.708,
+      "learningPurposeEn": "Pull back to show clean separation between logic, assets, and editable config.",
+      "cameraStyle": "Wide zoom out",
+      "keyConcepts": [
+        "CODE",
+        "CONFIG",
+        "FILE"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_folder_tree_seg_1",
+      "sceneId": "s1_folder_tree",
+      "startSec": 0.1,
+      "endSec": 5.177,
+      "placement": "bottom",
+      "en": {
+        "text": "A web project uses folders to stay organized: source folders hold code files,",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 0.1,
+            "endSec": 0.238
+          },
+          {
+            "text": "web",
+            "startSec": 0.25,
+            "endSec": 0.525
+          },
+          {
+            "text": "project",
+            "startSec": 0.537,
+            "endSec": 1.012
+          },
+          {
+            "text": "uses",
+            "startSec": 1.025,
+            "endSec": 1.4
+          },
+          {
+            "text": "folders",
+            "startSec": 1.413,
+            "endSec": 1.838
+          },
+          {
+            "text": "to",
+            "startSec": 1.85,
+            "endSec": 1.95
+          },
+          {
+            "text": "stay",
+            "startSec": 1.962,
+            "endSec": 2.212
+          },
+          {
+            "text": "organized",
+            "startSec": 2.225,
+            "endSec": 2.925
+          },
+          {
+            "text": "source",
+            "startSec": 3.163,
+            "endSec": 3.5
+          },
+          {
+            "text": "folders",
+            "startSec": 3.513,
+            "endSec": 3.938
+          },
+          {
+            "text": "hold",
+            "startSec": 3.95,
+            "endSec": 4.2
+          },
+          {
+            "text": "code",
+            "startSec": 4.213,
+            "endSec": 4.488,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "files",
+            "startSec": 4.5,
+            "endSec": 5.037,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Dự án web dùng thư mục để phân loại: thư mục nguồn chứa code,",
+        "words": [
+          {
+            "text": "Dự",
+            "startSec": 0.1,
+            "endSec": 0.312
+          },
+          {
+            "text": "án",
+            "startSec": 0.312,
+            "endSec": 0.523
+          },
+          {
+            "text": "web",
+            "startSec": 0.523,
+            "endSec": 0.84
+          },
+          {
+            "text": "dùng",
+            "startSec": 0.84,
+            "endSec": 1.264
+          },
+          {
+            "text": "thư",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 1.264,
+            "endSec": 1.581
+          },
+          {
+            "text": "mục",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 1.581,
+            "endSec": 1.898
+          },
+          {
+            "text": "để",
+            "startSec": 1.898,
+            "endSec": 2.11
+          },
+          {
+            "text": "phân",
+            "startSec": 2.11,
+            "endSec": 2.533
+          },
+          {
+            "text": "loại:",
+            "startSec": 2.533,
+            "endSec": 3.062
+          },
+          {
+            "text": "thư",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 3.062,
+            "endSec": 3.379
+          },
+          {
+            "text": "mục",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 3.379,
+            "endSec": 3.697
+          },
+          {
+            "text": "nguồn",
+            "startSec": 3.697,
+            "endSec": 4.225
+          },
+          {
+            "text": "chứa",
+            "startSec": 4.225,
+            "endSec": 4.649
+          },
+          {
+            "text": "code,",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 4.649,
+            "endSec": 5.177
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_folder_tree_seg_2",
+      "sceneId": "s1_folder_tree",
+      "startSec": 5.263,
+      "endSec": 9.315,
+      "placement": "bottom",
+      "en": {
+        "text": "asset folders hold images, and config folders store settings.",
+        "words": [
+          {
+            "text": "asset",
+            "startSec": 5.263,
+            "endSec": 5.675
+          },
+          {
+            "text": "folders",
+            "startSec": 5.688,
+            "endSec": 6.138
+          },
+          {
+            "text": "hold",
+            "startSec": 6.15,
+            "endSec": 6.388
+          },
+          {
+            "text": "images",
+            "startSec": 6.4,
+            "endSec": 6.95
+          },
+          {
+            "text": "and",
+            "startSec": 7.188,
+            "endSec": 7.35
+          },
+          {
+            "text": "config",
+            "startSec": 7.362,
+            "endSec": 7.825,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "folders",
+            "startSec": 7.838,
+            "endSec": 8.275
+          },
+          {
+            "text": "store",
+            "startSec": 8.287,
+            "endSec": 8.562
+          },
+          {
+            "text": "settings",
+            "startSec": 8.575,
+            "endSec": 9.175
+          }
+        ]
+      },
+      "vi": {
+        "text": "thư mục asset chứa ảnh và config lưu cấu hình.",
+        "words": [
+          {
+            "text": "thư",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 5.263,
+            "endSec": 5.591
+          },
+          {
+            "text": "mục",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 5.591,
+            "endSec": 5.92
+          },
+          {
+            "text": "asset",
+            "startSec": 5.92,
+            "endSec": 6.467
+          },
+          {
+            "text": "chứa",
+            "startSec": 6.467,
+            "endSec": 6.905
+          },
+          {
+            "text": "ảnh",
+            "startSec": 6.905,
+            "endSec": 7.234
+          },
+          {
+            "text": "và",
+            "startSec": 7.234,
+            "endSec": 7.453
+          },
+          {
+            "text": "config",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 7.453,
+            "endSec": 8.11
+          },
+          {
+            "text": "lưu",
+            "startSec": 8.11,
+            "endSec": 8.439
+          },
+          {
+            "text": "cấu",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 8.439,
+            "endSec": 8.767
+          },
+          {
+            "text": "hình.",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 8.767,
+            "endSec": 9.315
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_open_config_seg_1",
+      "sceneId": "s2_open_config",
+      "startSec": 10.725,
+      "endSec": 15.015,
+      "placement": "bottom",
+      "en": {
+        "text": "Open theme dot json and change the brand name to Sunrise Cafe.",
+        "words": [
+          {
+            "text": "Open",
+            "startSec": 10.725,
+            "endSec": 11.1
+          },
+          {
+            "text": "theme",
+            "startSec": 11.113,
+            "endSec": 11.463
+          },
+          {
+            "text": "dot",
+            "startSec": 11.475,
+            "endSec": 11.725
+          },
+          {
+            "text": "json",
+            "startSec": 11.738,
+            "endSec": 12.325
+          },
+          {
+            "text": "and",
+            "startSec": 12.338,
+            "endSec": 12.475
+          },
+          {
+            "text": "change",
+            "startSec": 12.488,
+            "endSec": 12.838
+          },
+          {
+            "text": "the",
+            "startSec": 12.85,
+            "endSec": 12.95
+          },
+          {
+            "text": "brand",
+            "startSec": 12.963,
+            "endSec": 13.3
+          },
+          {
+            "text": "name",
+            "startSec": 13.312,
+            "endSec": 13.575
+          },
+          {
+            "text": "to",
+            "startSec": 13.588,
+            "endSec": 13.675
+          },
+          {
+            "text": "Sunrise",
+            "startSec": 13.688,
+            "endSec": 14.262
+          },
+          {
+            "text": "Cafe",
+            "startSec": 14.275,
+            "endSec": 14.875
+          }
+        ]
+      },
+      "vi": {
+        "text": "Mở theme.json và đổi tên thương hiệu sang Sunrise Cafe.",
+        "words": [
+          {
+            "text": "Mở",
+            "startSec": 10.725,
+            "endSec": 10.912
+          },
+          {
+            "text": "theme.json",
+            "startSec": 10.912,
+            "endSec": 11.844
+          },
+          {
+            "text": "và",
+            "startSec": 11.844,
+            "endSec": 12.031
+          },
+          {
+            "text": "đổi",
+            "startSec": 12.031,
+            "endSec": 12.31
+          },
+          {
+            "text": "tên",
+            "startSec": 12.31,
+            "endSec": 12.59
+          },
+          {
+            "text": "thương",
+            "startSec": 12.59,
+            "endSec": 13.15
+          },
+          {
+            "text": "hiệu",
+            "startSec": 13.15,
+            "endSec": 13.523
+          },
+          {
+            "text": "sang",
+            "startSec": 13.523,
+            "endSec": 13.896
+          },
+          {
+            "text": "Sunrise",
+            "startSec": 13.896,
+            "endSec": 14.549
+          },
+          {
+            "text": "Cafe.",
+            "startSec": 14.549,
+            "endSec": 15.015
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_open_config_seg_2",
+      "sceneId": "s2_open_config",
+      "startSec": 15.738,
+      "endSec": 20.002,
+      "placement": "bottom",
+      "en": {
+        "text": "Notice the website header updates immediately without rewriting app logic.",
+        "words": [
+          {
+            "text": "Notice",
+            "startSec": 15.738,
+            "endSec": 16.163
+          },
+          {
+            "text": "the",
+            "startSec": 16.175,
+            "endSec": 16.275
+          },
+          {
+            "text": "website",
+            "startSec": 16.288,
+            "endSec": 16.788
+          },
+          {
+            "text": "header",
+            "startSec": 16.8,
+            "endSec": 17.125
+          },
+          {
+            "text": "updates",
+            "startSec": 17.137,
+            "endSec": 17.587
+          },
+          {
+            "text": "immediately",
+            "startSec": 17.6,
+            "endSec": 18.188
+          },
+          {
+            "text": "without",
+            "startSec": 18.2,
+            "endSec": 18.575
+          },
+          {
+            "text": "rewriting",
+            "startSec": 18.587,
+            "endSec": 19.075
+          },
+          {
+            "text": "app",
+            "startSec": 19.087,
+            "endSec": 19.262
+          },
+          {
+            "text": "logic",
+            "startSec": 19.275,
+            "endSec": 19.862
+          }
+        ]
+      },
+      "vi": {
+        "text": "Tiêu đề website cập nhật ngay mà không phải viết lại code logic.",
+        "words": [
+          {
+            "text": "Tiêu",
+            "startSec": 15.738,
+            "endSec": 16.066
+          },
+          {
+            "text": "đề",
+            "startSec": 16.066,
+            "endSec": 16.23
+          },
+          {
+            "text": "website",
+            "startSec": 16.23,
+            "endSec": 16.804
+          },
+          {
+            "text": "cập",
+            "startSec": 16.804,
+            "endSec": 17.05
+          },
+          {
+            "text": "nhật",
+            "startSec": 17.05,
+            "endSec": 17.378
+          },
+          {
+            "text": "ngay",
+            "startSec": 17.378,
+            "endSec": 17.706
+          },
+          {
+            "text": "mà",
+            "startSec": 17.706,
+            "endSec": 17.87
+          },
+          {
+            "text": "không",
+            "startSec": 17.87,
+            "endSec": 18.28
+          },
+          {
+            "text": "phải",
+            "startSec": 18.28,
+            "endSec": 18.608
+          },
+          {
+            "text": "viết",
+            "startSec": 18.608,
+            "endSec": 18.936
+          },
+          {
+            "text": "lại",
+            "startSec": 18.936,
+            "endSec": 19.182
+          },
+          {
+            "text": "code",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 19.182,
+            "endSec": 19.51
+          },
+          {
+            "text": "logic.",
+            "startSec": 19.51,
+            "endSec": 20.002
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_clean_separation_seg_1",
+      "sceneId": "s3_clean_separation",
+      "startSec": 21.392,
+      "endSec": 22.282,
+      "placement": "bottom",
+      "en": {
+        "text": "Keeping code,",
+        "words": [
+          {
+            "text": "Keeping",
+            "startSec": 21.392,
+            "endSec": 21.767
+          },
+          {
+            "text": "code",
+            "startSec": 21.779,
+            "endSec": 22.142,
+            "highlight": "blue",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Tách bạch mã nguồn,",
+        "words": [
+          {
+            "text": "Tách",
+            "startSec": 21.392,
+            "endSec": 21.614
+          },
+          {
+            "text": "bạch",
+            "startSec": 21.614,
+            "endSec": 21.837
+          },
+          {
+            "text": "mã",
+            "startSec": 21.837,
+            "endSec": 21.948
+          },
+          {
+            "text": "nguồn,",
+            "startSec": 21.948,
+            "endSec": 22.282
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_clean_separation_seg_2",
+      "sceneId": "s3_clean_separation",
+      "startSec": 22.404,
+      "endSec": 29.419,
+      "placement": "bottom",
+      "en": {
+        "text": "assets, and configuration in clean files helps humans and AI Agents update projects without accidental bugs.",
+        "words": [
+          {
+            "text": "assets",
+            "startSec": 22.404,
+            "endSec": 22.954
+          },
+          {
+            "text": "and",
+            "startSec": 23.142,
+            "endSec": 23.317
+          },
+          {
+            "text": "configuration",
+            "startSec": 23.329,
+            "endSec": 24.142
+          },
+          {
+            "text": "in",
+            "startSec": 24.154,
+            "endSec": 24.267
+          },
+          {
+            "text": "clean",
+            "startSec": 24.279,
+            "endSec": 24.592,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "files",
+            "startSec": 24.604,
+            "endSec": 25.042,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "helps",
+            "startSec": 25.054,
+            "endSec": 25.329
+          },
+          {
+            "text": "humans",
+            "startSec": 25.342,
+            "endSec": 25.742
+          },
+          {
+            "text": "and",
+            "startSec": 25.754,
+            "endSec": 25.942
+          },
+          {
+            "text": "AI",
+            "startSec": 25.954,
+            "endSec": 26.429,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "Agents",
+            "startSec": 26.442,
+            "endSec": 26.842,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "update",
+            "startSec": 26.854,
+            "endSec": 27.292
+          },
+          {
+            "text": "projects",
+            "startSec": 27.304,
+            "endSec": 27.829
+          },
+          {
+            "text": "without",
+            "startSec": 27.842,
+            "endSec": 28.167
+          },
+          {
+            "text": "accidental",
+            "startSec": 28.179,
+            "endSec": 28.742
+          },
+          {
+            "text": "bugs",
+            "startSec": 28.754,
+            "endSec": 29.279
+          }
+        ]
+      },
+      "vi": {
+        "text": "tài nguyên và cấu hình giúp cả lập trình viên lẫn AI Agent chỉnh sửa an toàn không phát sinh lỗi.",
+        "words": [
+          {
+            "text": "tài",
+            "startSec": 22.404,
+            "endSec": 22.677
+          },
+          {
+            "text": "nguyên",
+            "startSec": 22.677,
+            "endSec": 23.224
+          },
+          {
+            "text": "và",
+            "startSec": 23.224,
+            "endSec": 23.406
+          },
+          {
+            "text": "cấu",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 23.406,
+            "endSec": 23.68
+          },
+          {
+            "text": "hình",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 23.68,
+            "endSec": 24.044
+          },
+          {
+            "text": "giúp",
+            "startSec": 24.044,
+            "endSec": 24.408
+          },
+          {
+            "text": "cả",
+            "startSec": 24.408,
+            "endSec": 24.591
+          },
+          {
+            "text": "lập",
+            "startSec": 24.591,
+            "endSec": 24.864
+          },
+          {
+            "text": "trình",
+            "startSec": 24.864,
+            "endSec": 25.319
+          },
+          {
+            "text": "viên",
+            "startSec": 25.319,
+            "endSec": 25.684
+          },
+          {
+            "text": "lẫn",
+            "startSec": 25.684,
+            "endSec": 25.957
+          },
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 25.957,
+            "endSec": 26.139
+          },
+          {
+            "text": "Agent",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 26.139,
+            "endSec": 26.595
+          },
+          {
+            "text": "chỉnh",
+            "startSec": 26.595,
+            "endSec": 27.05
+          },
+          {
+            "text": "sửa",
+            "startSec": 27.05,
+            "endSec": 27.324
+          },
+          {
+            "text": "an",
+            "startSec": 27.324,
+            "endSec": 27.506
+          },
+          {
+            "text": "toàn",
+            "startSec": 27.506,
+            "endSec": 27.87
+          },
+          {
+            "text": "không",
+            "startSec": 27.87,
+            "endSec": 28.326
+          },
+          {
+            "text": "phát",
+            "startSec": 28.326,
+            "endSec": 28.69
+          },
+          {
+            "text": "sinh",
+            "startSec": 28.69,
+            "endSec": 29.055
+          },
+          {
+            "text": "lỗi.",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 29.055,
+            "endSec": 29.419
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "FOLDER",
+      "timeSec": 0.0
+    },
+    {
+      "term": "FILE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CODE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CONFIG",
+      "timeSec": 10.62
+    }
+  ],
+  "references": [
+    "Web Project Organization & Assets vs Config"
+  ]
+}

@@ -1,0 +1,788 @@
+{
+  "videoId": "vid_ai_what_is_model",
+  "lessonId": "lesson_ai_l2_models",
+  "slug": "ai_what_is_model",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 22.46,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_model_types",
+      "sceneNumber": 1,
+      "titleEn": "Provider vs. Model Engines",
+      "titleVi": "Nhà cung cấp và Từng Lõi Model",
+      "startSec": 0.0,
+      "endSec": 7.542,
+      "learningPurposeEn": "Distinguish a Provider account from specialized models inside it.",
+      "cameraStyle": "Overview -> pan across Mini, Coder, and Reasoning cards",
+      "keyConcepts": [
+        "PROVIDER",
+        "MODEL"
+      ]
+    },
+    {
+      "id": "s2_wrong_model_cost",
+      "sceneNumber": 2,
+      "titleEn": "Wrong Model = Buggy Rework",
+      "titleVi": "Chọn Nhầm Model Gây Sửa Lỗi Lặp",
+      "startSec": 7.542,
+      "endSec": 15.042,
+      "learningPurposeEn": "Show why tiny models on hard bugs cause costly rework compared to balanced models.",
+      "cameraStyle": "Track progress bars top-to-bottom",
+      "keyConcepts": [
+        "ERROR",
+        "MODEL",
+        "COST"
+      ]
+    },
+    {
+      "id": "s3_stage_matching",
+      "sceneNumber": 3,
+      "titleEn": "Right-Sizing Models by Stage",
+      "titleVi": "Chọn Đúng Model Theo Từng Giai đoạn",
+      "startSec": 15.042,
+      "endSec": 22.458,
+      "learningPurposeEn": "Establish practical stage-based model selection rule.",
+      "cameraStyle": "Smooth pull-back showing 3-stage pipeline",
+      "keyConcepts": [
+        "COST",
+        "MODEL"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_model_types_seg_1",
+      "sceneId": "s1_model_types",
+      "startSec": 0.1,
+      "endSec": 1.853,
+      "placement": "bottom",
+      "en": {
+        "text": "A provider hosts your account,",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 0.1,
+            "endSec": 0.225
+          },
+          {
+            "text": "provider",
+            "startSec": 0.237,
+            "endSec": 0.725
+          },
+          {
+            "text": "hosts",
+            "startSec": 0.738,
+            "endSec": 1.1
+          },
+          {
+            "text": "your",
+            "startSec": 1.113,
+            "endSec": 1.238
+          },
+          {
+            "text": "account",
+            "startSec": 1.25,
+            "endSec": 1.712
+          }
+        ]
+      },
+      "vi": {
+        "text": "Provider là tài khoản nhà cung cấp,",
+        "words": [
+          {
+            "text": "Provider",
+            "startSec": 0.1,
+            "endSec": 0.583
+          },
+          {
+            "text": "là",
+            "startSec": 0.583,
+            "endSec": 0.704
+          },
+          {
+            "text": "tài",
+            "startSec": 0.704,
+            "endSec": 0.886
+          },
+          {
+            "text": "khoản",
+            "startSec": 0.886,
+            "endSec": 1.188
+          },
+          {
+            "text": "nhà",
+            "startSec": 1.188,
+            "endSec": 1.369
+          },
+          {
+            "text": "cung",
+            "startSec": 1.369,
+            "endSec": 1.611
+          },
+          {
+            "text": "cấp,",
+            "startSec": 1.611,
+            "endSec": 1.853
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_model_types_seg_2",
+      "sceneId": "s1_model_types",
+      "startSec": 1.95,
+      "endSec": 6.253,
+      "placement": "bottom",
+      "en": {
+        "text": "while each model inside is a distinct engine tuned for speed or deep reasoning.",
+        "words": [
+          {
+            "text": "while",
+            "startSec": 1.95,
+            "endSec": 2.163
+          },
+          {
+            "text": "each",
+            "startSec": 2.175,
+            "endSec": 2.387
+          },
+          {
+            "text": "model",
+            "startSec": 2.4,
+            "endSec": 2.725,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "inside",
+            "startSec": 2.737,
+            "endSec": 3.262
+          },
+          {
+            "text": "is",
+            "startSec": 3.275,
+            "endSec": 3.375
+          },
+          {
+            "text": "a",
+            "startSec": 3.388,
+            "endSec": 3.45
+          },
+          {
+            "text": "distinct",
+            "startSec": 3.462,
+            "endSec": 3.938
+          },
+          {
+            "text": "engine",
+            "startSec": 3.95,
+            "endSec": 4.275
+          },
+          {
+            "text": "tuned",
+            "startSec": 4.287,
+            "endSec": 4.6
+          },
+          {
+            "text": "for",
+            "startSec": 4.612,
+            "endSec": 4.763
+          },
+          {
+            "text": "speed",
+            "startSec": 4.775,
+            "endSec": 5.188
+          },
+          {
+            "text": "or",
+            "startSec": 5.2,
+            "endSec": 5.312
+          },
+          {
+            "text": "deep",
+            "startSec": 5.325,
+            "endSec": 5.575
+          },
+          {
+            "text": "reasoning",
+            "startSec": 5.588,
+            "endSec": 6.113
+          }
+        ]
+      },
+      "vi": {
+        "text": "còn mỗi model bên trong là một cỗ máy tốc độ hay suy luận riêng.",
+        "words": [
+          {
+            "text": "còn",
+            "startSec": 1.95,
+            "endSec": 2.208
+          },
+          {
+            "text": "mỗi",
+            "startSec": 2.208,
+            "endSec": 2.466
+          },
+          {
+            "text": "model",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 2.466,
+            "endSec": 2.897
+          },
+          {
+            "text": "bên",
+            "startSec": 2.897,
+            "endSec": 3.155
+          },
+          {
+            "text": "trong",
+            "startSec": 3.155,
+            "endSec": 3.585
+          },
+          {
+            "text": "là",
+            "startSec": 3.585,
+            "endSec": 3.757
+          },
+          {
+            "text": "một",
+            "startSec": 3.757,
+            "endSec": 4.015
+          },
+          {
+            "text": "cỗ",
+            "startSec": 4.015,
+            "endSec": 4.187
+          },
+          {
+            "text": "máy",
+            "startSec": 4.187,
+            "endSec": 4.445
+          },
+          {
+            "text": "tốc",
+            "startSec": 4.445,
+            "endSec": 4.704
+          },
+          {
+            "text": "độ",
+            "startSec": 4.704,
+            "endSec": 4.876
+          },
+          {
+            "text": "hay",
+            "startSec": 4.876,
+            "endSec": 5.134
+          },
+          {
+            "text": "suy",
+            "startSec": 5.134,
+            "endSec": 5.392
+          },
+          {
+            "text": "luận",
+            "startSec": 5.392,
+            "endSec": 5.736
+          },
+          {
+            "text": "riêng.",
+            "startSec": 5.736,
+            "endSec": 6.253
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_wrong_model_cost_seg_1",
+      "sceneId": "s2_wrong_model_cost",
+      "startSec": 7.642,
+      "endSec": 11.494,
+      "placement": "bottom",
+      "en": {
+        "text": "Using a tiny model on complex logic triggers errors and rework,",
+        "words": [
+          {
+            "text": "Using",
+            "startSec": 7.642,
+            "endSec": 8.029
+          },
+          {
+            "text": "a",
+            "startSec": 8.042,
+            "endSec": 8.104
+          },
+          {
+            "text": "tiny",
+            "startSec": 8.117,
+            "endSec": 8.467
+          },
+          {
+            "text": "model",
+            "startSec": 8.479,
+            "endSec": 8.867,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "on",
+            "startSec": 8.879,
+            "endSec": 9.004
+          },
+          {
+            "text": "complex",
+            "startSec": 9.017,
+            "endSec": 9.517
+          },
+          {
+            "text": "logic",
+            "startSec": 9.529,
+            "endSec": 9.917
+          },
+          {
+            "text": "triggers",
+            "startSec": 9.929,
+            "endSec": 10.342
+          },
+          {
+            "text": "errors",
+            "startSec": 10.354,
+            "endSec": 10.754
+          },
+          {
+            "text": "and",
+            "startSec": 10.767,
+            "endSec": 10.879
+          },
+          {
+            "text": "rework",
+            "startSec": 10.892,
+            "endSec": 11.354
+          }
+        ]
+      },
+      "vi": {
+        "text": "Dùng model nhỏ cho tác vụ phức tạp dễ gây lỗi lặp tốn chi phí,",
+        "words": [
+          {
+            "text": "Dùng",
+            "startSec": 7.642,
+            "endSec": 7.963
+          },
+          {
+            "text": "model",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 7.963,
+            "endSec": 8.364
+          },
+          {
+            "text": "nhỏ",
+            "startSec": 8.364,
+            "endSec": 8.605
+          },
+          {
+            "text": "cho",
+            "startSec": 8.605,
+            "endSec": 8.846
+          },
+          {
+            "text": "tác",
+            "startSec": 8.846,
+            "endSec": 9.086
+          },
+          {
+            "text": "vụ",
+            "startSec": 9.086,
+            "endSec": 9.247
+          },
+          {
+            "text": "phức",
+            "startSec": 9.247,
+            "endSec": 9.568
+          },
+          {
+            "text": "tạp",
+            "startSec": 9.568,
+            "endSec": 9.809
+          },
+          {
+            "text": "dễ",
+            "startSec": 9.809,
+            "endSec": 9.969
+          },
+          {
+            "text": "gây",
+            "startSec": 9.969,
+            "endSec": 10.21
+          },
+          {
+            "text": "lỗi",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 10.21,
+            "endSec": 10.451
+          },
+          {
+            "text": "lặp",
+            "startSec": 10.451,
+            "endSec": 10.692
+          },
+          {
+            "text": "tốn",
+            "startSec": 10.692,
+            "endSec": 10.932
+          },
+          {
+            "text": "chi",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 10.932,
+            "endSec": 11.173
+          },
+          {
+            "text": "phí,",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 11.173,
+            "endSec": 11.494
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_wrong_model_cost_seg_2",
+      "sceneId": "s2_wrong_model_cost",
+      "startSec": 11.679,
+      "endSec": 13.757,
+      "placement": "bottom",
+      "en": {
+        "text": "while the right model passes cleanly.",
+        "words": [
+          {
+            "text": "while",
+            "startSec": 11.679,
+            "endSec": 11.842
+          },
+          {
+            "text": "the",
+            "startSec": 11.854,
+            "endSec": 11.942
+          },
+          {
+            "text": "right",
+            "startSec": 11.954,
+            "endSec": 12.217
+          },
+          {
+            "text": "model",
+            "startSec": 12.229,
+            "endSec": 12.567,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "passes",
+            "startSec": 12.579,
+            "endSec": 13.042
+          },
+          {
+            "text": "cleanly",
+            "startSec": 13.054,
+            "endSec": 13.617
+          }
+        ]
+      },
+      "vi": {
+        "text": "còn đúng model sẽ vượt qua ngay.",
+        "words": [
+          {
+            "text": "còn",
+            "startSec": 11.679,
+            "endSec": 11.919
+          },
+          {
+            "text": "đúng",
+            "startSec": 11.919,
+            "endSec": 12.238
+          },
+          {
+            "text": "model",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 12.238,
+            "endSec": 12.638
+          },
+          {
+            "text": "sẽ",
+            "startSec": 12.638,
+            "endSec": 12.798
+          },
+          {
+            "text": "vượt",
+            "startSec": 12.798,
+            "endSec": 13.117
+          },
+          {
+            "text": "qua",
+            "startSec": 13.117,
+            "endSec": 13.357
+          },
+          {
+            "text": "ngay.",
+            "startSec": 13.357,
+            "endSec": 13.757
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_stage_matching_seg_1",
+      "sceneId": "s3_stage_matching",
+      "startSec": 15.142,
+      "endSec": 17.207,
+      "placement": "bottom",
+      "en": {
+        "text": "Pair fast models with summaries,",
+        "words": [
+          {
+            "text": "Pair",
+            "startSec": 15.142,
+            "endSec": 15.429
+          },
+          {
+            "text": "fast",
+            "startSec": 15.442,
+            "endSec": 15.829
+          },
+          {
+            "text": "models",
+            "startSec": 15.842,
+            "endSec": 16.279,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "with",
+            "startSec": 16.292,
+            "endSec": 16.442
+          },
+          {
+            "text": "summaries",
+            "startSec": 16.454,
+            "endSec": 17.067
+          }
+        ]
+      },
+      "vi": {
+        "text": "Dùng model nhanh cho tóm tắt,",
+        "words": [
+          {
+            "text": "Dùng",
+            "startSec": 15.142,
+            "endSec": 15.486
+          },
+          {
+            "text": "model",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 15.486,
+            "endSec": 15.916
+          },
+          {
+            "text": "nhanh",
+            "startSec": 15.916,
+            "endSec": 16.346
+          },
+          {
+            "text": "cho",
+            "startSec": 16.346,
+            "endSec": 16.604
+          },
+          {
+            "text": "tóm",
+            "startSec": 16.604,
+            "endSec": 16.863
+          },
+          {
+            "text": "tắt,",
+            "startSec": 16.863,
+            "endSec": 17.207
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_stage_matching_seg_2",
+      "sceneId": "s3_stage_matching",
+      "startSec": 17.242,
+      "endSec": 21.182,
+      "placement": "bottom",
+      "en": {
+        "text": "coder models with features, and reasoning models with hard plans.",
+        "words": [
+          {
+            "text": "coder",
+            "startSec": 17.242,
+            "endSec": 17.542
+          },
+          {
+            "text": "models",
+            "startSec": 17.554,
+            "endSec": 17.992,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "with",
+            "startSec": 18.004,
+            "endSec": 18.142
+          },
+          {
+            "text": "features",
+            "startSec": 18.154,
+            "endSec": 18.717
+          },
+          {
+            "text": "and",
+            "startSec": 18.942,
+            "endSec": 19.142
+          },
+          {
+            "text": "reasoning",
+            "startSec": 19.154,
+            "endSec": 19.567
+          },
+          {
+            "text": "models",
+            "startSec": 19.579,
+            "endSec": 19.954,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "with",
+            "startSec": 19.967,
+            "endSec": 20.092
+          },
+          {
+            "text": "hard",
+            "startSec": 20.104,
+            "endSec": 20.429
+          },
+          {
+            "text": "plans",
+            "startSec": 20.442,
+            "endSec": 21.042
+          }
+        ]
+      },
+      "vi": {
+        "text": "model lập trình cho tính năng, và suy luận sâu cho kiến trúc khó.",
+        "words": [
+          {
+            "text": "model",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 17.242,
+            "endSec": 17.621
+          },
+          {
+            "text": "lập",
+            "startSec": 17.621,
+            "endSec": 17.848
+          },
+          {
+            "text": "trình",
+            "startSec": 17.848,
+            "endSec": 18.227
+          },
+          {
+            "text": "cho",
+            "startSec": 18.227,
+            "endSec": 18.454
+          },
+          {
+            "text": "tính",
+            "startSec": 18.454,
+            "endSec": 18.757
+          },
+          {
+            "text": "năng,",
+            "startSec": 18.757,
+            "endSec": 19.136
+          },
+          {
+            "text": "và",
+            "startSec": 19.136,
+            "endSec": 19.287
+          },
+          {
+            "text": "suy",
+            "startSec": 19.287,
+            "endSec": 19.515
+          },
+          {
+            "text": "luận",
+            "startSec": 19.515,
+            "endSec": 19.818
+          },
+          {
+            "text": "sâu",
+            "startSec": 19.818,
+            "endSec": 20.045
+          },
+          {
+            "text": "cho",
+            "startSec": 20.045,
+            "endSec": 20.272
+          },
+          {
+            "text": "kiến",
+            "startSec": 20.272,
+            "endSec": 20.576
+          },
+          {
+            "text": "trúc",
+            "startSec": 20.576,
+            "endSec": 20.879
+          },
+          {
+            "text": "khó.",
+            "startSec": 20.879,
+            "endSec": 21.182
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "PROVIDER",
+      "timeSec": 0.0
+    },
+    {
+      "term": "MODEL",
+      "timeSec": 0.0
+    },
+    {
+      "term": "ERROR",
+      "timeSec": 7.54
+    },
+    {
+      "term": "COST",
+      "timeSec": 7.54
+    }
+  ],
+  "references": [
+    "AI Factory Catalog — Model Capabilities & Pricing"
+  ]
+}

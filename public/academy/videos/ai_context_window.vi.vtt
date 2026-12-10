@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.278
+Hãy hình dung context window như bàn làm việc có giới hạn.
+
+2
+00:00:04.000 --> 00:00:08.240
+Nhồi quá nhiều log thừa sẽ đẩy trôi chỉ dẫn ban đầu.
+
+3
+00:00:09.642 --> 00:00:10.819
+Ghim quy tắc ngắn gọn,
+
+4
+00:00:10.892 --> 00:00:15.669
+tóm tắt hội thoại cũ và chừa không gian trống cho đầu ra chất lượng cao.
+
+5
+00:00:17.058 --> 00:00:22.811
+Ngữ cảnh gọn sạch giúp AI không bị quên luật và giảm mạnh token lãng phí qua từng vòng chạy dự án.

@@ -1,0 +1,880 @@
+{
+  "videoId": "vid_ai_tokens_context",
+  "lessonId": "lesson_tokens_context",
+  "slug": "ai_tokens_context",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 25.67,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_split",
+      "sceneNumber": 1,
+      "titleEn": "Splitting a Sentence Into Tokens",
+      "titleVi": "Tách Một Câu Thành Các Mảnh Token",
+      "startSec": 0.0,
+      "endSec": 10.208,
+      "learningPurposeEn": "Show concrete sub-word tokenization on a coffee-shop prompt.",
+      "cameraStyle": "Zoom in as sentence splits into individual token tiles",
+      "keyConcepts": [
+        "TOKEN",
+        "TOKENIZER"
+      ]
+    },
+    {
+      "id": "s2_in_out",
+      "sceneNumber": 2,
+      "titleEn": "Input Tokens -> Model -> Output Tokens",
+      "titleVi": "Input Tokens -> Mô hình -> Output Tokens",
+      "startSec": 10.208,
+      "endSec": 18.667,
+      "learningPurposeEn": "Trace input tokens entering the LLM and output tokens streaming back.",
+      "cameraStyle": "Tracking pan from Input card across LLM core to streaming Output tokens",
+      "keyConcepts": [
+        "INPUT",
+        "MODEL",
+        "OUTPUT",
+        "TOKENS"
+      ]
+    },
+    {
+      "id": "s3_cost_compare",
+      "sceneNumber": 3,
+      "titleEn": "Why Longer Context Burns More Quota",
+      "titleVi": "Vì sao Gửi Thừa Ngữ cảnh Tốn Quota Gấp Bội",
+      "startSec": 18.667,
+      "endSec": 25.667,
+      "learningPurposeEn": "Compare focused vs bloated token usage bars visually.",
+      "cameraStyle": "Zoom out across comparative token bars",
+      "keyConcepts": [
+        "TOKENS",
+        "COST"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_split_seg_1",
+      "sceneId": "s1_split",
+      "startSec": 0.1,
+      "endSec": 3.853,
+      "placement": "bottom",
+      "en": {
+        "text": "Take the sentence: Build a simple website for my coffee shop.",
+        "words": [
+          {
+            "text": "Take",
+            "startSec": 0.1,
+            "endSec": 0.35
+          },
+          {
+            "text": "the",
+            "startSec": 0.362,
+            "endSec": 0.463
+          },
+          {
+            "text": "sentence",
+            "startSec": 0.475,
+            "endSec": 1.087
+          },
+          {
+            "text": "Build",
+            "startSec": 1.35,
+            "endSec": 1.625
+          },
+          {
+            "text": "a",
+            "startSec": 1.637,
+            "endSec": 1.698
+          },
+          {
+            "text": "simple",
+            "startSec": 1.7,
+            "endSec": 2.087
+          },
+          {
+            "text": "website",
+            "startSec": 2.1,
+            "endSec": 2.587
+          },
+          {
+            "text": "for",
+            "startSec": 2.6,
+            "endSec": 2.7
+          },
+          {
+            "text": "my",
+            "startSec": 2.712,
+            "endSec": 2.85
+          },
+          {
+            "text": "coffee",
+            "startSec": 2.862,
+            "endSec": 3.237
+          },
+          {
+            "text": "shop",
+            "startSec": 3.25,
+            "endSec": 3.712
+          }
+        ]
+      },
+      "vi": {
+        "text": "Xét câu: Xây dựng website đơn giản cho quán cà phê.",
+        "words": [
+          {
+            "text": "Xét",
+            "startSec": 0.1,
+            "endSec": 0.375
+          },
+          {
+            "text": "câu:",
+            "startSec": 0.375,
+            "endSec": 0.741
+          },
+          {
+            "text": "Xây",
+            "startSec": 0.741,
+            "endSec": 1.015
+          },
+          {
+            "text": "dựng",
+            "startSec": 1.015,
+            "endSec": 1.381
+          },
+          {
+            "text": "website",
+            "startSec": 1.381,
+            "endSec": 2.022
+          },
+          {
+            "text": "đơn",
+            "startSec": 2.022,
+            "endSec": 2.297
+          },
+          {
+            "text": "giản",
+            "startSec": 2.297,
+            "endSec": 2.663
+          },
+          {
+            "text": "cho",
+            "startSec": 2.663,
+            "endSec": 2.937
+          },
+          {
+            "text": "quán",
+            "startSec": 2.937,
+            "endSec": 3.303
+          },
+          {
+            "text": "cà",
+            "startSec": 3.303,
+            "endSec": 3.486
+          },
+          {
+            "text": "phê.",
+            "startSec": 3.486,
+            "endSec": 3.853
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_split_seg_2",
+      "sceneId": "s1_split",
+      "startSec": 4.575,
+      "endSec": 8.928,
+      "placement": "bottom",
+      "en": {
+        "text": "A tokenizer splits it into sub-word tokens, not strict whole words.",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 4.575,
+            "endSec": 4.688
+          },
+          {
+            "text": "tokenizer",
+            "startSec": 4.7,
+            "endSec": 5.338,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "splits",
+            "startSec": 5.35,
+            "endSec": 5.762
+          },
+          {
+            "text": "it",
+            "startSec": 5.775,
+            "endSec": 5.875
+          },
+          {
+            "text": "into",
+            "startSec": 5.888,
+            "endSec": 6.125
+          },
+          {
+            "text": "sub-word",
+            "startSec": 6.138,
+            "endSec": 6.663
+          },
+          {
+            "text": "tokens",
+            "startSec": 6.675,
+            "endSec": 7.225,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "not",
+            "startSec": 7.375,
+            "endSec": 7.638
+          },
+          {
+            "text": "strict",
+            "startSec": 7.65,
+            "endSec": 7.988
+          },
+          {
+            "text": "whole",
+            "startSec": 8.0,
+            "endSec": 8.262
+          },
+          {
+            "text": "words",
+            "startSec": 8.275,
+            "endSec": 8.787
+          }
+        ]
+      },
+      "vi": {
+        "text": "Tokenizer tách nó thành các mảnh token nhỏ thay vì từng từ nguyên vẹn.",
+        "words": [
+          {
+            "text": "Tokenizer",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 4.575,
+            "endSec": 5.262
+          },
+          {
+            "text": "tách",
+            "startSec": 5.262,
+            "endSec": 5.568
+          },
+          {
+            "text": "nó",
+            "startSec": 5.568,
+            "endSec": 5.72
+          },
+          {
+            "text": "thành",
+            "startSec": 5.72,
+            "endSec": 6.102
+          },
+          {
+            "text": "các",
+            "startSec": 6.102,
+            "endSec": 6.331
+          },
+          {
+            "text": "mảnh",
+            "startSec": 6.331,
+            "endSec": 6.637
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 6.637,
+            "endSec": 7.019
+          },
+          {
+            "text": "nhỏ",
+            "startSec": 7.019,
+            "endSec": 7.248
+          },
+          {
+            "text": "thay",
+            "startSec": 7.248,
+            "endSec": 7.553
+          },
+          {
+            "text": "vì",
+            "startSec": 7.553,
+            "endSec": 7.706
+          },
+          {
+            "text": "từng",
+            "startSec": 7.706,
+            "endSec": 8.011
+          },
+          {
+            "text": "từ",
+            "startSec": 8.011,
+            "endSec": 8.164
+          },
+          {
+            "text": "nguyên",
+            "startSec": 8.164,
+            "endSec": 8.622
+          },
+          {
+            "text": "vẹn.",
+            "startSec": 8.622,
+            "endSec": 8.928
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_in_out_seg_1",
+      "sceneId": "s2_in_out",
+      "startSec": 10.308,
+      "endSec": 12.611,
+      "placement": "bottom",
+      "en": {
+        "text": "Your prompt enters as input tokens,",
+        "words": [
+          {
+            "text": "Your",
+            "startSec": 10.308,
+            "endSec": 10.521
+          },
+          {
+            "text": "prompt",
+            "startSec": 10.533,
+            "endSec": 10.921,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "enters",
+            "startSec": 10.933,
+            "endSec": 11.271
+          },
+          {
+            "text": "as",
+            "startSec": 11.283,
+            "endSec": 11.408
+          },
+          {
+            "text": "input",
+            "startSec": 11.421,
+            "endSec": 11.883,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "tokens",
+            "startSec": 11.896,
+            "endSec": 12.471,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Câu lệnh đi vào dạng input tokens,",
+        "words": [
+          {
+            "text": "Câu",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 10.308,
+            "endSec": 10.555
+          },
+          {
+            "text": "lệnh",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 10.555,
+            "endSec": 10.884
+          },
+          {
+            "text": "đi",
+            "startSec": 10.884,
+            "endSec": 11.048
+          },
+          {
+            "text": "vào",
+            "startSec": 11.048,
+            "endSec": 11.295
+          },
+          {
+            "text": "dạng",
+            "startSec": 11.295,
+            "endSec": 11.624
+          },
+          {
+            "text": "input",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 11.624,
+            "endSec": 12.035
+          },
+          {
+            "text": "tokens,",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 12.035,
+            "endSec": 12.611
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_in_out_seg_2",
+      "sceneId": "s2_in_out",
+      "startSec": 12.658,
+      "endSec": 17.398,
+      "placement": "bottom",
+      "en": {
+        "text": "the model processes them, and generated code streams out as output tokens.",
+        "words": [
+          {
+            "text": "the",
+            "startSec": 12.658,
+            "endSec": 12.758
+          },
+          {
+            "text": "model",
+            "startSec": 12.771,
+            "endSec": 13.108,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "processes",
+            "startSec": 13.121,
+            "endSec": 13.771
+          },
+          {
+            "text": "them",
+            "startSec": 13.783,
+            "endSec": 13.996
+          },
+          {
+            "text": "and",
+            "startSec": 14.271,
+            "endSec": 14.408
+          },
+          {
+            "text": "generated",
+            "startSec": 14.421,
+            "endSec": 14.971
+          },
+          {
+            "text": "code",
+            "startSec": 14.983,
+            "endSec": 15.296,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "streams",
+            "startSec": 15.308,
+            "endSec": 15.771
+          },
+          {
+            "text": "out",
+            "startSec": 15.783,
+            "endSec": 16.008
+          },
+          {
+            "text": "as",
+            "startSec": 16.021,
+            "endSec": 16.171
+          },
+          {
+            "text": "output",
+            "startSec": 16.183,
+            "endSec": 16.596,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "tokens",
+            "startSec": 16.608,
+            "endSec": 17.258,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "mô hình xử lý, và mã nguồn trả về dần dưới dạng output tokens.",
+        "words": [
+          {
+            "text": "mô",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 12.658,
+            "endSec": 12.852
+          },
+          {
+            "text": "hình",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 12.852,
+            "endSec": 13.239
+          },
+          {
+            "text": "xử",
+            "startSec": 13.239,
+            "endSec": 13.432
+          },
+          {
+            "text": "lý,",
+            "startSec": 13.432,
+            "endSec": 13.722
+          },
+          {
+            "text": "và",
+            "startSec": 13.722,
+            "endSec": 13.916
+          },
+          {
+            "text": "mã",
+            "startSec": 13.916,
+            "endSec": 14.109
+          },
+          {
+            "text": "nguồn",
+            "startSec": 14.109,
+            "endSec": 14.593
+          },
+          {
+            "text": "trả",
+            "startSec": 14.593,
+            "endSec": 14.883
+          },
+          {
+            "text": "về",
+            "startSec": 14.883,
+            "endSec": 15.077
+          },
+          {
+            "text": "dần",
+            "startSec": 15.077,
+            "endSec": 15.367
+          },
+          {
+            "text": "dưới",
+            "startSec": 15.367,
+            "endSec": 15.754
+          },
+          {
+            "text": "dạng",
+            "startSec": 15.754,
+            "endSec": 16.141
+          },
+          {
+            "text": "output",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 16.141,
+            "endSec": 16.721
+          },
+          {
+            "text": "tokens.",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 16.721,
+            "endSec": 17.398
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_cost_compare_seg_1",
+      "sceneId": "s3_cost_compare",
+      "startSec": 18.767,
+      "endSec": 21.244,
+      "placement": "bottom",
+      "en": {
+        "text": "Both input and output count toward usage,",
+        "words": [
+          {
+            "text": "Both",
+            "startSec": 18.767,
+            "endSec": 19.067
+          },
+          {
+            "text": "input",
+            "startSec": 19.079,
+            "endSec": 19.504,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 19.517,
+            "endSec": 19.654
+          },
+          {
+            "text": "output",
+            "startSec": 19.667,
+            "endSec": 20.079,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "count",
+            "startSec": 20.092,
+            "endSec": 20.354
+          },
+          {
+            "text": "toward",
+            "startSec": 20.367,
+            "endSec": 20.617
+          },
+          {
+            "text": "usage",
+            "startSec": 20.629,
+            "endSec": 21.104
+          }
+        ]
+      },
+      "vi": {
+        "text": "Cả input và output đều tính vào hạn mức,",
+        "words": [
+          {
+            "text": "Cả",
+            "startSec": 18.767,
+            "endSec": 18.922
+          },
+          {
+            "text": "input",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 18.922,
+            "endSec": 19.309
+          },
+          {
+            "text": "và",
+            "startSec": 19.309,
+            "endSec": 19.463
+          },
+          {
+            "text": "output",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 19.463,
+            "endSec": 19.928
+          },
+          {
+            "text": "đều",
+            "startSec": 19.928,
+            "endSec": 20.16
+          },
+          {
+            "text": "tính",
+            "startSec": 20.16,
+            "endSec": 20.47
+          },
+          {
+            "text": "vào",
+            "startSec": 20.47,
+            "endSec": 20.702
+          },
+          {
+            "text": "hạn",
+            "startSec": 20.702,
+            "endSec": 20.934
+          },
+          {
+            "text": "mức,",
+            "startSec": 20.934,
+            "endSec": 21.244
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_cost_compare_seg_2",
+      "sceneId": "s3_cost_compare",
+      "startSec": 21.317,
+      "endSec": 24.369,
+      "placement": "bottom",
+      "en": {
+        "text": "so trimming noisy logs keeps your token budget healthy.",
+        "words": [
+          {
+            "text": "so",
+            "startSec": 21.317,
+            "endSec": 21.504
+          },
+          {
+            "text": "trimming",
+            "startSec": 21.517,
+            "endSec": 21.892
+          },
+          {
+            "text": "noisy",
+            "startSec": 21.904,
+            "endSec": 22.267
+          },
+          {
+            "text": "logs",
+            "startSec": 22.279,
+            "endSec": 22.667
+          },
+          {
+            "text": "keeps",
+            "startSec": 22.679,
+            "endSec": 22.942
+          },
+          {
+            "text": "your",
+            "startSec": 22.954,
+            "endSec": 23.067
+          },
+          {
+            "text": "token",
+            "startSec": 23.079,
+            "endSec": 23.442,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "budget",
+            "startSec": 23.454,
+            "endSec": 23.754
+          },
+          {
+            "text": "healthy",
+            "startSec": 23.767,
+            "endSec": 24.229,
+            "highlight": "green",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "nên cắt bỏ log thừa giúp tiết kiệm đáng kể token và chi phí.",
+        "words": [
+          {
+            "text": "nên",
+            "startSec": 21.317,
+            "endSec": 21.512
+          },
+          {
+            "text": "cắt",
+            "startSec": 21.512,
+            "endSec": 21.706
+          },
+          {
+            "text": "bỏ",
+            "startSec": 21.706,
+            "endSec": 21.836
+          },
+          {
+            "text": "log",
+            "startSec": 21.836,
+            "endSec": 22.031
+          },
+          {
+            "text": "thừa",
+            "startSec": 22.031,
+            "endSec": 22.291
+          },
+          {
+            "text": "giúp",
+            "startSec": 22.291,
+            "endSec": 22.551
+          },
+          {
+            "text": "tiết",
+            "startSec": 22.551,
+            "endSec": 22.81
+          },
+          {
+            "text": "kiệm",
+            "startSec": 22.81,
+            "endSec": 23.07
+          },
+          {
+            "text": "đáng",
+            "startSec": 23.07,
+            "endSec": 23.33
+          },
+          {
+            "text": "kể",
+            "startSec": 23.33,
+            "endSec": 23.46
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 23.46,
+            "endSec": 23.785
+          },
+          {
+            "text": "và",
+            "startSec": 23.785,
+            "endSec": 23.915
+          },
+          {
+            "text": "chi",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 23.915,
+            "endSec": 24.109
+          },
+          {
+            "text": "phí.",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 24.109,
+            "endSec": 24.369
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "TOKEN",
+      "timeSec": 0.0
+    },
+    {
+      "term": "TOKENIZER",
+      "timeSec": 0.0
+    },
+    {
+      "term": "INPUT",
+      "timeSec": 10.21
+    },
+    {
+      "term": "MODEL",
+      "timeSec": 10.21
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 10.21
+    },
+    {
+      "term": "TOKENS",
+      "timeSec": 10.21
+    },
+    {
+      "term": "COST",
+      "timeSec": 18.67
+    }
+  ],
+  "references": [
+    "OpenAI Tokenization Documentation",
+    "AI Factory Quota Metering"
+  ]
+}

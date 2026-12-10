@@ -1,0 +1,162 @@
+{
+  "version": "1.0.0",
+  "project": "AI Factory Simulator",
+  "artDirection": "2.5D Isometric Stylized Low-Poly Cozy Tech Studio",
+  "iconSystem": {
+    "primaryLibrary": "Lucide Icons",
+    "package": "lucide-react",
+    "version": "0.475.0",
+    "sourceUrl": "https://lucide.dev/",
+    "licenseUrl": "https://github.com/lucide-icons/lucide/blob/main/LICENSE",
+    "license": "ISC",
+    "commercialUse": true,
+    "attributionRequired": false,
+    "strokeWeight": 1.75
+  },
+  "assets": [
+    {
+      "filename": "node_modules/lucide-react (via src/components/visuals/GameIcon.tsx)",
+      "description": "Consistent 1.75px stroke interface icon system covering Providers, Accounts, Models, Tokens, Context Windows, Quotas, APIs, Routers, Agents, Subagents, Tools, Memory, Knowledge, Workflows, HITL Gates, QA Testing, Skills, Upgrades, Time, and Finance.",
+      "category": "icons/systems",
+      "originalCreator": "Lucide Contributors",
+      "sourceUrl": "https://lucide.dev/",
+      "license": "ISC",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/GameIcon.tsx", "src/components/*"]
+    },
+    {
+      "filename": "src/components/visuals/ProviderEmblem.tsx",
+      "description": "Original geometric SVG emblems for AI Providers (OpenAI, Anthropic, Google, DeepSeek, xAI, Mistral, Qwen, Kimi, GLM, MiniMax, Llama, Cohere, OpenRouter).",
+      "category": "icons/providers",
+      "originalCreator": "AI Factory Simulator Project (Original Geometric Vector Marks)",
+      "sourceUrl": "local://src/components/visuals/ProviderEmblem.tsx",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/AiAgentsPanel.tsx", "src/components/StudioProjectsPanel.tsx", "src/components/visuals/AccountVisualCard.tsx"]
+    },
+    {
+      "filename": "src/components/visuals/AgentRoleAvatar.tsx",
+      "description": "Original adult-casual stylized SVG portraits with distinct silhouettes and tools for Planner, Researcher, Designer, Architect, Coder, QA Tester, Reviewer, and Subagent roles.",
+      "category": "icons/agents",
+      "originalCreator": "AI Factory Simulator Project (Original Vector Art)",
+      "sourceUrl": "local://src/components/visuals/AgentRoleAvatar.tsx",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/StudioProjectsPanel.tsx", "src/components/AiAgentsPanel.tsx", "src/components/visuals/WorkflowPipelineDiagram.tsx"]
+    },
+    {
+      "filename": "assets/illustrations/ai-concepts/llm-core.svg",
+      "description": "Original isometric computational core diagram illustrating LLM processing.",
+      "category": "illustrations/ai-concepts",
+      "originalCreator": "AI Factory Simulator Project (Original SVG)",
+      "sourceUrl": "local://assets/illustrations/ai-concepts/llm-core.svg",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/ConceptIllustrations.tsx", "src/components/SkillAcademy.tsx"]
+    },
+    {
+      "filename": "assets/illustrations/ai-concepts/tokens-flow.svg",
+      "description": "Original token input/output packet flow diagram.",
+      "category": "illustrations/ai-concepts",
+      "originalCreator": "AI Factory Simulator Project (Original SVG)",
+      "sourceUrl": "local://assets/illustrations/ai-concepts/tokens-flow.svg",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/ConceptIllustrations.tsx", "src/components/visuals/InteractiveAiLabs.tsx"]
+    },
+    {
+      "filename": "assets/illustrations/ai-concepts/context-window.svg",
+      "description": "Original bounded context container and overflow diagram.",
+      "category": "illustrations/ai-concepts",
+      "originalCreator": "AI Factory Simulator Project (Original SVG)",
+      "sourceUrl": "local://assets/illustrations/ai-concepts/context-window.svg",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/ConceptIllustrations.tsx", "src/components/visuals/InteractiveAiLabs.tsx"]
+    },
+    {
+      "filename": "assets/illustrations/ai-concepts/router-network.svg",
+      "description": "Original multi-account routing gateway topology illustration.",
+      "category": "illustrations/ai-concepts",
+      "originalCreator": "AI Factory Simulator Project (Original SVG)",
+      "sourceUrl": "local://assets/illustrations/ai-concepts/router-network.svg",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/ConceptIllustrations.tsx", "src/components/visuals/RouterNetworkDiagram.tsx"]
+    },
+    {
+      "filename": "assets/illustrations/ai-concepts/agi-frontier.svg",
+      "description": "Original AGI research frontier emblem distinct from multi-agent factory work.",
+      "category": "illustrations/ai-concepts",
+      "originalCreator": "AI Factory Simulator Project (Original SVG)",
+      "sourceUrl": "local://assets/illustrations/ai-concepts/agi-frontier.svg",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/visuals/ConceptIllustrations.tsx", "src/components/SkillAcademy.tsx"]
+    },
+    {
+      "filename": "src/components/visuals/ConceptIllustrations.tsx",
+      "description": "Complete 14-concept AI visual library, 6 isometric room upgrade previews, and milestone/empty-state SVGs.",
+      "category": "illustrations/learning",
+      "originalCreator": "AI Factory Simulator Project (Original SVG Compositions)",
+      "sourceUrl": "local://src/components/visuals/ConceptIllustrations.tsx",
+      "license": "Project Original (CC0-1.0 compatible)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/SkillAcademy.tsx", "src/components/StudioInfraPanel.tsx", "src/components/ProductsScreen.tsx"]
+    },
+    {
+      "filename": "src/scene/characters.ts",
+      "description": "Original procedural Three.js low-poly 3D rigs for Founder and specialized Agent roles (Planner, Researcher, Designer, Architect, Coder, QA, Reviewer).",
+      "category": "characters/agents",
+      "originalCreator": "AI Factory Simulator Project (Procedural Three.js Geometry)",
+      "sourceUrl": "local://src/scene/characters.ts",
+      "license": "Project Original (MIT Three.js runtime)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/scene/StudioDiorama.ts"]
+    },
+    {
+      "filename": "src/scene/studioFurniture.ts",
+      "description": "Original procedural low-poly 3D studio environment, workstations, server racks, network router hub, workflow board, data archive, and upgrade groups.",
+      "category": "environment/furniture",
+      "originalCreator": "AI Factory Simulator Project (Procedural Three.js Geometry)",
+      "sourceUrl": "local://src/scene/studioFurniture.ts",
+      "license": "Project Original (MIT Three.js runtime)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/scene/StudioDiorama.ts"]
+    },
+    {
+      "filename": "src/scene/StudioDiorama.ts",
+      "description": "Original 3D animated token data-packet streams, HITL approval beacons, quota pause warnings, and celebration particles.",
+      "category": "effects",
+      "originalCreator": "AI Factory Simulator Project (Procedural Three.js Effects)",
+      "sourceUrl": "local://src/scene/StudioDiorama.ts",
+      "license": "Project Original (MIT Three.js runtime)",
+      "attributionRequired": false,
+      "commercialUse": true,
+      "modified": false,
+      "usedIn": ["src/components/StudioCanvas.tsx", "src/App.tsx"]
+    }
+  ]
+}

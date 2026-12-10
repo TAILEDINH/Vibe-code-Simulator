@@ -1,0 +1,853 @@
+{
+  "videoId": "vid_design_ui_hierarchy",
+  "lessonId": "lesson_ui_hierarchy",
+  "slug": "design_ui_hierarchy",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 28.27,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_flawed",
+      "sceneNumber": 1,
+      "titleEn": "Examining the Flawed Interface",
+      "titleVi": "Kiểm tra Giao diện Rối & Khách bấm nhầm",
+      "startSec": 0.0,
+      "endSec": 9.583,
+      "learningPurposeEn": "Zoom into poor contrast and equal-weight buttons causing accidental Cancel click.",
+      "cameraStyle": "Zoom toward weak contrast buttons & misclick",
+      "keyConcepts": [
+        "UI",
+        "UX",
+        "CONTRAST"
+      ]
+    },
+    {
+      "id": "s2_redesign",
+      "sceneNumber": 2,
+      "titleEn": "Applying Hierarchy & Clear CTA",
+      "titleVi": "Áp dụng Phân cấp Thị giác & Nút CTA Chính",
+      "startSec": 9.583,
+      "endSec": 20.333,
+      "learningPurposeEn": "Show redesigned checkout leading eye smoothly to single bright primary action.",
+      "cameraStyle": "Glide across price focal point to primary teal button click",
+      "keyConcepts": [
+        "HIERARCHY",
+        "CONTRAST",
+        "UX"
+      ]
+    },
+    {
+      "id": "s3_outcome",
+      "sceneNumber": 3,
+      "titleEn": "Comparing Real UX Outcomes",
+      "titleVi": "So sánh Kết quả Trải nghiệm Thực tế",
+      "startSec": 20.333,
+      "endSec": 28.25,
+      "learningPurposeEn": "Contrast 4 confused steps vs 1 direct click cleanly.",
+      "cameraStyle": "Balanced pull-back comparison",
+      "keyConcepts": [
+        "UI",
+        "UX"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_flawed_seg_1",
+      "sceneId": "s1_flawed",
+      "startSec": 0.1,
+      "endSec": 2.165,
+      "placement": "bottom",
+      "en": {
+        "text": "Look at this cluttered checkout screen.",
+        "words": [
+          {
+            "text": "Look",
+            "startSec": 0.1,
+            "endSec": 0.363
+          },
+          {
+            "text": "at",
+            "startSec": 0.375,
+            "endSec": 0.45
+          },
+          {
+            "text": "this",
+            "startSec": 0.463,
+            "endSec": 0.65
+          },
+          {
+            "text": "cluttered",
+            "startSec": 0.662,
+            "endSec": 1.05,
+            "highlight": "red",
+            "isKeyword": true
+          },
+          {
+            "text": "checkout",
+            "startSec": 1.062,
+            "endSec": 1.5
+          },
+          {
+            "text": "screen",
+            "startSec": 1.512,
+            "endSec": 2.025
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hãy nhìn màn hình thanh toán rối này.",
+        "words": [
+          {
+            "text": "Hãy",
+            "startSec": 0.1,
+            "endSec": 0.306
+          },
+          {
+            "text": "nhìn",
+            "startSec": 0.306,
+            "endSec": 0.582
+          },
+          {
+            "text": "màn",
+            "startSec": 0.582,
+            "endSec": 0.788
+          },
+          {
+            "text": "hình",
+            "startSec": 0.788,
+            "endSec": 1.064
+          },
+          {
+            "text": "thanh",
+            "startSec": 1.064,
+            "endSec": 1.408
+          },
+          {
+            "text": "toán",
+            "startSec": 1.408,
+            "endSec": 1.683
+          },
+          {
+            "text": "rối",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 1.683,
+            "endSec": 1.89
+          },
+          {
+            "text": "này.",
+            "startSec": 1.89,
+            "endSec": 2.165
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_flawed_seg_2",
+      "sceneId": "s1_flawed",
+      "startSec": 2.888,
+      "endSec": 8.29,
+      "placement": "bottom",
+      "en": {
+        "text": "Weak contrast and two identical gray buttons confuse the user into clicking Cancel by mistake.",
+        "words": [
+          {
+            "text": "Weak",
+            "startSec": 2.888,
+            "endSec": 3.188
+          },
+          {
+            "text": "contrast",
+            "startSec": 3.2,
+            "endSec": 3.8,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 3.812,
+            "endSec": 3.925
+          },
+          {
+            "text": "two",
+            "startSec": 3.938,
+            "endSec": 4.188
+          },
+          {
+            "text": "identical",
+            "startSec": 4.2,
+            "endSec": 4.7
+          },
+          {
+            "text": "gray",
+            "startSec": 4.713,
+            "endSec": 4.938
+          },
+          {
+            "text": "buttons",
+            "startSec": 4.95,
+            "endSec": 5.35
+          },
+          {
+            "text": "confuse",
+            "startSec": 5.362,
+            "endSec": 5.875
+          },
+          {
+            "text": "the",
+            "startSec": 5.888,
+            "endSec": 5.963
+          },
+          {
+            "text": "user",
+            "startSec": 5.975,
+            "endSec": 6.375
+          },
+          {
+            "text": "into",
+            "startSec": 6.388,
+            "endSec": 6.6
+          },
+          {
+            "text": "clicking",
+            "startSec": 6.612,
+            "endSec": 6.975
+          },
+          {
+            "text": "Cancel",
+            "startSec": 6.987,
+            "endSec": 7.4
+          },
+          {
+            "text": "by",
+            "startSec": 7.412,
+            "endSec": 7.537
+          },
+          {
+            "text": "mistake",
+            "startSec": 7.55,
+            "endSec": 8.15
+          }
+        ]
+      },
+      "vi": {
+        "text": "Tương phản kém và hai nút xám giống hệt khiến người dùng bấm nhầm nút Hủy.",
+        "words": [
+          {
+            "text": "Tương",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 2.888,
+            "endSec": 3.345
+          },
+          {
+            "text": "phản",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 3.345,
+            "endSec": 3.712
+          },
+          {
+            "text": "kém",
+            "startSec": 3.712,
+            "endSec": 3.986
+          },
+          {
+            "text": "và",
+            "startSec": 3.986,
+            "endSec": 4.169
+          },
+          {
+            "text": "hai",
+            "startSec": 4.169,
+            "endSec": 4.444
+          },
+          {
+            "text": "nút",
+            "startSec": 4.444,
+            "endSec": 4.719
+          },
+          {
+            "text": "xám",
+            "startSec": 4.719,
+            "endSec": 4.994
+          },
+          {
+            "text": "giống",
+            "startSec": 4.994,
+            "endSec": 5.451
+          },
+          {
+            "text": "hệt",
+            "startSec": 5.451,
+            "endSec": 5.726
+          },
+          {
+            "text": "khiến",
+            "startSec": 5.726,
+            "endSec": 6.184
+          },
+          {
+            "text": "người",
+            "startSec": 6.184,
+            "endSec": 6.642
+          },
+          {
+            "text": "dùng",
+            "startSec": 6.642,
+            "endSec": 7.008
+          },
+          {
+            "text": "bấm",
+            "startSec": 7.008,
+            "endSec": 7.283
+          },
+          {
+            "text": "nhầm",
+            "startSec": 7.283,
+            "endSec": 7.649
+          },
+          {
+            "text": "nút",
+            "startSec": 7.649,
+            "endSec": 7.924
+          },
+          {
+            "text": "Hủy.",
+            "startSec": 7.924,
+            "endSec": 8.29
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_redesign_seg_1",
+      "sceneId": "s2_redesign",
+      "startSec": 9.683,
+      "endSec": 13.161,
+      "placement": "bottom",
+      "en": {
+        "text": "By adding strong contrast, clear size hierarchy,",
+        "words": [
+          {
+            "text": "By",
+            "startSec": 9.683,
+            "endSec": 9.896
+          },
+          {
+            "text": "adding",
+            "startSec": 9.908,
+            "endSec": 10.271
+          },
+          {
+            "text": "strong",
+            "startSec": 10.283,
+            "endSec": 10.683
+          },
+          {
+            "text": "contrast",
+            "startSec": 10.696,
+            "endSec": 11.433,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "clear",
+            "startSec": 11.608,
+            "endSec": 11.921
+          },
+          {
+            "text": "size",
+            "startSec": 11.933,
+            "endSec": 12.296
+          },
+          {
+            "text": "hierarchy",
+            "startSec": 12.308,
+            "endSec": 13.021,
+            "highlight": "violet",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi tăng tương phản,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 9.683,
+            "endSec": 10.297
+          },
+          {
+            "text": "tăng",
+            "startSec": 10.297,
+            "endSec": 11.115
+          },
+          {
+            "text": "tương",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 11.115,
+            "endSec": 12.138
+          },
+          {
+            "text": "phản,",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 12.138,
+            "endSec": 13.161
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_redesign_seg_2",
+      "sceneId": "s2_redesign",
+      "startSec": 13.258,
+      "endSec": 19.086,
+      "placement": "bottom",
+      "en": {
+        "text": "and one unmistakable primary button, the exact same task finishes in a single confident click.",
+        "words": [
+          {
+            "text": "and",
+            "startSec": 13.258,
+            "endSec": 13.446
+          },
+          {
+            "text": "one",
+            "startSec": 13.458,
+            "endSec": 13.746
+          },
+          {
+            "text": "unmistakable",
+            "startSec": 13.758,
+            "endSec": 14.471
+          },
+          {
+            "text": "primary",
+            "startSec": 14.483,
+            "endSec": 14.958
+          },
+          {
+            "text": "button",
+            "startSec": 14.971,
+            "endSec": 15.308,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "the",
+            "startSec": 15.596,
+            "endSec": 15.658
+          },
+          {
+            "text": "exact",
+            "startSec": 15.671,
+            "endSec": 16.208
+          },
+          {
+            "text": "same",
+            "startSec": 16.221,
+            "endSec": 16.508
+          },
+          {
+            "text": "task",
+            "startSec": 16.521,
+            "endSec": 16.883
+          },
+          {
+            "text": "finishes",
+            "startSec": 16.896,
+            "endSec": 17.396
+          },
+          {
+            "text": "in",
+            "startSec": 17.408,
+            "endSec": 17.533
+          },
+          {
+            "text": "a",
+            "startSec": 17.546,
+            "endSec": 17.608
+          },
+          {
+            "text": "single",
+            "startSec": 17.621,
+            "endSec": 18.021
+          },
+          {
+            "text": "confident",
+            "startSec": 18.033,
+            "endSec": 18.508
+          },
+          {
+            "text": "click",
+            "startSec": 18.521,
+            "endSec": 18.946
+          }
+        ]
+      },
+      "vi": {
+        "text": "phân cấp kích thước rõ và giữ một nút hành động chính nổi bật, tác vụ hoàn tất chỉ trong một cú click.",
+        "words": [
+          {
+            "text": "phân",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 13.258,
+            "endSec": 13.55
+          },
+          {
+            "text": "cấp",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 13.55,
+            "endSec": 13.768
+          },
+          {
+            "text": "kích",
+            "startSec": 13.768,
+            "endSec": 14.06
+          },
+          {
+            "text": "thước",
+            "startSec": 14.06,
+            "endSec": 14.424
+          },
+          {
+            "text": "rõ",
+            "startSec": 14.424,
+            "endSec": 14.57
+          },
+          {
+            "text": "và",
+            "startSec": 14.57,
+            "endSec": 14.715
+          },
+          {
+            "text": "giữ",
+            "startSec": 14.715,
+            "endSec": 14.934
+          },
+          {
+            "text": "một",
+            "startSec": 14.934,
+            "endSec": 15.152
+          },
+          {
+            "text": "nút",
+            "startSec": 15.152,
+            "endSec": 15.371
+          },
+          {
+            "text": "hành",
+            "startSec": 15.371,
+            "endSec": 15.662
+          },
+          {
+            "text": "động",
+            "startSec": 15.662,
+            "endSec": 15.954
+          },
+          {
+            "text": "chính",
+            "startSec": 15.954,
+            "endSec": 16.318
+          },
+          {
+            "text": "nổi",
+            "startSec": 16.318,
+            "endSec": 16.536
+          },
+          {
+            "text": "bật,",
+            "startSec": 16.536,
+            "endSec": 16.828
+          },
+          {
+            "text": "tác",
+            "startSec": 16.828,
+            "endSec": 17.046
+          },
+          {
+            "text": "vụ",
+            "startSec": 17.046,
+            "endSec": 17.192
+          },
+          {
+            "text": "hoàn",
+            "startSec": 17.192,
+            "endSec": 17.483
+          },
+          {
+            "text": "tất",
+            "startSec": 17.483,
+            "endSec": 17.702
+          },
+          {
+            "text": "chỉ",
+            "startSec": 17.702,
+            "endSec": 17.92
+          },
+          {
+            "text": "trong",
+            "startSec": 17.92,
+            "endSec": 18.285
+          },
+          {
+            "text": "một",
+            "startSec": 18.285,
+            "endSec": 18.503
+          },
+          {
+            "text": "cú",
+            "startSec": 18.503,
+            "endSec": 18.649
+          },
+          {
+            "text": "click.",
+            "startSec": 18.649,
+            "endSec": 19.086
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_outcome_seg_1",
+      "sceneId": "s3_outcome",
+      "startSec": 20.433,
+      "endSec": 26.961,
+      "placement": "bottom",
+      "en": {
+        "text": "Good design is not just prettier decoration — it removes hesitation so users succeed without thinking twice.",
+        "words": [
+          {
+            "text": "Good",
+            "startSec": 20.433,
+            "endSec": 20.646
+          },
+          {
+            "text": "design",
+            "startSec": 20.658,
+            "endSec": 21.158
+          },
+          {
+            "text": "is",
+            "startSec": 21.171,
+            "endSec": 21.283
+          },
+          {
+            "text": "not",
+            "startSec": 21.296,
+            "endSec": 21.508
+          },
+          {
+            "text": "just",
+            "startSec": 21.521,
+            "endSec": 21.771
+          },
+          {
+            "text": "prettier",
+            "startSec": 21.783,
+            "endSec": 22.121
+          },
+          {
+            "text": "decoration",
+            "startSec": 22.133,
+            "endSec": 22.833
+          },
+          {
+            "text": "it",
+            "startSec": 23.171,
+            "endSec": 23.233
+          },
+          {
+            "text": "removes",
+            "startSec": 23.246,
+            "endSec": 23.658
+          },
+          {
+            "text": "hesitation",
+            "startSec": 23.671,
+            "endSec": 24.371
+          },
+          {
+            "text": "so",
+            "startSec": 24.383,
+            "endSec": 24.571
+          },
+          {
+            "text": "users",
+            "startSec": 24.583,
+            "endSec": 25.021
+          },
+          {
+            "text": "succeed",
+            "startSec": 25.033,
+            "endSec": 25.546
+          },
+          {
+            "text": "without",
+            "startSec": 25.558,
+            "endSec": 25.883
+          },
+          {
+            "text": "thinking",
+            "startSec": 25.896,
+            "endSec": 26.246
+          },
+          {
+            "text": "twice",
+            "startSec": 26.258,
+            "endSec": 26.821
+          }
+        ]
+      },
+      "vi": {
+        "text": "Thiết kế tốt không chỉ để đẹp mắt mà giúp loại bỏ ngập ngừng để người dùng hoàn thành mục tiêu ngay.",
+        "words": [
+          {
+            "text": "Thiết",
+            "startSec": 20.433,
+            "endSec": 20.846
+          },
+          {
+            "text": "kế",
+            "startSec": 20.846,
+            "endSec": 21.012
+          },
+          {
+            "text": "tốt",
+            "startSec": 21.012,
+            "endSec": 21.26
+          },
+          {
+            "text": "không",
+            "startSec": 21.26,
+            "endSec": 21.673
+          },
+          {
+            "text": "chỉ",
+            "startSec": 21.673,
+            "endSec": 21.921
+          },
+          {
+            "text": "để",
+            "startSec": 21.921,
+            "endSec": 22.086
+          },
+          {
+            "text": "đẹp",
+            "startSec": 22.086,
+            "endSec": 22.334
+          },
+          {
+            "text": "mắt",
+            "startSec": 22.334,
+            "endSec": 22.582
+          },
+          {
+            "text": "mà",
+            "startSec": 22.582,
+            "endSec": 22.747
+          },
+          {
+            "text": "giúp",
+            "startSec": 22.747,
+            "endSec": 23.077
+          },
+          {
+            "text": "loại",
+            "startSec": 23.077,
+            "endSec": 23.408
+          },
+          {
+            "text": "bỏ",
+            "startSec": 23.408,
+            "endSec": 23.573
+          },
+          {
+            "text": "ngập",
+            "startSec": 23.573,
+            "endSec": 23.904
+          },
+          {
+            "text": "ngừng",
+            "startSec": 23.904,
+            "endSec": 24.317
+          },
+          {
+            "text": "để",
+            "startSec": 24.317,
+            "endSec": 24.482
+          },
+          {
+            "text": "người",
+            "startSec": 24.482,
+            "endSec": 24.895
+          },
+          {
+            "text": "dùng",
+            "startSec": 24.895,
+            "endSec": 25.226
+          },
+          {
+            "text": "hoàn",
+            "startSec": 25.226,
+            "endSec": 25.556
+          },
+          {
+            "text": "thành",
+            "startSec": 25.556,
+            "endSec": 25.969
+          },
+          {
+            "text": "mục",
+            "startSec": 25.969,
+            "endSec": 26.217
+          },
+          {
+            "text": "tiêu",
+            "startSec": 26.217,
+            "endSec": 26.548
+          },
+          {
+            "text": "ngay.",
+            "startSec": 26.548,
+            "endSec": 26.961
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "UI",
+      "timeSec": 0.0
+    },
+    {
+      "term": "UX",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CONTRAST",
+      "timeSec": 0.0
+    },
+    {
+      "term": "HIERARCHY",
+      "timeSec": 9.58
+    }
+  ],
+  "references": [
+    "WCAG 2.2 Contrast & Visual Hierarchy"
+  ]
+}

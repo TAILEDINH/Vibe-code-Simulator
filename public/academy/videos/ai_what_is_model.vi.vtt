@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:01.853
+Provider là tài khoản nhà cung cấp,
+
+2
+00:00:01.950 --> 00:00:06.253
+còn mỗi model bên trong là một cỗ máy tốc độ hay suy luận riêng.
+
+3
+00:00:07.642 --> 00:00:11.494
+Dùng model nhỏ cho tác vụ phức tạp dễ gây lỗi lặp tốn chi phí,
+
+4
+00:00:11.679 --> 00:00:13.757
+còn đúng model sẽ vượt qua ngay.
+
+5
+00:00:15.142 --> 00:00:17.207
+Dùng model nhanh cho tóm tắt,
+
+6
+00:00:17.242 --> 00:00:21.182
+model lập trình cho tính năng, và suy luận sâu cho kiến trúc khó.

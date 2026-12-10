@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:02.815
+Khi mô hình thiếu tài liệu nội bộ của bạn,
+
+2
+00:00:02.950 --> 00:00:06.502
+nó dễ tự bịa ra câu trả lời sai gọi là ảo giác.
+
+3
+00:00:07.850 --> 00:00:10.940
+Với RAG,
+
+4
+00:00:11.012 --> 00:00:15.690
+hệ thống tìm đúng file thật, nạp đoạn khớp vào ngữ cảnh và tạo câu trả lời chính xác có trích dẫn.
+
+5
+00:00:17.058 --> 00:00:21.298
+Gắn AI vào tài liệu kiến thức thật sẽ thay thế
+
+6
+00:00:21.408 --> 00:00:22.936
+sự đoán mò bằng phản hồi tin cậy có trích nguồn.

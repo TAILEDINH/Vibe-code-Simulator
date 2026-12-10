@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:01.940
+When a user clicks Load Menu,
+
+2
+00:00:02.025 --> 00:00:08.365
+the frontend sends an HTTP request to an API endpoint, which safely queries the database.
+
+3
+00:00:09.767 --> 00:00:12.469
+The server returns a structured JSON response,
+
+4
+00:00:12.604 --> 00:00:16.332
+and the frontend immediately renders fresh coffee items on screen.
+
+5
+00:00:17.725 --> 00:00:24.540
+Separating frontend and database behind an API protects your secret keys while letting web and mobile share one backend.

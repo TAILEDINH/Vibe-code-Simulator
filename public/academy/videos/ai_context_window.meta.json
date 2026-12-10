@@ -1,0 +1,793 @@
+{
+  "videoId": "vid_ai_context_window",
+  "lessonId": "lesson_context_window",
+  "slug": "ai_context_window",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 24.08,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_overflow",
+      "sceneNumber": 1,
+      "titleEn": "Context Window Overflow",
+      "titleVi": "Hiện tượng Tràn Context Window",
+      "startSec": 0.0,
+      "endSec": 9.542,
+      "learningPurposeEn": "Show old system rules getting pushed out when noisy logs fill capacity.",
+      "cameraStyle": "Zoom in on full tray -> track evicted block & red meter",
+      "keyConcepts": [
+        "CONTEXT",
+        "WINDOW",
+        "MEMORY"
+      ]
+    },
+    {
+      "id": "s2_curated",
+      "sceneNumber": 2,
+      "titleEn": "Curating Clean Context",
+      "titleVi": "Giữ Ngữ cảnh Sạch & Tóm tắt Lịch sử",
+      "startSec": 9.542,
+      "endSec": 16.958,
+      "learningPurposeEn": "Demonstrate keeping pinned instructions + compact summaries.",
+      "cameraStyle": "Calm wide push-in showing 68% breathing room",
+      "keyConcepts": [
+        "CONTEXT",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s3_studio_rule",
+      "sceneNumber": 3,
+      "titleEn": "Keep Context Lean in Projects",
+      "titleVi": "Quy tắc Vàng Trong Xưởng AI",
+      "startSec": 16.958,
+      "endSec": 24.083,
+      "learningPurposeEn": "Connect curated context directly to fewer hallucinations and lower token cost.",
+      "cameraStyle": "Gentle zoom out recap",
+      "keyConcepts": [
+        "CONTEXT",
+        "COST",
+        "OUTPUT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_overflow_seg_1",
+      "sceneId": "s1_overflow",
+      "startSec": 0.1,
+      "endSec": 3.278,
+      "placement": "bottom",
+      "en": {
+        "text": "Think of the context window as a finite working desk.",
+        "words": [
+          {
+            "text": "Think",
+            "startSec": 0.1,
+            "endSec": 0.363
+          },
+          {
+            "text": "of",
+            "startSec": 0.375,
+            "endSec": 0.45
+          },
+          {
+            "text": "the",
+            "startSec": 0.463,
+            "endSec": 0.55
+          },
+          {
+            "text": "context",
+            "startSec": 0.562,
+            "endSec": 1.137,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "window",
+            "startSec": 1.15,
+            "endSec": 1.562,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "as",
+            "startSec": 1.575,
+            "endSec": 1.712
+          },
+          {
+            "text": "a",
+            "startSec": 1.725,
+            "endSec": 1.788
+          },
+          {
+            "text": "finite",
+            "startSec": 1.8,
+            "endSec": 2.263
+          },
+          {
+            "text": "working",
+            "startSec": 2.275,
+            "endSec": 2.625
+          },
+          {
+            "text": "desk",
+            "startSec": 2.638,
+            "endSec": 3.138
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hãy hình dung context window như bàn làm việc có giới hạn.",
+        "words": [
+          {
+            "text": "Hãy",
+            "startSec": 0.1,
+            "endSec": 0.303
+          },
+          {
+            "text": "hình",
+            "startSec": 0.303,
+            "endSec": 0.573
+          },
+          {
+            "text": "dung",
+            "startSec": 0.573,
+            "endSec": 0.844
+          },
+          {
+            "text": "context",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 0.844,
+            "endSec": 1.317
+          },
+          {
+            "text": "window",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 1.317,
+            "endSec": 1.723
+          },
+          {
+            "text": "như",
+            "startSec": 1.723,
+            "endSec": 1.925
+          },
+          {
+            "text": "bàn",
+            "startSec": 1.925,
+            "endSec": 2.128
+          },
+          {
+            "text": "làm",
+            "startSec": 2.128,
+            "endSec": 2.331
+          },
+          {
+            "text": "việc",
+            "startSec": 2.331,
+            "endSec": 2.601
+          },
+          {
+            "text": "có",
+            "startSec": 2.601,
+            "endSec": 2.737
+          },
+          {
+            "text": "giới",
+            "startSec": 2.737,
+            "endSec": 3.007
+          },
+          {
+            "text": "hạn.",
+            "startSec": 3.007,
+            "endSec": 3.278
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_overflow_seg_2",
+      "sceneId": "s1_overflow",
+      "startSec": 4.0,
+      "endSec": 8.24,
+      "placement": "bottom",
+      "en": {
+        "text": "Dumping massive logs fills the tray and pushes out earlier instructions.",
+        "words": [
+          {
+            "text": "Dumping",
+            "startSec": 4.0,
+            "endSec": 4.4
+          },
+          {
+            "text": "massive",
+            "startSec": 4.412,
+            "endSec": 4.812
+          },
+          {
+            "text": "logs",
+            "startSec": 4.825,
+            "endSec": 5.25
+          },
+          {
+            "text": "fills",
+            "startSec": 5.263,
+            "endSec": 5.575
+          },
+          {
+            "text": "the",
+            "startSec": 5.588,
+            "endSec": 5.675
+          },
+          {
+            "text": "tray",
+            "startSec": 5.688,
+            "endSec": 6.025
+          },
+          {
+            "text": "and",
+            "startSec": 6.037,
+            "endSec": 6.175
+          },
+          {
+            "text": "pushes",
+            "startSec": 6.188,
+            "endSec": 6.625
+          },
+          {
+            "text": "out",
+            "startSec": 6.638,
+            "endSec": 6.862
+          },
+          {
+            "text": "earlier",
+            "startSec": 6.875,
+            "endSec": 7.237
+          },
+          {
+            "text": "instructions",
+            "startSec": 7.25,
+            "endSec": 8.1
+          }
+        ]
+      },
+      "vi": {
+        "text": "Nhồi quá nhiều log thừa sẽ đẩy trôi chỉ dẫn ban đầu.",
+        "words": [
+          {
+            "text": "Nhồi",
+            "startSec": 4.0,
+            "endSec": 4.414
+          },
+          {
+            "text": "quá",
+            "startSec": 4.414,
+            "endSec": 4.724
+          },
+          {
+            "text": "nhiều",
+            "startSec": 4.724,
+            "endSec": 5.241
+          },
+          {
+            "text": "log",
+            "startSec": 5.241,
+            "endSec": 5.551
+          },
+          {
+            "text": "thừa",
+            "startSec": 5.551,
+            "endSec": 5.965
+          },
+          {
+            "text": "sẽ",
+            "startSec": 5.965,
+            "endSec": 6.172
+          },
+          {
+            "text": "đẩy",
+            "startSec": 6.172,
+            "endSec": 6.482
+          },
+          {
+            "text": "trôi",
+            "startSec": 6.482,
+            "endSec": 6.896
+          },
+          {
+            "text": "chỉ",
+            "startSec": 6.896,
+            "endSec": 7.206
+          },
+          {
+            "text": "dẫn",
+            "startSec": 7.206,
+            "endSec": 7.516
+          },
+          {
+            "text": "ban",
+            "startSec": 7.516,
+            "endSec": 7.826
+          },
+          {
+            "text": "đầu.",
+            "startSec": 7.826,
+            "endSec": 8.24
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_curated_seg_1",
+      "sceneId": "s2_curated",
+      "startSec": 9.642,
+      "endSec": 10.819,
+      "placement": "bottom",
+      "en": {
+        "text": "Pin short rules,",
+        "words": [
+          {
+            "text": "Pin",
+            "startSec": 9.642,
+            "endSec": 9.917
+          },
+          {
+            "text": "short",
+            "startSec": 9.929,
+            "endSec": 10.267
+          },
+          {
+            "text": "rules",
+            "startSec": 10.279,
+            "endSec": 10.679
+          }
+        ]
+      },
+      "vi": {
+        "text": "Ghim quy tắc ngắn gọn,",
+        "words": [
+          {
+            "text": "Ghim",
+            "startSec": 9.642,
+            "endSec": 9.903
+          },
+          {
+            "text": "quy",
+            "startSec": 9.903,
+            "endSec": 10.1
+          },
+          {
+            "text": "tắc",
+            "startSec": 10.1,
+            "endSec": 10.296
+          },
+          {
+            "text": "ngắn",
+            "startSec": 10.296,
+            "endSec": 10.558
+          },
+          {
+            "text": "gọn,",
+            "startSec": 10.558,
+            "endSec": 10.819
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_curated_seg_2",
+      "sceneId": "s2_curated",
+      "startSec": 10.892,
+      "endSec": 15.669,
+      "placement": "bottom",
+      "en": {
+        "text": "summarize old chats, and leave generous room in the window for high-quality output.",
+        "words": [
+          {
+            "text": "summarize",
+            "startSec": 10.892,
+            "endSec": 11.529
+          },
+          {
+            "text": "old",
+            "startSec": 11.542,
+            "endSec": 11.742
+          },
+          {
+            "text": "chats",
+            "startSec": 11.754,
+            "endSec": 12.204
+          },
+          {
+            "text": "and",
+            "startSec": 12.429,
+            "endSec": 12.617
+          },
+          {
+            "text": "leave",
+            "startSec": 12.629,
+            "endSec": 12.854
+          },
+          {
+            "text": "generous",
+            "startSec": 12.867,
+            "endSec": 13.317
+          },
+          {
+            "text": "room",
+            "startSec": 13.329,
+            "endSec": 13.592
+          },
+          {
+            "text": "in",
+            "startSec": 13.604,
+            "endSec": 13.667
+          },
+          {
+            "text": "the",
+            "startSec": 13.679,
+            "endSec": 13.767
+          },
+          {
+            "text": "window",
+            "startSec": 13.779,
+            "endSec": 14.167,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "for",
+            "startSec": 14.179,
+            "endSec": 14.329
+          },
+          {
+            "text": "high-quality",
+            "startSec": 14.342,
+            "endSec": 14.979
+          },
+          {
+            "text": "output",
+            "startSec": 14.992,
+            "endSec": 15.529,
+            "highlight": "green",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "tóm tắt hội thoại cũ và chừa không gian trống cho đầu ra chất lượng cao.",
+        "words": [
+          {
+            "text": "tóm",
+            "startSec": 10.892,
+            "endSec": 11.143
+          },
+          {
+            "text": "tắt",
+            "startSec": 11.143,
+            "endSec": 11.395
+          },
+          {
+            "text": "hội",
+            "startSec": 11.395,
+            "endSec": 11.646
+          },
+          {
+            "text": "thoại",
+            "startSec": 11.646,
+            "endSec": 12.065
+          },
+          {
+            "text": "cũ",
+            "startSec": 12.065,
+            "endSec": 12.233
+          },
+          {
+            "text": "và",
+            "startSec": 12.233,
+            "endSec": 12.4
+          },
+          {
+            "text": "chừa",
+            "startSec": 12.4,
+            "endSec": 12.736
+          },
+          {
+            "text": "không",
+            "startSec": 12.736,
+            "endSec": 13.155
+          },
+          {
+            "text": "gian",
+            "startSec": 13.155,
+            "endSec": 13.49
+          },
+          {
+            "text": "trống",
+            "startSec": 13.49,
+            "endSec": 13.909
+          },
+          {
+            "text": "cho",
+            "startSec": 13.909,
+            "endSec": 14.16
+          },
+          {
+            "text": "đầu",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 14.16,
+            "endSec": 14.412
+          },
+          {
+            "text": "ra",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 14.412,
+            "endSec": 14.58
+          },
+          {
+            "text": "chất",
+            "startSec": 14.58,
+            "endSec": 14.915
+          },
+          {
+            "text": "lượng",
+            "startSec": 14.915,
+            "endSec": 15.334
+          },
+          {
+            "text": "cao.",
+            "startSec": 15.334,
+            "endSec": 15.669
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_rule_seg_1",
+      "sceneId": "s3_studio_rule",
+      "startSec": 17.058,
+      "endSec": 22.811,
+      "placement": "bottom",
+      "en": {
+        "text": "Cleaner context prevents model confusion and slashes wasted token spending on every project turn.",
+        "words": [
+          {
+            "text": "Cleaner",
+            "startSec": 17.058,
+            "endSec": 17.446
+          },
+          {
+            "text": "context",
+            "startSec": 17.458,
+            "endSec": 18.071,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "prevents",
+            "startSec": 18.083,
+            "endSec": 18.471
+          },
+          {
+            "text": "model",
+            "startSec": 18.483,
+            "endSec": 18.808,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "confusion",
+            "startSec": 18.821,
+            "endSec": 19.433
+          },
+          {
+            "text": "and",
+            "startSec": 19.446,
+            "endSec": 19.558
+          },
+          {
+            "text": "slashes",
+            "startSec": 19.571,
+            "endSec": 20.096
+          },
+          {
+            "text": "wasted",
+            "startSec": 20.108,
+            "endSec": 20.558
+          },
+          {
+            "text": "token",
+            "startSec": 20.571,
+            "endSec": 20.921,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "spending",
+            "startSec": 20.933,
+            "endSec": 21.346
+          },
+          {
+            "text": "on",
+            "startSec": 21.358,
+            "endSec": 21.521
+          },
+          {
+            "text": "every",
+            "startSec": 21.533,
+            "endSec": 21.758
+          },
+          {
+            "text": "project",
+            "startSec": 21.771,
+            "endSec": 22.258
+          },
+          {
+            "text": "turn",
+            "startSec": 22.271,
+            "endSec": 22.671
+          }
+        ]
+      },
+      "vi": {
+        "text": "Ngữ cảnh gọn sạch giúp AI không bị quên luật và giảm mạnh token lãng phí qua từng vòng chạy dự án.",
+        "words": [
+          {
+            "text": "Ngữ",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 17.058,
+            "endSec": 17.282
+          },
+          {
+            "text": "cảnh",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 17.282,
+            "endSec": 17.581
+          },
+          {
+            "text": "gọn",
+            "startSec": 17.581,
+            "endSec": 17.805
+          },
+          {
+            "text": "sạch",
+            "startSec": 17.805,
+            "endSec": 18.104
+          },
+          {
+            "text": "giúp",
+            "startSec": 18.104,
+            "endSec": 18.403
+          },
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 18.403,
+            "endSec": 18.552
+          },
+          {
+            "text": "không",
+            "startSec": 18.552,
+            "endSec": 18.926
+          },
+          {
+            "text": "bị",
+            "startSec": 18.926,
+            "endSec": 19.075
+          },
+          {
+            "text": "quên",
+            "startSec": 19.075,
+            "endSec": 19.374
+          },
+          {
+            "text": "luật",
+            "startSec": 19.374,
+            "endSec": 19.673
+          },
+          {
+            "text": "và",
+            "startSec": 19.673,
+            "endSec": 19.823
+          },
+          {
+            "text": "giảm",
+            "startSec": 19.823,
+            "endSec": 20.121
+          },
+          {
+            "text": "mạnh",
+            "startSec": 20.121,
+            "endSec": 20.42
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 20.42,
+            "endSec": 20.794
+          },
+          {
+            "text": "lãng",
+            "startSec": 20.794,
+            "endSec": 21.093
+          },
+          {
+            "text": "phí",
+            "startSec": 21.093,
+            "endSec": 21.317
+          },
+          {
+            "text": "qua",
+            "startSec": 21.317,
+            "endSec": 21.541
+          },
+          {
+            "text": "từng",
+            "startSec": 21.541,
+            "endSec": 21.84
+          },
+          {
+            "text": "vòng",
+            "startSec": 21.84,
+            "endSec": 22.138
+          },
+          {
+            "text": "chạy",
+            "startSec": 22.138,
+            "endSec": 22.437
+          },
+          {
+            "text": "dự",
+            "startSec": 22.437,
+            "endSec": 22.587
+          },
+          {
+            "text": "án.",
+            "startSec": 22.587,
+            "endSec": 22.811
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "CONTEXT",
+      "timeSec": 0.0
+    },
+    {
+      "term": "WINDOW",
+      "timeSec": 0.0
+    },
+    {
+      "term": "MEMORY",
+      "timeSec": 0.0
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 9.54
+    },
+    {
+      "term": "COST",
+      "timeSec": 16.96
+    }
+  ],
+  "references": [
+    "LLM Context Management Guide"
+  ]
+}

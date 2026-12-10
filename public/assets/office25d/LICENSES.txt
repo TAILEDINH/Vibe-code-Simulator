@@ -1,0 +1,17 @@
+AI Factory Simulator - 2.5D Isometric Sprite Library Licenses
+==============================================================
+All curated 2.5D isometric sprites in public/assets/office25d/sprites/ come from:
+
+1. Kenney Furniture Kit (v2.0) — https://kenney.nl/assets/furniture-kit
+   License: Creative Commons Zero (CC0 1.0 Universal)
+   http://creativecommons.org/publicdomain/zero/1.0/
+
+2. Kenney Space Station Kit — https://kenney.nl/assets/space-station-kit
+   License: Creative Commons Zero (CC0 1.0 Universal)
+
+3. Kenney Isometric Miniature Library — https://kenney.nl/assets/isometric-miniature-library
+   License: Creative Commons Zero (CC0 1.0 Universal)
+
+4. Kenney Mini Characters 1 — https://kenney.nl/assets/mini-characters-1
+   License: Creative Commons Zero (CC0 1.0 Universal)
+   (Role-tinted robot chassis variants derived cleanly from character-robot.png under CC0 1.0)

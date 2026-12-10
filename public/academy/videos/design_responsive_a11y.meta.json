@@ -1,0 +1,835 @@
+{
+  "videoId": "vid_design_responsive_a11y",
+  "lessonId": "lesson_design_m6_responsive",
+  "slug": "design_responsive_a11y",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 29.08,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_viewport_morph",
+      "sceneNumber": 1,
+      "titleEn": "Desktop -> Tablet -> Mobile Morph",
+      "titleVi": "Biến đổi Bố cục Desktop -> Tablet -> Mobile",
+      "startSec": 0.0,
+      "endSec": 11.125,
+      "learningPurposeEn": "Continuously morph grid columns and navigation from desktop down to 375px phone.",
+      "cameraStyle": "Center zoom following responsive viewport contraction",
+      "keyConcepts": [
+        "RESPONSIVE",
+        "DESKTOP",
+        "UI"
+      ]
+    },
+    {
+      "id": "s2_touch_targets",
+      "sceneNumber": 2,
+      "titleEn": "44px+ Accessible Touch Targets",
+      "titleVi": "Kích thước Nút Chạm & Trợ năng Chuẩn",
+      "startSec": 11.125,
+      "endSec": 21.0,
+      "learningPurposeEn": "Compare clipped tiny links against accessible mobile button sizing.",
+      "cameraStyle": "Pan left-to-right across bad vs accessible targets",
+      "keyConcepts": [
+        "UX",
+        "RESPONSIVE"
+      ]
+    },
+    {
+      "id": "s3_verify_all",
+      "sceneNumber": 3,
+      "titleEn": "Three-Breakpoint Verification",
+      "titleVi": "Kiểm tra Đủ 3 Kích thước Trước Khi Bàn giao",
+      "startSec": 21.0,
+      "endSec": 29.083,
+      "learningPurposeEn": "Summarize verifying all three breakpoints cleanly.",
+      "cameraStyle": "Wide zoom out",
+      "keyConcepts": [
+        "RESPONSIVE",
+        "DESKTOP"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_viewport_morph_seg_1",
+      "sceneId": "s1_viewport_morph",
+      "startSec": 0.1,
+      "endSec": 9.853,
+      "placement": "bottom",
+      "en": {
+        "text": "Watch how a responsive layout adapts live: three wide columns on desktop smoothly collapse to two on tablet and a single readable stack with a hamburger menu on mobile.",
+        "words": [
+          {
+            "text": "Watch",
+            "startSec": 0.1,
+            "endSec": 0.438
+          },
+          {
+            "text": "how",
+            "startSec": 0.45,
+            "endSec": 0.65
+          },
+          {
+            "text": "a",
+            "startSec": 0.662,
+            "endSec": 0.722
+          },
+          {
+            "text": "responsive",
+            "startSec": 0.7,
+            "endSec": 1.325,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "layout",
+            "startSec": 1.337,
+            "endSec": 1.688
+          },
+          {
+            "text": "adapts",
+            "startSec": 1.7,
+            "endSec": 2.125
+          },
+          {
+            "text": "live",
+            "startSec": 2.138,
+            "endSec": 2.562
+          },
+          {
+            "text": "three",
+            "startSec": 2.85,
+            "endSec": 3.125
+          },
+          {
+            "text": "wide",
+            "startSec": 3.138,
+            "endSec": 3.438
+          },
+          {
+            "text": "columns",
+            "startSec": 3.45,
+            "endSec": 3.9
+          },
+          {
+            "text": "on",
+            "startSec": 3.913,
+            "endSec": 4.05
+          },
+          {
+            "text": "desktop",
+            "startSec": 4.062,
+            "endSec": 4.638,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "smoothly",
+            "startSec": 4.65,
+            "endSec": 5.125
+          },
+          {
+            "text": "collapse",
+            "startSec": 5.138,
+            "endSec": 5.575
+          },
+          {
+            "text": "to",
+            "startSec": 5.588,
+            "endSec": 5.675
+          },
+          {
+            "text": "two",
+            "startSec": 5.688,
+            "endSec": 5.987
+          },
+          {
+            "text": "on",
+            "startSec": 6.0,
+            "endSec": 6.138
+          },
+          {
+            "text": "tablet",
+            "startSec": 6.15,
+            "endSec": 6.625
+          },
+          {
+            "text": "and",
+            "startSec": 6.638,
+            "endSec": 6.75
+          },
+          {
+            "text": "a",
+            "startSec": 6.763,
+            "endSec": 6.822
+          },
+          {
+            "text": "single",
+            "startSec": 6.825,
+            "endSec": 7.237
+          },
+          {
+            "text": "readable",
+            "startSec": 7.25,
+            "endSec": 7.588
+          },
+          {
+            "text": "stack",
+            "startSec": 7.6,
+            "endSec": 8.025
+          },
+          {
+            "text": "with",
+            "startSec": 8.037,
+            "endSec": 8.15
+          },
+          {
+            "text": "a",
+            "startSec": 8.162,
+            "endSec": 8.223
+          },
+          {
+            "text": "hamburger",
+            "startSec": 8.225,
+            "endSec": 8.7
+          },
+          {
+            "text": "menu",
+            "startSec": 8.713,
+            "endSec": 9.1
+          },
+          {
+            "text": "on",
+            "startSec": 9.113,
+            "endSec": 9.275
+          },
+          {
+            "text": "mobile",
+            "startSec": 9.287,
+            "endSec": 9.713
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hãy xem bố cục responsive tự thích ứng: ba cột trên desktop tự co thành hai cột trên tablet và xếp dọc gọn kèm menu trên di động.",
+        "words": [
+          {
+            "text": "Hãy",
+            "startSec": 0.1,
+            "endSec": 0.387
+          },
+          {
+            "text": "xem",
+            "startSec": 0.387,
+            "endSec": 0.674
+          },
+          {
+            "text": "bố",
+            "startSec": 0.674,
+            "endSec": 0.865
+          },
+          {
+            "text": "cục",
+            "startSec": 0.865,
+            "endSec": 1.152
+          },
+          {
+            "text": "responsive",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 1.152,
+            "endSec": 2.108
+          },
+          {
+            "text": "tự",
+            "startSec": 2.108,
+            "endSec": 2.299
+          },
+          {
+            "text": "thích",
+            "startSec": 2.299,
+            "endSec": 2.777
+          },
+          {
+            "text": "ứng:",
+            "startSec": 2.777,
+            "endSec": 3.16
+          },
+          {
+            "text": "ba",
+            "startSec": 3.16,
+            "endSec": 3.351
+          },
+          {
+            "text": "cột",
+            "startSec": 3.351,
+            "endSec": 3.638
+          },
+          {
+            "text": "trên",
+            "startSec": 3.638,
+            "endSec": 4.02
+          },
+          {
+            "text": "desktop",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 4.02,
+            "endSec": 4.689
+          },
+          {
+            "text": "tự",
+            "startSec": 4.689,
+            "endSec": 4.881
+          },
+          {
+            "text": "co",
+            "startSec": 4.881,
+            "endSec": 5.072
+          },
+          {
+            "text": "thành",
+            "startSec": 5.072,
+            "endSec": 5.55
+          },
+          {
+            "text": "hai",
+            "startSec": 5.55,
+            "endSec": 5.837
+          },
+          {
+            "text": "cột",
+            "startSec": 5.837,
+            "endSec": 6.124
+          },
+          {
+            "text": "trên",
+            "startSec": 6.124,
+            "endSec": 6.506
+          },
+          {
+            "text": "tablet",
+            "startSec": 6.506,
+            "endSec": 7.08
+          },
+          {
+            "text": "và",
+            "startSec": 7.08,
+            "endSec": 7.271
+          },
+          {
+            "text": "xếp",
+            "startSec": 7.271,
+            "endSec": 7.558
+          },
+          {
+            "text": "dọc",
+            "startSec": 7.558,
+            "endSec": 7.845
+          },
+          {
+            "text": "gọn",
+            "startSec": 7.845,
+            "endSec": 8.131
+          },
+          {
+            "text": "kèm",
+            "startSec": 8.131,
+            "endSec": 8.418
+          },
+          {
+            "text": "menu",
+            "startSec": 8.418,
+            "endSec": 8.801
+          },
+          {
+            "text": "trên",
+            "startSec": 8.801,
+            "endSec": 9.183
+          },
+          {
+            "text": "di",
+            "startSec": 9.183,
+            "endSec": 9.374
+          },
+          {
+            "text": "động.",
+            "startSec": 9.374,
+            "endSec": 9.853
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_touch_targets_seg_1",
+      "sceneId": "s2_touch_targets",
+      "startSec": 11.225,
+      "endSec": 12.127,
+      "placement": "bottom",
+      "en": {
+        "text": "On phones,",
+        "words": [
+          {
+            "text": "On",
+            "startSec": 11.225,
+            "endSec": 11.463
+          },
+          {
+            "text": "phones",
+            "startSec": 11.475,
+            "endSec": 11.987
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trên điện thoại,",
+        "words": [
+          {
+            "text": "Trên",
+            "startSec": 11.225,
+            "endSec": 11.483
+          },
+          {
+            "text": "điện",
+            "startSec": 11.483,
+            "endSec": 11.741
+          },
+          {
+            "text": "thoại,",
+            "startSec": 11.741,
+            "endSec": 12.127
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_touch_targets_seg_2",
+      "sceneId": "s2_touch_targets",
+      "startSec": 12.188,
+      "endSec": 19.715,
+      "placement": "bottom",
+      "en": {
+        "text": "tiny buttons cause frustrating mis-taps. Generous forty-four pixel touch targets make mobile interaction effortless.",
+        "words": [
+          {
+            "text": "tiny",
+            "startSec": 12.188,
+            "endSec": 12.525
+          },
+          {
+            "text": "buttons",
+            "startSec": 12.537,
+            "endSec": 12.95
+          },
+          {
+            "text": "cause",
+            "startSec": 12.963,
+            "endSec": 13.238
+          },
+          {
+            "text": "frustrating",
+            "startSec": 13.25,
+            "endSec": 13.85
+          },
+          {
+            "text": "mis-taps",
+            "startSec": 13.863,
+            "endSec": 14.613
+          },
+          {
+            "text": "Generous",
+            "startSec": 15.475,
+            "endSec": 15.963
+          },
+          {
+            "text": "forty-four",
+            "startSec": 15.975,
+            "endSec": 16.512
+          },
+          {
+            "text": "pixel",
+            "startSec": 16.525,
+            "endSec": 16.925
+          },
+          {
+            "text": "touch",
+            "startSec": 16.938,
+            "endSec": 17.238
+          },
+          {
+            "text": "targets",
+            "startSec": 17.25,
+            "endSec": 17.7
+          },
+          {
+            "text": "make",
+            "startSec": 17.712,
+            "endSec": 17.962
+          },
+          {
+            "text": "mobile",
+            "startSec": 17.975,
+            "endSec": 18.312
+          },
+          {
+            "text": "interaction",
+            "startSec": 18.325,
+            "endSec": 18.9
+          },
+          {
+            "text": "effortless",
+            "startSec": 18.913,
+            "endSec": 19.575
+          }
+        ]
+      },
+      "vi": {
+        "text": "nút quá nhỏ dễ gây bấm trượt. Nút chạm rộng tối thiểu 44 pixel giúp thao tác thoải mái.",
+        "words": [
+          {
+            "text": "nút",
+            "startSec": 12.188,
+            "endSec": 12.515
+          },
+          {
+            "text": "quá",
+            "startSec": 12.515,
+            "endSec": 12.842
+          },
+          {
+            "text": "nhỏ",
+            "startSec": 12.842,
+            "endSec": 13.169
+          },
+          {
+            "text": "dễ",
+            "startSec": 13.169,
+            "endSec": 13.388
+          },
+          {
+            "text": "gây",
+            "startSec": 13.388,
+            "endSec": 13.715
+          },
+          {
+            "text": "bấm",
+            "startSec": 13.715,
+            "endSec": 14.042
+          },
+          {
+            "text": "trượt.",
+            "startSec": 14.042,
+            "endSec": 14.697
+          },
+          {
+            "text": "Nút",
+            "startSec": 14.697,
+            "endSec": 15.024
+          },
+          {
+            "text": "chạm",
+            "startSec": 15.024,
+            "endSec": 15.46
+          },
+          {
+            "text": "rộng",
+            "startSec": 15.46,
+            "endSec": 15.897
+          },
+          {
+            "text": "tối",
+            "startSec": 15.897,
+            "endSec": 16.224
+          },
+          {
+            "text": "thiểu",
+            "startSec": 16.224,
+            "endSec": 16.769
+          },
+          {
+            "text": "44",
+            "startSec": 16.769,
+            "endSec": 16.988
+          },
+          {
+            "text": "pixel",
+            "startSec": 16.988,
+            "endSec": 17.533
+          },
+          {
+            "text": "giúp",
+            "startSec": 17.533,
+            "endSec": 17.969
+          },
+          {
+            "text": "thao",
+            "startSec": 17.969,
+            "endSec": 18.406
+          },
+          {
+            "text": "tác",
+            "startSec": 18.406,
+            "endSec": 18.733
+          },
+          {
+            "text": "thoải",
+            "startSec": 18.733,
+            "endSec": 19.279
+          },
+          {
+            "text": "mái.",
+            "startSec": 19.279,
+            "endSec": 19.715
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_verify_all_seg_1",
+      "sceneId": "s3_verify_all",
+      "startSec": 21.1,
+      "endSec": 23.653,
+      "placement": "bottom",
+      "en": {
+        "text": "Always inspect your product across desktop,",
+        "words": [
+          {
+            "text": "Always",
+            "startSec": 21.1,
+            "endSec": 21.525
+          },
+          {
+            "text": "inspect",
+            "startSec": 21.538,
+            "endSec": 21.988
+          },
+          {
+            "text": "your",
+            "startSec": 22.0,
+            "endSec": 22.113
+          },
+          {
+            "text": "product",
+            "startSec": 22.125,
+            "endSec": 22.512
+          },
+          {
+            "text": "across",
+            "startSec": 22.525,
+            "endSec": 22.9
+          },
+          {
+            "text": "desktop",
+            "startSec": 22.913,
+            "endSec": 23.513,
+            "highlight": "blue",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Luôn kiểm tra sản phẩm trên cả desktop,",
+        "words": [
+          {
+            "text": "Luôn",
+            "startSec": 21.1,
+            "endSec": 21.419
+          },
+          {
+            "text": "kiểm",
+            "startSec": 21.419,
+            "endSec": 21.738
+          },
+          {
+            "text": "tra",
+            "startSec": 21.738,
+            "endSec": 21.977
+          },
+          {
+            "text": "sản",
+            "startSec": 21.977,
+            "endSec": 22.217
+          },
+          {
+            "text": "phẩm",
+            "startSec": 22.217,
+            "endSec": 22.536
+          },
+          {
+            "text": "trên",
+            "startSec": 22.536,
+            "endSec": 22.855
+          },
+          {
+            "text": "cả",
+            "startSec": 22.855,
+            "endSec": 23.014
+          },
+          {
+            "text": "desktop,",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 23.014,
+            "endSec": 23.653
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_verify_all_seg_2",
+      "sceneId": "s3_verify_all",
+      "startSec": 23.712,
+      "endSec": 27.815,
+      "placement": "bottom",
+      "en": {
+        "text": "tablet, and mobile so zero users ever face clipped screens.",
+        "words": [
+          {
+            "text": "tablet",
+            "startSec": 23.712,
+            "endSec": 24.2
+          },
+          {
+            "text": "and",
+            "startSec": 24.425,
+            "endSec": 24.55
+          },
+          {
+            "text": "mobile",
+            "startSec": 24.562,
+            "endSec": 24.938
+          },
+          {
+            "text": "so",
+            "startSec": 24.95,
+            "endSec": 25.2
+          },
+          {
+            "text": "zero",
+            "startSec": 25.212,
+            "endSec": 25.612
+          },
+          {
+            "text": "users",
+            "startSec": 25.625,
+            "endSec": 26.125
+          },
+          {
+            "text": "ever",
+            "startSec": 26.137,
+            "endSec": 26.35
+          },
+          {
+            "text": "face",
+            "startSec": 26.363,
+            "endSec": 26.7
+          },
+          {
+            "text": "clipped",
+            "startSec": 26.712,
+            "endSec": 27.012
+          },
+          {
+            "text": "screens",
+            "startSec": 27.025,
+            "endSec": 27.675
+          }
+        ]
+      },
+      "vi": {
+        "text": "tablet và mobile để mọi người dùng đều thao tác mượt mà.",
+        "words": [
+          {
+            "text": "tablet",
+            "startSec": 23.712,
+            "endSec": 24.259
+          },
+          {
+            "text": "và",
+            "startSec": 24.259,
+            "endSec": 24.442
+          },
+          {
+            "text": "mobile",
+            "startSec": 24.442,
+            "endSec": 24.989
+          },
+          {
+            "text": "để",
+            "startSec": 24.989,
+            "endSec": 25.171
+          },
+          {
+            "text": "mọi",
+            "startSec": 25.171,
+            "endSec": 25.445
+          },
+          {
+            "text": "người",
+            "startSec": 25.445,
+            "endSec": 25.9
+          },
+          {
+            "text": "dùng",
+            "startSec": 25.9,
+            "endSec": 26.265
+          },
+          {
+            "text": "đều",
+            "startSec": 26.265,
+            "endSec": 26.539
+          },
+          {
+            "text": "thao",
+            "startSec": 26.539,
+            "endSec": 26.903
+          },
+          {
+            "text": "tác",
+            "startSec": 26.903,
+            "endSec": 27.177
+          },
+          {
+            "text": "mượt",
+            "startSec": 27.177,
+            "endSec": 27.541
+          },
+          {
+            "text": "mà.",
+            "startSec": 27.541,
+            "endSec": 27.815
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "RESPONSIVE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "DESKTOP",
+      "timeSec": 0.0
+    },
+    {
+      "term": "UI",
+      "timeSec": 0.0
+    },
+    {
+      "term": "UX",
+      "timeSec": 11.12
+    }
+  ],
+  "references": [
+    "MDN Responsive Design & WCAG 2.2"
+  ]
+}

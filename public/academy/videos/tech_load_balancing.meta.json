@@ -1,0 +1,941 @@
+{
+  "videoId": "vid_tech_load_balancing",
+  "lessonId": "lesson_tech_m6_architecture",
+  "slug": "tech_load_balancing",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 29.46,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_single_crash",
+      "sceneNumber": 1,
+      "titleEn": "Single Server Crash",
+      "titleVi": "Sập Hệ thống Khi Chỉ Có 1 Máy chủ",
+      "startSec": 0.0,
+      "endSec": 9.833,
+      "learningPurposeEn": "Show CPU hitting 100% and dropping all users when no load balancer exists.",
+      "cameraStyle": "Zoom in onto overloaded server CPU & 503 outage",
+      "keyConcepts": [
+        "SERVER",
+        "CRASH",
+        "OVERLOADED"
+      ]
+    },
+    {
+      "id": "s2_failover",
+      "sceneNumber": 2,
+      "titleEn": "Health Check Failover in Action",
+      "titleVi": "Health Check Phát hiện Lỗi & Chuyển tải Tự động",
+      "startSec": 9.833,
+      "endSec": 21.792,
+      "learningPurposeEn": "Demonstrate Server C dropping to 0% while Load Balancer splits 50%/50% across A and B.",
+      "cameraStyle": "Zoom out across 3-node fleet -> push in onto failing Server C & healthy A/B",
+      "keyConcepts": [
+        "BALANCER",
+        "SERVER",
+        "FAILOVER"
+      ]
+    },
+    {
+      "id": "s3_studio_router",
+      "sceneNumber": 3,
+      "titleEn": "Connection to AI Factory Router",
+      "titleVi": "Ứng dụng Vào AI Router trong Xưởng",
+      "startSec": 21.792,
+      "endSec": 29.458,
+      "learningPurposeEn": "Connect infrastructure failover directly to multi-account AI quota routing.",
+      "cameraStyle": "Calm wide frame",
+      "keyConcepts": [
+        "BALANCER",
+        "FAILOVER"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_single_crash_seg_1",
+      "sceneId": "s1_single_crash",
+      "startSec": 0.1,
+      "endSec": 3.44,
+      "placement": "bottom",
+      "en": {
+        "text": "Running on a single server leaves every customer vulnerable.",
+        "words": [
+          {
+            "text": "Running",
+            "startSec": 0.1,
+            "endSec": 0.512
+          },
+          {
+            "text": "on",
+            "startSec": 0.525,
+            "endSec": 0.625
+          },
+          {
+            "text": "a",
+            "startSec": 0.637,
+            "endSec": 0.698
+          },
+          {
+            "text": "single",
+            "startSec": 0.7,
+            "endSec": 1.087
+          },
+          {
+            "text": "server",
+            "startSec": 1.1,
+            "endSec": 1.488,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "leaves",
+            "startSec": 1.5,
+            "endSec": 1.9
+          },
+          {
+            "text": "every",
+            "startSec": 1.913,
+            "endSec": 2.175
+          },
+          {
+            "text": "customer",
+            "startSec": 2.188,
+            "endSec": 2.638
+          },
+          {
+            "text": "vulnerable",
+            "startSec": 2.65,
+            "endSec": 3.3
+          }
+        ]
+      },
+      "vi": {
+        "text": "Chạy trên một máy chủ đơn lẻ khiến mọi khách hàng gặp rủi ro.",
+        "words": [
+          {
+            "text": "Chạy",
+            "startSec": 0.1,
+            "endSec": 0.378
+          },
+          {
+            "text": "trên",
+            "startSec": 0.378,
+            "endSec": 0.657
+          },
+          {
+            "text": "một",
+            "startSec": 0.657,
+            "endSec": 0.865
+          },
+          {
+            "text": "máy",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 0.865,
+            "endSec": 1.074
+          },
+          {
+            "text": "chủ",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 1.074,
+            "endSec": 1.283
+          },
+          {
+            "text": "đơn",
+            "startSec": 1.283,
+            "endSec": 1.492
+          },
+          {
+            "text": "lẻ",
+            "startSec": 1.492,
+            "endSec": 1.631
+          },
+          {
+            "text": "khiến",
+            "startSec": 1.631,
+            "endSec": 1.979
+          },
+          {
+            "text": "mọi",
+            "startSec": 1.979,
+            "endSec": 2.188
+          },
+          {
+            "text": "khách",
+            "startSec": 2.188,
+            "endSec": 2.535
+          },
+          {
+            "text": "hàng",
+            "startSec": 2.535,
+            "endSec": 2.814
+          },
+          {
+            "text": "gặp",
+            "startSec": 2.814,
+            "endSec": 3.022
+          },
+          {
+            "text": "rủi",
+            "startSec": 3.022,
+            "endSec": 3.231
+          },
+          {
+            "text": "ro.",
+            "startSec": 3.231,
+            "endSec": 3.44
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_single_crash_seg_2",
+      "sceneId": "s1_single_crash",
+      "startSec": 4.162,
+      "endSec": 8.565,
+      "placement": "bottom",
+      "en": {
+        "text": "One heavy spike drives CPU to one hundred percent and crashes the app.",
+        "words": [
+          {
+            "text": "One",
+            "startSec": 4.162,
+            "endSec": 4.438
+          },
+          {
+            "text": "heavy",
+            "startSec": 4.45,
+            "endSec": 4.75
+          },
+          {
+            "text": "spike",
+            "startSec": 4.763,
+            "endSec": 5.125
+          },
+          {
+            "text": "drives",
+            "startSec": 5.138,
+            "endSec": 5.513
+          },
+          {
+            "text": "CPU",
+            "startSec": 5.525,
+            "endSec": 6.163
+          },
+          {
+            "text": "to",
+            "startSec": 6.175,
+            "endSec": 6.287
+          },
+          {
+            "text": "one",
+            "startSec": 6.3,
+            "endSec": 6.513
+          },
+          {
+            "text": "hundred",
+            "startSec": 6.525,
+            "endSec": 6.788
+          },
+          {
+            "text": "percent",
+            "startSec": 6.8,
+            "endSec": 7.275
+          },
+          {
+            "text": "and",
+            "startSec": 7.287,
+            "endSec": 7.425
+          },
+          {
+            "text": "crashes",
+            "startSec": 7.438,
+            "endSec": 7.925,
+            "highlight": "red",
+            "isKeyword": true
+          },
+          {
+            "text": "the",
+            "startSec": 7.938,
+            "endSec": 8.037
+          },
+          {
+            "text": "app.",
+            "startSec": 8.05,
+            "endSec": 8.425
+          }
+        ]
+      },
+      "vi": {
+        "text": "Chỉ một đợt tăng tải sẽ đẩy CPU lên một trăm phần trăm và làm sập app.",
+        "words": [
+          {
+            "text": "Chỉ",
+            "startSec": 4.162,
+            "endSec": 4.407
+          },
+          {
+            "text": "một",
+            "startSec": 4.407,
+            "endSec": 4.652
+          },
+          {
+            "text": "đợt",
+            "startSec": 4.652,
+            "endSec": 4.896
+          },
+          {
+            "text": "tăng",
+            "startSec": 4.896,
+            "endSec": 5.222
+          },
+          {
+            "text": "tải",
+            "startSec": 5.222,
+            "endSec": 5.467
+          },
+          {
+            "text": "sẽ",
+            "startSec": 5.467,
+            "endSec": 5.63
+          },
+          {
+            "text": "đẩy",
+            "startSec": 5.63,
+            "endSec": 5.875
+          },
+          {
+            "text": "CPU",
+            "startSec": 5.875,
+            "endSec": 6.119
+          },
+          {
+            "text": "lên",
+            "startSec": 6.119,
+            "endSec": 6.364
+          },
+          {
+            "text": "một",
+            "startSec": 6.364,
+            "endSec": 6.608
+          },
+          {
+            "text": "trăm",
+            "startSec": 6.608,
+            "endSec": 6.934
+          },
+          {
+            "text": "phần",
+            "startSec": 6.934,
+            "endSec": 7.261
+          },
+          {
+            "text": "trăm",
+            "startSec": 7.261,
+            "endSec": 7.587
+          },
+          {
+            "text": "và",
+            "startSec": 7.587,
+            "endSec": 7.75
+          },
+          {
+            "text": "làm",
+            "startSec": 7.75,
+            "endSec": 7.994
+          },
+          {
+            "text": "sập",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 7.994,
+            "endSec": 8.239
+          },
+          {
+            "text": "app.",
+            "startSec": 8.239,
+            "endSec": 8.565
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_failover_seg_1",
+      "sceneId": "s2_failover",
+      "startSec": 9.933,
+      "endSec": 13.473,
+      "placement": "bottom",
+      "en": {
+        "text": "A load balancer spreads requests across multiple servers.",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 9.933,
+            "endSec": 10.058
+          },
+          {
+            "text": "load",
+            "startSec": 10.071,
+            "endSec": 10.408
+          },
+          {
+            "text": "balancer",
+            "startSec": 10.421,
+            "endSec": 10.933,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "spreads",
+            "startSec": 10.946,
+            "endSec": 11.333
+          },
+          {
+            "text": "requests",
+            "startSec": 11.346,
+            "endSec": 11.846,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "across",
+            "startSec": 11.858,
+            "endSec": 12.246
+          },
+          {
+            "text": "multiple",
+            "startSec": 12.258,
+            "endSec": 12.696
+          },
+          {
+            "text": "servers",
+            "startSec": 12.708,
+            "endSec": 13.333,
+            "highlight": "teal",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Load balancer chia tải qua nhiều máy chủ.",
+        "words": [
+          {
+            "text": "Load",
+            "startSec": 9.933,
+            "endSec": 10.35
+          },
+          {
+            "text": "balancer",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 10.35,
+            "endSec": 11.183
+          },
+          {
+            "text": "chia",
+            "startSec": 11.183,
+            "endSec": 11.599
+          },
+          {
+            "text": "tải",
+            "startSec": 11.599,
+            "endSec": 11.912
+          },
+          {
+            "text": "qua",
+            "startSec": 11.912,
+            "endSec": 12.224
+          },
+          {
+            "text": "nhiều",
+            "startSec": 12.224,
+            "endSec": 12.745
+          },
+          {
+            "text": "máy",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 12.745,
+            "endSec": 13.057
+          },
+          {
+            "text": "chủ.",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 13.057,
+            "endSec": 13.473
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_failover_seg_2",
+      "sceneId": "s2_failover",
+      "startSec": 14.196,
+      "endSec": 20.498,
+      "placement": "bottom",
+      "en": {
+        "text": "When Server C goes down, health checks immediately shift traffic to Servers A and B with zero downtime.",
+        "words": [
+          {
+            "text": "When",
+            "startSec": 14.196,
+            "endSec": 14.433
+          },
+          {
+            "text": "Server",
+            "startSec": 14.446,
+            "endSec": 14.808,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "C",
+            "startSec": 14.821,
+            "endSec": 15.033
+          },
+          {
+            "text": "goes",
+            "startSec": 15.046,
+            "endSec": 15.333
+          },
+          {
+            "text": "down",
+            "startSec": 15.346,
+            "endSec": 15.696,
+            "highlight": "red",
+            "isKeyword": true
+          },
+          {
+            "text": "health",
+            "startSec": 15.971,
+            "endSec": 16.183
+          },
+          {
+            "text": "checks",
+            "startSec": 16.196,
+            "endSec": 16.508
+          },
+          {
+            "text": "immediately",
+            "startSec": 16.521,
+            "endSec": 17.021
+          },
+          {
+            "text": "shift",
+            "startSec": 17.033,
+            "endSec": 17.408
+          },
+          {
+            "text": "traffic",
+            "startSec": 17.421,
+            "endSec": 17.858
+          },
+          {
+            "text": "to",
+            "startSec": 17.871,
+            "endSec": 17.958
+          },
+          {
+            "text": "Servers",
+            "startSec": 17.971,
+            "endSec": 18.508,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "A",
+            "startSec": 18.521,
+            "endSec": 18.746
+          },
+          {
+            "text": "and",
+            "startSec": 18.758,
+            "endSec": 18.946
+          },
+          {
+            "text": "B",
+            "startSec": 18.958,
+            "endSec": 19.121
+          },
+          {
+            "text": "with",
+            "startSec": 19.133,
+            "endSec": 19.296
+          },
+          {
+            "text": "zero",
+            "startSec": 19.308,
+            "endSec": 19.658
+          },
+          {
+            "text": "downtime",
+            "startSec": 19.671,
+            "endSec": 20.358
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi Server C sập, health check lập tức chuyển lưu lượng sang A và B không gián đoạn.",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 14.196,
+            "endSec": 14.478
+          },
+          {
+            "text": "Server",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 14.478,
+            "endSec": 15.042
+          },
+          {
+            "text": "C",
+            "startSec": 15.042,
+            "endSec": 15.137
+          },
+          {
+            "text": "sập,",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 15.137,
+            "endSec": 15.513
+          },
+          {
+            "text": "health",
+            "startSec": 15.513,
+            "endSec": 16.077
+          },
+          {
+            "text": "check",
+            "startSec": 16.077,
+            "endSec": 16.548
+          },
+          {
+            "text": "lập",
+            "startSec": 16.548,
+            "endSec": 16.83
+          },
+          {
+            "text": "tức",
+            "startSec": 16.83,
+            "endSec": 17.112
+          },
+          {
+            "text": "chuyển",
+            "startSec": 17.112,
+            "endSec": 17.676
+          },
+          {
+            "text": "lưu",
+            "startSec": 17.676,
+            "endSec": 17.959
+          },
+          {
+            "text": "lượng",
+            "startSec": 17.959,
+            "endSec": 18.429
+          },
+          {
+            "text": "sang",
+            "startSec": 18.429,
+            "endSec": 18.805
+          },
+          {
+            "text": "A",
+            "startSec": 18.805,
+            "endSec": 18.899
+          },
+          {
+            "text": "và",
+            "startSec": 18.899,
+            "endSec": 19.087
+          },
+          {
+            "text": "B",
+            "startSec": 19.087,
+            "endSec": 19.181
+          },
+          {
+            "text": "không",
+            "startSec": 19.181,
+            "endSec": 19.652
+          },
+          {
+            "text": "gián",
+            "startSec": 19.652,
+            "endSec": 20.028
+          },
+          {
+            "text": "đoạn.",
+            "startSec": 20.028,
+            "endSec": 20.498
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_router_seg_1",
+      "sceneId": "s3_studio_router",
+      "startSec": 21.892,
+      "endSec": 22.957,
+      "placement": "bottom",
+      "en": {
+        "text": "In your studio,",
+        "words": [
+          {
+            "text": "In",
+            "startSec": 21.892,
+            "endSec": 22.054
+          },
+          {
+            "text": "your",
+            "startSec": 22.067,
+            "endSec": 22.229
+          },
+          {
+            "text": "studio",
+            "startSec": 22.242,
+            "endSec": 22.817
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trong xưởng của bạn,",
+        "words": [
+          {
+            "text": "Trong",
+            "startSec": 21.892,
+            "endSec": 22.205
+          },
+          {
+            "text": "xưởng",
+            "startSec": 22.205,
+            "endSec": 22.518
+          },
+          {
+            "text": "của",
+            "startSec": 22.518,
+            "endSec": 22.706
+          },
+          {
+            "text": "bạn,",
+            "startSec": 22.706,
+            "endSec": 22.957
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_router_seg_2",
+      "sceneId": "s3_studio_router",
+      "startSec": 23.079,
+      "endSec": 28.169,
+      "placement": "bottom",
+      "en": {
+        "text": "AI routing uses the exact same idea to move jobs away from exhausted accounts.",
+        "words": [
+          {
+            "text": "AI",
+            "startSec": 23.079,
+            "endSec": 23.442,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "routing",
+            "startSec": 23.454,
+            "endSec": 23.867
+          },
+          {
+            "text": "uses",
+            "startSec": 23.879,
+            "endSec": 24.229
+          },
+          {
+            "text": "the",
+            "startSec": 24.242,
+            "endSec": 24.317
+          },
+          {
+            "text": "exact",
+            "startSec": 24.329,
+            "endSec": 24.854
+          },
+          {
+            "text": "same",
+            "startSec": 24.867,
+            "endSec": 25.117
+          },
+          {
+            "text": "idea",
+            "startSec": 25.129,
+            "endSec": 25.567
+          },
+          {
+            "text": "to",
+            "startSec": 25.579,
+            "endSec": 25.704
+          },
+          {
+            "text": "move",
+            "startSec": 25.717,
+            "endSec": 26.017
+          },
+          {
+            "text": "jobs",
+            "startSec": 26.029,
+            "endSec": 26.392
+          },
+          {
+            "text": "away",
+            "startSec": 26.404,
+            "endSec": 26.692
+          },
+          {
+            "text": "from",
+            "startSec": 26.704,
+            "endSec": 26.867
+          },
+          {
+            "text": "exhausted",
+            "startSec": 26.879,
+            "endSec": 27.429
+          },
+          {
+            "text": "accounts",
+            "startSec": 27.442,
+            "endSec": 28.029
+          }
+        ]
+      },
+      "vi": {
+        "text": "AI Router áp dụng đúng nguyên lý đó để chuyển việc sang tài khoản còn hạn mức.",
+        "words": [
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 23.079,
+            "endSec": 23.243
+          },
+          {
+            "text": "Router",
+            "startSec": 23.243,
+            "endSec": 23.736
+          },
+          {
+            "text": "áp",
+            "startSec": 23.736,
+            "endSec": 23.9
+          },
+          {
+            "text": "dụng",
+            "startSec": 23.9,
+            "endSec": 24.229
+          },
+          {
+            "text": "đúng",
+            "startSec": 24.229,
+            "endSec": 24.557
+          },
+          {
+            "text": "nguyên",
+            "startSec": 24.557,
+            "endSec": 25.049
+          },
+          {
+            "text": "lý",
+            "startSec": 25.049,
+            "endSec": 25.214
+          },
+          {
+            "text": "đó",
+            "startSec": 25.214,
+            "endSec": 25.378
+          },
+          {
+            "text": "để",
+            "startSec": 25.378,
+            "endSec": 25.542
+          },
+          {
+            "text": "chuyển",
+            "startSec": 25.542,
+            "endSec": 26.035
+          },
+          {
+            "text": "việc",
+            "startSec": 26.035,
+            "endSec": 26.363
+          },
+          {
+            "text": "sang",
+            "startSec": 26.363,
+            "endSec": 26.691
+          },
+          {
+            "text": "tài",
+            "startSec": 26.691,
+            "endSec": 26.938
+          },
+          {
+            "text": "khoản",
+            "startSec": 26.938,
+            "endSec": 27.348
+          },
+          {
+            "text": "còn",
+            "startSec": 27.348,
+            "endSec": 27.594
+          },
+          {
+            "text": "hạn",
+            "startSec": 27.594,
+            "endSec": 27.841
+          },
+          {
+            "text": "mức.",
+            "startSec": 27.841,
+            "endSec": 28.169
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "SERVER",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CRASH",
+      "timeSec": 0.0
+    },
+    {
+      "term": "OVERLOADED",
+      "timeSec": 0.0
+    },
+    {
+      "term": "BALANCER",
+      "timeSec": 9.83
+    },
+    {
+      "term": "FAILOVER",
+      "timeSec": 9.83
+    }
+  ],
+  "references": [
+    "Modular Architecture & High-Availability Routing"
+  ]
+}

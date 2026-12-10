@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
+  <rect width="240" height="150" rx="16" fill="#f8f5ee"/>
+  <circle cx="120" cy="72" r="44" stroke="#347d83" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <circle cx="120" cy="72" r="28" stroke="#e7a45b" stroke-width="1.8"/>
+  <polygon points="120,34 128,56 150,64 128,72 120,94 112,72 90,64 112,56" fill="#347d83" fill-opacity="0.25" stroke="#333d4b" stroke-width="2"/>
+  <text x="120" y="136" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#333d4b">AGI Frontier Research</text>
+</svg>

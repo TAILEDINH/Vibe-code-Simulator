@@ -1,0 +1,853 @@
+{
+  "videoId": "vid_tech_api_flow",
+  "lessonId": "lesson_tech_m4_backend",
+  "slug": "tech_api_flow",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 25.83,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_request",
+      "sceneNumber": 1,
+      "titleEn": "Click -> API Request -> Database",
+      "titleVi": "Click -> Gửi API Request -> Truy vấn Database",
+      "startSec": 0.0,
+      "endSec": 9.667,
+      "learningPurposeEn": "Track button click turning into GET /api/menu hitting server and database.",
+      "cameraStyle": "Track from Frontend click across API packet right into DB table",
+      "keyConcepts": [
+        "FRONTEND",
+        "API",
+        "REQUEST",
+        "DATABASE"
+      ]
+    },
+    {
+      "id": "s2_response",
+      "sceneNumber": 2,
+      "titleEn": "200 OK JSON -> UI Updates",
+      "titleVi": "Server Trả JSON -> Giao diện Tự Cập nhật",
+      "startSec": 9.667,
+      "endSec": 17.625,
+      "learningPurposeEn": "Show JSON response returning to hydrate frontend menu items.",
+      "cameraStyle": "Pan right-to-left following JSON response back into updated UI cards",
+      "keyConcepts": [
+        "SERVER",
+        "RESPONSE",
+        "FRONTEND"
+      ]
+    },
+    {
+      "id": "s3_contract",
+      "sceneNumber": 3,
+      "titleEn": "Clean Security Boundary",
+      "titleVi": "Ranh giới Bảo mật & Hợp đồng Dữ liệu",
+      "startSec": 17.625,
+      "endSec": 25.833,
+      "learningPurposeEn": "Summarize why secrets and database rules stay on the API backend.",
+      "cameraStyle": "Wide zoom out showing 3-tier boundary",
+      "keyConcepts": [
+        "API",
+        "DATABASE"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_request_seg_1",
+      "sceneId": "s1_request",
+      "startSec": 0.1,
+      "endSec": 1.94,
+      "placement": "bottom",
+      "en": {
+        "text": "When a user clicks Load Menu,",
+        "words": [
+          {
+            "text": "When",
+            "startSec": 0.1,
+            "endSec": 0.275
+          },
+          {
+            "text": "a",
+            "startSec": 0.287,
+            "endSec": 0.347
+          },
+          {
+            "text": "user",
+            "startSec": 0.325,
+            "endSec": 0.738
+          },
+          {
+            "text": "clicks",
+            "startSec": 0.75,
+            "endSec": 1.087
+          },
+          {
+            "text": "Load",
+            "startSec": 1.1,
+            "endSec": 1.388
+          },
+          {
+            "text": "Menu",
+            "startSec": 1.4,
+            "endSec": 1.8
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi người dùng bấm Tải Menu,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 0.1,
+            "endSec": 0.34
+          },
+          {
+            "text": "người",
+            "startSec": 0.34,
+            "endSec": 0.74
+          },
+          {
+            "text": "dùng",
+            "startSec": 0.74,
+            "endSec": 1.06
+          },
+          {
+            "text": "bấm",
+            "startSec": 1.06,
+            "endSec": 1.3
+          },
+          {
+            "text": "Tải",
+            "startSec": 1.3,
+            "endSec": 1.54
+          },
+          {
+            "text": "Menu,",
+            "startSec": 1.54,
+            "endSec": 1.94
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_request_seg_2",
+      "sceneId": "s1_request",
+      "startSec": 2.025,
+      "endSec": 8.365,
+      "placement": "bottom",
+      "en": {
+        "text": "the frontend sends an HTTP request to an API endpoint, which safely queries the database.",
+        "words": [
+          {
+            "text": "the",
+            "startSec": 2.025,
+            "endSec": 2.137
+          },
+          {
+            "text": "frontend",
+            "startSec": 2.15,
+            "endSec": 2.675,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "sends",
+            "startSec": 2.688,
+            "endSec": 2.975
+          },
+          {
+            "text": "an",
+            "startSec": 2.987,
+            "endSec": 3.15
+          },
+          {
+            "text": "HTTP",
+            "startSec": 3.163,
+            "endSec": 4.062
+          },
+          {
+            "text": "request",
+            "startSec": 4.075,
+            "endSec": 4.562,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "to",
+            "startSec": 4.575,
+            "endSec": 4.688
+          },
+          {
+            "text": "an",
+            "startSec": 4.7,
+            "endSec": 4.862
+          },
+          {
+            "text": "API",
+            "startSec": 4.875,
+            "endSec": 5.438,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "endpoint",
+            "startSec": 5.45,
+            "endSec": 6.062,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "which",
+            "startSec": 6.3,
+            "endSec": 6.513
+          },
+          {
+            "text": "safely",
+            "startSec": 6.525,
+            "endSec": 6.938
+          },
+          {
+            "text": "queries",
+            "startSec": 6.95,
+            "endSec": 7.375
+          },
+          {
+            "text": "the",
+            "startSec": 7.388,
+            "endSec": 7.5
+          },
+          {
+            "text": "database",
+            "startSec": 7.513,
+            "endSec": 8.225,
+            "highlight": "teal",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "frontend gửi request tới API endpoint để máy chủ truy vấn cơ sở dữ liệu an toàn.",
+        "words": [
+          {
+            "text": "frontend",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 2.025,
+            "endSec": 2.817
+          },
+          {
+            "text": "gửi",
+            "startSec": 2.817,
+            "endSec": 3.115
+          },
+          {
+            "text": "request",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 3.115,
+            "endSec": 3.808
+          },
+          {
+            "text": "tới",
+            "startSec": 3.808,
+            "endSec": 4.105
+          },
+          {
+            "text": "API",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 4.105,
+            "endSec": 4.402
+          },
+          {
+            "text": "endpoint",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 4.402,
+            "endSec": 5.195
+          },
+          {
+            "text": "để",
+            "startSec": 5.195,
+            "endSec": 5.393
+          },
+          {
+            "text": "máy",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 5.393,
+            "endSec": 5.69
+          },
+          {
+            "text": "chủ",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 5.69,
+            "endSec": 5.987
+          },
+          {
+            "text": "truy",
+            "startSec": 5.987,
+            "endSec": 6.384
+          },
+          {
+            "text": "vấn",
+            "startSec": 6.384,
+            "endSec": 6.681
+          },
+          {
+            "text": "cơ",
+            "startSec": 6.681,
+            "endSec": 6.879
+          },
+          {
+            "text": "sở",
+            "startSec": 6.879,
+            "endSec": 7.077
+          },
+          {
+            "text": "dữ",
+            "startSec": 7.077,
+            "endSec": 7.275
+          },
+          {
+            "text": "liệu",
+            "startSec": 7.275,
+            "endSec": 7.672
+          },
+          {
+            "text": "an",
+            "startSec": 7.672,
+            "endSec": 7.87
+          },
+          {
+            "text": "toàn.",
+            "startSec": 7.87,
+            "endSec": 8.365
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_response_seg_1",
+      "sceneId": "s2_response",
+      "startSec": 9.767,
+      "endSec": 12.469,
+      "placement": "bottom",
+      "en": {
+        "text": "The server returns a structured JSON response,",
+        "words": [
+          {
+            "text": "The",
+            "startSec": 9.767,
+            "endSec": 9.917
+          },
+          {
+            "text": "server",
+            "startSec": 9.929,
+            "endSec": 10.304,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "returns",
+            "startSec": 10.317,
+            "endSec": 10.729
+          },
+          {
+            "text": "a",
+            "startSec": 10.742,
+            "endSec": 10.804
+          },
+          {
+            "text": "structured",
+            "startSec": 10.817,
+            "endSec": 11.254
+          },
+          {
+            "text": "JSON",
+            "startSec": 11.267,
+            "endSec": 11.754
+          },
+          {
+            "text": "response",
+            "startSec": 11.767,
+            "endSec": 12.329,
+            "highlight": "green",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Máy chủ trả về phản hồi JSON chuẩn,",
+        "words": [
+          {
+            "text": "Máy",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 9.767,
+            "endSec": 10.056
+          },
+          {
+            "text": "chủ",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 10.056,
+            "endSec": 10.346
+          },
+          {
+            "text": "trả",
+            "startSec": 10.346,
+            "endSec": 10.635
+          },
+          {
+            "text": "về",
+            "startSec": 10.635,
+            "endSec": 10.828
+          },
+          {
+            "text": "phản",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 10.828,
+            "endSec": 11.214
+          },
+          {
+            "text": "hồi",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 11.214,
+            "endSec": 11.504
+          },
+          {
+            "text": "JSON",
+            "startSec": 11.504,
+            "endSec": 11.89
+          },
+          {
+            "text": "chuẩn,",
+            "startSec": 11.89,
+            "endSec": 12.469
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_response_seg_2",
+      "sceneId": "s2_response",
+      "startSec": 12.604,
+      "endSec": 16.332,
+      "placement": "bottom",
+      "en": {
+        "text": "and the frontend immediately renders fresh coffee items on screen.",
+        "words": [
+          {
+            "text": "and",
+            "startSec": 12.604,
+            "endSec": 12.729
+          },
+          {
+            "text": "the",
+            "startSec": 12.742,
+            "endSec": 12.817
+          },
+          {
+            "text": "frontend",
+            "startSec": 12.829,
+            "endSec": 13.404,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "immediately",
+            "startSec": 13.417,
+            "endSec": 13.929
+          },
+          {
+            "text": "renders",
+            "startSec": 13.942,
+            "endSec": 14.379
+          },
+          {
+            "text": "fresh",
+            "startSec": 14.392,
+            "endSec": 14.717
+          },
+          {
+            "text": "coffee",
+            "startSec": 14.729,
+            "endSec": 15.154
+          },
+          {
+            "text": "items",
+            "startSec": 15.167,
+            "endSec": 15.542
+          },
+          {
+            "text": "on",
+            "startSec": 15.554,
+            "endSec": 15.704
+          },
+          {
+            "text": "screen",
+            "startSec": 15.717,
+            "endSec": 16.192
+          }
+        ]
+      },
+      "vi": {
+        "text": "và frontend lập tức hiển thị thực đơn cà phê mới trên màn hình.",
+        "words": [
+          {
+            "text": "và",
+            "startSec": 12.604,
+            "endSec": 12.753
+          },
+          {
+            "text": "frontend",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 12.753,
+            "endSec": 13.35
+          },
+          {
+            "text": "lập",
+            "startSec": 13.35,
+            "endSec": 13.573
+          },
+          {
+            "text": "tức",
+            "startSec": 13.573,
+            "endSec": 13.797
+          },
+          {
+            "text": "hiển",
+            "startSec": 13.797,
+            "endSec": 14.095
+          },
+          {
+            "text": "thị",
+            "startSec": 14.095,
+            "endSec": 14.319
+          },
+          {
+            "text": "thực",
+            "startSec": 14.319,
+            "endSec": 14.617
+          },
+          {
+            "text": "đơn",
+            "startSec": 14.617,
+            "endSec": 14.841
+          },
+          {
+            "text": "cà",
+            "startSec": 14.841,
+            "endSec": 14.99
+          },
+          {
+            "text": "phê",
+            "startSec": 14.99,
+            "endSec": 15.213
+          },
+          {
+            "text": "mới",
+            "startSec": 15.213,
+            "endSec": 15.437
+          },
+          {
+            "text": "trên",
+            "startSec": 15.437,
+            "endSec": 15.735
+          },
+          {
+            "text": "màn",
+            "startSec": 15.735,
+            "endSec": 15.959
+          },
+          {
+            "text": "hình.",
+            "startSec": 15.959,
+            "endSec": 16.332
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_contract_seg_1",
+      "sceneId": "s3_contract",
+      "startSec": 17.725,
+      "endSec": 24.54,
+      "placement": "bottom",
+      "en": {
+        "text": "Separating frontend and database behind an API protects your secret keys while letting web and mobile share one backend.",
+        "words": [
+          {
+            "text": "Separating",
+            "startSec": 17.725,
+            "endSec": 18.375
+          },
+          {
+            "text": "frontend",
+            "startSec": 18.387,
+            "endSec": 18.95,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 18.962,
+            "endSec": 19.075
+          },
+          {
+            "text": "database",
+            "startSec": 19.087,
+            "endSec": 19.6,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "behind",
+            "startSec": 19.613,
+            "endSec": 19.975
+          },
+          {
+            "text": "an",
+            "startSec": 19.988,
+            "endSec": 20.137
+          },
+          {
+            "text": "API",
+            "startSec": 20.15,
+            "endSec": 20.637,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "protects",
+            "startSec": 20.65,
+            "endSec": 21.087
+          },
+          {
+            "text": "your",
+            "startSec": 21.1,
+            "endSec": 21.225
+          },
+          {
+            "text": "secret",
+            "startSec": 21.238,
+            "endSec": 21.6
+          },
+          {
+            "text": "keys",
+            "startSec": 21.613,
+            "endSec": 21.988
+          },
+          {
+            "text": "while",
+            "startSec": 22.0,
+            "endSec": 22.175
+          },
+          {
+            "text": "letting",
+            "startSec": 22.188,
+            "endSec": 22.45
+          },
+          {
+            "text": "web",
+            "startSec": 22.462,
+            "endSec": 22.75
+          },
+          {
+            "text": "and",
+            "startSec": 22.762,
+            "endSec": 22.863
+          },
+          {
+            "text": "mobile",
+            "startSec": 22.875,
+            "endSec": 23.175
+          },
+          {
+            "text": "share",
+            "startSec": 23.188,
+            "endSec": 23.538
+          },
+          {
+            "text": "one",
+            "startSec": 23.55,
+            "endSec": 23.75
+          },
+          {
+            "text": "backend",
+            "startSec": 23.762,
+            "endSec": 24.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Tách biệt frontend và database qua lớp API giúp bảo vệ khóa bí mật và dùng chung cho cả web lẫn di động.",
+        "words": [
+          {
+            "text": "Tách",
+            "startSec": 17.725,
+            "endSec": 18.057
+          },
+          {
+            "text": "biệt",
+            "startSec": 18.057,
+            "endSec": 18.39
+          },
+          {
+            "text": "frontend",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 18.39,
+            "endSec": 19.055
+          },
+          {
+            "text": "và",
+            "startSec": 19.055,
+            "endSec": 19.221
+          },
+          {
+            "text": "database",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 19.221,
+            "endSec": 19.886
+          },
+          {
+            "text": "qua",
+            "startSec": 19.886,
+            "endSec": 20.135
+          },
+          {
+            "text": "lớp",
+            "startSec": 20.135,
+            "endSec": 20.385
+          },
+          {
+            "text": "API",
+            "highlight": "teal",
+            "isKeyword": true,
+            "startSec": 20.385,
+            "endSec": 20.634
+          },
+          {
+            "text": "giúp",
+            "startSec": 20.634,
+            "endSec": 20.966
+          },
+          {
+            "text": "bảo",
+            "startSec": 20.966,
+            "endSec": 21.216
+          },
+          {
+            "text": "vệ",
+            "startSec": 21.216,
+            "endSec": 21.382
+          },
+          {
+            "text": "khóa",
+            "startSec": 21.382,
+            "endSec": 21.714
+          },
+          {
+            "text": "bí",
+            "startSec": 21.714,
+            "endSec": 21.88
+          },
+          {
+            "text": "mật",
+            "startSec": 21.88,
+            "endSec": 22.13
+          },
+          {
+            "text": "và",
+            "startSec": 22.13,
+            "endSec": 22.296
+          },
+          {
+            "text": "dùng",
+            "startSec": 22.296,
+            "endSec": 22.628
+          },
+          {
+            "text": "chung",
+            "startSec": 22.628,
+            "endSec": 23.044
+          },
+          {
+            "text": "cho",
+            "startSec": 23.044,
+            "endSec": 23.293
+          },
+          {
+            "text": "cả",
+            "startSec": 23.293,
+            "endSec": 23.46
+          },
+          {
+            "text": "web",
+            "startSec": 23.46,
+            "endSec": 23.709
+          },
+          {
+            "text": "lẫn",
+            "startSec": 23.709,
+            "endSec": 23.958
+          },
+          {
+            "text": "di",
+            "startSec": 23.958,
+            "endSec": 24.124
+          },
+          {
+            "text": "động.",
+            "startSec": 24.124,
+            "endSec": 24.54
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "FRONTEND",
+      "timeSec": 0.0
+    },
+    {
+      "term": "API",
+      "timeSec": 0.0
+    },
+    {
+      "term": "REQUEST",
+      "timeSec": 0.0
+    },
+    {
+      "term": "DATABASE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "SERVER",
+      "timeSec": 9.67
+    },
+    {
+      "term": "RESPONSE",
+      "timeSec": 9.67
+    }
+  ],
+  "references": [
+    "MDN Client-Server Overview & REST"
+  ]
+}

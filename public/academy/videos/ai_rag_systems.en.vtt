@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:02.815
+When an AI model lacks your private documents,
+
+2
+00:00:02.950 --> 00:00:06.502
+it often invents a confident wrong answer called a hallucination.
+
+3
+00:00:07.850 --> 00:00:10.940
+With RAG, the system searches real files,
+
+4
+00:00:11.012 --> 00:00:15.690
+injects the matching chunk into context, and generates an accurate cited answer.
+
+5
+00:00:17.058 --> 00:00:21.298
+Ground your AI in real knowledge chunks and you replace guesswork with trustworthy,
+
+6
+00:00:21.408 --> 00:00:22.936
+source-backed responses.

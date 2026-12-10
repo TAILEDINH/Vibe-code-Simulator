@@ -1,0 +1,840 @@
+{
+  "videoId": "vid_ai_rag_systems",
+  "lessonId": "lesson_hallucination",
+  "slug": "ai_rag_systems",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 24.26,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_hallucination",
+      "sceneNumber": 1,
+      "titleEn": "Without RAG: Guessing",
+      "titleVi": "Không có RAG: AI Tự Đoán Mò",
+      "startSec": 0.0,
+      "endSec": 7.75,
+      "learningPurposeEn": "Show why isolated LLMs fabricate private business facts.",
+      "cameraStyle": "Zoom in onto Hallucination warning",
+      "keyConcepts": [
+        "HALLUCINATION",
+        "MODEL"
+      ]
+    },
+    {
+      "id": "s2_live_rag",
+      "sceneNumber": 2,
+      "titleEn": "Retrieving Real Chunks Into Context",
+      "titleVi": "Truy xuất Đúng Mảnh Tài liệu vào Context",
+      "startSec": 7.75,
+      "endSec": 16.958,
+      "learningPurposeEn": "Trace query -> Policy.pdf Chunk #2 retrieval -> context injection -> cited answer.",
+      "cameraStyle": "Pan left-to-right following retrieved document chunk into context & final cited answer",
+      "keyConcepts": [
+        "RAG",
+        "RETRIEVAL",
+        "CONTEXT",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s3_cited_trust",
+      "sceneNumber": 3,
+      "titleEn": "Why Cited Retrieval Matters",
+      "titleVi": "Vì sao Trích dẫn Nguồn Tạo Độ tin cậy",
+      "startSec": 16.958,
+      "endSec": 24.208,
+      "learningPurposeEn": "Highlight exact source citation badge protecting customers from fabricated answers.",
+      "cameraStyle": "Close-up on Grounded Output & Source Badge -> pull back",
+      "keyConcepts": [
+        "RAG",
+        "RETRIEVAL",
+        "OUTPUT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_hallucination_seg_1",
+      "sceneId": "s1_hallucination",
+      "startSec": 0.1,
+      "endSec": 2.815,
+      "placement": "bottom",
+      "en": {
+        "text": "When an AI model lacks your private documents,",
+        "words": [
+          {
+            "text": "When",
+            "startSec": 0.1,
+            "endSec": 0.287
+          },
+          {
+            "text": "an",
+            "startSec": 0.3,
+            "endSec": 0.463
+          },
+          {
+            "text": "AI",
+            "startSec": 0.475,
+            "endSec": 0.887,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "model",
+            "startSec": 0.9,
+            "endSec": 1.275,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "lacks",
+            "startSec": 1.288,
+            "endSec": 1.562
+          },
+          {
+            "text": "your",
+            "startSec": 1.575,
+            "endSec": 1.675
+          },
+          {
+            "text": "private",
+            "startSec": 1.688,
+            "endSec": 2.062
+          },
+          {
+            "text": "documents",
+            "startSec": 2.075,
+            "endSec": 2.675
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi mô hình thiếu tài liệu nội bộ của bạn,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 0.1,
+            "endSec": 0.347
+          },
+          {
+            "text": "mô",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 0.347,
+            "endSec": 0.511
+          },
+          {
+            "text": "hình",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 0.511,
+            "endSec": 0.84
+          },
+          {
+            "text": "thiếu",
+            "startSec": 0.84,
+            "endSec": 1.252
+          },
+          {
+            "text": "tài",
+            "startSec": 1.252,
+            "endSec": 1.499
+          },
+          {
+            "text": "liệu",
+            "startSec": 1.499,
+            "endSec": 1.828
+          },
+          {
+            "text": "nội",
+            "startSec": 1.828,
+            "endSec": 2.075
+          },
+          {
+            "text": "bộ",
+            "startSec": 2.075,
+            "endSec": 2.239
+          },
+          {
+            "text": "của",
+            "startSec": 2.239,
+            "endSec": 2.486
+          },
+          {
+            "text": "bạn,",
+            "startSec": 2.486,
+            "endSec": 2.815
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_hallucination_seg_2",
+      "sceneId": "s1_hallucination",
+      "startSec": 2.95,
+      "endSec": 6.502,
+      "placement": "bottom",
+      "en": {
+        "text": "it often invents a confident wrong answer called a hallucination.",
+        "words": [
+          {
+            "text": "it",
+            "startSec": 2.95,
+            "endSec": 3.075
+          },
+          {
+            "text": "often",
+            "startSec": 3.087,
+            "endSec": 3.425
+          },
+          {
+            "text": "invents",
+            "startSec": 3.438,
+            "endSec": 3.825
+          },
+          {
+            "text": "a",
+            "startSec": 3.837,
+            "endSec": 3.913
+          },
+          {
+            "text": "confident",
+            "startSec": 3.925,
+            "endSec": 4.438
+          },
+          {
+            "text": "wrong",
+            "startSec": 4.45,
+            "endSec": 4.75
+          },
+          {
+            "text": "answer",
+            "startSec": 4.763,
+            "endSec": 5.112
+          },
+          {
+            "text": "called",
+            "startSec": 5.125,
+            "endSec": 5.4
+          },
+          {
+            "text": "a",
+            "startSec": 5.412,
+            "endSec": 5.472
+          },
+          {
+            "text": "hallucination",
+            "startSec": 5.45,
+            "endSec": 6.362,
+            "highlight": "red",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "nó dễ tự bịa ra câu trả lời sai gọi là ảo giác.",
+        "words": [
+          {
+            "text": "nó",
+            "startSec": 2.95,
+            "endSec": 3.153
+          },
+          {
+            "text": "dễ",
+            "startSec": 3.153,
+            "endSec": 3.356
+          },
+          {
+            "text": "tự",
+            "startSec": 3.356,
+            "endSec": 3.559
+          },
+          {
+            "text": "bịa",
+            "startSec": 3.559,
+            "endSec": 3.863
+          },
+          {
+            "text": "ra",
+            "startSec": 3.863,
+            "endSec": 4.066
+          },
+          {
+            "text": "câu",
+            "startSec": 4.066,
+            "endSec": 4.371
+          },
+          {
+            "text": "trả",
+            "startSec": 4.371,
+            "endSec": 4.675
+          },
+          {
+            "text": "lời",
+            "startSec": 4.675,
+            "endSec": 4.98
+          },
+          {
+            "text": "sai",
+            "startSec": 4.98,
+            "endSec": 5.284
+          },
+          {
+            "text": "gọi",
+            "startSec": 5.284,
+            "endSec": 5.589
+          },
+          {
+            "text": "là",
+            "startSec": 5.589,
+            "endSec": 5.792
+          },
+          {
+            "text": "ảo",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 5.792,
+            "endSec": 5.995
+          },
+          {
+            "text": "giác.",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 5.995,
+            "endSec": 6.502
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_live_rag_seg_1",
+      "sceneId": "s2_live_rag",
+      "startSec": 7.85,
+      "endSec": 10.94,
+      "placement": "bottom",
+      "en": {
+        "text": "With RAG, the system searches real files,",
+        "words": [
+          {
+            "text": "With",
+            "startSec": 7.85,
+            "endSec": 8.062
+          },
+          {
+            "text": "RAG",
+            "startSec": 8.075,
+            "endSec": 8.775,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "the",
+            "startSec": 8.95,
+            "endSec": 9.05
+          },
+          {
+            "text": "system",
+            "startSec": 9.062,
+            "endSec": 9.5
+          },
+          {
+            "text": "searches",
+            "startSec": 9.512,
+            "endSec": 9.987
+          },
+          {
+            "text": "real",
+            "startSec": 10.0,
+            "endSec": 10.25
+          },
+          {
+            "text": "files",
+            "startSec": 10.262,
+            "endSec": 10.8,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Với RAG,",
+        "words": [
+          {
+            "text": "Với",
+            "startSec": 7.85,
+            "endSec": 9.174
+          },
+          {
+            "text": "RAG,",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 9.174,
+            "endSec": 10.94
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_live_rag_seg_2",
+      "sceneId": "s2_live_rag",
+      "startSec": 11.012,
+      "endSec": 15.69,
+      "placement": "bottom",
+      "en": {
+        "text": "injects the matching chunk into context, and generates an accurate cited answer.",
+        "words": [
+          {
+            "text": "injects",
+            "startSec": 11.012,
+            "endSec": 11.5
+          },
+          {
+            "text": "the",
+            "startSec": 11.512,
+            "endSec": 11.587
+          },
+          {
+            "text": "matching",
+            "startSec": 11.6,
+            "endSec": 12.012
+          },
+          {
+            "text": "chunk",
+            "startSec": 12.025,
+            "endSec": 12.325,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "into",
+            "startSec": 12.338,
+            "endSec": 12.525
+          },
+          {
+            "text": "context",
+            "startSec": 12.537,
+            "endSec": 13.213,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 13.45,
+            "endSec": 13.587
+          },
+          {
+            "text": "generates",
+            "startSec": 13.6,
+            "endSec": 14.1
+          },
+          {
+            "text": "an",
+            "startSec": 14.113,
+            "endSec": 14.225
+          },
+          {
+            "text": "accurate",
+            "startSec": 14.238,
+            "endSec": 14.638
+          },
+          {
+            "text": "cited",
+            "startSec": 14.65,
+            "endSec": 15.037
+          },
+          {
+            "text": "answer",
+            "startSec": 15.05,
+            "endSec": 15.55
+          }
+        ]
+      },
+      "vi": {
+        "text": "hệ thống tìm đúng file thật, nạp đoạn khớp vào ngữ cảnh và tạo câu trả lời chính xác có trích dẫn.",
+        "words": [
+          {
+            "text": "hệ",
+            "startSec": 11.012,
+            "endSec": 11.134
+          },
+          {
+            "text": "thống",
+            "startSec": 11.134,
+            "endSec": 11.438
+          },
+          {
+            "text": "tìm",
+            "startSec": 11.438,
+            "endSec": 11.62
+          },
+          {
+            "text": "đúng",
+            "startSec": 11.62,
+            "endSec": 11.863
+          },
+          {
+            "text": "file",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 11.863,
+            "endSec": 12.106
+          },
+          {
+            "text": "thật,",
+            "startSec": 12.106,
+            "endSec": 12.41
+          },
+          {
+            "text": "nạp",
+            "startSec": 12.41,
+            "endSec": 12.592
+          },
+          {
+            "text": "đoạn",
+            "startSec": 12.592,
+            "endSec": 12.835
+          },
+          {
+            "text": "khớp",
+            "startSec": 12.835,
+            "endSec": 13.078
+          },
+          {
+            "text": "vào",
+            "startSec": 13.078,
+            "endSec": 13.26
+          },
+          {
+            "text": "ngữ",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 13.26,
+            "endSec": 13.442
+          },
+          {
+            "text": "cảnh",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 13.442,
+            "endSec": 13.685
+          },
+          {
+            "text": "và",
+            "startSec": 13.685,
+            "endSec": 13.807
+          },
+          {
+            "text": "tạo",
+            "startSec": 13.807,
+            "endSec": 13.989
+          },
+          {
+            "text": "câu",
+            "startSec": 13.989,
+            "endSec": 14.171
+          },
+          {
+            "text": "trả",
+            "startSec": 14.171,
+            "endSec": 14.354
+          },
+          {
+            "text": "lời",
+            "startSec": 14.354,
+            "endSec": 14.536
+          },
+          {
+            "text": "chính",
+            "startSec": 14.536,
+            "endSec": 14.84
+          },
+          {
+            "text": "xác",
+            "startSec": 14.84,
+            "endSec": 15.022
+          },
+          {
+            "text": "có",
+            "startSec": 15.022,
+            "endSec": 15.143
+          },
+          {
+            "text": "trích",
+            "startSec": 15.143,
+            "endSec": 15.447
+          },
+          {
+            "text": "dẫn.",
+            "startSec": 15.447,
+            "endSec": 15.69
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_cited_trust_seg_1",
+      "sceneId": "s3_cited_trust",
+      "startSec": 17.058,
+      "endSec": 21.298,
+      "placement": "bottom",
+      "en": {
+        "text": "Ground your AI in real knowledge chunks and you replace guesswork with trustworthy,",
+        "words": [
+          {
+            "text": "Ground",
+            "startSec": 17.058,
+            "endSec": 17.408
+          },
+          {
+            "text": "your",
+            "startSec": 17.421,
+            "endSec": 17.596
+          },
+          {
+            "text": "AI",
+            "startSec": 17.608,
+            "endSec": 17.983,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "in",
+            "startSec": 17.996,
+            "endSec": 18.158
+          },
+          {
+            "text": "real",
+            "startSec": 18.171,
+            "endSec": 18.383
+          },
+          {
+            "text": "knowledge",
+            "startSec": 18.396,
+            "endSec": 18.796
+          },
+          {
+            "text": "chunks",
+            "startSec": 18.808,
+            "endSec": 19.183,
+            "highlight": "teal",
+            "isKeyword": true
+          },
+          {
+            "text": "and",
+            "startSec": 19.196,
+            "endSec": 19.346
+          },
+          {
+            "text": "you",
+            "startSec": 19.358,
+            "endSec": 19.458
+          },
+          {
+            "text": "replace",
+            "startSec": 19.471,
+            "endSec": 19.896
+          },
+          {
+            "text": "guesswork",
+            "startSec": 19.908,
+            "endSec": 20.333
+          },
+          {
+            "text": "with",
+            "startSec": 20.346,
+            "endSec": 20.471
+          },
+          {
+            "text": "trustworthy",
+            "startSec": 20.483,
+            "endSec": 21.158
+          }
+        ]
+      },
+      "vi": {
+        "text": "Gắn AI vào tài liệu kiến thức thật sẽ thay thế",
+        "words": [
+          {
+            "text": "Gắn",
+            "startSec": 17.058,
+            "endSec": 17.412
+          },
+          {
+            "text": "AI",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 17.412,
+            "endSec": 17.647
+          },
+          {
+            "text": "vào",
+            "startSec": 17.647,
+            "endSec": 18.001
+          },
+          {
+            "text": "tài",
+            "startSec": 18.001,
+            "endSec": 18.354
+          },
+          {
+            "text": "liệu",
+            "startSec": 18.354,
+            "endSec": 18.825
+          },
+          {
+            "text": "kiến",
+            "startSec": 18.825,
+            "endSec": 19.296
+          },
+          {
+            "text": "thức",
+            "startSec": 19.296,
+            "endSec": 19.767
+          },
+          {
+            "text": "thật",
+            "startSec": 19.767,
+            "endSec": 20.238
+          },
+          {
+            "text": "sẽ",
+            "startSec": 20.238,
+            "endSec": 20.474
+          },
+          {
+            "text": "thay",
+            "startSec": 20.474,
+            "endSec": 20.945
+          },
+          {
+            "text": "thế",
+            "startSec": 20.945,
+            "endSec": 21.298
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_cited_trust_seg_2",
+      "sceneId": "s3_cited_trust",
+      "startSec": 21.408,
+      "endSec": 22.936,
+      "placement": "bottom",
+      "en": {
+        "text": "source-backed responses.",
+        "words": [
+          {
+            "text": "source-backed",
+            "startSec": 21.408,
+            "endSec": 21.996
+          },
+          {
+            "text": "responses",
+            "startSec": 22.008,
+            "endSec": 22.796
+          }
+        ]
+      },
+      "vi": {
+        "text": "sự đoán mò bằng phản hồi tin cậy có trích nguồn.",
+        "words": [
+          {
+            "text": "sự",
+            "startSec": 21.408,
+            "endSec": 21.489
+          },
+          {
+            "text": "đoán",
+            "startSec": 21.489,
+            "endSec": 21.65
+          },
+          {
+            "text": "mò",
+            "startSec": 21.65,
+            "endSec": 21.73
+          },
+          {
+            "text": "bằng",
+            "startSec": 21.73,
+            "endSec": 21.891
+          },
+          {
+            "text": "phản",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 21.891,
+            "endSec": 22.051
+          },
+          {
+            "text": "hồi",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 22.051,
+            "endSec": 22.172
+          },
+          {
+            "text": "tin",
+            "startSec": 22.172,
+            "endSec": 22.293
+          },
+          {
+            "text": "cậy",
+            "startSec": 22.293,
+            "endSec": 22.413
+          },
+          {
+            "text": "có",
+            "startSec": 22.413,
+            "endSec": 22.494
+          },
+          {
+            "text": "trích",
+            "startSec": 22.494,
+            "endSec": 22.695
+          },
+          {
+            "text": "nguồn.",
+            "startSec": 22.695,
+            "endSec": 22.936
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "HALLUCINATION",
+      "timeSec": 0.0
+    },
+    {
+      "term": "MODEL",
+      "timeSec": 0.0
+    },
+    {
+      "term": "RAG",
+      "timeSec": 7.75
+    },
+    {
+      "term": "RETRIEVAL",
+      "timeSec": 7.75
+    },
+    {
+      "term": "CONTEXT",
+      "timeSec": 7.75
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 7.75
+    }
+  ],
+  "references": [
+    "Retrieval-Augmented Generation Pattern"
+  ]
+}

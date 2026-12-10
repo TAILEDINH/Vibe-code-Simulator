@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:01.853
+A provider hosts your account,
+
+2
+00:00:01.950 --> 00:00:06.253
+while each model inside is a distinct engine tuned for speed or deep reasoning.
+
+3
+00:00:07.642 --> 00:00:11.494
+Using a tiny model on complex logic triggers errors and rework,
+
+4
+00:00:11.679 --> 00:00:13.757
+while the right model passes cleanly.
+
+5
+00:00:15.142 --> 00:00:17.207
+Pair fast models with summaries,
+
+6
+00:00:17.242 --> 00:00:21.182
+coder models with features, and reasoning models with hard plans.

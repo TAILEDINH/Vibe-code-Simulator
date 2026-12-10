@@ -1,0 +1,757 @@
+import { ACADEMY_LESSONS, ACADEMY_QUESTIONS, getLessonsForAcademy } from './curriculum';
+import {
+  AcademyQuestion,
+  AcademyTrackId,
+  ConceptMasteryStatus,
+  LearningRecommendation,
+  PlayerAcademyState,
+  PlayerConceptMastery,
+  QuizSubmissionEvaluation,
+} from './types';
+import { SkillId, SkillState } from '../../types/game';
+import type { AcademyEfficiencyInput } from '../projects/tokenEconomy';
+
+export const ACADEMY_CURRICULUM_VERSION = 2;
+const ONE_DAY_MS = 86_400_000;
+
+export function createInitialAcademyState(): PlayerAcademyState {
+  return {
+    curriculumVersion: ACADEMY_CURRICULUM_VERSION,
+    conceptMastery: {},
+    lessonProgress: {},
+    lessonDrafts: {},
+    unlockedAiLevels: [1],
+    recommendations: [],
+    totalQuestionsAnswered: 0,
+    totalCorrectAnswers: 0,
+  };
+}
+
+function normalizeShortText(val: string): string {
+  return val
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function answersEqual(
+  question: AcademyQuestion,
+  submitted: string | string[]
+): boolean {
+  const corr = question.correctAnswer;
+  if (question.kind === 'order_steps') {
+    if (!Array.isArray(submitted) || !Array.isArray(corr)) return false;
+    return (
+      submitted.length === corr.length &&
+      submitted.every((val, idx) => val === corr[idx])
+    );
+  }
+  if (question.kind === 'multiple_select') {
+    const subArr = Array.isArray(submitted)
+      ? Array.from(new Set(submitted)).sort()
+      : [submitted];
+    const corrArr = Array.isArray(corr)
+      ? Array.from(new Set(corr)).sort()
+      : [corr];
+    return (
+      subArr.length === corrArr.length &&
+      subArr.every((v, idx) => v === corrArr[idx])
+    );
+  }
+  if (
+    question.kind === 'match_concept' &&
+    question.matchPairs &&
+    question.matchPairs.length > 0
+  ) {
+    const subArr = Array.isArray(submitted)
+      ? Array.from(new Set(submitted)).sort()
+      : [submitted];
+    const corrArr = Array.isArray(corr)
+      ? Array.from(new Set(corr)).sort()
+      : [corr];
+    return (
+      subArr.length === corrArr.length &&
+      subArr.every((v, idx) => v === corrArr[idx])
+    );
+  }
+  if (question.kind === 'short_answer') {
+    const raw = Array.isArray(submitted) ? submitted[0] ?? '' : submitted;
+    const trimmed = raw.trim();
+    if (!trimmed) return false;
+    if (question.numericTarget) {
+      const numericMatch = trimmed.replace(/,/g, '.').match(/-?\d+(\.\d+)?/);
+      if (numericMatch) {
+        const parsedNum = Number(numericMatch[0]);
+        if (
+          Number.isFinite(parsedNum) &&
+          Math.abs(parsedNum - question.numericTarget.value) <=
+            question.numericTarget.tolerance
+        ) {
+          return true;
+        }
+      }
+    }
+    const norm = normalizeShortText(trimmed);
+    const keywords = question.acceptedKeywords ?? (Array.isArray(corr) ? corr : [corr]);
+    return keywords.some((kw) => normalizeShortText(kw) === norm);
+  }
+  const subVal = Array.isArray(submitted) ? submitted[0] ?? '' : submitted;
+  const corrVal = Array.isArray(corr) ? corr[0] ?? '' : corr;
+  return subVal === corrVal;
+}
+
+/**
+ * Evaluates a submitted quiz answer and reveals the correct answer + explanation
+ * ONLY after submission (never beforehand).
+ */
+export function evaluateAcademyAnswer(
+  question: AcademyQuestion,
+  submitted: string | string[]
+): QuizSubmissionEvaluation {
+  const isCorrect = answersEqual(question, submitted);
+  const firstSelectedId = Array.isArray(submitted) ? submitted[0] : submitted;
+  const selectedOpt = question.options.find((o) => o.id === firstSelectedId);
+  const alt = ACADEMY_QUESTIONS.find(
+    (q) => q.conceptId === question.conceptId && q.questionId !== question.questionId
+  );
+
+  let selectedFeedbackVi = !isCorrect ? selectedOpt?.distractorExplanationVi : undefined;
+  let selectedFeedbackEn = !isCorrect ? selectedOpt?.distractorExplanationEn : undefined;
+
+  if (!isCorrect && question.kind === 'match_concept' && question.matchPairs?.length) {
+    selectedFeedbackVi =
+      'Một hoặc nhiều cặp ghép chưa khớp khái niệm chính xác. Hãy kiểm tra lại vai trò từng khái niệm rồi thử lại.';
+    selectedFeedbackEn =
+      'One or more concept pairings do not match. Review each definition and retry.';
+  } else if (!isCorrect && question.kind === 'short_answer') {
+    selectedFeedbackVi =
+      'Giá trị hoặc từ khóa bạn nhập chưa khớp phép tính chuẩn. Hãy xem lại công thức ở phần giải thích.';
+    selectedFeedbackEn =
+      'Your entered number/keyword did not match the expected calculation. Review the breakdown below.';
+  }
+
+  return {
+    questionId: question.questionId,
+    isCorrect,
+    correctAnswer: question.correctAnswer,
+    explanationVi: question.explanationVi,
+    explanationEn: question.explanationEn,
+    selectedFeedbackVi,
+    selectedFeedbackEn,
+    gameplayTipVi: question.gameplayTipVi,
+    gameplayTipEn: question.gameplayTipEn,
+    alternativeQuestionId: alt?.questionId ?? null,
+  };
+}
+
+function computeNextMasteryStatus(m: PlayerConceptMastery): ConceptMasteryStatus {
+  const acc = m.attempts > 0 ? m.correctCount / m.attempts : 0;
+  if (
+    m.correctCount >= 2 &&
+    m.recentStreak >= 2 &&
+    acc >= 0.65 &&
+    m.incorrectQuestionIds.length === 0 &&
+    m.practicalApplications >= 1
+  ) {
+    return 'mastered';
+  }
+  if (m.correctCount >= 2 && acc >= 0.65) {
+    return 'competent';
+  }
+  if (m.attempts >= 1) {
+    return 'practicing';
+  }
+  return 'introduced';
+}
+
+function resolveGameSkillId(
+  rawSkill:
+    | 'aiPrompting'
+    | 'design'
+    | 'technical'
+    | 'testing'
+    | 'business'
+    | 'product'
+    | undefined
+): SkillId {
+  if (rawSkill === 'aiPrompting') return 'ai';
+  if (rawSkill === 'testing') return 'technical';
+  if (
+    rawSkill === 'design' ||
+    rawSkill === 'technical' ||
+    rawSkill === 'product' ||
+    rawSkill === 'business'
+  ) {
+    return rawSkill;
+  }
+  return 'ai';
+}
+
+/**
+ * Computes which levels (1..8) inside AI Skills Academy are currently unlocked
+ * through progressive mastery discovery. Strictly Level 1 starts unlocked.
+ */
+export function getUnlockedAiAcademyLevels(academy: PlayerAcademyState): number[] {
+  const unlocked = new Set<number>([1, ...(academy.unlockedAiLevels ?? [])]);
+  const aiLessons = getLessonsForAcademy('ai');
+
+  for (let lvl = 1; lvl <= 7; lvl += 1) {
+    const prevLessons = aiLessons.filter((l) => l.moduleNumber === lvl || l.level === lvl);
+    const hasProgressInLvl = prevLessons.some((lesson) => {
+      const m = academy.conceptMastery[lesson.conceptId];
+      const lp = academy.lessonProgress[lesson.id];
+      return (
+        (m && m.correctCount >= 1) ||
+        (lp && (lp.bestScorePct >= 50 || lp.completedAtSimMs !== null))
+      );
+    });
+    if (hasProgressInLvl) {
+      unlocked.add(lvl + 1);
+    }
+  }
+  return Array.from(unlocked).sort((a, b) => a - b);
+}
+
+export function saveLessonDraftProgress(
+  academy: PlayerAcademyState,
+  lessonId: string,
+  currentStep: number,
+  simEpochMs: number
+): PlayerAcademyState {
+  const prevProg = academy.lessonProgress[lessonId];
+  return {
+    ...academy,
+    lessonDrafts: {
+      ...(academy.lessonDrafts ?? {}),
+      [lessonId]: {
+        lessonId,
+        currentStep: Math.max(1, Math.min(6, currentStep)),
+        savedAtSimMs: simEpochMs,
+      },
+    },
+    lessonProgress: {
+      ...academy.lessonProgress,
+      [lessonId]: {
+        lessonId,
+        viewedAtSimMs: prevProg?.viewedAtSimMs ?? simEpochMs,
+        completedAtSimMs: prevProg?.completedAtSimMs ?? null,
+        bestScorePct: prevProg?.bestScorePct ?? 0,
+      },
+    },
+  };
+}
+
+export function getAcademyTrackSummary(
+  academy: PlayerAcademyState,
+  academyId: AcademyTrackId
+): {
+  totalLessons: number;
+  completedLessons: number;
+  masteredOrCompetent: number;
+  practicingOrAbove: number;
+  progressPct: number;
+  nextRecommendedLessonId: string;
+} {
+  const lessons = getLessonsForAcademy(academyId);
+  let completedLessons = 0;
+  let masteredOrCompetent = 0;
+  let practicingOrAbove = 0;
+  let nextRecommendedLessonId = lessons[0]?.id ?? '';
+
+  for (const l of lessons) {
+    const lp = academy.lessonProgress[l.id];
+    const m = academy.conceptMastery[l.conceptId];
+    if (lp?.completedAtSimMs) completedLessons += 1;
+    if (m && (m.status === 'competent' || m.status === 'mastered')) {
+      masteredOrCompetent += 1;
+    }
+    if (Boolean(lp?.completedAtSimMs) || (m && m.status !== 'unknown' && m.status !== 'introduced')) {
+      practicingOrAbove += 1;
+    }
+  }
+
+  const nextUnfinished = lessons.find((l) => {
+    const m = academy.conceptMastery[l.conceptId];
+    return !m || m.status === 'unknown' || m.status === 'introduced' || m.status === 'practicing';
+  });
+  if (nextUnfinished) {
+    nextRecommendedLessonId = nextUnfinished.id;
+  }
+
+  const progressPct =
+    lessons.length > 0
+      ? Math.round(
+          ((completedLessons * 0.6 + practicingOrAbove * 0.4) / lessons.length) * 100
+        )
+      : 0;
+
+  return {
+    totalLessons: lessons.length,
+    completedLessons,
+    masteredOrCompetent,
+    practicingOrAbove,
+    progressPct: Math.min(100, progressPct),
+    nextRecommendedLessonId,
+  };
+}
+
+export function submitAcademyAnswer(params: {
+  academy: PlayerAcademyState;
+  skills: Record<SkillId, SkillState>;
+  questionId: string;
+  submittedAnswer: string | string[];
+  simEpochMs: number;
+}): {
+  nextAcademy: PlayerAcademyState;
+  nextSkills: Record<SkillId, SkillState>;
+  evaluation: QuizSubmissionEvaluation;
+  xpAwarded: number;
+  alreadyCompleted?: boolean;
+} {
+  const question = ACADEMY_QUESTIONS.find((q) => q.questionId === params.questionId);
+  if (!question) {
+    throw new Error(`Academy question not found: ${params.questionId}`);
+  }
+
+  const evaluation = evaluateAcademyAnswer(question, params.submittedAnswer);
+  const prevMastery: PlayerConceptMastery = params.academy.conceptMastery[
+    question.conceptId
+  ] ?? {
+    conceptId: question.conceptId,
+    status: 'introduced',
+    attempts: 0,
+    correctCount: 0,
+    firstAttemptCorrect: null,
+    recentStreak: 0,
+    answeredQuestionIds: [],
+    incorrectQuestionIds: [],
+    practicalApplications: 0,
+    lastReviewedSimMs: null,
+    nextReviewDueSimMs: null,
+  };
+
+  const wasAlreadySolvedCorrectly =
+    prevMastery.answeredQuestionIds.includes(question.questionId) &&
+    !prevMastery.incorrectQuestionIds.includes(question.questionId);
+
+  if (wasAlreadySolvedCorrectly && evaluation.isCorrect) {
+    return {
+      evaluation,
+      xpAwarded: 0,
+      alreadyCompleted: true,
+      nextSkills: params.skills,
+      nextAcademy: params.academy,
+    };
+  }
+
+  const isFirstTimeCorrectOnThisQ =
+    evaluation.isCorrect &&
+    !prevMastery.answeredQuestionIds.includes(question.questionId);
+
+  const attempts = prevMastery.attempts + 1;
+  const correctCount = prevMastery.correctCount + (evaluation.isCorrect ? 1 : 0);
+  const recentStreak = evaluation.isCorrect ? prevMastery.recentStreak + 1 : 0;
+  const answeredQuestionIds = Array.from(
+    new Set([...prevMastery.answeredQuestionIds, question.questionId])
+  );
+  const incorrectQuestionIds = evaluation.isCorrect
+    ? prevMastery.incorrectQuestionIds.filter((id) => id !== question.questionId)
+    : Array.from(new Set([...prevMastery.incorrectQuestionIds, question.questionId]));
+
+  // Spaced repetition interval grows on consecutive correct recalls, resets short on error
+  const intervalDays = evaluation.isCorrect ? Math.min(14, 1 + recentStreak * 2) : 1;
+  const nextDraft: PlayerConceptMastery = {
+    ...prevMastery,
+    attempts,
+    correctCount,
+    firstAttemptCorrect:
+      prevMastery.firstAttemptCorrect === null
+        ? evaluation.isCorrect
+        : prevMastery.firstAttemptCorrect,
+    recentStreak,
+    answeredQuestionIds,
+    incorrectQuestionIds,
+    lastReviewedSimMs: params.simEpochMs,
+    nextReviewDueSimMs: params.simEpochMs + intervalDays * ONE_DAY_MS,
+  };
+  nextDraft.status = computeNextMasteryStatus(nextDraft);
+
+  const lesson = ACADEMY_LESSONS.find((l) => l.id === question.lessonId);
+  const linkedSkill = resolveGameSkillId(lesson?.linkedSkill);
+  const xpAwarded = evaluation.isCorrect ? (isFirstTimeCorrectOnThisQ ? 18 : 6) : 2;
+  const prevSk = params.skills[linkedSkill];
+  let nextLevel = prevSk.level;
+  let nextXp = prevSk.xp + xpAwarded;
+  const threshold = Math.max(40, nextLevel * 35);
+  if (nextXp >= threshold && nextLevel < 100) {
+    nextLevel += 1;
+    nextXp -= threshold;
+  }
+  const nextSkills: Record<SkillId, SkillState> = {
+    ...params.skills,
+    [linkedSkill]: {
+      ...prevSk,
+      level: nextLevel,
+      xp: nextXp,
+      totalXpFromCourses: prevSk.totalXpFromCourses + xpAwarded,
+    },
+  };
+
+  const prevLessonProg = params.academy.lessonProgress[question.lessonId];
+  const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === question.lessonId);
+  const lessonCorrectCount = lessonQs.filter(
+    (q) =>
+      answeredQuestionIds.includes(q.questionId) &&
+      !incorrectQuestionIds.includes(q.questionId)
+  ).length;
+  const lessonPct =
+    lessonQs.length > 0 ? Math.round((lessonCorrectCount / lessonQs.length) * 100) : 100;
+
+  const nextRecs = evaluation.isCorrect
+    ? params.academy.recommendations.map((r) =>
+        r.conceptId === question.conceptId ? { ...r, dismissed: true } : r
+      )
+    : params.academy.recommendations;
+
+  const draftAcademy: PlayerAcademyState = {
+    ...params.academy,
+    conceptMastery: {
+      ...params.academy.conceptMastery,
+      [question.conceptId]: nextDraft,
+    },
+    lessonProgress: {
+      ...params.academy.lessonProgress,
+      [question.lessonId]: {
+        lessonId: question.lessonId,
+        viewedAtSimMs: prevLessonProg?.viewedAtSimMs ?? params.simEpochMs,
+        completedAtSimMs:
+          lessonPct >= 50
+            ? prevLessonProg?.completedAtSimMs ?? params.simEpochMs
+            : prevLessonProg?.completedAtSimMs ?? null,
+        bestScorePct: Math.max(prevLessonProg?.bestScorePct ?? 0, lessonPct),
+      },
+    },
+    recommendations: nextRecs,
+    totalQuestionsAnswered: params.academy.totalQuestionsAnswered + 1,
+    totalCorrectAnswers:
+      params.academy.totalCorrectAnswers + (evaluation.isCorrect ? 1 : 0),
+  };
+
+  return {
+    evaluation,
+    xpAwarded,
+    nextSkills,
+    nextAcademy: {
+      ...draftAcademy,
+      unlockedAiLevels: getUnlockedAiAcademyLevels(draftAcademy),
+    },
+  };
+}
+
+/**
+ * Explicitly and idempotently marks a lesson complete when the learner finishes
+ * Step 6 summary or reaches 100% completion, without duplicating progress or timestamps.
+ */
+export function completeAcademyLesson(
+  academy: PlayerAcademyState,
+  lessonId: string,
+  simEpochMs: number
+): { nextAcademy: PlayerAcademyState; newlyCompleted: boolean } {
+  const prev = academy.lessonProgress[lessonId];
+  if (prev?.completedAtSimMs) {
+    return { nextAcademy: academy, newlyCompleted: false };
+  }
+  const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === lessonId);
+  const lesson = ACADEMY_LESSONS.find((l) => l.id === lessonId);
+  const mastery = lesson ? academy.conceptMastery[lesson.conceptId] : undefined;
+  const solvedCount = lessonQs.filter(
+    (q) =>
+      mastery?.answeredQuestionIds.includes(q.questionId) &&
+      !mastery.incorrectQuestionIds.includes(q.questionId)
+  ).length;
+  const pct =
+    lessonQs.length > 0 ? Math.round((solvedCount / lessonQs.length) * 100) : 100;
+
+  const nextAcademy: PlayerAcademyState = {
+    ...academy,
+    lessonProgress: {
+      ...academy.lessonProgress,
+      [lessonId]: {
+        lessonId,
+        viewedAtSimMs: prev?.viewedAtSimMs ?? simEpochMs,
+        completedAtSimMs: simEpochMs,
+        bestScorePct: Math.max(prev?.bestScorePct ?? 0, pct),
+      },
+    },
+  };
+  return {
+    newlyCompleted: true,
+    nextAcademy: {
+      ...nextAcademy,
+      unlockedAiLevels: getUnlockedAiAcademyLevels(nextAcademy),
+    },
+  };
+}
+
+export function recordPracticalConceptApplication(
+  academy: PlayerAcademyState,
+  conceptIds: string[],
+  simEpochMs: number
+): PlayerAcademyState {
+  let nextConceptMastery = { ...academy.conceptMastery };
+  for (const cid of conceptIds) {
+    const prev = nextConceptMastery[cid] ?? {
+      conceptId: cid,
+      status: 'introduced' as const,
+      attempts: 0,
+      correctCount: 0,
+      firstAttemptCorrect: null,
+      recentStreak: 0,
+      answeredQuestionIds: [],
+      incorrectQuestionIds: [],
+      practicalApplications: 0,
+      lastReviewedSimMs: simEpochMs,
+      nextReviewDueSimMs: null,
+    };
+    const updated: PlayerConceptMastery = {
+      ...prev,
+      practicalApplications: prev.practicalApplications + 1,
+      lastReviewedSimMs: simEpochMs,
+    };
+    updated.status = computeNextMasteryStatus(updated);
+    nextConceptMastery = { ...nextConceptMastery, [cid]: updated };
+  }
+  return { ...academy, conceptMastery: nextConceptMastery };
+}
+
+/**
+ * Selects a spaced-review question preferring a different wording/questionId than the one
+ * most recently answered for that concept, and prioritizing weak or due concepts.
+ */
+export function getNextReviewQuestion(
+  academy: PlayerAcademyState,
+  preferredConceptId?: string,
+  _simEpochMs?: number,
+  excludeQuestionId?: string
+): AcademyQuestion {
+  const pool = preferredConceptId
+    ? ACADEMY_QUESTIONS.filter((q) => q.conceptId === preferredConceptId)
+    : ACADEMY_QUESTIONS;
+
+  if (preferredConceptId && pool.length > 0) {
+    const mastery = academy.conceptMastery[preferredConceptId];
+    const unseen = pool.find(
+      (q) =>
+        q.questionId !== excludeQuestionId &&
+        !(mastery?.answeredQuestionIds ?? []).includes(q.questionId)
+    );
+    if (unseen) return unseen;
+    const alt = pool.find((q) => q.questionId !== excludeQuestionId);
+    return alt ?? pool[0];
+  }
+
+  const weakEntry = Object.values(academy.conceptMastery).find(
+    (m) => m.incorrectQuestionIds.length > 0 || m.recentStreak === 0
+  );
+  if (weakEntry) {
+    const candidates = ACADEMY_QUESTIONS.filter(
+      (q) => q.conceptId === weakEntry.conceptId
+    );
+    const diff = candidates.find((q) => q.questionId !== excludeQuestionId);
+    if (diff) return diff;
+  }
+
+  return (
+    ACADEMY_QUESTIONS.find((q) => q.questionId !== excludeQuestionId) ??
+    ACADEMY_QUESTIONS[0]
+  );
+}
+
+const MISTAKE_TO_CONCEPT: Record<
+  LearningRecommendation['mistakeType'],
+  { conceptId: string; titleVi: string; titleEn: string; reasonVi: string; reasonEn: string }
+> = {
+  weak_prompt: {
+    conceptId: 'prompt_engineering',
+    titleVi: 'Khắc phục: Prompt Engineering & Đặc tả Rõ ràng',
+    titleEn: 'Recommended: Prompt Engineering & Clear Specs',
+    reasonVi: 'Chỉ dẫn ban đầu còn mơ hồ dễ khiến Agent hiểu sai và tốn thêm vòng sửa.',
+    reasonEn: 'Ambiguous instructions triggered extra planning rework.',
+  },
+  bloated_context: {
+    conceptId: 'context_window',
+    titleVi: 'Tối ưu: Quản lý Context Window & Giảm Token Thừa',
+    titleEn: 'Recommended: Context Management & Token Efficiency',
+    reasonVi: 'Agent đang phải đọc nhiều tài liệu & ngữ cảnh dư thừa lặp lại qua mỗi lượt gọi.',
+    reasonEn: 'Agents processed bloated repeated context across requests.',
+  },
+  poor_ui_hierarchy: {
+    conceptId: 'ui_hierarchy',
+    titleVi: 'Cải thiện: Phân cấp Thị giác & Thiết kế UI/UX',
+    titleEn: 'Recommended: Visual Hierarchy & UI/UX Foundations',
+    reasonVi: 'Kỹ năng UI/UX thấp làm tăng nguy cơ lỗi bố cục và phải thiết kế lại.',
+    reasonEn: 'Low UI/UX mastery increases visual drift and layout revision costs.',
+  },
+  bug_regression: {
+    conceptId: 'debugging_qa',
+    titleVi: 'Thực hành: Gỡ lỗi, Kiểm thử QA & Chống Regression',
+    titleEn: 'Recommended: Debugging, QA & Regression Prevention',
+    reasonVi: 'Phát hiện lỗi kiểm thử hoặc hồi quy trong bản dựng cần quy trình sửa bài bản.',
+    reasonEn: 'Defects or regressions surfaced during QA verification.',
+  },
+  redundant_agents: {
+    conceptId: 'agent_orchestration',
+    titleVi: 'Điều phối: Phân công Đội Agent & Tránh Lãng phí Song song',
+    titleEn: 'Recommended: Agent Orchestration & Team Sizing',
+    reasonVi: 'Đội Agent đông làm tăng tổng số yêu cầu API đồng thời và tiêu hao quota nhanh hơn.',
+    reasonEn: 'Large Agent teams increase concurrent requests without guaranteed quality gains.',
+  },
+  hallucination_claim: {
+    conceptId: 'hallucination',
+    titleVi: 'Kiểm chứng: Nhận diện Hallucination & RAG',
+    titleEn: 'Recommended: Hallucination Detection & Grounded RAG',
+    reasonVi: 'Cần đối chiếu nguồn dữ liệu thực trước khi phê duyệt kết quả nghiên cứu.',
+    reasonEn: 'Verify claims against grounded knowledge sources before approval.',
+  },
+  weak_scope: {
+    conceptId: 'mvp_scope',
+    titleVi: 'Sản phẩm: Cắt Phạm vi MVP & Acceptance Criteria',
+    titleEn: 'Recommended: MVP Scope & Acceptance Criteria',
+    reasonVi: 'Phạm vi quá rộng so với năng lực hiện tại dễ làm dự án kéo dài hoặc cạn quota.',
+    reasonEn: 'Oversized initial scope strains token budgets and delays launch.',
+  },
+  poor_unit_economics: {
+    conceptId: 'unit_economics',
+    titleVi: 'Kinh doanh: Định giá, CAC:LTV & Hòa vốn',
+    titleEn: 'Recommended: Pricing, Unit Economics & Break-Even',
+    reasonVi: 'Chi phí duy trì hoặc thu hút khách chưa cân đối với biên lợi nhuận sản phẩm.',
+    reasonEn: 'Acquisition and infra overhead outpace unit contribution.',
+  },
+};
+
+export function recommendLessonForMistake(
+  academy: PlayerAcademyState,
+  mistakeType: LearningRecommendation['mistakeType'],
+  sourceProjectId: string,
+  simEpochMs: number
+): PlayerAcademyState {
+  const map = MISTAKE_TO_CONCEPT[mistakeType];
+  const lesson =
+    ACADEMY_LESSONS.find((l) => l.conceptId === map.conceptId) ?? ACADEMY_LESSONS[0];
+  const already = academy.recommendations.some(
+    (r) => r.mistakeType === mistakeType && !r.dismissed
+  );
+  if (already) return academy;
+
+  const rec: LearningRecommendation = {
+    id: `rec_${mistakeType}_${sourceProjectId}_${academy.recommendations.length + 1}`,
+    mistakeType,
+    lessonId: lesson.id,
+    conceptId: map.conceptId,
+    sourceProjectId,
+    titleVi: map.titleVi,
+    titleEn: map.titleEn,
+    reasonVi: map.reasonVi,
+    reasonEn: map.reasonEn,
+    createdAtSimMs: simEpochMs,
+    dismissed: false,
+  };
+
+  return {
+    ...academy,
+    recommendations: [rec, ...academy.recommendations].slice(0, 12),
+  };
+}
+
+export function computeAcademyGameplayModifiers(
+  academy: PlayerAcademyState,
+  skills?: Record<SkillId, SkillState>
+): AcademyEfficiencyInput & {
+  designReworkReduction: number;
+  scopeClarityBonus: number;
+  planningReworkReduction: number;
+  pricingAccuracyBonus: number;
+  marketingEfficiencyBonus: number;
+} {
+  const m = academy.conceptMastery;
+  const bonusFor = (conceptId: string) => {
+    const st = m[conceptId]?.status;
+    return st === 'mastered'
+      ? 0.28
+      : st === 'competent'
+      ? 0.18
+      : st === 'practicing'
+      ? 0.08
+      : 0;
+  };
+  const avgTrackBonus = (ids: string[]) =>
+    ids.reduce((sum, id) => sum + bonusFor(id), 0) / Math.max(1, ids.length);
+
+  const designBonus = avgTrackBonus([
+    'design_foundations',
+    'ui_hierarchy',
+    'ui_styles',
+    'responsive_design',
+    'accessibility_ux',
+    'design_evaluation',
+  ]);
+  const techBonus = avgTrackBonus([
+    'prog_foundations',
+    'backend_apis',
+    'database_design',
+    'software_architecture',
+    'debugging_qa',
+    'security_deployment',
+  ]);
+  const productBonus = avgTrackBonus([
+    'product_thinking',
+    'problem_discovery',
+    'product_requirements',
+    'mvp_scope',
+    'product_analytics',
+  ]);
+  const businessBonus = avgTrackBonus([
+    'business_foundations',
+    'monetization_models',
+    'business_funnels',
+    'unit_economics',
+    'marketing_channels',
+    'financial_planning',
+  ]);
+
+  return {
+    promptEfficiencyBonus: Math.max(
+      bonusFor('prompt_engineering'),
+      bonusFor('understanding_models') * 0.7
+    ),
+    contextEfficiencyBonus:
+      bonusFor('context_window') +
+      bonusFor('tokens') * 0.4 +
+      Math.min(0.15, (skills?.ai?.level ?? 1) * 0.004),
+    uiQualityBonus: Math.round(
+      (bonusFor('ui_hierarchy') + bonusFor('ui_styles') + designBonus * 0.6) * 18
+    ),
+    designReworkReduction: Math.min(0.35, designBonus + (skills?.design?.level ?? 1) * 0.002),
+    debuggingEfficiencyBonus: Math.max(bonusFor('debugging_qa'), techBonus),
+    testingDetectionBonus: Math.max(bonusFor('debugging_qa'), techBonus * 0.9),
+    orchestrationBonus: Math.max(
+      bonusFor('agent_orchestration'),
+      bonusFor('factory_management') * 0.75
+    ),
+    scopeClarityBonus: Math.min(0.35, productBonus + (skills?.product?.level ?? 1) * 0.002),
+    planningReworkReduction: Math.min(
+      0.3,
+      bonusFor('product_requirements') * 0.7 + bonusFor('mvp_scope') * 0.5
+    ),
+    pricingAccuracyBonus: Math.min(
+      0.28,
+      bonusFor('unit_economics') * 0.7 + businessBonus * 0.4
+    ),
+    marketingEfficiencyBonus: Math.min(
+      0.3,
+      bonusFor('marketing_channels') * 0.7 + bonusFor('business_funnels') * 0.5
+    ),
+  };
+}

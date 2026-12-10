@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 150" fill="none">
+  <rect width="240" height="150" rx="16" fill="#f8f5ee"/>
+  <rect x="28" y="28" width="144" height="94" rx="12" fill="#fcfaf5" stroke="#333d4b" stroke-width="2.2"/>
+  <rect x="38" y="40" width="54" height="22" rx="6" fill="#e2f2f4" stroke="#347d83" stroke-width="1.5"/>
+  <rect x="98" y="40" width="64" height="22" rx="6" fill="#fbf0e1" stroke="#a66926" stroke-width="1.5"/>
+  <rect x="38" y="68" width="84" height="22" rx="6" fill="#e4ebe9" stroke="#4f635e" stroke-width="1.5"/>
+  <rect x="38" y="96" width="124" height="16" rx="6" stroke="#c3b7a3" stroke-dasharray="4 3" stroke-width="1.5"/>
+  <rect x="184" y="54" width="42" height="36" rx="8" fill="#fbe9e7" stroke="#c44536" stroke-width="2"/>
+  <path d="M174 72H184" stroke="#c44536" stroke-width="2"/>
+  <text x="205" y="76" text-anchor="middle" font-family="sans-serif" font-size="9" font-weight="700" fill="#c44536">Overflow</text>
+</svg>

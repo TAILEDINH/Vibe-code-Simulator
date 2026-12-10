@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.440
+Running on a single server leaves every customer vulnerable.
+
+2
+00:00:04.162 --> 00:00:08.565
+One heavy spike drives CPU to one hundred percent and crashes the app.
+
+3
+00:00:09.933 --> 00:00:13.473
+A load balancer spreads requests across multiple servers.
+
+4
+00:00:14.196 --> 00:00:20.498
+When Server C goes down, health checks immediately shift traffic to Servers A and B with zero downtime.
+
+5
+00:00:21.892 --> 00:00:22.957
+In your studio,
+
+6
+00:00:23.079 --> 00:00:28.169
+AI routing uses the exact same idea to move jobs away from exhausted accounts.

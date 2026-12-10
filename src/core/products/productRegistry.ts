@@ -1,0 +1,540 @@
+import { UsageRecord } from '../ai/types';
+import { StudioIdeaCategory } from '../projects/ideaCatalog';
+import { ProjectDefect, ProjectUsageBreakdown, computeProjectUsageBreakdown } from '../projects/tokenEconomy';
+import type { StudioProject } from '../projects/projectOrchestrator';
+import {
+  ProductBusinessMetrics,
+  createInitialBusinessMetrics,
+} from './businessEconomy';
+import {
+  type ExperienceDimensions,
+  type ReviewAcquisitionSource,
+  type UserReview,
+  applyUpgradeEffectToExperienceDimensions,
+  buildInitialExperienceDimensions,
+  generateReviewsForUserCohort,
+  summarizeProductReviews,
+} from './userReviews';
+
+export type ProductLifecycleStatus = 'delivered' | 'updating' | 'archived';
+
+export interface ProductVersionSnapshot {
+  versionId: string;
+  productId: string;
+  version: string;
+  sourceProjectId: string;
+  sourceUpgradeProjectId?: string | null;
+  previousVersionId?: string | null;
+  deliveredAtSimMs: number;
+  qualityScore: number;
+  featureSummary: string[];
+  featureChanges?: string[];
+  bugFixes?: string[];
+  knownIssues: ProjectDefect[];
+  totalTokenUsage: number;
+  totalEstimatedCost: number;
+  artifactReferences?: string[];
+  deliveryNotes: string;
+}
+
+export interface ProductRecord {
+  productId: string;
+  sourceProjectId: string;
+  title: string;
+  description: string;
+  category: StudioIdeaCategory;
+  visualDirection: string;
+  productType: string;
+  version: string;
+  currentVersionId: string;
+  creationDate: number;
+  deliveryDate: number;
+  updatedAt?: number;
+  currentStatus: ProductLifecycleStatus;
+  /** Authoritative internal AI / Technical Quality Assessment (0..100). Separate from customer reviews! */
+  qualityScore: number;
+  technicalQualityScore: number;
+  /** Public Customer Rating (1.0..5.0) computed strictly from UserReview cohort; null until reviewed. */
+  publicUserRating: number | null;
+  totalReviewCount: number;
+  activeUsers: number;
+  experienceDimensions: ExperienceDimensions;
+  reviews: UserReview[];
+  featureSummary: string[];
+  knownIssues: ProjectDefect[];
+  qaSummary: string;
+  technologyStack: string[];
+  relatedArtifacts: string[];
+  developmentHistory: Array<{
+    stage: string;
+    taskName: string;
+    agentRole: string;
+    modelId: string;
+    tokensUsed: number;
+  }>;
+  usageBreakdown: ProjectUsageBreakdown;
+  totalTokenUsage: number;
+  totalEstimatedCost: number;
+  deliveryNotes: string;
+  businessMetrics?: ProductBusinessMetrics;
+  versions: ProductVersionSnapshot[];
+}
+
+function incrementSemanticVersion(
+  currentVersion: string,
+  scope: 'mvp' | 'standard' | 'ambitious',
+  categories?: string[]
+): string {
+  const cleaned = currentVersion.replace(/^v/i, '');
+  const parts = cleaned.split('.').map((n) => parseInt(n, 10));
+  const major = Number.isFinite(parts[0]) ? parts[0] : 1;
+  const minor = Number.isFinite(parts[1]) ? parts[1] : 0;
+  const patch = Number.isFinite(parts[2]) ? parts[2] : 0;
+  if (scope === 'ambitious') return `v${major + 1}.0.0`;
+  if (categories && categories.length > 0) {
+    if (categories.includes('new_features')) {
+      return `v${major}.${minor + 1}.0`;
+    }
+    if (categories.includes('ui_ux') || categories.includes('content_business')) {
+      return scope === 'standard' ? `v${major}.${minor + 1}.0` : `v${major}.${minor}.${patch + 1}`;
+    }
+    // bug_fixes, performance, security_reliability, refactoring -> Patch increment unless standard/ambitious explicitly chosen
+    if (scope === 'mvp') {
+      return `v${major}.${minor}.${patch + 1}`;
+    }
+  }
+  if (scope === 'standard') return `v${major}.${minor + 1}.0`;
+  return `v${major}.${minor}.${patch + 1}`;
+}
+
+/**
+ * Registers a completed & QA-verified StudioProject into the canonical Product Registry.
+ * Strictly idempotent: re-running or reloading never duplicates records.
+ * Supports creating new versions when `project.targetProductId` references an existing ProductRecord.
+ */
+export function registerDeliveredProductFromProject(params: {
+  registry: ProductRecord[];
+  project: StudioProject;
+  ledger: UsageRecord[];
+  deliveredAtSimMs: number;
+}): {
+  ok: boolean;
+  nextRegistry: ProductRecord[];
+  product?: ProductRecord;
+  error?: string;
+} {
+  const { registry, project, ledger, deliveredAtSimMs } = params;
+
+  if (project.state !== 'completed') {
+    return { ok: false, nextRegistry: registry, error: 'project_not_completed' };
+  }
+  const hasCriticalUnresolved = (project.defects ?? []).some(
+    (d) => !d.resolved && d.severity === 'critical'
+  );
+  if (project.qaStatus === 'failed' || hasCriticalUnresolved) {
+    return { ok: false, nextRegistry: registry, error: 'qa_failed_blocking_delivery' };
+  }
+
+  // Idempotency guard: if sourceProjectId is already recorded in any product version, return unchanged!
+  const existingBySource = registry.find(
+    (p) =>
+      p.sourceProjectId === project.id ||
+      p.versions.some((v) => v.sourceProjectId === project.id)
+  );
+  if (existingBySource) {
+    return { ok: true, nextRegistry: registry, product: existingBySource };
+  }
+
+  const breakdown = computeProjectUsageBreakdown(project.requestIds, ledger);
+  const totalTokens = Math.max(project.totalTokensUsed, breakdown.totalTokens);
+  const totalCost = Math.max(project.totalCostUsd, breakdown.totalCostUsd);
+  const unresolvedIssues = (project.defects ?? []).filter((d) => !d.resolved);
+  const stack = Array.from(
+    new Set([
+      `${project.providerId}`,
+      `${project.mainModelId}`,
+      'TypeScript',
+      '2.5D Cozy Studio Architecture',
+    ])
+  );
+  const devHistory = [...project.timeline]
+    .reverse()
+    .map((t) => ({
+      stage: t.stage,
+      taskName: t.taskName,
+      agentRole: t.agentRole,
+      modelId: t.modelId,
+      tokensUsed: t.tokensUsed,
+    }));
+
+  const targetExisting =
+    (project.targetProductId
+      ? registry.find((p) => p.productId === project.targetProductId)
+      : undefined) ??
+    (project.upgradeMeta?.parentProductId
+      ? registry.find((p) => p.productId === project.upgradeMeta!.parentProductId)
+      : undefined);
+
+  const fileRefs = Array.from(
+    new Set([
+      ...(project.contextState?.accumulatedArtifacts ?? []),
+      ...(project.workspaceFiles?.map((f) => f.path) ?? []),
+    ])
+  ).slice(-24);
+
+  if (targetExisting) {
+    const nextVersion = incrementSemanticVersion(
+      targetExisting.version,
+      project.scope,
+      project.upgradeMeta?.improvementCategories
+    );
+    const nextVersionId = `${targetExisting.productId}_${nextVersion}_${project.id}`;
+    const resolvedFixes = (project.defects ?? [])
+      .filter((d) => d.resolved)
+      .map((d) => d.title);
+    const addedFeatures = project.coreFeatures.filter(
+      (f) => !targetExisting.featureSummary.includes(f)
+    );
+    const featureChanges =
+      addedFeatures.length > 0
+        ? addedFeatures
+        : project.upgradeMeta?.improvementDescription
+        ? [project.upgradeMeta.improvementDescription]
+        : [`${nextVersion} targeted improvements`];
+
+    const snapshot: ProductVersionSnapshot = {
+      versionId: nextVersionId,
+      productId: targetExisting.productId,
+      version: nextVersion,
+      sourceProjectId: project.id,
+      sourceUpgradeProjectId: project.id,
+      previousVersionId: targetExisting.currentVersionId ?? targetExisting.versions[targetExisting.versions.length - 1]?.versionId ?? null,
+      deliveredAtSimMs,
+      qualityScore: project.qualityScore,
+      featureSummary: Array.from(new Set([...targetExisting.featureSummary, ...project.coreFeatures])),
+      featureChanges,
+      bugFixes: resolvedFixes,
+      knownIssues: unresolvedIssues,
+      totalTokenUsage: totalTokens,
+      totalEstimatedCost: totalCost,
+      artifactReferences: fileRefs,
+      deliveryNotes:
+        project.upgradeMeta?.improvementDescription
+          ? `${nextVersion}: ${project.upgradeMeta.improvementDescription}`
+          : project.deliverableSummary ??
+            `Updated to ${nextVersion} (${project.coreFeatures.length} features).`,
+    };
+
+    const nextExp = applyUpgradeEffectToExperienceDimensions(
+      targetExisting.experienceDimensions ??
+        buildInitialExperienceDimensions({
+          category: targetExisting.category,
+          qualityScore: targetExisting.qualityScore,
+          knownIssues: targetExisting.knownIssues,
+        }),
+      project.upgradeMeta?.improvementCategories ?? ['ui_ux'],
+      resolvedFixes.length,
+      project.upgradeMeta?.improvementDescription ?? project.mainProblem,
+      project.qualityScore
+    );
+    const revSummary = summarizeProductReviews(targetExisting.reviews, nextExp);
+
+    const updated: ProductRecord = {
+      ...targetExisting,
+      sourceProjectId: project.id,
+      title: targetExisting.title,
+      description: targetExisting.description || project.vision,
+      visualDirection: project.visualDirection || targetExisting.visualDirection,
+      version: nextVersion,
+      currentVersionId: nextVersionId,
+      deliveryDate: deliveredAtSimMs,
+      updatedAt: deliveredAtSimMs,
+      currentStatus: 'delivered',
+      qualityScore: project.qualityScore,
+      technicalQualityScore: project.qualityScore,
+      publicUserRating: revSummary.rawAverageRating,
+      totalReviewCount: revSummary.totalReviewCount,
+      activeUsers: targetExisting.businessMetrics?.activeUsers ?? targetExisting.activeUsers ?? 0,
+      experienceDimensions: nextExp,
+      reviews: targetExisting.reviews ?? [],
+      featureSummary: Array.from(new Set([...targetExisting.featureSummary, ...project.coreFeatures])),
+      knownIssues: unresolvedIssues,
+      qaSummary: `AI Quality ${project.qualityScore}/100 • QA ${project.qaStatus ?? 'passed'} • ${unresolvedIssues.length} open issues`,
+      technologyStack: Array.from(new Set([...targetExisting.technologyStack, ...stack])),
+      relatedArtifacts: Array.from(
+        new Set([...targetExisting.relatedArtifacts, ...fileRefs])
+      ).slice(-24),
+      developmentHistory: [...targetExisting.developmentHistory, ...devHistory].slice(-40),
+      usageBreakdown: breakdown,
+      totalTokenUsage: targetExisting.totalTokenUsage + totalTokens,
+      totalEstimatedCost:
+        Math.round((targetExisting.totalEstimatedCost + totalCost) * 1_000_000) / 1_000_000,
+      deliveryNotes: snapshot.deliveryNotes,
+      businessMetrics: targetExisting.businessMetrics
+        ? {
+            ...targetExisting.businessMetrics,
+            developmentAiCost:
+              Math.round(
+                (targetExisting.businessMetrics.developmentAiCost +
+                  (breakdown.actualApiCostUsd || totalCost)) *
+                  100
+              ) / 100,
+            retentionRate: Math.min(
+              0.96,
+              Math.round((targetExisting.businessMetrics.retentionRate + 0.04) * 100) / 100
+            ),
+          }
+        : createInitialBusinessMetrics({
+            category: project.category,
+            monetizationModel: project.monetizationModel,
+            qualityScore: project.qualityScore,
+            knownIssuesCount: unresolvedIssues.length,
+            developmentAiCost: breakdown.actualApiCostUsd || totalCost,
+          }),
+      versions: [...targetExisting.versions, snapshot],
+    };
+
+    return {
+      ok: true,
+      product: updated,
+      nextRegistry: registry.map((p) => (p.productId === updated.productId ? updated : p)),
+    };
+  }
+
+  const productId = `prod_${project.id}`;
+  const initialVersion = 'v1.0.0';
+  const initialVersionId = `${productId}_${initialVersion}_${project.id}`;
+  const initialExp = buildInitialExperienceDimensions({
+    category: project.category,
+    qualityScore: project.qualityScore,
+    knownIssues: unresolvedIssues,
+    monetizationModel: project.monetizationModel,
+    scope: project.scope,
+    seed: project.createdAtSimMs,
+  });
+
+  const snapshot: ProductVersionSnapshot = {
+    versionId: initialVersionId,
+    productId,
+    version: initialVersion,
+    sourceProjectId: project.id,
+    sourceUpgradeProjectId: null,
+    previousVersionId: null,
+    deliveredAtSimMs,
+    qualityScore: project.qualityScore,
+    featureSummary: [...project.coreFeatures],
+    featureChanges: [...project.coreFeatures],
+    bugFixes: [],
+    knownIssues: unresolvedIssues,
+    totalTokenUsage: totalTokens,
+    totalEstimatedCost: totalCost,
+    artifactReferences: fileRefs,
+    deliveryNotes:
+      project.deliverableSummary ??
+      `Delivered ${initialVersion} via ${project.providerId} (${project.mainModelId}).`,
+  };
+
+  const created: ProductRecord = {
+    productId,
+    sourceProjectId: project.id,
+    title: project.title,
+    description: project.vision,
+    category: project.category,
+    visualDirection: project.visualDirection,
+    productType: project.category,
+    version: initialVersion,
+    currentVersionId: initialVersionId,
+    creationDate: project.createdAtSimMs,
+    deliveryDate: deliveredAtSimMs,
+    updatedAt: deliveredAtSimMs,
+    currentStatus: 'delivered',
+    qualityScore: project.qualityScore,
+    technicalQualityScore: project.qualityScore,
+    publicUserRating: null, // No simulated users or reviews yet on initial Day-0 delivery!
+    totalReviewCount: 0,
+    activeUsers: 0,
+    experienceDimensions: initialExp,
+    reviews: [],
+    featureSummary: [...project.coreFeatures],
+    knownIssues: unresolvedIssues,
+    qaSummary: `AI Quality ${project.qualityScore}/100 • QA ${project.qaStatus ?? 'passed'} • ${unresolvedIssues.length} open issues`,
+    technologyStack: stack,
+    relatedArtifacts: fileRefs,
+    developmentHistory: devHistory,
+    usageBreakdown: breakdown,
+    totalTokenUsage: totalTokens,
+    totalEstimatedCost: totalCost,
+    deliveryNotes: snapshot.deliveryNotes,
+    businessMetrics: createInitialBusinessMetrics({
+      category: project.category,
+      monetizationModel: project.monetizationModel,
+      qualityScore: project.qualityScore,
+      knownIssuesCount: unresolvedIssues.length,
+      developmentAiCost: breakdown.actualApiCostUsd || totalCost,
+    }),
+    versions: [snapshot],
+  };
+
+  return {
+    ok: true,
+    product: created,
+    nextRegistry: [created, ...registry],
+  };
+}
+
+export function archiveProductInRegistry(
+  registry: ProductRecord[],
+  productId: string
+): ProductRecord[] {
+  return registry.map((p) =>
+    p.productId === productId ? { ...p, currentStatus: 'archived' } : p
+  );
+}
+
+/**
+ * Rolls back a ProductRecord to a preserved historical ProductVersionSnapshot
+ * without deleting newer snapshots or overwriting past UserReviews.
+ */
+export function rollbackProductVersionInRegistry(
+  registry: ProductRecord[],
+  productId: string,
+  targetVersionId: string,
+  simEpochMs: number
+): { ok: boolean; nextRegistry: ProductRecord[]; targetVersion?: string } {
+  const prod = registry.find((p) => p.productId === productId);
+  if (!prod) return { ok: false, nextRegistry: registry };
+  const snap = prod.versions.find(
+    (v) => v.versionId === targetVersionId || v.version === targetVersionId
+  );
+  if (!snap) return { ok: false, nextRegistry: registry };
+
+  const updated: ProductRecord = {
+    ...prod,
+    version: snap.version,
+    currentVersionId: snap.versionId ?? `${prod.productId}_${snap.version}`,
+    updatedAt: simEpochMs,
+    qualityScore: snap.qualityScore,
+    technicalQualityScore: snap.qualityScore,
+    featureSummary: [...snap.featureSummary],
+    knownIssues: [...snap.knownIssues],
+    relatedArtifacts: snap.artifactReferences?.length ? [...snap.artifactReferences] : prod.relatedArtifacts,
+    deliveryNotes: `Rolled back active release to ${snap.version} (${snap.deliveryNotes})`,
+  };
+  return {
+    ok: true,
+    targetVersion: snap.version,
+    nextRegistry: registry.map((p) => (p.productId === productId ? updated : p)),
+  };
+}
+
+/**
+ * Generates real simulated UserReviews from an acquired/active user cohort
+ * linked strictly to the product's active `currentVersionId` and `experienceDimensions`,
+ * preserving every prior historical review.
+ */
+export function applyUserCohortReviewsToProduct(params: {
+  product: ProductRecord;
+  cohortSize: number;
+  acquisitionSource: ReviewAcquisitionSource;
+  simEpochMs: number;
+  seed: number;
+  locale: 'vi' | 'en';
+  maxToGenerate?: number;
+}): ProductRecord {
+  const norm = normalizeProductRecord(params.product);
+  const newReviews = generateReviewsForUserCohort({
+    productId: norm.productId,
+    productTitle: norm.title,
+    category: norm.category,
+    productVersionId: norm.currentVersionId,
+    versionNumber: norm.version,
+    experienceDimensions: norm.experienceDimensions,
+    activeUsers: norm.businessMetrics?.activeUsers ?? norm.activeUsers ?? 0,
+    cohortSize: params.cohortSize,
+    acquisitionSource: params.acquisitionSource,
+    existingReviewsCount: norm.reviews.length,
+    simEpochMs: params.simEpochMs,
+    seed: params.seed,
+    locale: params.locale,
+    maxToGenerate: params.maxToGenerate,
+  });
+  if (newReviews.length === 0) return norm;
+  const merged = [...norm.reviews, ...newReviews].slice(-120);
+  const summary = summarizeProductReviews(merged, norm.experienceDimensions);
+  return {
+    ...norm,
+    reviews: merged,
+    publicUserRating: summary.rawAverageRating,
+    totalReviewCount: summary.totalReviewCount,
+    activeUsers: norm.businessMetrics?.activeUsers ?? norm.activeUsers ?? 0,
+    updatedAt: params.simEpochMs,
+  };
+}
+
+export function normalizeProductRecord(prod: ProductRecord): ProductRecord {
+  const versions = (prod.versions ?? []).map((v, idx) => ({
+    ...v,
+    versionId: v.versionId ?? `${prod.productId}_${v.version}_${v.sourceProjectId ?? idx}`,
+    productId: v.productId ?? prod.productId,
+    previousVersionId:
+      v.previousVersionId !== undefined
+        ? v.previousVersionId
+        : idx > 0
+        ? prod.versions[idx - 1]?.versionId ?? `${prod.productId}_${prod.versions[idx - 1]?.version}`
+        : null,
+  }));
+  const exp =
+    prod.experienceDimensions ??
+    buildInitialExperienceDimensions({
+      category: prod.category,
+      qualityScore: prod.qualityScore,
+      knownIssues: prod.knownIssues ?? [],
+      monetizationModel: prod.businessMetrics?.monetizationModel,
+      pricingUsd: prod.businessMetrics?.pricingUsd,
+    });
+  const reviews = prod.reviews ?? [];
+  const revSummary = summarizeProductReviews(reviews, exp);
+  const bm =
+    prod.businessMetrics ??
+    createInitialBusinessMetrics({
+      category: prod.category,
+      qualityScore: prod.qualityScore,
+      knownIssuesCount: (prod.knownIssues ?? []).length,
+      developmentAiCost: prod.totalEstimatedCost,
+    });
+  const lastVer = versions[versions.length - 1];
+  return {
+    ...prod,
+    currentVersionId: prod.currentVersionId ?? lastVer?.versionId ?? `${prod.productId}_${prod.version}`,
+    technicalQualityScore: prod.technicalQualityScore ?? prod.qualityScore,
+    publicUserRating: revSummary.rawAverageRating,
+    totalReviewCount: revSummary.totalReviewCount,
+    activeUsers: bm.activeUsers,
+    experienceDimensions: exp,
+    reviews,
+    versions,
+    businessMetrics: bm,
+  };
+}
+
+export function backfillProductsFromCompletedProjects(
+  existingRegistry: ProductRecord[],
+  projects: StudioProject[],
+  ledger: UsageRecord[]
+): ProductRecord[] {
+  let next = existingRegistry.map((prod) => normalizeProductRecord(prod));
+  // Chronological order (oldest project first) so upgrade projects strictly attach to canonical parent!
+  const chronological = [...projects].sort((a, b) => a.createdAtSimMs - b.createdAtSimMs);
+  for (const proj of chronological) {
+    if (proj.state === 'completed') {
+      const res = registerDeliveredProductFromProject({
+        registry: next,
+        project: proj,
+        ledger,
+        deliveredAtSimMs: proj.completedAtSimMs ?? proj.createdAtSimMs,
+      });
+      if (res.ok) next = res.nextRegistry;
+    }
+  }
+  return next.map((p) => normalizeProductRecord(p));
+}

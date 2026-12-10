@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:05.603
+Unlike a plain chat window, an AI Agent acts with real tools: reading files,
+
+2
+00:00:05.725 --> 00:00:10.078
+running failing tests, patching code, and verifying pass results.
+
+3
+00:00:11.433 --> 00:00:18.098
+Smart studios scope agent tools to workspace tasks while keeping spending and releases behind human approval gates.
+
+4
+00:00:19.475 --> 00:00:22.602
+When Agents verify every change through real tests,
+
+5
+00:00:22.712 --> 00:00:25.753
+your team ships cleaner builds without blind guesswork.

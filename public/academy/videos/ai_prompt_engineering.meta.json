@@ -1,0 +1,737 @@
+{
+  "videoId": "vid_ai_prompt_engineering",
+  "lessonId": "lesson_prompt_eng",
+  "slug": "ai_prompt_engineering",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 21.21,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_vague",
+      "sceneNumber": 1,
+      "titleEn": "Why Vague Prompts Fail",
+      "titleVi": "Vì sao Prompt Mơ hồ Gây Lỗi",
+      "startSec": 0.0,
+      "endSec": 6.375,
+      "learningPurposeEn": "Demonstrate ambiguous prompt causing generic placeholder output.",
+      "cameraStyle": "Zoom onto broken card output",
+      "keyConcepts": [
+        "PROMPT",
+        "ERROR",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s2_blueprint",
+      "sceneNumber": 2,
+      "titleEn": "Building the 4-Layer Prompt",
+      "titleVi": "Xây dựng Prompt 4 Tầng Chuẩn",
+      "startSec": 6.375,
+      "endSec": 13.958,
+      "learningPurposeEn": "Assemble Role, Context, Constraints, and Output Format live into a crisp UI result.",
+      "cameraStyle": "Pan left across structured prompt layers -> pan right into rendered pricing card",
+      "keyConcepts": [
+        "PROMPT",
+        "CONTEXT",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s3_first_shot",
+      "sceneNumber": 3,
+      "titleEn": "One Clean Shot Beats Ten Retries",
+      "titleVi": "Một Lần Chuẩn Hơn Mười Lần Sửa",
+      "startSec": 13.958,
+      "endSec": 21.208,
+      "learningPurposeEn": "Reinforce why structured specs reduce token burn across parallel AI builds.",
+      "cameraStyle": "Hold and slow pull-back on finished pricing card",
+      "keyConcepts": [
+        "PROMPT",
+        "TOKENS",
+        "OUTPUT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_vague_seg_1",
+      "sceneId": "s1_vague",
+      "startSec": 0.1,
+      "endSec": 3.365,
+      "placement": "bottom",
+      "en": {
+        "text": "A vague four-word prompt leaves the model guessing your pricing,",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 0.1,
+            "endSec": 0.238
+          },
+          {
+            "text": "vague",
+            "startSec": 0.25,
+            "endSec": 0.588
+          },
+          {
+            "text": "four-word",
+            "startSec": 0.6,
+            "endSec": 1.112
+          },
+          {
+            "text": "prompt",
+            "startSec": 1.125,
+            "endSec": 1.475,
+            "highlight": "amber",
+            "isKeyword": true
+          },
+          {
+            "text": "leaves",
+            "startSec": 1.488,
+            "endSec": 1.75
+          },
+          {
+            "text": "the",
+            "startSec": 1.762,
+            "endSec": 1.85
+          },
+          {
+            "text": "model",
+            "startSec": 1.863,
+            "endSec": 2.225,
+            "highlight": "violet",
+            "isKeyword": true
+          },
+          {
+            "text": "guessing",
+            "startSec": 2.237,
+            "endSec": 2.587
+          },
+          {
+            "text": "your",
+            "startSec": 2.6,
+            "endSec": 2.712
+          },
+          {
+            "text": "pricing",
+            "startSec": 2.725,
+            "endSec": 3.225
+          }
+        ]
+      },
+      "vi": {
+        "text": "Một câu prompt mơ hồ bốn chữ buộc mô hình phải tự đoán giá cả,",
+        "words": [
+          {
+            "text": "Một",
+            "startSec": 0.1,
+            "endSec": 0.304
+          },
+          {
+            "text": "câu",
+            "startSec": 0.304,
+            "endSec": 0.508
+          },
+          {
+            "text": "prompt",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 0.508,
+            "endSec": 0.916
+          },
+          {
+            "text": "mơ",
+            "startSec": 0.916,
+            "endSec": 1.052
+          },
+          {
+            "text": "hồ",
+            "startSec": 1.052,
+            "endSec": 1.188
+          },
+          {
+            "text": "bốn",
+            "startSec": 1.188,
+            "endSec": 1.392
+          },
+          {
+            "text": "chữ",
+            "startSec": 1.392,
+            "endSec": 1.596
+          },
+          {
+            "text": "buộc",
+            "startSec": 1.596,
+            "endSec": 1.869
+          },
+          {
+            "text": "mô",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 1.869,
+            "endSec": 2.005
+          },
+          {
+            "text": "hình",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 2.005,
+            "endSec": 2.277
+          },
+          {
+            "text": "phải",
+            "startSec": 2.277,
+            "endSec": 2.549
+          },
+          {
+            "text": "tự",
+            "startSec": 2.549,
+            "endSec": 2.685
+          },
+          {
+            "text": "đoán",
+            "startSec": 2.685,
+            "endSec": 2.957
+          },
+          {
+            "text": "giá",
+            "startSec": 2.957,
+            "endSec": 3.161
+          },
+          {
+            "text": "cả,",
+            "startSec": 3.161,
+            "endSec": 3.365
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_vague_seg_2",
+      "sceneId": "s1_vague",
+      "startSec": 3.487,
+      "endSec": 5.102,
+      "placement": "bottom",
+      "en": {
+        "text": "users, and format.",
+        "words": [
+          {
+            "text": "users",
+            "startSec": 3.487,
+            "endSec": 4.025
+          },
+          {
+            "text": "and",
+            "startSec": 4.188,
+            "endSec": 4.35
+          },
+          {
+            "text": "format",
+            "startSec": 4.362,
+            "endSec": 4.962
+          }
+        ]
+      },
+      "vi": {
+        "text": "đối tượng và định dạng.",
+        "words": [
+          {
+            "text": "đối",
+            "startSec": 3.487,
+            "endSec": 3.742
+          },
+          {
+            "text": "tượng",
+            "startSec": 3.742,
+            "endSec": 4.167
+          },
+          {
+            "text": "và",
+            "startSec": 4.167,
+            "endSec": 4.337
+          },
+          {
+            "text": "định",
+            "startSec": 4.337,
+            "endSec": 4.677
+          },
+          {
+            "text": "dạng.",
+            "startSec": 4.677,
+            "endSec": 5.102
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_blueprint_seg_1",
+      "sceneId": "s2_blueprint",
+      "startSec": 6.475,
+      "endSec": 8.428,
+      "placement": "bottom",
+      "en": {
+        "text": "Stack role, context,",
+        "words": [
+          {
+            "text": "Stack",
+            "startSec": 6.475,
+            "endSec": 6.95
+          },
+          {
+            "text": "role",
+            "startSec": 6.963,
+            "endSec": 7.363
+          },
+          {
+            "text": "context",
+            "startSec": 7.575,
+            "endSec": 8.287,
+            "highlight": "violet",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Ghép đủ vai trò,",
+        "words": [
+          {
+            "text": "Ghép",
+            "startSec": 6.475,
+            "endSec": 7.076
+          },
+          {
+            "text": "đủ",
+            "startSec": 7.076,
+            "endSec": 7.376
+          },
+          {
+            "text": "vai",
+            "startSec": 7.376,
+            "endSec": 7.827
+          },
+          {
+            "text": "trò,",
+            "startSec": 7.827,
+            "endSec": 8.428
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_blueprint_seg_2",
+      "sceneId": "s2_blueprint",
+      "startSec": 8.475,
+      "endSec": 12.665,
+      "placement": "bottom",
+      "en": {
+        "text": "constraints, and format to get reliable output on the very first attempt.",
+        "words": [
+          {
+            "text": "constraints",
+            "startSec": 8.475,
+            "endSec": 9.112
+          },
+          {
+            "text": "and",
+            "startSec": 9.262,
+            "endSec": 9.425
+          },
+          {
+            "text": "format",
+            "startSec": 9.438,
+            "endSec": 9.925
+          },
+          {
+            "text": "to",
+            "startSec": 9.938,
+            "endSec": 10.037
+          },
+          {
+            "text": "get",
+            "startSec": 10.05,
+            "endSec": 10.2
+          },
+          {
+            "text": "reliable",
+            "startSec": 10.213,
+            "endSec": 10.75
+          },
+          {
+            "text": "output",
+            "startSec": 10.762,
+            "endSec": 11.15,
+            "highlight": "green",
+            "isKeyword": true
+          },
+          {
+            "text": "on",
+            "startSec": 11.162,
+            "endSec": 11.275
+          },
+          {
+            "text": "the",
+            "startSec": 11.287,
+            "endSec": 11.35
+          },
+          {
+            "text": "very",
+            "startSec": 11.363,
+            "endSec": 11.65
+          },
+          {
+            "text": "first",
+            "startSec": 11.662,
+            "endSec": 11.987
+          },
+          {
+            "text": "attempt",
+            "startSec": 12.0,
+            "endSec": 12.525
+          }
+        ]
+      },
+      "vi": {
+        "text": "ngữ cảnh, ràng buộc và định dạng để nhận kết quả chuẩn ngay từ lần gọi đầu tiên.",
+        "words": [
+          {
+            "text": "ngữ",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 8.475,
+            "endSec": 8.675
+          },
+          {
+            "text": "cảnh,",
+            "highlight": "violet",
+            "isKeyword": true,
+            "startSec": 8.675,
+            "endSec": 9.007
+          },
+          {
+            "text": "ràng",
+            "startSec": 9.007,
+            "endSec": 9.273
+          },
+          {
+            "text": "buộc",
+            "startSec": 9.273,
+            "endSec": 9.539
+          },
+          {
+            "text": "và",
+            "startSec": 9.539,
+            "endSec": 9.672
+          },
+          {
+            "text": "định",
+            "startSec": 9.672,
+            "endSec": 9.938
+          },
+          {
+            "text": "dạng",
+            "startSec": 9.938,
+            "endSec": 10.204
+          },
+          {
+            "text": "để",
+            "startSec": 10.204,
+            "endSec": 10.337
+          },
+          {
+            "text": "nhận",
+            "startSec": 10.337,
+            "endSec": 10.603
+          },
+          {
+            "text": "kết",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 10.603,
+            "endSec": 10.803
+          },
+          {
+            "text": "quả",
+            "highlight": "green",
+            "isKeyword": true,
+            "startSec": 10.803,
+            "endSec": 11.002
+          },
+          {
+            "text": "chuẩn",
+            "startSec": 11.002,
+            "endSec": 11.335
+          },
+          {
+            "text": "ngay",
+            "startSec": 11.335,
+            "endSec": 11.601
+          },
+          {
+            "text": "từ",
+            "startSec": 11.601,
+            "endSec": 11.734
+          },
+          {
+            "text": "lần",
+            "startSec": 11.734,
+            "endSec": 11.933
+          },
+          {
+            "text": "gọi",
+            "startSec": 11.933,
+            "endSec": 12.133
+          },
+          {
+            "text": "đầu",
+            "startSec": 12.133,
+            "endSec": 12.332
+          },
+          {
+            "text": "tiên.",
+            "startSec": 12.332,
+            "endSec": 12.665
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_first_shot_seg_1",
+      "sceneId": "s3_first_shot",
+      "startSec": 14.058,
+      "endSec": 19.911,
+      "placement": "bottom",
+      "en": {
+        "text": "One clear blueprint eliminates repetitive bug fixes and delivers higher quality with fewer tokens.",
+        "words": [
+          {
+            "text": "One",
+            "startSec": 14.058,
+            "endSec": 14.383
+          },
+          {
+            "text": "clear",
+            "startSec": 14.396,
+            "endSec": 14.721
+          },
+          {
+            "text": "blueprint",
+            "startSec": 14.733,
+            "endSec": 15.158
+          },
+          {
+            "text": "eliminates",
+            "startSec": 15.171,
+            "endSec": 15.708
+          },
+          {
+            "text": "repetitive",
+            "startSec": 15.721,
+            "endSec": 16.308
+          },
+          {
+            "text": "bug",
+            "startSec": 16.321,
+            "endSec": 16.571
+          },
+          {
+            "text": "fixes",
+            "startSec": 16.583,
+            "endSec": 17.121
+          },
+          {
+            "text": "and",
+            "startSec": 17.133,
+            "endSec": 17.271
+          },
+          {
+            "text": "delivers",
+            "startSec": 17.283,
+            "endSec": 17.721
+          },
+          {
+            "text": "higher",
+            "startSec": 17.733,
+            "endSec": 18.083
+          },
+          {
+            "text": "quality",
+            "startSec": 18.096,
+            "endSec": 18.546
+          },
+          {
+            "text": "with",
+            "startSec": 18.558,
+            "endSec": 18.721
+          },
+          {
+            "text": "fewer",
+            "startSec": 18.733,
+            "endSec": 19.083
+          },
+          {
+            "text": "tokens",
+            "startSec": 19.096,
+            "endSec": 19.771,
+            "highlight": "amber",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Một bản chỉ dẫn rõ ràng loại bỏ vòng sửa lỗi lặp và tạo sản phẩm chất lượng cao tốn ít token hơn.",
+        "words": [
+          {
+            "text": "Một",
+            "startSec": 14.058,
+            "endSec": 14.292
+          },
+          {
+            "text": "bản",
+            "startSec": 14.292,
+            "endSec": 14.527
+          },
+          {
+            "text": "chỉ",
+            "startSec": 14.527,
+            "endSec": 14.761
+          },
+          {
+            "text": "dẫn",
+            "startSec": 14.761,
+            "endSec": 14.995
+          },
+          {
+            "text": "rõ",
+            "startSec": 14.995,
+            "endSec": 15.151
+          },
+          {
+            "text": "ràng",
+            "startSec": 15.151,
+            "endSec": 15.463
+          },
+          {
+            "text": "loại",
+            "startSec": 15.463,
+            "endSec": 15.775
+          },
+          {
+            "text": "bỏ",
+            "startSec": 15.775,
+            "endSec": 15.931
+          },
+          {
+            "text": "vòng",
+            "startSec": 15.931,
+            "endSec": 16.243
+          },
+          {
+            "text": "sửa",
+            "startSec": 16.243,
+            "endSec": 16.477
+          },
+          {
+            "text": "lỗi",
+            "highlight": "red",
+            "isKeyword": true,
+            "startSec": 16.477,
+            "endSec": 16.711
+          },
+          {
+            "text": "lặp",
+            "startSec": 16.711,
+            "endSec": 16.946
+          },
+          {
+            "text": "và",
+            "startSec": 16.946,
+            "endSec": 17.102
+          },
+          {
+            "text": "tạo",
+            "startSec": 17.102,
+            "endSec": 17.336
+          },
+          {
+            "text": "sản",
+            "startSec": 17.336,
+            "endSec": 17.57
+          },
+          {
+            "text": "phẩm",
+            "startSec": 17.57,
+            "endSec": 17.882
+          },
+          {
+            "text": "chất",
+            "startSec": 17.882,
+            "endSec": 18.194
+          },
+          {
+            "text": "lượng",
+            "startSec": 18.194,
+            "endSec": 18.584
+          },
+          {
+            "text": "cao",
+            "startSec": 18.584,
+            "endSec": 18.818
+          },
+          {
+            "text": "tốn",
+            "startSec": 18.818,
+            "endSec": 19.052
+          },
+          {
+            "text": "ít",
+            "startSec": 19.052,
+            "endSec": 19.209
+          },
+          {
+            "text": "token",
+            "highlight": "amber",
+            "isKeyword": true,
+            "startSec": 19.209,
+            "endSec": 19.599
+          },
+          {
+            "text": "hơn.",
+            "startSec": 19.599,
+            "endSec": 19.911
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "PROMPT",
+      "timeSec": 0.0
+    },
+    {
+      "term": "ERROR",
+      "timeSec": 0.0
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 0.0
+    },
+    {
+      "term": "CONTEXT",
+      "timeSec": 6.38
+    },
+    {
+      "term": "TOKENS",
+      "timeSec": 13.96
+    }
+  ],
+  "references": [
+    "Prompt Engineering Guide — Role, Context & Format"
+  ]
+}

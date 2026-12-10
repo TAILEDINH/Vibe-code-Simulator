@@ -1,0 +1,836 @@
+{
+  "videoId": "vid_tech_what_is_code",
+  "lessonId": "lesson_tech_m1_programming",
+  "slug": "tech_what_is_code",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 24.08,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_click_to_code",
+      "sceneNumber": 1,
+      "titleEn": "Click Action -> Code Definition",
+      "titleVi": "Từ Cú Click Nút Tới Dòng Code",
+      "startSec": 0.0,
+      "endSec": 9.5,
+      "learningPurposeEn": "Connect clicking a button in an app to the exact onClick code lines.",
+      "cameraStyle": "Start on app click -> zoom right into highlighted button handler code",
+      "keyConcepts": [
+        "CODE",
+        "BUTTON"
+      ]
+    },
+    {
+      "id": "s2_edit_rerun",
+      "sceneNumber": 2,
+      "titleEn": "Change Code -> Watch Result Change",
+      "titleVi": "Sửa Một Dòng Code -> Giao diện Đổi Theo",
+      "startSec": 9.5,
+      "endSec": 16.542,
+      "learningPurposeEn": "Demonstrate editing label & color in code immediately updating the live application.",
+      "cameraStyle": "Pan from edited code lines right onto updated orange button",
+      "keyConcepts": [
+        "CODE",
+        "BUTTON",
+        "OUTPUT"
+      ]
+    },
+    {
+      "id": "s3_mental_model",
+      "sceneNumber": 3,
+      "titleEn": "Code Controls Behavior Predictably",
+      "titleVi": "Code Quyết định Hành vi Ứng dụng",
+      "startSec": 16.542,
+      "endSec": 24.083,
+      "learningPurposeEn": "Summarize how reading small lines of code gives full control over bugs and UI changes.",
+      "cameraStyle": "Zoom out across code + live running UI",
+      "keyConcepts": [
+        "CODE",
+        "BUTTON"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_click_to_code_seg_1",
+      "sceneId": "s1_click_to_code",
+      "startSec": 0.1,
+      "endSec": 3.278,
+      "placement": "bottom",
+      "en": {
+        "text": "Code is the written set of instructions behind your interface.",
+        "words": [
+          {
+            "text": "Code",
+            "startSec": 0.1,
+            "endSec": 0.463,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "is",
+            "startSec": 0.475,
+            "endSec": 0.588
+          },
+          {
+            "text": "the",
+            "startSec": 0.6,
+            "endSec": 0.7
+          },
+          {
+            "text": "written",
+            "startSec": 0.713,
+            "endSec": 1.012
+          },
+          {
+            "text": "set",
+            "startSec": 1.025,
+            "endSec": 1.25
+          },
+          {
+            "text": "of",
+            "startSec": 1.262,
+            "endSec": 1.337
+          },
+          {
+            "text": "instructions",
+            "startSec": 1.35,
+            "endSec": 1.925
+          },
+          {
+            "text": "behind",
+            "startSec": 1.938,
+            "endSec": 2.288
+          },
+          {
+            "text": "your",
+            "startSec": 2.3,
+            "endSec": 2.4
+          },
+          {
+            "text": "interface",
+            "startSec": 2.413,
+            "endSec": 3.138
+          }
+        ]
+      },
+      "vi": {
+        "text": "Code là tập chỉ dẫn đứng sau giao diện.",
+        "words": [
+          {
+            "text": "Code",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 0.1,
+            "endSec": 0.51
+          },
+          {
+            "text": "là",
+            "startSec": 0.51,
+            "endSec": 0.715
+          },
+          {
+            "text": "tập",
+            "startSec": 0.715,
+            "endSec": 1.022
+          },
+          {
+            "text": "chỉ",
+            "startSec": 1.022,
+            "endSec": 1.33
+          },
+          {
+            "text": "dẫn",
+            "startSec": 1.33,
+            "endSec": 1.638
+          },
+          {
+            "text": "đứng",
+            "startSec": 1.638,
+            "endSec": 2.048
+          },
+          {
+            "text": "sau",
+            "startSec": 2.048,
+            "endSec": 2.355
+          },
+          {
+            "text": "giao",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 2.355,
+            "endSec": 2.765
+          },
+          {
+            "text": "diện.",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 2.765,
+            "endSec": 3.278
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_click_to_code_seg_2",
+      "sceneId": "s1_click_to_code",
+      "startSec": 4.0,
+      "endSec": 8.19,
+      "placement": "bottom",
+      "en": {
+        "text": "Clicking Order Coffee triggers the exact onClick function inside your code.",
+        "words": [
+          {
+            "text": "Clicking",
+            "startSec": 4.0,
+            "endSec": 4.4
+          },
+          {
+            "text": "Order",
+            "startSec": 4.412,
+            "endSec": 4.675
+          },
+          {
+            "text": "Coffee",
+            "startSec": 4.688,
+            "endSec": 5.062
+          },
+          {
+            "text": "triggers",
+            "startSec": 5.075,
+            "endSec": 5.487
+          },
+          {
+            "text": "the",
+            "startSec": 5.5,
+            "endSec": 5.575
+          },
+          {
+            "text": "exact",
+            "startSec": 5.588,
+            "endSec": 6.113
+          },
+          {
+            "text": "onClick",
+            "startSec": 6.125,
+            "endSec": 6.6
+          },
+          {
+            "text": "function",
+            "startSec": 6.612,
+            "endSec": 7.025
+          },
+          {
+            "text": "inside",
+            "startSec": 7.037,
+            "endSec": 7.5
+          },
+          {
+            "text": "your",
+            "startSec": 7.513,
+            "endSec": 7.612
+          },
+          {
+            "text": "code",
+            "startSec": 7.625,
+            "endSec": 8.05,
+            "highlight": "blue",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Cú click nút Order Coffee kích hoạt chính xác hàm onClick trong mã lệnh.",
+        "words": [
+          {
+            "text": "Cú",
+            "startSec": 4.0,
+            "endSec": 4.142
+          },
+          {
+            "text": "click",
+            "startSec": 4.142,
+            "endSec": 4.497
+          },
+          {
+            "text": "nút",
+            "startSec": 4.497,
+            "endSec": 4.71
+          },
+          {
+            "text": "Order",
+            "startSec": 4.71,
+            "endSec": 5.065
+          },
+          {
+            "text": "Coffee",
+            "startSec": 5.065,
+            "endSec": 5.491
+          },
+          {
+            "text": "kích",
+            "startSec": 5.491,
+            "endSec": 5.775
+          },
+          {
+            "text": "hoạt",
+            "startSec": 5.775,
+            "endSec": 6.059
+          },
+          {
+            "text": "chính",
+            "startSec": 6.059,
+            "endSec": 6.415
+          },
+          {
+            "text": "xác",
+            "startSec": 6.415,
+            "endSec": 6.628
+          },
+          {
+            "text": "hàm",
+            "startSec": 6.628,
+            "endSec": 6.841
+          },
+          {
+            "text": "onClick",
+            "startSec": 6.841,
+            "endSec": 7.338
+          },
+          {
+            "text": "trong",
+            "startSec": 7.338,
+            "endSec": 7.693
+          },
+          {
+            "text": "mã",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 7.693,
+            "endSec": 7.835
+          },
+          {
+            "text": "lệnh.",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 7.835,
+            "endSec": 8.19
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_edit_rerun_seg_1",
+      "sceneId": "s2_edit_rerun",
+      "startSec": 9.6,
+      "endSec": 11.553,
+      "placement": "bottom",
+      "en": {
+        "text": "Edit the color and label in code,",
+        "words": [
+          {
+            "text": "Edit",
+            "startSec": 9.6,
+            "endSec": 9.887
+          },
+          {
+            "text": "the",
+            "startSec": 9.9,
+            "endSec": 10.0
+          },
+          {
+            "text": "color",
+            "startSec": 10.012,
+            "endSec": 10.425
+          },
+          {
+            "text": "and",
+            "startSec": 10.438,
+            "endSec": 10.55
+          },
+          {
+            "text": "label",
+            "startSec": 10.562,
+            "endSec": 10.887
+          },
+          {
+            "text": "in",
+            "startSec": 10.9,
+            "endSec": 11.025
+          },
+          {
+            "text": "code",
+            "startSec": 11.037,
+            "endSec": 11.412,
+            "highlight": "blue",
+            "isKeyword": true
+          }
+        ]
+      },
+      "vi": {
+        "text": "Sửa màu và nhãn trong code rồi chạy lại ứng dụng,",
+        "words": [
+          {
+            "text": "Sửa",
+            "startSec": 9.6,
+            "endSec": 9.75
+          },
+          {
+            "text": "màu",
+            "startSec": 9.75,
+            "endSec": 9.9
+          },
+          {
+            "text": "và",
+            "startSec": 9.9,
+            "endSec": 10.001
+          },
+          {
+            "text": "nhãn",
+            "startSec": 10.001,
+            "endSec": 10.201
+          },
+          {
+            "text": "trong",
+            "startSec": 10.201,
+            "endSec": 10.451
+          },
+          {
+            "text": "code",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 10.451,
+            "endSec": 10.651
+          },
+          {
+            "text": "rồi",
+            "startSec": 10.651,
+            "endSec": 10.802
+          },
+          {
+            "text": "chạy",
+            "startSec": 10.802,
+            "endSec": 11.002
+          },
+          {
+            "text": "lại",
+            "startSec": 11.002,
+            "endSec": 11.152
+          },
+          {
+            "text": "ứng",
+            "startSec": 11.152,
+            "endSec": 11.302
+          },
+          {
+            "text": "dụng,",
+            "startSec": 11.302,
+            "endSec": 11.553
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_edit_rerun_seg_2",
+      "sceneId": "s2_edit_rerun",
+      "startSec": 11.662,
+      "endSec": 15.265,
+      "placement": "bottom",
+      "en": {
+        "text": "run the app again, and the live interface updates immediately.",
+        "words": [
+          {
+            "text": "run",
+            "startSec": 11.662,
+            "endSec": 11.862
+          },
+          {
+            "text": "the",
+            "startSec": 11.875,
+            "endSec": 11.975
+          },
+          {
+            "text": "app",
+            "startSec": 11.988,
+            "endSec": 12.213
+          },
+          {
+            "text": "again",
+            "startSec": 12.225,
+            "endSec": 12.625
+          },
+          {
+            "text": "and",
+            "startSec": 12.9,
+            "endSec": 12.988
+          },
+          {
+            "text": "the",
+            "startSec": 13.0,
+            "endSec": 13.1
+          },
+          {
+            "text": "live",
+            "startSec": 13.113,
+            "endSec": 13.4
+          },
+          {
+            "text": "interface",
+            "startSec": 13.412,
+            "endSec": 13.925
+          },
+          {
+            "text": "updates",
+            "startSec": 13.938,
+            "endSec": 14.412
+          },
+          {
+            "text": "immediately",
+            "startSec": 14.425,
+            "endSec": 15.125
+          }
+        ]
+      },
+      "vi": {
+        "text": "giao diện trực tiếp sẽ biến đổi ngay lập tức.",
+        "words": [
+          {
+            "text": "giao",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 11.662,
+            "endSec": 12.063
+          },
+          {
+            "text": "diện",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 12.063,
+            "endSec": 12.463
+          },
+          {
+            "text": "trực",
+            "startSec": 12.463,
+            "endSec": 12.863
+          },
+          {
+            "text": "tiếp",
+            "startSec": 12.863,
+            "endSec": 13.264
+          },
+          {
+            "text": "sẽ",
+            "startSec": 13.264,
+            "endSec": 13.464
+          },
+          {
+            "text": "biến",
+            "startSec": 13.464,
+            "endSec": 13.864
+          },
+          {
+            "text": "đổi",
+            "startSec": 13.864,
+            "endSec": 14.164
+          },
+          {
+            "text": "ngay",
+            "startSec": 14.164,
+            "endSec": 14.565
+          },
+          {
+            "text": "lập",
+            "startSec": 14.565,
+            "endSec": 14.865
+          },
+          {
+            "text": "tức.",
+            "startSec": 14.865,
+            "endSec": 15.265
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_mental_model_seg_1",
+      "sceneId": "s3_mental_model",
+      "startSec": 16.642,
+      "endSec": 18.994,
+      "placement": "bottom",
+      "en": {
+        "text": "Once you see how code connects to buttons,",
+        "words": [
+          {
+            "text": "Once",
+            "startSec": 16.642,
+            "endSec": 16.954
+          },
+          {
+            "text": "you",
+            "startSec": 16.967,
+            "endSec": 17.054
+          },
+          {
+            "text": "see",
+            "startSec": 17.067,
+            "endSec": 17.317
+          },
+          {
+            "text": "how",
+            "startSec": 17.329,
+            "endSec": 17.529
+          },
+          {
+            "text": "code",
+            "startSec": 17.542,
+            "endSec": 17.854,
+            "highlight": "blue",
+            "isKeyword": true
+          },
+          {
+            "text": "connects",
+            "startSec": 17.867,
+            "endSec": 18.254
+          },
+          {
+            "text": "to",
+            "startSec": 18.267,
+            "endSec": 18.379
+          },
+          {
+            "text": "buttons",
+            "startSec": 18.392,
+            "endSec": 18.854
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi hiểu code liên kết trực tiếp với nút bấm ra sao,",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 16.642,
+            "endSec": 16.814
+          },
+          {
+            "text": "hiểu",
+            "startSec": 16.814,
+            "endSec": 17.043
+          },
+          {
+            "text": "code",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 17.043,
+            "endSec": 17.273
+          },
+          {
+            "text": "liên",
+            "startSec": 17.273,
+            "endSec": 17.502
+          },
+          {
+            "text": "kết",
+            "startSec": 17.502,
+            "endSec": 17.674
+          },
+          {
+            "text": "trực",
+            "startSec": 17.674,
+            "endSec": 17.904
+          },
+          {
+            "text": "tiếp",
+            "startSec": 17.904,
+            "endSec": 18.133
+          },
+          {
+            "text": "với",
+            "startSec": 18.133,
+            "endSec": 18.306
+          },
+          {
+            "text": "nút",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 18.306,
+            "endSec": 18.478
+          },
+          {
+            "text": "bấm",
+            "highlight": "blue",
+            "isKeyword": true,
+            "startSec": 18.478,
+            "endSec": 18.65
+          },
+          {
+            "text": "ra",
+            "startSec": 18.65,
+            "endSec": 18.765
+          },
+          {
+            "text": "sao,",
+            "startSec": 18.765,
+            "endSec": 18.994
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_mental_model_seg_2",
+      "sceneId": "s3_mental_model",
+      "startSec": 19.129,
+      "endSec": 22.782,
+      "placement": "bottom",
+      "en": {
+        "text": "reading and fixing software features feels clear and predictable.",
+        "words": [
+          {
+            "text": "reading",
+            "startSec": 19.129,
+            "endSec": 19.492
+          },
+          {
+            "text": "and",
+            "startSec": 19.592,
+            "endSec": 19.692
+          },
+          {
+            "text": "fixing",
+            "startSec": 19.704,
+            "endSec": 20.129
+          },
+          {
+            "text": "software",
+            "startSec": 20.142,
+            "endSec": 20.654
+          },
+          {
+            "text": "features",
+            "startSec": 20.667,
+            "endSec": 21.129
+          },
+          {
+            "text": "feels",
+            "startSec": 21.142,
+            "endSec": 21.479
+          },
+          {
+            "text": "clear",
+            "startSec": 21.492,
+            "endSec": 21.854
+          },
+          {
+            "text": "and",
+            "startSec": 21.867,
+            "endSec": 21.967
+          },
+          {
+            "text": "predictable",
+            "startSec": 21.979,
+            "endSec": 22.642
+          }
+        ]
+      },
+      "vi": {
+        "text": "việc đọc và sửa tính năng phần mềm trở nên cực kỳ rõ ràng.",
+        "words": [
+          {
+            "text": "việc",
+            "startSec": 19.129,
+            "endSec": 19.454
+          },
+          {
+            "text": "đọc",
+            "startSec": 19.454,
+            "endSec": 19.697
+          },
+          {
+            "text": "và",
+            "startSec": 19.697,
+            "endSec": 19.86
+          },
+          {
+            "text": "sửa",
+            "startSec": 19.86,
+            "endSec": 20.103
+          },
+          {
+            "text": "tính",
+            "startSec": 20.103,
+            "endSec": 20.428
+          },
+          {
+            "text": "năng",
+            "startSec": 20.428,
+            "endSec": 20.752
+          },
+          {
+            "text": "phần",
+            "startSec": 20.752,
+            "endSec": 21.077
+          },
+          {
+            "text": "mềm",
+            "startSec": 21.077,
+            "endSec": 21.321
+          },
+          {
+            "text": "trở",
+            "startSec": 21.321,
+            "endSec": 21.564
+          },
+          {
+            "text": "nên",
+            "startSec": 21.564,
+            "endSec": 21.808
+          },
+          {
+            "text": "cực",
+            "startSec": 21.808,
+            "endSec": 22.051
+          },
+          {
+            "text": "kỳ",
+            "startSec": 22.051,
+            "endSec": 22.213
+          },
+          {
+            "text": "rõ",
+            "startSec": 22.213,
+            "endSec": 22.376
+          },
+          {
+            "text": "ràng.",
+            "startSec": 22.376,
+            "endSec": 22.782
+          }
+        ]
+      }
+    }
+  ],
+  "keyConceptTimestamps": [
+    {
+      "term": "CODE",
+      "timeSec": 0.0
+    },
+    {
+      "term": "BUTTON",
+      "timeSec": 0.0
+    },
+    {
+      "term": "OUTPUT",
+      "timeSec": 9.5
+    }
+  ],
+  "references": [
+    "MDN Interactive JavaScript & Events"
+  ]
+}

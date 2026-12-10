@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.440
+Chạy trên một máy chủ đơn lẻ khiến mọi khách hàng gặp rủi ro.
+
+2
+00:00:04.162 --> 00:00:08.565
+Chỉ một đợt tăng tải sẽ đẩy CPU lên một trăm phần trăm và làm sập app.
+
+3
+00:00:09.933 --> 00:00:13.473
+Load balancer chia tải qua nhiều máy chủ.
+
+4
+00:00:14.196 --> 00:00:20.498
+Khi Server C sập, health check lập tức chuyển lưu lượng sang A và B không gián đoạn.
+
+5
+00:00:21.892 --> 00:00:22.957
+Trong xưởng của bạn,
+
+6
+00:00:23.079 --> 00:00:28.169
+AI Router áp dụng đúng nguyên lý đó để chuyển việc sang tài khoản còn hạn mức.

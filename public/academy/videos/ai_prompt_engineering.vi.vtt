@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.100 --> 00:00:03.365
+Một câu prompt mơ hồ bốn chữ buộc mô hình phải tự đoán giá cả,
+
+2
+00:00:03.487 --> 00:00:05.102
+đối tượng và định dạng.
+
+3
+00:00:06.475 --> 00:00:08.428
+Ghép đủ vai trò,
+
+4
+00:00:08.475 --> 00:00:12.665
+ngữ cảnh, ràng buộc và định dạng để nhận kết quả chuẩn ngay từ lần gọi đầu tiên.
+
+5
+00:00:14.058 --> 00:00:19.911
+Một bản chỉ dẫn rõ ràng loại bỏ vòng sửa lỗi lặp và tạo sản phẩm chất lượng cao tốn ít token hơn.

@@ -7,28 +7,46 @@ import {
   diagnoseSubscriptionQuota,
   estimateRequestTokens,
   finishStreamTurn,
+  formatRoutingRejectionReason,
+  getAccountCanonicalStatus,
   getAccountQuotaStatus,
   getSelectableModelsForSubscription,
+  isRouterAutomatic,
   reconcileAllPools,
+  refreshAndReconcileAccountState,
   reserveRouteForStream,
   selectAndExecuteRoute,
 } from '../ai';
-import type { AiCoreState, CoreModelSpec, TaskCategory } from '../ai/types';
+import type {
+  AccountBlockingReason,
+  AiCoreState,
+  CoreModelSpec,
+  RoutingCandidateAudit,
+  RoutingDecisionRecord,
+  TaskCategory,
+} from '../ai/types';
 import { scheduleActivity } from '../clock';
 import type { GameClockState, ScheduledActivity } from '../clock';
 import type { UpgradeImprovementCategory } from '../products/userReviews';
+import {
+  type ProductStrategyConfig,
+  computeFeatureWorkloadMultipliers,
+} from '../products/productStrategy';
 import { SkillId, SkillState } from '../../types/game';
 import { STUDIO_IDEA_CATALOG, StudioIdeaCategory } from './ideaCatalog';
 import {
   AcademyEfficiencyInput,
   DefectCategory,
+  FeatureSpecification,
   ProjectContextState,
   ProjectDefect,
   buildContextAwareProjectRequest,
+  buildFeatureSpecifications,
   computePreflightTokenRanges,
   createInitialProjectContextState,
   resolveComplexityTier,
 } from './tokenEconomy';
+import type { StructuredValidationIssue } from '../errors';
 
 export type ProjectAutonomyMode = 'manual' | 'balanced' | 'autonomous';
 
@@ -74,17 +92,44 @@ export type HumanGateType =
 export interface HumanGateOption {
   id: string;
   label: string;
+  labelEn?: string;
+  labelVi?: string;
   impactSummary: string;
+  impactSummaryEn?: string;
+  impactSummaryVi?: string;
 }
 
 export interface HumanGateContext {
   gateType: HumanGateType;
   title: string;
+  titleEn?: string;
+  titleVi?: string;
   summary: string;
+  summaryEn?: string;
+  summaryVi?: string;
   options: HumanGateOption[];
   proposedFeatures?: string[];
   defectCount?: number;
   currentQualityScore?: number;
+}
+
+export function getLocalizedHumanGate(
+  gate: HumanGateContext,
+  locale: 'en' | 'vi'
+): HumanGateContext {
+  const isVi = locale === 'vi';
+  return {
+    ...gate,
+    title: isVi ? gate.titleVi ?? gate.title : gate.titleEn ?? gate.title,
+    summary: isVi ? gate.summaryVi ?? gate.summary : gate.summaryEn ?? gate.summary,
+    options: gate.options.map((opt) => ({
+      ...opt,
+      label: isVi ? opt.labelVi ?? opt.label : opt.labelEn ?? opt.label,
+      impactSummary: isVi
+        ? opt.impactSummaryVi ?? opt.impactSummary
+        : opt.impactSummaryEn ?? opt.impactSummary,
+    })),
+  };
 }
 
 export interface ProjectTimelineEntry {
@@ -138,13 +183,18 @@ export interface ProjectSetupConfig {
   monetizationModel?: ProjectMonetizationChoice;
   qualityTarget: number;
   deadlineDays: number;
+  /** Optional explicit Development Project Budget cap/allocation (0 = governed by account credit/quota). */
   budgetUsd: number;
+  /** Optional explicit mandatory development funding requirement (separate from token estimates). */
+  requiredDevelopmentBudgetUsd?: number;
   providerId: string;
   accountId: string;
   subscriptionInstanceId: string;
   mainModelId: string;
   fallbackModelId?: string | null;
   useRouterPolicy: boolean;
+  /** Optional explicit per-project manual lock that opts out of automatic Router failover. */
+  manualAccountOverride?: boolean;
   autonomyMode: ProjectAutonomyMode;
   teamRoles: ProjectAgentRole[];
   skills?: Record<SkillId, SkillState>;
@@ -156,6 +206,7 @@ export interface ProjectSetupConfig {
     improvementDescription: string;
   };
   contextFocusMode?: 'focused' | 'auto' | 'bloated';
+  productStrategy?: ProductStrategyConfig;
 }
 
 export interface ProjectUpgradeMeta {
@@ -175,11 +226,18 @@ export interface ProjectUpgradeMeta {
 export interface ProjectPauseInfo {
   reason:
     | 'quota_exhausted'
+    | 'monthly_quota_exhausted'
+    | 'insufficient_remaining_quota'
+    | 'context_window_exceeded'
+    | 'model_unavailable'
+    | 'account_unavailable'
+    | 'rate_limited'
     | 'subscription_inactive'
     | 'account_inactive'
     | 'concurrency_limit'
     | 'budget_exhausted'
     | 'model_incompatible';
+  errorCode?: string;
   message: string;
   providerId: string;
   accountId: string;
@@ -206,22 +264,550 @@ export interface ProjectPauseInfo {
   checkpointIsRefactor?: boolean;
   checkpointIsRetest?: boolean;
   waitingForReset: boolean;
+  /** Number of eligible accounts inspected by Router before pausing (when Router is active). */
+  routerCheckedAccountsCount?: number;
+  /** Human-readable per-account unavailability summaries inspected by Router. */
+  routerAccountSummaries?: string[];
+}
+
+export interface RouterSwitchEvent {
+  projectId: string;
+  projectTitle: string;
+  fromAccountId: string;
+  fromAccountName: string;
+  toAccountId: string;
+  toAccountName: string;
+  fromModelId: string;
+  toModelId: string;
+  reasonCode: string;
+  messageEn: string;
+  messageVi: string;
+  timestamp: number;
+}
+
+/**
+ * Authoritative project-level Router check:
+ * Once Router is purchased, unlocked, enabled, and automatic, ALL projects use Router
+ * automatically unless the player explicitly sets `manualAccountOverride: true` on that project.
+ */
+export function isProjectRouterAutomatic(
+  core: AiCoreState,
+  project?: Pick<StudioProject, 'manualAccountOverride'> | null
+): boolean {
+  if (!isRouterAutomatic(core)) return false;
+  if (project?.manualAccountOverride) return false;
+  return true;
+}
+
+function buildRouterSwitchEvent(params: {
+  core: AiCoreState;
+  project: Pick<StudioProject, 'id' | 'title'>;
+  fromAccountId: string;
+  toAccountId: string;
+  fromModelId: string;
+  toModelId: string;
+  reasonCode: string;
+  timestamp: number;
+}): RouterSwitchEvent {
+  const fromName =
+    params.core.accounts[params.fromAccountId]?.displayName ??
+    params.fromAccountId ??
+    'Previous account';
+  const toName =
+    params.core.accounts[params.toAccountId]?.displayName ??
+    params.toAccountId ??
+    'Selected account';
+  const whyEn = formatRoutingRejectionReason(params.reasonCode, 'en');
+  const whyVi = formatRoutingRejectionReason(params.reasonCode, 'vi');
+  const messageEn =
+    params.fromAccountId === params.toAccountId && params.fromModelId !== params.toModelId
+      ? `Router switched "${params.project.title}" to ${params.toModelId} on ${toName} because ${params.fromModelId} ${whyEn}.`
+      : `Router switched "${params.project.title}" to ${toName} because ${fromName} ${whyEn}.`;
+  const messageVi =
+    params.fromAccountId === params.toAccountId && params.fromModelId !== params.toModelId
+      ? `Router đã chuyển "${params.project.title}" sang model ${params.toModelId} trên ${toName} vì ${params.fromModelId} ${whyVi}.`
+      : `Router đã tự động chuyển "${params.project.title}" sang ${toName} vì ${fromName} ${whyVi}.`;
+  return {
+    projectId: params.project.id,
+    projectTitle: params.project.title,
+    fromAccountId: params.fromAccountId,
+    fromAccountName: fromName,
+    toAccountId: params.toAccountId,
+    toAccountName: toName,
+    fromModelId: params.fromModelId,
+    toModelId: params.toModelId,
+    reasonCode: params.reasonCode,
+    messageEn,
+    messageVi,
+    timestamp: params.timestamp,
+  };
+}
+
+function computeEarliestPoolResetMs(
+  core: AiCoreState,
+  accountIds: string[],
+  quotaNowMs: number,
+  fallbackResetAt: number | null
+): number | null {
+  let earliest: number | null =
+    fallbackResetAt && fallbackResetAt > quotaNowMs ? fallbackResetAt : null;
+  for (const acctId of accountIds) {
+    const acct = core.accounts[acctId];
+    if (!acct || acct.removedAt) continue;
+    if (acct.cooldownUntilMs && acct.cooldownUntilMs > quotaNowMs) {
+      if (earliest === null || acct.cooldownUntilMs < earliest) {
+        earliest = acct.cooldownUntilMs;
+      }
+    }
+    const qv = getAccountQuotaStatus(core, acctId, quotaNowMs);
+    if (!qv) continue;
+    for (const candidateReset of [qv.fiveHour.resetAt, qv.weekly.resetAt]) {
+      if (candidateReset && candidateReset > quotaNowMs) {
+        if (earliest === null || candidateReset < earliest) {
+          earliest = candidateReset;
+        }
+      }
+    }
+  }
+  return earliest;
+}
+
+function summarizeCheckedRouterAccounts(
+  core: AiCoreState,
+  audits: RoutingCandidateAudit[]
+): string[] {
+  const seen = new Set<string>();
+  const summaries: string[] = [];
+  for (const audit of audits) {
+    if (seen.has(audit.accountId)) continue;
+    seen.add(audit.accountId);
+    const name = core.accounts[audit.accountId]?.displayName ?? audit.accountId;
+    const why = audit.rejectionReason
+      ? formatRoutingRejectionReason(audit.rejectionReason, 'en')
+      : 'available';
+    summaries.push(`${name}: ${why}`);
+  }
+  return summaries;
+}
+
+function appendRouterFailoverDecision(
+  core: AiCoreState,
+  params: {
+    projectId: string;
+    taskCategory: TaskCategory;
+    requestedModelId: string;
+    fromAccountId: string;
+    toAccountId: string;
+    toModelId: string;
+    reasonCode: string;
+    audits: RoutingCandidateAudit[];
+    checkedAccountsCount: number;
+    nowMs: number;
+  }
+): AiCoreState {
+  const router = core.router;
+  if (!router) return core;
+  const fromName = core.accounts[params.fromAccountId]?.displayName ?? params.fromAccountId;
+  const toName = core.accounts[params.toAccountId]?.displayName ?? params.toAccountId;
+  const toModelName = core.models[params.toModelId]?.officialName ?? params.toModelId;
+  const why = formatRoutingRejectionReason(params.reasonCode, 'en');
+  const decision: RoutingDecisionRecord = {
+    decisionId: `dec_${params.nowMs}_${router.nextDecisionSeq}`,
+    timestamp: params.nowMs,
+    requestId: `router_recover_${params.projectId}_${params.nowMs}`,
+    projectId: params.projectId,
+    requestedModelOrAlias: params.requestedModelId,
+    taskCategory: params.taskCategory,
+    strategyUsed: router.strategy,
+    selectedAccountId: params.toAccountId,
+    selectedAccountName: toName,
+    selectedModelId: params.toModelId,
+    selectedModelName: toModelName,
+    fallbackTriggered: params.toAccountId !== params.fromAccountId || params.toModelId !== params.requestedModelId,
+    fallbackFromAccountId: params.fromAccountId,
+    fallbackFromAccountName: fromName,
+    fallbackReason: params.reasonCode as RoutingDecisionRecord['fallbackReason'],
+    checkedAccountsCount: params.checkedAccountsCount,
+    accepted: true,
+    candidates: params.audits,
+    explanation: `Router switched to ${toName} (${toModelName}) because ${fromName} ${why}.`,
+  };
+  return {
+    ...core,
+    router: {
+      ...router,
+      nextDecisionSeq: router.nextDecisionSeq + 1,
+      history: [decision, ...(router.history ?? [])].slice(0, 100),
+    },
+  };
+}
+
+function selectBestRouterAccountForProject(params: {
+  core: AiCoreState;
+  project: StudioProject;
+  quotaNowMs: number;
+  requiredTokens: number;
+  estimatedCostUsd: number;
+  reservedConcurrencyByAcct: Record<string, number>;
+}): {
+  chosenAcctId: string | null;
+  chosenSubId: string | null;
+  chosenModelId: string;
+  checkedAccountsCount: number;
+  checkedAccountIds: string[];
+  earliestResetAt: number | null;
+  originReasonCode: string;
+  audits: RoutingCandidateAudit[];
+} {
+  const { core, project, quotaNowMs, requiredTokens, estimatedCostUsd, reservedConcurrencyByAcct } =
+    params;
+  const router = core.router;
+  const preferSameProviderFirst = router?.preferSameProviderFirst !== false;
+  const strategy = router?.strategy ?? 'priority';
+  const fallbackRank = new Map<string, number>();
+  (router?.fallbackOrder ?? []).forEach((id, idx) => fallbackRank.set(id, idx));
+
+  const allActive = Object.values(core.accounts).filter(
+    (a) => !a.removedAt && (a.id === project.accountId || a.routingEnabled !== false)
+  );
+  const ordered = [...allActive].sort((a, b) => {
+    // Always inspect currently assigned account first so origin failure reason is captured accurately
+    if (a.id === project.accountId && b.id !== project.accountId) return -1;
+    if (b.id === project.accountId && a.id !== project.accountId) return 1;
+    const ra = fallbackRank.get(a.id);
+    const rb = fallbackRank.get(b.id);
+    if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
+    if (ra !== undefined && rb === undefined) return -1;
+    if (rb !== undefined && ra === undefined) return 1;
+    return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
+  });
+
+  const audits: RoutingCandidateAudit[] = [];
+  const eligibleCandidates: Array<{
+    acctId: string;
+    subId: string;
+    modelId: string;
+    isSameProvider: boolean;
+    isExactModel: boolean;
+    remaining5h: number;
+    remainingWeekly: number;
+    priority: number;
+    fallbackIndex: number;
+  }> = [];
+  let originReasonCode = project.pauseInfo?.errorCode ?? 'session_quota_exhausted';
+  const checkedAccountIds: string[] = [];
+
+  for (const acct of ordered) {
+    const isSameProvider = acct.providerId === project.providerId;
+    // Preserve Provider -> Plan -> Model constraints unless cross-provider is explicitly enabled
+    if (preferSameProviderFirst && !isSameProvider) {
+      // Only consider cross-provider if preferSameProviderFirst is false OR no same-provider candidate supports the model
+    }
+    const sub = acct.subscriptionInstanceId
+      ? core.subscriptions?.[acct.subscriptionInstanceId]
+      : undefined;
+    const selectable = sub ? getSelectableModelsForSubscription(core, sub.id) : [];
+    const hasExactModel = selectable.some((m) => m.id === project.mainModelId);
+    const hasFallbackModel =
+      Boolean(project.fallbackModelId) &&
+      selectable.some((m) => m.id === project.fallbackModelId);
+
+    // Never silently switch across unrelated providers unless cross-provider is enabled
+    if (!isSameProvider && preferSameProviderFirst && !hasExactModel) {
+      continue;
+    }
+
+    let resolvedModelId: string | null = null;
+    if (hasExactModel) {
+      resolvedModelId = project.mainModelId;
+    } else if (hasFallbackModel && project.fallbackModelId) {
+      resolvedModelId = project.fallbackModelId;
+    } else if (!preferSameProviderFirst && selectable.length > 0) {
+      resolvedModelId = selectable[0].id;
+    }
+
+    checkedAccountIds.push(acct.id);
+
+    const canonical = getAccountCanonicalStatus(
+      core,
+      acct.id,
+      quotaNowMs,
+      Math.max(1, requiredTokens),
+      estimatedCostUsd
+    );
+    const usedSlots = reservedConcurrencyByAcct[acct.id] ?? 0;
+    const hasConcurrencySlot = usedSlots < Math.max(1, acct.maxConcurrency);
+    const cooldownBlocked = Boolean(acct.cooldownUntilMs && quotaNowMs < acct.cooldownUntilMs);
+
+    let rejection: RoutingCandidateAudit['rejectionReason'] = null;
+    if (acct.id !== project.accountId && acct.routingEnabled === false) {
+      rejection = 'routing_disabled';
+    } else if (cooldownBlocked) {
+      rejection = 'cooldown_active';
+    } else if (!canonical.eligible) {
+      rejection = (canonical.blockingReason
+        ? mapCanonicalBlockerToRejectionCode(canonical.blockingReason)
+        : 'account_disabled') as RoutingCandidateAudit['rejectionReason'];
+    } else if (!hasConcurrencySlot) {
+      rejection = 'concurrency_limit_reached';
+    } else if (!resolvedModelId || !sub) {
+      rejection = 'model_not_permitted_for_account';
+    }
+
+    if (acct.id === project.accountId && rejection) {
+      originReasonCode = rejection;
+    }
+
+    audits.push({
+      accountId: acct.id,
+      modelId: resolvedModelId ?? project.mainModelId,
+      eligible: rejection === null,
+      rejectionReason: rejection,
+      weeklyRemainingTokens: canonical.quota.weeklyRemainingTokens ?? 0,
+      sessionRemainingTokens: canonical.quota.sessionRemainingTokens ?? 0,
+      estimatedCostUsd,
+    });
+
+    if (rejection === null && resolvedModelId && sub) {
+      eligibleCandidates.push({
+        acctId: acct.id,
+        subId: sub.id,
+        modelId: resolvedModelId,
+        isSameProvider,
+        isExactModel: resolvedModelId === project.mainModelId,
+        remaining5h: canonical.quota.sessionRemainingTokens ?? 0,
+        remainingWeekly: canonical.quota.weeklyRemainingTokens ?? 0,
+        priority: acct.priority ?? 99,
+        fallbackIndex: fallbackRank.get(acct.id) ?? 999,
+      });
+    }
+  }
+
+  // Filter out cross-provider candidates when preferSameProviderFirst is true AND a same-provider candidate exists
+  let pool = eligibleCandidates;
+  if (preferSameProviderFirst) {
+    const sameProv = pool.filter((c) => c.isSameProvider);
+    if (sameProv.length > 0) pool = sameProv;
+    else {
+      // Respect strict Provider boundary when preferSameProviderFirst is true and no exact model matches
+      pool = pool.filter((c) => c.isExactModel);
+    }
+  }
+
+  // Exact model matches always outrank fallback models
+  const exactMatches = pool.filter((c) => c.isExactModel);
+  if (exactMatches.length > 0) pool = exactMatches;
+
+  if (pool.length > 1) {
+    pool = [...pool].sort((a, b) => {
+      if (strategy === 'quota_aware') {
+        if (b.remaining5h !== a.remaining5h) return b.remaining5h - a.remaining5h;
+        if (b.remainingWeekly !== a.remainingWeekly) return b.remainingWeekly - a.remainingWeekly;
+      }
+      if (a.fallbackIndex !== b.fallbackIndex) return a.fallbackIndex - b.fallbackIndex;
+      return a.priority - b.priority || a.acctId.localeCompare(b.acctId);
+    });
+  }
+
+  const chosen = pool[0] ?? null;
+  const earliestResetAt = chosen
+    ? null
+    : computeEarliestPoolResetMs(core, checkedAccountIds, quotaNowMs, null);
+
+  return {
+    chosenAcctId: chosen?.acctId ?? null,
+    chosenSubId: chosen?.subId ?? null,
+    chosenModelId: chosen?.modelId ?? project.mainModelId,
+    checkedAccountsCount: checkedAccountIds.length,
+    checkedAccountIds,
+    earliestResetAt,
+    originReasonCode,
+    audits,
+  };
+}
+
+export function classifyAiRejectionForPause(params: {
+  errCode: string;
+  requiredTokens: number;
+  quotaView: ReturnType<typeof getAccountQuotaStatus>;
+  quotaNowMs: number;
+}): {
+  reason: ProjectPauseInfo['reason'];
+  waitingReason: ProjectWaitingReason;
+  message: string;
+  quotaWindowType: 'five_hour' | 'weekly';
+  quotaUsed: number;
+  quotaTotal: number;
+  availableTokens: number;
+  resetAt: number | null;
+  autoResumeOnReset: boolean;
+} {
+  const { errCode, quotaView, quotaNowMs } = params;
+  const requiredTok = Math.max(0, Math.round(params.requiredTokens));
+  const isWeekly = errCode === 'weekly_quota_exhausted';
+  const snap = quotaView ? (isWeekly ? quotaView.weekly : quotaView.fiveHour) : null;
+  const availableTok = Math.max(0, Math.round(snap?.quotaRemaining ?? 0));
+
+  if (errCode === 'context_window_exceeded' || errCode === 'max_output_exceeded') {
+    return {
+      reason: 'context_window_exceeded',
+      waitingReason: 'manual_account_selection',
+      message: `Paused: Request needs ${requiredTok.toLocaleString()} tokens, exceeding the selected model's context or output window. Switch to a larger-context model or enable Focused Context.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'tpm_limit_exceeded' || errCode === 'rpm_limit_exceeded') {
+    return {
+      reason: 'rate_limited',
+      waitingReason: 'quota_reset',
+      message: `Paused: Temporary per-minute rate limit reached. Auto-resumes in ~1 minute.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: quotaNowMs + 65_000,
+      autoResumeOnReset: true,
+    };
+  }
+
+  if (errCode === 'model_unavailable' || errCode === 'model_not_found') {
+    return {
+      reason: 'model_unavailable',
+      waitingReason: 'manual_account_selection',
+      message: `Paused: Selected model is currently unavailable. Choose another model or switch account.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'model_not_permitted_for_account') {
+    return {
+      reason: 'model_incompatible',
+      waitingReason: 'manual_account_selection',
+      message: `Paused: Selected model is not permitted on this account plan. Switch model or account.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'subscription_inactive') {
+    return {
+      reason: 'subscription_inactive',
+      waitingReason: 'manual_account_selection',
+      message: 'Paused: Monthly AI subscription is expired or inactive. Renew subscription or switch account.',
+      quotaWindowType: 'weekly',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'account_inactive' || errCode === 'account_not_found') {
+    return {
+      reason: 'account_unavailable',
+      waitingReason: 'manual_account_selection',
+      message: `Paused: Assigned AI account is unavailable. Switch to another active account.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'budget_limit_exceeded' || errCode === 'insufficient_prepaid_credits') {
+    return {
+      reason: 'budget_exhausted',
+      waitingReason: 'manual_account_selection',
+      message:
+        errCode === 'insufficient_prepaid_credits'
+          ? 'Paused: Pay-As-You-Go API credit balance is too low. Top up credits or switch account.'
+          : 'Paused: Account monthly spending cap reached. Raise the spending cap or switch account.',
+      quotaWindowType: 'weekly',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
+  if (errCode === 'concurrency_limit_reached') {
+    return {
+      reason: 'concurrency_limit',
+      waitingReason: 'concurrency_availability',
+      message: 'Paused: Account concurrency slots are full. Auto-resumes when a slot frees up.',
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: quotaNowMs + 60_000,
+      autoResumeOnReset: true,
+    };
+  }
+
+  // Genuine token quota exhaustion (weekly vs 5-hour rolling window)
+  const exactResetAt = isWeekly
+    ? quotaView?.weekly.resetAt ?? null
+    : quotaView?.fiveHour.resetAt ?? null;
+  const reason: ProjectPauseInfo['reason'] = isWeekly
+    ? 'monthly_quota_exhausted'
+    : 'insufficient_remaining_quota';
+  const windowLabel = isWeekly ? 'weekly plan pool' : '5-hour rolling pool';
+  const message =
+    requiredTok > 0
+      ? `Paused: Next request needs ${requiredTok.toLocaleString()} tokens, but this account's ${windowLabel} has only ${availableTok.toLocaleString()} available.`
+      : `Paused: Account ${windowLabel} is exhausted. Switch to another account or wait for reset.`;
+
+  return {
+    reason,
+    waitingReason: 'quota_reset',
+    message,
+    quotaWindowType: isWeekly ? 'weekly' : 'five_hour',
+    quotaUsed: snap?.quotaUsed ?? 0,
+    quotaTotal: snap?.quotaTotal ?? 0,
+    availableTokens: availableTok,
+    resetAt: exactResetAt,
+    autoResumeOnReset: true,
+  };
 }
 
 export interface ProjectPreflightResult {
   ok: boolean;
   blockers: string[];
+  issues: StructuredValidationIssue[];
   estimatedTokensMin: number;
   estimatedTokensMax: number;
   optimisticTokens?: number;
   expectedTokens?: number;
   highReworkTokens?: number;
   riskFactors?: string[];
+  riskFactorsEn?: string[];
+  riskFactorsVi?: string[];
   estimatedCostUsd: number;
   estimatedSimHours: number;
   parallelTasksCount: number;
   riskLevel: 'low' | 'medium' | 'high';
   requiredHumanGates: HumanGateType[];
+  isPaygAccount?: boolean;
+  availablePrepaidCreditUsd?: number | null;
 }
 
 export type AgentActivityEventType =
@@ -284,6 +870,8 @@ export interface StudioProject {
   targetAudience: string;
   mainProblem: string;
   coreFeatures: string[];
+  productStrategy?: ProductStrategyConfig;
+  featureSpecs?: FeatureSpecification[];
   visualDirection: string;
   priority: 'speed' | 'balanced' | 'quality';
   scope: 'mvp' | 'standard' | 'ambitious';
@@ -300,6 +888,8 @@ export interface StudioProject {
   mainModelId: string;
   fallbackModelId: string | null;
   useRouterPolicy: boolean;
+  /** Optional explicit per-project manual lock that opts out of automatic Router failover. */
+  manualAccountOverride?: boolean;
   autonomyMode: ProjectAutonomyMode;
   teamRoles: ProjectAgentRole[];
   state: StudioProjectState;
@@ -675,51 +1265,221 @@ export function evaluateProjectPreflight(
 ): ProjectPreflightResult {
   const core = reconcileAllPools(rawCore, quotaNowMs);
   const blockers: string[] = [];
+  const issueMap = new Map<string, StructuredValidationIssue>();
+
+  const recordIssue = (issue: StructuredValidationIssue) => {
+    blockers.push(issue.code);
+    const prev = issueMap.get(issue.code);
+    if (!prev || (prev.requiredAmount == null && issue.requiredAmount != null)) {
+      issueMap.set(issue.code, issue);
+    }
+  };
 
   const tier = resolveComplexityTier(setup.scope, setup.category, setup.complexityTier);
   const tierCfg = BALANCE.projectComplexity[tier];
-  const ranges = computePreflightTokenRanges({
+  const fullRanges = computePreflightTokenRanges({
     scope: setup.scope,
     category: setup.category,
     complexityTier: tier,
     teamRolesCount: setup.teamRoles.length,
     skills: setup.skills,
     academy: setup.academy,
+    coreFeatures: setup.coreFeatures,
   });
-  const baseTokens = ranges.expectedTokens;
-  const estimatedTokensMin = ranges.optimisticTokens;
-  const estimatedTokensMax = ranges.highReworkTokens;
+
+  // For scoped product upgrades, use real incremental upgrade token ranges instead of full-scratch totals
+  const upgradePreview = setup.upgradeMeta
+    ? computeUpgradeEstimatePreview({
+        currentVersion: setup.upgradeMeta.parentVersionNumber ?? '1.0.0',
+        category: setup.category,
+        categories: setup.upgradeMeta.improvementCategories,
+        scope: setup.scope,
+        teamRolesCount: setup.teamRoles.length,
+        skills: setup.skills,
+        academy: setup.academy,
+      })
+    : null;
+
+  const estimatedTokensMin = upgradePreview
+    ? upgradePreview.estimatedTokensMin
+    : fullRanges.optimisticTokens;
+  const estimatedTokensMax = upgradePreview
+    ? upgradePreview.estimatedTokensMax
+    : fullRanges.highReworkTokens;
+  const baseTokens = upgradePreview
+    ? Math.round((upgradePreview.estimatedTokensMin + upgradePreview.estimatedTokensMax) / 2)
+    : fullRanges.expectedTokens;
 
   const sub =
     core.subscriptions?.[setup.subscriptionInstanceId] ??
     (setup.accountId && core.accounts[setup.accountId]?.subscriptionInstanceId
       ? core.subscriptions?.[core.accounts[setup.accountId].subscriptionInstanceId!]
       : undefined);
+  const acctRef = (sub ? core.accounts[sub.accountId] : undefined) ?? core.accounts[setup.accountId];
+  const accountLabel = acctRef?.displayName ?? sub?.providerId ?? setup.accountId ?? 'AI Account';
+  const canonical = acctRef ? getAccountCanonicalStatus(core, acctRef.id, quotaNowMs) : null;
   const diag = sub ? diagnoseSubscriptionQuota(core, sub.id, quotaNowMs) : null;
   const retiredSet = new Set<string>(RETIRED_LEGACY_MODEL_IDS);
 
+  const model = core.models[setup.mainModelId];
+  const inP = model?.pricing.standardInputPerMillion ?? 1.5;
+  const outP = model?.pricing.outputPerMillion ?? 6.0;
+  const estCost =
+    ((baseTokens * 0.72) / 1_000_000) * inP +
+    ((baseTokens * 0.28) / 1_000_000) * outP;
+  const estimatedCostUsd = Math.round(estCost * 10_000) / 10_000;
+  const isPayg = Boolean(
+    acctRef?.budget.billingModel === 'pay_as_you_go_api' ||
+      (sub && (setup.subscriptionInstanceId ?? '').includes('payg'))
+  );
+  const availablePrepaidUsd =
+    isPayg && acctRef
+      ? Math.round(
+          (canonical?.credit.prepaidCreditBalanceUsd ??
+            acctRef.budget.prepaidCreditBalanceUsd ??
+            0) * 10_000
+        ) / 10_000
+      : null;
+
   if (retiredSet.has(setup.mainModelId)) {
-    blockers.push('retired_model_not_allowed');
+    recordIssue({
+      code: 'retired_model_not_allowed',
+      owningSystem: 'project_orchestrator',
+      resourceCategory: 'model_capability',
+      budgetCategory: 'none',
+      entityId: setup.mainModelId,
+      entityLabel: model?.officialName ?? setup.mainModelId,
+      retryable: true,
+      suggestedAction: 'switch_ai_account',
+      severity: 'error',
+    });
   }
 
   if (!sub || !diag) {
-    blockers.push('subscription_inactive');
+    recordIssue({
+      code: 'subscription_inactive',
+      owningSystem: 'ai_provider_billing',
+      resourceCategory: 'provider_account',
+      budgetCategory: 'none',
+      ownerId: acctRef?.id ?? setup.accountId,
+      ownerLabel: accountLabel,
+      retryable: true,
+      suggestedAction: 'open_ai_billing',
+      severity: 'error',
+    });
   } else {
     if (setup.accountId && sub.accountId !== setup.accountId) {
-      blockers.push('account_subscription_mismatch');
+      recordIssue({
+        code: 'account_subscription_mismatch',
+        owningSystem: 'ai_provider_billing',
+        resourceCategory: 'provider_account',
+        budgetCategory: 'none',
+        ownerId: setup.accountId,
+        ownerLabel: accountLabel,
+        retryable: true,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
     }
     if (sub.providerId !== setup.providerId) {
-      blockers.push('provider_mismatch');
+      recordIssue({
+        code: 'provider_mismatch',
+        owningSystem: 'ai_provider_billing',
+        resourceCategory: 'provider_account',
+        budgetCategory: 'none',
+        ownerId: sub.accountId,
+        ownerLabel: accountLabel,
+        retryable: true,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
     }
     if (!diag.isEligible) {
-      blockers.push(...diag.reasons);
+      const relevantReasons = setup.useRouterPolicy
+        ? diag.reasons
+        : diag.reasons.filter((r) => r !== 'routing_disabled');
+      for (const reasonCode of relevantReasons) {
+        if (reasonCode === 'insufficient_prepaid_credits') {
+          const avail = availablePrepaidUsd ?? 0;
+          recordIssue({
+            code: 'insufficient_prepaid_credits',
+            owningSystem: 'ai_provider_billing',
+            resourceCategory: 'api_prepaid_credit',
+            budgetCategory: 'api_prepaid_credit',
+            ownerId: acctRef?.id ?? sub.accountId,
+            ownerLabel: accountLabel,
+            entityId: setup.targetProductId ?? setup.ideaId,
+            entityLabel: setup.title,
+            requiredAmount: estimatedCostUsd,
+            availableAmount: avail,
+            shortfall: Math.max(0, Math.round((estimatedCostUsd - avail) * 10_000) / 10_000),
+            unit: 'usd',
+            retryable: true,
+            suggestedAction: 'open_ai_billing',
+            severity: 'error',
+          });
+        } else if (
+          reasonCode === 'monthly_spending_cap_reached' ||
+          reasonCode === 'budget_limit_exceeded'
+        ) {
+          const cap = canonical?.restrictions.monthlySpendingCapUsd ?? 0;
+          const spent = canonical?.restrictions.spentThisPeriodUsd ?? 0;
+          const remainingCap = Math.max(0, Math.round((cap - spent) * 10_000) / 10_000);
+          recordIssue({
+            code: reasonCode,
+            owningSystem: 'ai_provider_billing',
+            resourceCategory: 'api_prepaid_credit',
+            budgetCategory: 'api_prepaid_credit',
+            ownerId: acctRef?.id ?? sub.accountId,
+            ownerLabel: accountLabel,
+            entityId: setup.targetProductId ?? setup.ideaId,
+            entityLabel: setup.title,
+            requiredAmount: estimatedCostUsd,
+            availableAmount: remainingCap,
+            shortfall: Math.max(0, Math.round((estimatedCostUsd - remainingCap) * 10_000) / 10_000),
+            unit: 'usd',
+            retryable: true,
+            suggestedAction: 'open_ai_billing',
+            severity: 'error',
+          });
+        } else {
+          recordIssue({
+            code: reasonCode,
+            owningSystem: 'ai_provider_billing',
+            resourceCategory:
+              reasonCode.includes('quota') ? 'model_token_quota' : 'provider_account',
+            budgetCategory: 'none',
+            ownerId: acctRef?.id ?? sub.accountId,
+            ownerLabel: accountLabel,
+            retryable: true,
+            suggestedAction: reasonCode.includes('quota')
+              ? 'wait_quota_reset'
+              : 'open_ai_billing',
+            severity: 'error',
+          });
+        }
+      }
     }
+
     const allowedModels = getSelectableModelsForSubscription(core, sub.id).map(
       (m) => m.id
     );
     if (!allowedModels.includes(setup.mainModelId)) {
-      blockers.push('model_not_permitted_for_subscription');
+      recordIssue({
+        code: 'model_not_permitted_for_subscription',
+        owningSystem: 'ai_provider_billing',
+        resourceCategory: 'model_capability',
+        budgetCategory: 'none',
+        ownerId: sub.accountId,
+        ownerLabel: accountLabel,
+        entityId: setup.mainModelId,
+        entityLabel: model?.officialName ?? setup.mainModelId,
+        retryable: true,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
     }
+
     const modelSpec = core.models[setup.mainModelId];
     const nextRequestEstimate = buildContextAwareProjectRequest({
       projectTitle: setup.title,
@@ -762,11 +1522,46 @@ export function evaluateProjectPreflight(
     );
 
     if (diag.weeklyPool && diag.weeklyPool.remainingTokens < minRequiredForNextRequest) {
-      blockers.push('weekly_quota_insufficient');
+      const availTok = Math.max(0, Math.round(diag.weeklyPool.remainingTokens));
+      recordIssue({
+        code: 'weekly_quota_insufficient',
+        owningSystem: 'ai_provider_quota',
+        resourceCategory: 'model_token_quota',
+        budgetCategory: 'none',
+        ownerId: sub.accountId,
+        ownerLabel: accountLabel,
+        entityId: setup.mainModelId,
+        entityLabel: model?.officialName ?? setup.mainModelId,
+        requiredAmount: minRequiredForNextRequest,
+        availableAmount: availTok,
+        shortfall: Math.max(0, minRequiredForNextRequest - availTok),
+        unit: 'tokens',
+        retryable: true,
+        suggestedAction: 'wait_quota_reset',
+        severity: 'error',
+      });
     }
     if (diag.sessionPool && diag.sessionPool.remainingTokens < minRequiredForNextRequest) {
-      blockers.push('session_quota_insufficient');
+      const availTok = Math.max(0, Math.round(diag.sessionPool.remainingTokens));
+      recordIssue({
+        code: 'session_quota_insufficient',
+        owningSystem: 'ai_provider_quota',
+        resourceCategory: 'model_token_quota',
+        budgetCategory: 'none',
+        ownerId: sub.accountId,
+        ownerLabel: accountLabel,
+        entityId: setup.mainModelId,
+        entityLabel: model?.officialName ?? setup.mainModelId,
+        requiredAmount: minRequiredForNextRequest,
+        availableAmount: availTok,
+        shortfall: Math.max(0, minRequiredForNextRequest - availTok),
+        unit: 'tokens',
+        retryable: true,
+        suggestedAction: 'wait_quota_reset',
+        severity: 'error',
+      });
     }
+
     const acct = core.accounts[sub.accountId];
     const runningOnSameAcct = existingProjects.filter(
       (p) =>
@@ -776,26 +1571,156 @@ export function evaluateProjectPreflight(
         p.state !== 'failed'
     ).length;
     if (acct && runningOnSameAcct >= Math.max(1, acct.maxConcurrency * 2)) {
-      blockers.push('account_concurrency_saturated');
+      recordIssue({
+        code: 'account_concurrency_saturated',
+        owningSystem: 'project_orchestrator',
+        resourceCategory: 'agent_capacity',
+        budgetCategory: 'none',
+        ownerId: acct.id,
+        ownerLabel: accountLabel,
+        requiredAmount: 1,
+        availableAmount: 0,
+        shortfall: 1,
+        unit: 'slots',
+        retryable: true,
+        suggestedAction: 'switch_ai_account',
+        severity: 'warning',
+      });
+    }
+
+    // Separate API Prepaid Credit verification for Pay-As-You-Go API accounts.
+    // Like token-quota preflight (which checks minRequiredForNextRequest rather than multi-day totals),
+    // verify the account has enough prepaid credit & monthly cap headroom to start the next request.
+    const nextRequestCostUsd = Math.max(
+      0.01,
+      Math.round(
+        (((minRequiredForNextRequest * 0.72) / 1_000_000) * inP +
+          ((minRequiredForNextRequest * 0.28) / 1_000_000) * outP) *
+          10_000
+      ) / 10_000
+    );
+    if (isPayg && acct && canonical) {
+      const availPrepaid = availablePrepaidUsd ?? 0;
+      if (availPrepaid < nextRequestCostUsd) {
+        const requiredStartUsd = Math.max(nextRequestCostUsd, 0.01);
+        recordIssue({
+          code: 'insufficient_prepaid_credits',
+          owningSystem: 'ai_provider_billing',
+          resourceCategory: 'api_prepaid_credit',
+          budgetCategory: 'api_prepaid_credit',
+          ownerId: acct.id,
+          ownerLabel: accountLabel,
+          entityId: setup.targetProductId ?? setup.ideaId,
+          entityLabel: setup.title,
+          requiredAmount: requiredStartUsd,
+          availableAmount: availPrepaid,
+          shortfall: Math.max(0, Math.round((requiredStartUsd - availPrepaid) * 10_000) / 10_000),
+          unit: 'usd',
+          retryable: true,
+          suggestedAction: 'open_ai_billing',
+          severity: 'error',
+        });
+      }
+      if (canonical.restrictions.monthlySpendingCapUsd != null) {
+        const remainingCap = Math.max(
+          0,
+          Math.round(
+            (canonical.restrictions.monthlySpendingCapUsd -
+              canonical.restrictions.spentThisPeriodUsd) *
+              10_000
+          ) / 10_000
+        );
+        if (
+          canonical.restrictions.spendingCapReached ||
+          remainingCap < nextRequestCostUsd
+        ) {
+          recordIssue({
+            code: 'monthly_spending_cap_reached',
+            owningSystem: 'ai_provider_billing',
+            resourceCategory: 'api_prepaid_credit',
+            budgetCategory: 'api_prepaid_credit',
+            ownerId: acct.id,
+            ownerLabel: accountLabel,
+            entityId: setup.targetProductId ?? setup.ideaId,
+            entityLabel: setup.title,
+            requiredAmount: nextRequestCostUsd,
+            availableAmount: remainingCap,
+            shortfall: Math.max(
+              0,
+              Math.round((nextRequestCostUsd - remainingCap) * 10_000) / 10_000
+            ),
+            unit: 'usd',
+            retryable: true,
+            suggestedAction: 'open_ai_billing',
+            severity: 'error',
+          });
+        }
+      }
     }
   }
 
   if (setup.teamRoles.length === 0) {
-    blockers.push('no_agents_assigned');
+    recordIssue({
+      code: 'no_agents_assigned',
+      owningSystem: 'project_orchestrator',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityId: setup.targetProductId ?? setup.ideaId,
+      entityLabel: setup.title,
+      retryable: true,
+      suggestedAction: 'review_team_assignments',
+      severity: 'error',
+    });
   }
 
-  const model = core.models[setup.mainModelId];
-  const inP = model?.pricing.standardInputPerMillion ?? 1.5;
-  const outP = model?.pricing.outputPerMillion ?? 6.0;
-  const estCost =
-    ((baseTokens * 0.72) / 1_000_000) * inP +
-    ((baseTokens * 0.28) / 1_000_000) * outP;
-  const estimatedCostUsd = Math.round(estCost * 10_000) / 10_000;
-  const planDef = sub ? core.subscriptions?.[sub.id] : undefined;
-  const isPayg = Boolean(planDef && setup.subscriptionInstanceId.includes('payg'));
-
-  if (isPayg && setup.budgetUsd > 0 && estimatedCostUsd > setup.budgetUsd) {
-    blockers.push('project_budget_too_low');
+  const fallbackNextReqCostUsd = Math.max(
+    0.01,
+    Math.round(
+      (((Math.max(10_000, Math.round(estimatedTokensMin * 0.02)) * 0.72) / 1_000_000) * inP +
+        ((Math.max(10_000, Math.round(estimatedTokensMin * 0.02)) * 0.28) / 1_000_000) * outP) *
+        10_000
+    ) / 10_000
+  );
+  // Separate Product Development Project Budget check (ONLY when explicitly required or when an explicit custom cap cannot cover starting work)
+  if (
+    typeof setup.requiredDevelopmentBudgetUsd === 'number' &&
+    setup.requiredDevelopmentBudgetUsd > 0
+  ) {
+    const allocatedDevBudget = Math.max(0, setup.budgetUsd);
+    if (allocatedDevBudget < setup.requiredDevelopmentBudgetUsd) {
+      recordIssue({
+        code: 'project_budget_too_low',
+        owningSystem: 'project_orchestrator',
+        resourceCategory: 'development_budget',
+        budgetCategory: 'development_project',
+        entityId: setup.targetProductId ?? setup.ideaId,
+        entityLabel: setup.title,
+        requiredAmount: setup.requiredDevelopmentBudgetUsd,
+        availableAmount: allocatedDevBudget,
+        shortfall:
+          Math.round((setup.requiredDevelopmentBudgetUsd - allocatedDevBudget) * 100) / 100,
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_development_budget',
+        severity: 'error',
+      });
+    }
+  } else if (isPayg && setup.budgetUsd > 0 && fallbackNextReqCostUsd > setup.budgetUsd) {
+    recordIssue({
+      code: 'project_budget_too_low',
+      owningSystem: 'project_orchestrator',
+      resourceCategory: 'development_budget',
+      budgetCategory: 'development_project',
+      entityId: setup.targetProductId ?? setup.ideaId,
+      entityLabel: setup.title,
+      requiredAmount: fallbackNextReqCostUsd,
+      availableAmount: setup.budgetUsd,
+      shortfall: Math.round((fallbackNextReqCostUsd - setup.budgetUsd) * 10_000) / 10_000,
+      unit: 'usd',
+      retryable: true,
+      suggestedAction: 'adjust_development_budget',
+      severity: 'error',
+    });
   }
 
   const stageDurs = BALANCE.stageDurationsSimMinutes;
@@ -809,17 +1734,22 @@ export function evaluateProjectPreflight(
       stageDurs.qa +
       stageDurs.packaging) *
     tierCfg.stageDurationScale;
-  const estimatedSimHours = Math.round((totalStageSimMin / 60) * 10) / 10;
+  const estimatedSimHours = upgradePreview
+    ? upgradePreview.estimatedSimHours
+    : Math.round((totalStageSimMin / 60) * 10) / 10;
 
   return {
     ok: blockers.length === 0,
     blockers: Array.from(new Set(blockers)),
+    issues: Array.from(issueMap.values()),
     estimatedTokensMin,
     estimatedTokensMax,
-    optimisticTokens: ranges.optimisticTokens,
-    expectedTokens: ranges.expectedTokens,
-    highReworkTokens: ranges.highReworkTokens,
-    riskFactors: ranges.riskFactors,
+    optimisticTokens: estimatedTokensMin,
+    expectedTokens: baseTokens,
+    highReworkTokens: estimatedTokensMax,
+    riskFactors: fullRanges.riskFactors,
+    riskFactorsEn: fullRanges.riskFactorsEn,
+    riskFactorsVi: fullRanges.riskFactorsVi,
     estimatedCostUsd,
     estimatedSimHours,
     parallelTasksCount: tierCfg.subAgentsPerWave,
@@ -830,6 +1760,8 @@ export function evaluateProjectPreflight(
         ? 'medium'
         : 'low',
     requiredHumanGates: getRequiredGatesForSetup(setup),
+    isPaygAccount: isPayg,
+    availablePrepaidCreditUsd: availablePrepaidUsd,
   };
 }
 
@@ -999,7 +1931,7 @@ export function createAndStartStudioProject(params: {
   quotaNowMs: number;
 }):
   | { ok: true; nextProjects: StudioProject[]; nextClock: GameClockState; project: StudioProject }
-  | { ok: false; blockers: string[] } {
+  | { ok: false; blockers: string[]; issues: StructuredValidationIssue[] } {
   const preflight = evaluateProjectPreflight(
     params.aiCore,
     params.setup,
@@ -1007,7 +1939,7 @@ export function createAndStartStudioProject(params: {
     params.quotaNowMs
   );
   if (!preflight.ok) {
-    return { ok: false, blockers: preflight.blockers };
+    return { ok: false, blockers: preflight.blockers, issues: preflight.issues };
   }
 
   const idea = STUDIO_IDEA_CATALOG.find((i) => i.id === params.setup.ideaId);
@@ -1094,6 +2026,20 @@ export function createAndStartStudioProject(params: {
     targetAudience: params.setup.targetAudience,
     mainProblem: params.setup.mainProblem,
     coreFeatures: [...params.setup.coreFeatures],
+    productStrategy: params.setup.productStrategy?.configured
+      ? {
+          ...params.setup.productStrategy,
+          selectedFeatures: params.setup.productStrategy.selectedFeatures.map((f) => ({ ...f })),
+          // Features ONLY become delivered once implementation + QA actually complete!
+          deliveredFeatureIds: [...(params.setup.productStrategy.deliveredFeatureIds ?? [])],
+        }
+      : undefined,
+    featureSpecs: buildFeatureSpecifications(
+      params.setup.coreFeatures,
+      params.setup.category,
+      params.setup.scope,
+      'planned'
+    ),
     visualDirection: params.setup.visualDirection,
     priority: params.setup.priority,
     scope: params.setup.scope,
@@ -1109,7 +2055,10 @@ export function createAndStartStudioProject(params: {
     subscriptionInstanceId: params.setup.subscriptionInstanceId,
     mainModelId: params.setup.mainModelId,
     fallbackModelId: params.setup.fallbackModelId ?? null,
-    useRouterPolicy: params.setup.useRouterPolicy,
+    useRouterPolicy: isRouterAutomatic(params.aiCore)
+      ? !params.setup.manualAccountOverride
+      : params.setup.useRouterPolicy,
+    manualAccountOverride: params.setup.manualAccountOverride,
     autonomyMode: params.setup.autonomyMode,
     teamRoles: [...params.setup.teamRoles],
     state: 'planning',
@@ -1140,7 +2089,13 @@ export function createAndStartStudioProject(params: {
     totalCostUsd: 0,
     requestIds: [],
     timeline: [],
-    subTasksTotal: tierCfg.subAgentsPerWave,
+    subTasksTotal: Math.max(
+      tierCfg.subAgentsPerWave,
+      Math.round(
+        tierCfg.subAgentsPerWave *
+          computeFeatureWorkloadMultipliers(params.setup.productStrategy).qaComplexityMultiplier
+      )
+    ),
     subTasksDone: 0,
     createdAtSimMs: params.clock.simEpochMs,
     settledToEconomy: false,
@@ -1205,33 +2160,61 @@ export function createAndStartStudioProject(params: {
   };
 }
 
-function makeGateForType(
+export function makeGateForType(
   project: StudioProject,
-  gateType: HumanGateType
+  gateType: HumanGateType,
+  locale: 'en' | 'vi' = 'en'
 ): HumanGateContext {
   const idea = STUDIO_IDEA_CATALOG.find((i) => i.id === project.ideaId);
+  const pick = (enStr: string, viStr: string) => (locale === 'vi' ? viStr : enStr);
 
   if (gateType === 'requirements_review') {
+    const titleEn = 'Requirements & Scope Approval';
+    const titleVi = 'Duyệt Yêu cầu & Phạm vi (Requirements Approval)';
+    const summaryEn = `Planner prepared a specification for "${project.title}" with ${project.coreFeatures.length} core features.`;
+    const summaryVi = `Planner đã đề xuất đặc tả cho "${project.title}" với ${project.coreFeatures.length} tính năng chính.`;
     return {
       gateType,
-      title: 'Duyệt Yêu cầu & Phạm vi (Requirements Approval)',
-      summary: `Planner đã đề xuất đặc tả cho "${project.title}" với ${project.coreFeatures.length} tính năng chính.`,
+      title: pick(titleEn, titleVi),
+      titleEn,
+      titleVi,
+      summary: pick(summaryEn, summaryVi),
+      summaryEn,
+      summaryVi,
       proposedFeatures: project.coreFeatures,
       options: [
         {
           id: 'approve',
-          label: 'Phê duyệt phạm vi hiện tại',
-          impactSummary: 'Tiếp tục đúng lộ trình ban đầu',
+          label: pick('Approve Current Scope', 'Phê duyệt phạm vi hiện tại'),
+          labelEn: 'Approve Current Scope',
+          labelVi: 'Phê duyệt phạm vi hiện tại',
+          impactSummary: pick('Proceed along the planned roadmap', 'Tiếp tục đúng lộ trình ban đầu'),
+          impactSummaryEn: 'Proceed along the planned roadmap',
+          impactSummaryVi: 'Tiếp tục đúng lộ trình ban đầu',
         },
         {
           id: 'add_feature',
-          label: 'Thêm tính năng nâng cao (+Scope / +Reward)',
-          impactSummary: '+15% giá trị sản phẩm, tiêu tốn thêm token phát triển',
+          label: pick('Add Stretch Feature (+Scope / +Reward)', 'Thêm tính năng nâng cao (+Scope / +Reward)'),
+          labelEn: 'Add Stretch Feature (+Scope / +Reward)',
+          labelVi: 'Thêm tính năng nâng cao (+Scope / +Reward)',
+          impactSummary: pick(
+            '+15% product value, uses additional development tokens',
+            '+15% giá trị sản phẩm, tiêu tốn thêm token phát triển'
+          ),
+          impactSummaryEn: '+15% product value, uses additional development tokens',
+          impactSummaryVi: '+15% giá trị sản phẩm, tiêu tốn thêm token phát triển',
         },
         {
           id: 'trim_scope',
-          label: 'Tinh gọn để giao nhanh (Trim Scope)',
-          impactSummary: 'Giảm rủi ro lỗi và tiết kiệm token nhưng thưởng -10%',
+          label: pick('Trim Scope for Faster Delivery', 'Tinh gọn để giao nhanh (Trim Scope)'),
+          labelEn: 'Trim Scope for Faster Delivery',
+          labelVi: 'Tinh gọn để giao nhanh (Trim Scope)',
+          impactSummary: pick(
+            'Lowers defect risk and saves tokens, but reduces reward by 10%',
+            'Giảm rủi ro lỗi và tiết kiệm token nhưng thưởng -10%'
+          ),
+          impactSummaryEn: 'Lowers defect risk and saves tokens, but reduces reward by 10%',
+          impactSummaryVi: 'Giảm rủi ro lỗi và tiết kiệm token nhưng thưởng -10%',
         },
       ],
     };
@@ -1239,77 +2222,173 @@ function makeGateForType(
 
   if (gateType === 'design_approval') {
     const dirs = idea?.designDirections ?? [
-      { id: 'dir_1', label: 'Thẩm mỹ Hiện đại', summary: 'Bố cục sạch sẽ, trực quan.', qualityDelta: 5, uxDelta: 5 },
-      { id: 'dir_2', label: 'Ấm áp Tương tác cao', summary: 'Thân thiện với người mới.', qualityDelta: 4, uxDelta: 7 },
+      {
+        id: 'dir_1',
+        label: 'Thẩm mỹ Hiện đại',
+        labelEn: 'Modern Aesthetic',
+        summary: 'Bố cục sạch sẽ, trực quan.',
+        summaryEn: 'Clean, intuitive layout.',
+        qualityDelta: 5,
+        uxDelta: 5,
+      },
+      {
+        id: 'dir_2',
+        label: 'Ấm áp Tương tác cao',
+        labelEn: 'Warm & Interactive',
+        summary: 'Thân thiện với người mới.',
+        summaryEn: 'Approachable and welcoming for first-time users.',
+        qualityDelta: 4,
+        uxDelta: 7,
+      },
     ];
+    const titleEn = 'Design Direction Approval';
+    const titleVi = 'Chọn Hướng Thiết kế (Design Direction Approval)';
+    const summaryEn = `UI/UX Designer prepared ${dirs.length} visual directions for "${project.title}".`;
+    const summaryVi = `UI/UX Designer đã chuẩn bị ${dirs.length} phương án giao diện cho "${project.title}".`;
     return {
       gateType,
-      title: 'Chọn Hướng Thiết kế (Design Direction Approval)',
-      summary: `UI/UX Designer đã chuẩn bị ${dirs.length} phương án giao diện cho "${project.title}".`,
+      title: pick(titleEn, titleVi),
+      titleEn,
+      titleVi,
+      summary: pick(summaryEn, summaryVi),
+      summaryEn,
+      summaryVi,
       options: [
-        ...dirs.map((dir) => ({
-          id: `design_${dir.id}`,
-          label: `${dir.label}: ${dir.summary}`,
-          impactSummary: `Chất lượng +${dir.qualityDelta}, Trải nghiệm +${dir.uxDelta}`,
-        })),
+        ...dirs.map((dir) => {
+          const lEn = `${dir.labelEn}: ${dir.summaryEn}`;
+          const lVi = `${dir.label}: ${dir.summary}`;
+          const impEn = `Quality +${dir.qualityDelta}, UX +${dir.uxDelta}`;
+          const impVi = `Chất lượng +${dir.qualityDelta}, Trải nghiệm +${dir.uxDelta}`;
+          return {
+            id: `design_${dir.id}`,
+            label: pick(lEn, lVi),
+            labelEn: lEn,
+            labelVi: lVi,
+            impactSummary: pick(impEn, impVi),
+            impactSummaryEn: impEn,
+            impactSummaryVi: impVi,
+          };
+        }),
         {
           id: 'revise_design',
-          label: 'Yêu cầu Designer tinh chỉnh thêm',
-          impactSummary: '+4 điểm chất lượng, tiêu tốn thêm 1 lượt AI thiết kế',
+          label: pick('Request Another Design Pass', 'Yêu cầu Designer tinh chỉnh thêm'),
+          labelEn: 'Request Another Design Pass',
+          labelVi: 'Yêu cầu Designer tinh chỉnh thêm',
+          impactSummary: pick(
+            '+4 quality score, uses 1 additional design AI turn',
+            '+4 điểm chất lượng, tiêu tốn thêm 1 lượt AI thiết kế'
+          ),
+          impactSummaryEn: '+4 quality score, uses 1 additional design AI turn',
+          impactSummaryVi: '+4 điểm chất lượng, tiêu tốn thêm 1 lượt AI thiết kế',
         },
       ],
     };
   }
 
   if (gateType === 'architecture_review') {
+    const titleEn = 'System Architecture Approval';
+    const titleVi = 'Duyệt Kiến trúc Hệ thống (Architecture Approval)';
+    const summaryEn = `System Architect completed module boundaries & API schemas for ${project.scope.toUpperCase()} scope.`;
+    const summaryVi = `System Architect hoàn tất sơ đồ module & API cho phạm vi ${project.scope}.`;
     return {
       gateType,
-      title: 'Duyệt Kiến trúc Hệ thống (Architecture Approval)',
-      summary: `System Architect hoàn tất sơ đồ module & API cho phạm vi ${project.scope}.`,
+      title: pick(titleEn, titleVi),
+      titleEn,
+      titleVi,
+      summary: pick(summaryEn, summaryVi),
+      summaryEn,
+      summaryVi,
       options: [
         {
           id: 'approve',
-          label: 'Phê duyệt kiến trúc & triển khai song song 3 Sub-Agent',
-          impactSummary: 'Khởi chạy Frontend + Backend/Logic + Integration song song',
+          label: pick(
+            'Approve Architecture & Launch 3 Parallel Sub-Agents',
+            'Phê duyệt kiến trúc & triển khai song song 3 Sub-Agent'
+          ),
+          labelEn: 'Approve Architecture & Launch 3 Parallel Sub-Agents',
+          labelVi: 'Phê duyệt kiến trúc & triển khai song song 3 Sub-Agent',
+          impactSummary: pick(
+            'Starts Frontend, Backend/Logic, and Integration tracks in parallel',
+            'Khởi chạy Frontend + Backend/Logic + Integration song song'
+          ),
+          impactSummaryEn: 'Starts Frontend, Backend/Logic, and Integration tracks in parallel',
+          impactSummaryVi: 'Khởi chạy Frontend + Backend/Logic + Integration song song',
         },
         {
           id: 'harden_arch',
-          label: 'Tăng cường độ ổn định kiến trúc',
-          impactSummary: '+5 chất lượng, giảm nguy cơ bug ở bước QA',
+          label: pick('Harden Architecture Reliability', 'Tăng cường độ ổn định kiến trúc'),
+          labelEn: 'Harden Architecture Reliability',
+          labelVi: 'Tăng cường độ ổn định kiến trúc',
+          impactSummary: pick(
+            '+5 quality score, reduces defect risk during QA',
+            '+5 chất lượng, giảm nguy cơ bug ở bước QA'
+          ),
+          impactSummaryEn: '+5 quality score, reduces defect risk during QA',
+          impactSummaryVi: '+5 chất lượng, giảm nguy cơ bug ở bước QA',
         },
       ],
     };
   }
 
   if (gateType === 'milestone_review') {
+    const titleEn = 'Implementation Milestone Review';
+    const titleVi = 'Đánh giá Cột mốc Thực thi (Implementation Milestone)';
+    const summaryEn = `3 Sub-Agents finished core implementation. Provisional quality: ${project.qualityScore}/100.`;
+    const summaryVi = `3 Sub-Agent đã hoàn tất mã nguồn cốt lõi. Chất lượng tạm tính: ${project.qualityScore}/100.`;
     return {
       gateType,
-      title: 'Đánh giá Cột mốc Thực thi (Implementation Milestone)',
-      summary: `3 Sub-Agent đã hoàn tất mã nguồn cốt lõi. Chất lượng tạm tính: ${project.qualityScore}/100.`,
+      title: pick(titleEn, titleVi),
+      titleEn,
+      titleVi,
+      summary: pick(summaryEn, summaryVi),
+      summaryEn,
+      summaryVi,
       currentQualityScore: project.qualityScore,
       options: [
         {
           id: 'approve',
-          label: 'Chuyển sang Kiểm thử QA',
-          impactSummary: 'Bắt đầu kiểm thử chất lượng',
+          label: pick('Proceed to QA Testing', 'Chuyển sang Kiểm thử QA'),
+          labelEn: 'Proceed to QA Testing',
+          labelVi: 'Chuyển sang Kiểm thử QA',
+          impactSummary: pick('Begin automated & manual QA verification', 'Bắt đầu kiểm thử chất lượng'),
+          impactSummaryEn: 'Begin automated & manual QA verification',
+          impactSummaryVi: 'Bắt đầu kiểm thử chất lượng',
         },
         {
           id: 'refactor_code',
-          label: 'Yêu cầu Coder tối ưu lại (Revise)',
-          impactSummary: 'Tốn thêm 1 lượt AI lập trình để tăng chất lượng +5',
+          label: pick('Request Coder Refactor Pass', 'Yêu cầu Coder tối ưu lại (Revise)'),
+          labelEn: 'Request Coder Refactor Pass',
+          labelVi: 'Yêu cầu Coder tối ưu lại (Revise)',
+          impactSummary: pick(
+            'Uses 1 extra coding turn to raise quality by +5',
+            'Tốn thêm 1 lượt AI lập trình để tăng chất lượng +5'
+          ),
+          impactSummaryEn: 'Uses 1 extra coding turn to raise quality by +5',
+          impactSummaryVi: 'Tốn thêm 1 lượt AI lập trình để tăng chất lượng +5',
         },
       ],
     };
   }
 
   if (gateType === 'qa_review') {
+    const titleEn = 'QA Verification Review';
+    const titleVi = 'Nghiệm thu Kiểm thử QA (QA Review)';
+    const summaryEn =
+      project.openDefects > 0
+        ? `QA & Reviewer detected ${project.openDefects} open issues. Fix all issues or ship with known limitations?`
+        : `QA passed with 0 critical defects (Quality: ${project.qualityScore}/100).`;
+    const summaryVi =
+      project.openDefects > 0
+        ? `QA & Reviewer phát hiện ${project.openDefects} lỗi tiềm ẩn. Bạn muốn sửa triệt để hay phát hành kèm giới hạn?`
+        : `QA đã kiểm thử xong với 0 lỗi nghiêm trọng (Chất lượng: ${project.qualityScore}/100).`;
     return {
       gateType,
-      title: 'Nghiệm thu Kiểm thử QA (QA Review)',
-      summary:
-        project.openDefects > 0
-          ? `QA & Reviewer phát hiện ${project.openDefects} lỗi tiềm ẩn. Bạn muốn sửa triệt để hay phát hành kèm giới hạn?`
-          : `QA đã kiểm thử xong với 0 lỗi nghiêm trọng (Chất lượng: ${project.qualityScore}/100).`,
+      title: pick(titleEn, titleVi),
+      titleEn,
+      titleVi,
+      summary: pick(summaryEn, summaryVi),
+      summaryEn,
+      summaryVi,
       defectCount: project.openDefects,
       currentQualityScore: project.qualityScore,
       options: [
@@ -1317,41 +2396,87 @@ function makeGateForType(
           ? [
               {
                 id: 'request_fixes',
-                label: `Sửa toàn bộ ${project.openDefects} lỗi (Revising)`,
-                impactSummary: 'Khắc phục lỗi (+8 chất lượng), tốn thêm lượt AI sửa lỗi',
+                label: pick(
+                  `Fix All ${project.openDefects} Issues (Revising)`,
+                  `Sửa toàn bộ ${project.openDefects} lỗi (Revising)`
+                ),
+                labelEn: `Fix All ${project.openDefects} Issues (Revising)`,
+                labelVi: `Sửa toàn bộ ${project.openDefects} lỗi (Revising)`,
+                impactSummary: pick(
+                  'Resolves defects (+8 quality), uses additional bug-fix AI turns',
+                  'Khắc phục lỗi (+8 chất lượng), tốn thêm lượt AI sửa lỗi'
+                ),
+                impactSummaryEn: 'Resolves defects (+8 quality), uses additional bug-fix AI turns',
+                impactSummaryVi: 'Khắc phục lỗi (+8 chất lượng), tốn thêm lượt AI sửa lỗi',
               },
               {
                 id: 'accept_limitations',
-                label: 'Chấp nhận giới hạn & tiếp tục',
-                impactSummary: 'Không tốn thêm token nhưng giảm chất lượng cuối (-7)',
+                label: pick('Accept Known Limitations & Continue', 'Chấp nhận giới hạn & tiếp tục'),
+                labelEn: 'Accept Known Limitations & Continue',
+                labelVi: 'Chấp nhận giới hạn & tiếp tục',
+                impactSummary: pick(
+                  'Saves tokens but reduces final quality (-7)',
+                  'Không tốn thêm token nhưng giảm chất lượng cuối (-7)'
+                ),
+                impactSummaryEn: 'Saves tokens but reduces final quality (-7)',
+                impactSummaryVi: 'Không tốn thêm token nhưng giảm chất lượng cuối (-7)',
               },
             ]
           : []),
         {
           id: 'approve_qa',
-          label: 'Xác nhận vượt qua QA',
-          impactSummary: 'Chuyển sang cổng nghiệm thu bàn giao cuối',
+          label: pick('Approve QA Sign-Off', 'Xác nhận vượt qua QA'),
+          labelEn: 'Approve QA Sign-Off',
+          labelVi: 'Xác nhận vượt qua QA',
+          impactSummary: pick(
+            'Advance to final product acceptance gate',
+            'Chuyển sang cổng nghiệm thu bàn giao cuối'
+          ),
+          impactSummaryEn: 'Advance to final product acceptance gate',
+          impactSummaryVi: 'Chuyển sang cổng nghiệm thu bàn giao cuối',
         },
       ],
     };
   }
 
+  const titleEn = 'Final Product Acceptance';
+  const titleVi = 'Phê duyệt Bàn giao Cuối (Final Product Acceptance)';
+  const summaryEn = `Product "${project.title}" scored ${project.qualityScore}/100 (open defects: ${project.openDefects}). Confirm delivery to collect payout and register it in My Products.`;
+  const summaryVi = `Sản phẩm "${project.title}" đạt ${project.qualityScore}/100 (lỗi mở: ${project.openDefects}). Xác nhận bàn giao để nhận thanh toán.`;
   return {
     gateType: 'final_review',
-    title: 'Phê duyệt Bàn giao Cuối (Final Product Acceptance)',
-    summary: `Sản phẩm "${project.title}" đạt ${project.qualityScore}/100 (lỗi mở: ${project.openDefects}). Xác nhận bàn giao để nhận thanh toán.`,
+    title: pick(titleEn, titleVi),
+    titleEn,
+    titleVi,
+    summary: pick(summaryEn, summaryVi),
+    summaryEn,
+    summaryVi,
     defectCount: project.openDefects,
     currentQualityScore: project.qualityScore,
     options: [
       {
         id: 'approve_final',
-        label: 'Chấp nhận & Bàn giao Sản phẩm',
-        impactSummary: `Thu doanh thu ~${project.estimatedRewardMoney} đơn vị & đăng ký vào My Products`,
+        label: pick('Accept & Deliver Product', 'Chấp nhận & Bàn giao Sản phẩm'),
+        labelEn: 'Accept & Deliver Product',
+        labelVi: 'Chấp nhận & Bàn giao Sản phẩm',
+        impactSummary: pick(
+          `Collect ~$${project.estimatedRewardMoney} delivery payout & register in My Products`,
+          `Thu doanh thu ~$${project.estimatedRewardMoney} & đăng ký vào My Products`
+        ),
+        impactSummaryEn: `Collect ~$${project.estimatedRewardMoney} delivery payout & register in My Products`,
+        impactSummaryVi: `Thu doanh thu ~$${project.estimatedRewardMoney} & đăng ký vào My Products`,
       },
       {
         id: 'final_polish',
-        label: 'Đóng gói & Tinh chỉnh lần cuối',
-        impactSummary: '+4 điểm chất lượng, chạy 1 lượt AI Packaging & Release notes',
+        label: pick('Run Final Packaging & Polish', 'Đóng gói & Tinh chỉnh lần cuối'),
+        labelEn: 'Run Final Packaging & Polish',
+        labelVi: 'Đóng gói & Tinh chỉnh lần cuối',
+        impactSummary: pick(
+          '+4 quality score, runs 1 Packaging & Release Notes AI turn',
+          '+4 điểm chất lượng, chạy 1 lượt AI Packaging & Release notes'
+        ),
+        impactSummaryEn: '+4 quality score, runs 1 Packaging & Release Notes AI turn',
+        impactSummaryVi: '+4 điểm chất lượng, chạy 1 lượt AI Packaging & Release notes',
       },
     ],
   };
@@ -1445,6 +2570,10 @@ function executeProjectRequestOnCore(params: {
   inefficiencyTokens: number;
   requiredTokens?: number;
   error?: string;
+  routerSwitchEvents: RouterSwitchEvent[];
+  checkedAccountsCount: number;
+  candidateAccountIds: string[];
+  candidateSummaries: string[];
 } {
   const { project, stage, taskName, agentRole, subAgentName, simEpochMs, quotaNowMs } =
     params;
@@ -1483,11 +2612,7 @@ function executeProjectRequestOnCore(params: {
     sessionAllowanceTokens: sub?.entitlements?.fiveHourTokenAllowance,
   });
 
-  const routerActive = Boolean(
-    params.aiCore.router?.unlocked &&
-      params.aiCore.router?.enabled &&
-      project.useRouterPolicy
-  );
+  const routerActive = isProjectRouterAutomatic(params.aiCore, project);
 
   const taskCat: TaskCategory =
     agentRole === 'coder'
@@ -1522,6 +2647,15 @@ function executeProjectRequestOnCore(params: {
   let lastPoolsCharged: string[] = [];
   let lastAcceptedAccountId: string | null = acc?.lastAccountId ?? null;
   let lastAcceptedModelId: string | null = acc?.lastModelId ?? null;
+  let activeAccountId = lastAcceptedAccountId ?? project.accountId;
+  let activeProviderId =
+    (activeAccountId ? stepCore.accounts[activeAccountId]?.providerId : null) ??
+    project.providerId;
+  let activeSubId =
+    (activeAccountId ? stepCore.accounts[activeAccountId]?.subscriptionInstanceId : null) ??
+    project.subscriptionInstanceId;
+  let activeModelId = lastAcceptedModelId ?? project.mainModelId;
+  const routerSwitchEvents: RouterSwitchEvent[] = [];
 
   for (const rId of acceptedRequestIds) {
     const rec = stepCore.ledger.find((l) => l.requestId === rId);
@@ -1539,12 +2673,16 @@ function executeProjectRequestOnCore(params: {
       stepCore,
       {
         requestId: turnReqId,
-        modelOrAlias: project.mainModelId,
-        preferredAccountId: project.accountId || undefined,
-        preferredProviderId: project.providerId,
-        preferredSubscriptionId: project.subscriptionInstanceId,
+        modelOrAlias: activeModelId,
+        preferredAccountId: activeAccountId || undefined,
+        preferredProviderId: activeProviderId,
+        preferredSubscriptionId: activeSubId,
         strictAccountLock: !routerActive,
         strictProviderLock: !routerActive,
+        allowModelFallback: Boolean(routerActive && project.fallbackModelId),
+        allowCrossProviderFallback: Boolean(
+          routerActive && stepCore.router?.preferSameProviderFirst === false
+        ),
         taskCategory: taskCat,
         requestType: `project_${stage}`,
         stage,
@@ -1567,13 +2705,16 @@ function executeProjectRequestOnCore(params: {
       stepCore = params.activityId
         ? clearStreamAccumulator(routeRes.core, params.activityId)
         : routeRes.core;
+      const candIds = Array.from(new Set(routeRes.decision.candidates.map((c) => c.accountId)));
+      const checkedCount = routeRes.decision.checkedAccountsCount ?? candIds.length;
+      const summaries = summarizeCheckedRouterAccounts(stepCore, routeRes.decision.candidates);
       const errEntry: ProjectTimelineEntry = {
         id: `tl_${turnReqId}`,
         stage,
         taskName,
         agentRole,
         subAgentName,
-        modelId: routeRes.decision.selectedModelId ?? lastAcceptedModelId ?? project.mainModelId,
+        modelId: routeRes.decision.selectedModelId ?? lastAcceptedModelId ?? activeModelId,
         accountId: routeRes.decision.selectedAccountId ?? lastAcceptedAccountId ?? '--',
         subscriptionInstanceId:
           routeRes.record?.subscriptionInstanceId ?? lastSubId,
@@ -1583,7 +2724,7 @@ function executeProjectRequestOnCore(params: {
         tokensUsed: acceptedTokens,
         costUsd: Math.round(acceptedCostUsd * 1_000_000) / 1_000_000,
         status: 'failed',
-        resultSummary: `Blocked at turn ${t + 1}/${turns}: ${routeRes.rejectionReason ?? 'quota_exhausted'}`,
+        resultSummary: `Blocked at turn ${t + 1}/${turns}: ${formatRoutingRejectionReason(routeRes.rejectionReason, 'en')}`,
         error: routeRes.rejectionReason ?? 'execution_failed',
       };
       return {
@@ -1605,6 +2746,10 @@ function executeProjectRequestOnCore(params: {
           routeRes.record?.usage.totalTokens ??
           builtReq.estimatedInputTokens + builtReq.desiredOutputTokens,
         error: routeRes.rejectionReason ?? 'execution_failed',
+        routerSwitchEvents,
+        checkedAccountsCount: checkedCount,
+        candidateAccountIds: candIds,
+        candidateSummaries: summaries,
       };
     }
 
@@ -1622,8 +2767,35 @@ function executeProjectRequestOnCore(params: {
       lastSubId = routeRes.record.subscriptionInstanceId ?? lastSubId;
       lastPoolsCharged = routeRes.record.quotaPoolIdsCharged ?? lastPoolsCharged;
     }
-    lastAcceptedAccountId = routeRes.decision.selectedAccountId ?? lastAcceptedAccountId;
-    lastAcceptedModelId = routeRes.decision.selectedModelId ?? lastAcceptedModelId;
+
+    const chosenAcctId = routeRes.decision.selectedAccountId ?? activeAccountId;
+    const chosenModelId = routeRes.decision.selectedModelId ?? activeModelId;
+    if (
+      routeRes.decision.fallbackTriggered &&
+      (chosenAcctId !== activeAccountId || chosenModelId !== activeModelId)
+    ) {
+      routerSwitchEvents.push(
+        buildRouterSwitchEvent({
+          core: stepCore,
+          project,
+          fromAccountId: routeRes.decision.fallbackFromAccountId ?? activeAccountId,
+          toAccountId: chosenAcctId,
+          fromModelId: activeModelId,
+          toModelId: chosenModelId,
+          reasonCode: routeRes.decision.fallbackReason ?? 'session_quota_exhausted',
+          timestamp: simEpochMs,
+        })
+      );
+    }
+    if (chosenAcctId && stepCore.accounts[chosenAcctId]) {
+      activeAccountId = chosenAcctId;
+      activeProviderId = stepCore.accounts[chosenAcctId].providerId;
+      activeSubId =
+        stepCore.accounts[chosenAcctId].subscriptionInstanceId ?? activeSubId;
+    }
+    activeModelId = chosenModelId;
+    lastAcceptedAccountId = chosenAcctId;
+    lastAcceptedModelId = chosenModelId;
   }
 
   if (params.activityId) {
@@ -1665,6 +2837,10 @@ function executeProjectRequestOnCore(params: {
     lastAcceptedModelId,
     wasContextBloated: builtReq.wasContextBloated,
     inefficiencyTokens: builtReq.inefficiencyTokens * turns,
+    routerSwitchEvents,
+    checkedAccountsCount: 1,
+    candidateAccountIds: lastAcceptedAccountId ? [lastAcceptedAccountId] : [],
+    candidateSummaries: [],
   };
 }
 
@@ -1979,6 +3155,7 @@ export function processCompletedProjectActivity(params: {
   nextAiCore: AiCoreState;
   nextClock: GameClockState;
   gateTriggeredProject?: StudioProject;
+  routerSwitchEvents?: RouterSwitchEvent[];
 } {
   const projId = String(params.activity.payload.studioProjectId ?? '');
   if (!projId) {
@@ -2068,13 +3245,16 @@ export function processCompletedProjectActivity(params: {
       ? nextAiCore.accounts[resolvedAcctId]
       : undefined;
 
-  const updatedBase: StudioProject = {
+  let updatedBase: StudioProject = {
     ...project,
     providerId: resolvedAcct ? resolvedAcct.providerId : project.providerId,
     accountId: resolvedAcct ? resolvedAcct.id : project.accountId,
     subscriptionInstanceId:
       resolvedAcct?.subscriptionInstanceId ?? project.subscriptionInstanceId,
     mainModelId: exec.lastAcceptedModelId ?? (exec.accepted ? exec.entry.modelId : project.mainModelId),
+    useRouterPolicy: isProjectRouterAutomatic(nextAiCore, project)
+      ? true
+      : project.useRouterPolicy,
     requestIds: nextReqIds,
     totalTokensUsed: project.totalTokensUsed + exec.newlyCommittedTokens,
     totalCostUsd:
@@ -2083,59 +3263,54 @@ export function processCompletedProjectActivity(params: {
     timeline: [exec.entry, ...project.timeline].slice(0, 120),
   };
 
+  if (exec.routerSwitchEvents.length > 0) {
+    updatedBase = appendProjectWorkspaceRecords(updatedBase, {
+      events: exec.routerSwitchEvents.map((sw, idxSw) => ({
+        id: `ev_router_switch_${params.activity.id}_${idxSw}_${sw.timestamp}`,
+        projectId: project.id,
+        taskId: `${params.activity.id}_${stage}`,
+        agentId: 'ai_router',
+        agentRole,
+        executionId: params.activity.id,
+        stage,
+        eventType: 'started',
+        timestamp: sw.timestamp,
+        status: 'in_progress',
+        summary: sw.messageEn,
+      })),
+    });
+  }
+
   // If execution failed due to quota/subscription/concurrency exhaustion -> PAUSE cleanly with checkpoint
   if (!exec.accepted) {
+    const routerManaged = isProjectRouterAutomatic(nextAiCore, project);
     const quotaView = getAccountQuotaStatus(
       nextAiCore,
       project.accountId,
       params.quotaNowMs
     );
     const errCode = exec.error ?? 'quota_exhausted';
-    const isWeekly = errCode === 'weekly_quota_exhausted';
-    const snap = quotaView
-      ? isWeekly
-        ? quotaView.weekly
-        : quotaView.fiveHour
-      : null;
 
-    const pauseReason: ProjectPauseInfo['reason'] =
-      errCode === 'concurrency_limit_reached'
-        ? 'concurrency_limit'
-        : errCode === 'budget_limit_exceeded' || errCode === 'insufficient_prepaid_credits'
-        ? 'budget_exhausted'
-        : errCode === 'subscription_inactive'
-        ? 'subscription_inactive'
-        : errCode === 'account_inactive' || errCode === 'account_not_found'
-        ? 'account_inactive'
-        : errCode === 'model_not_permitted_for_account'
-        ? 'model_incompatible'
-        : 'quota_exhausted';
-
-    const waitingReason: ProjectWaitingReason =
-      pauseReason === 'concurrency_limit'
-        ? 'concurrency_availability'
-        : pauseReason === 'model_incompatible' ||
-          pauseReason === 'subscription_inactive' ||
-          pauseReason === 'account_inactive' ||
-          pauseReason === 'budget_exhausted'
-        ? 'manual_account_selection'
-        : 'quota_reset';
-
-    const isRateCooldown =
-      errCode === 'tpm_limit_exceeded' || errCode === 'rpm_limit_exceeded';
-    const requiredTok = Math.max(0, Math.round(exec.requiredTokens ?? 0));
-    const availableTok = Math.max(0, Math.round(snap?.quotaRemaining ?? 0));
-    const exactResetAt = isRateCooldown
-      ? params.quotaNowMs + 65_000
-      : isWeekly
-      ? quotaView?.weekly.resetAt ?? null
-      : quotaView?.fiveHour.resetAt ?? null;
+    const classified = classifyAiRejectionForPause({
+      errCode,
+      requiredTokens: exec.requiredTokens ?? 0,
+      quotaView,
+      quotaNowMs: params.quotaNowMs,
+    });
+    const waitingReason = classified.waitingReason;
+    const earliestPoolReset =
+      routerManaged && exec.checkedAccountsCount > 1
+        ? computeEarliestPoolResetMs(
+            nextAiCore,
+            exec.candidateAccountIds,
+            params.quotaNowMs,
+            classified.resetAt
+          )
+        : classified.resetAt;
     const pauseMessage =
-      pauseReason === 'quota_exhausted' && !isRateCooldown && requiredTok > 0
-        ? `Paused: The next estimated request requires ${requiredTok.toLocaleString()} tokens, but this account has only ${availableTok.toLocaleString()} available.`
-        : pauseReason === 'subscription_inactive'
-        ? 'Paused: Monthly AI subscription is expired or inactive. Renew subscription or switch account.'
-        : `AI quota/resource pause (${errCode}) — auto-recovery armed on reset`;
+      routerManaged && exec.checkedAccountsCount > 1
+        ? `Paused: Router checked ${exec.checkedAccountsCount} eligible accounts and none can run this request right now (${formatRoutingRejectionReason(errCode, 'en')}). Will automatically resume as soon as any account recovers.`
+        : classified.message;
 
     const subtaskRem =
       stage === 'implementation'
@@ -2149,19 +3324,20 @@ export function processCompletedProjectActivity(params: {
         : undefined;
 
     const pauseInfo: ProjectPauseInfo = {
-      reason: pauseReason,
+      reason: classified.reason,
+      errorCode: errCode,
       message: pauseMessage,
       providerId: project.providerId,
       accountId: project.accountId,
       subscriptionInstanceId: project.subscriptionInstanceId,
       modelId: project.mainModelId,
-      quotaUsed: snap?.quotaUsed ?? 0,
-      quotaTotal: snap?.quotaTotal ?? 0,
-      quotaRemaining: availableTok,
-      requiredTokens: requiredTok,
-      availableTokens: availableTok,
-      resetAt: exactResetAt,
-      quotaWindowType: isWeekly ? 'weekly' : 'five_hour',
+      quotaUsed: classified.quotaUsed,
+      quotaTotal: classified.quotaTotal,
+      quotaRemaining: classified.availableTokens,
+      requiredTokens: Math.max(0, Math.round(exec.requiredTokens ?? 0)),
+      availableTokens: classified.availableTokens,
+      resetAt: earliestPoolReset,
+      quotaWindowType: classified.quotaWindowType,
       pausedAtSimMs: params.clock.simEpochMs,
       checkpointStage: stage,
       checkpointTaskName: taskName,
@@ -2175,8 +3351,9 @@ export function processCompletedProjectActivity(params: {
       checkpointFixDefects: isFixPass || undefined,
       checkpointIsRefactor: Boolean(params.activity.payload.isRefactor) || undefined,
       checkpointIsRetest: isRetestPass || undefined,
-      // Automatic recovery on quota reset or concurrency release without extra manual click
-      waitingForReset: pauseReason === 'quota_exhausted' || pauseReason === 'concurrency_limit',
+      waitingForReset: classified.autoResumeOnReset || Boolean(earliestPoolReset),
+      routerCheckedAccountsCount: routerManaged ? exec.checkedAccountsCount : undefined,
+      routerAccountSummaries: routerManaged ? exec.candidateSummaries : undefined,
     };
 
     const pausedWithActivity = appendProjectWorkspaceRecords(updatedBase, {
@@ -2234,6 +3411,7 @@ export function processCompletedProjectActivity(params: {
       nextProjects: params.projects.map((p, i) => (i === idx ? waitingProject : p)),
       nextAiCore: cleanedPause.nextAiCore,
       nextClock: nextClockAfterPause,
+      routerSwitchEvents: exec.routerSwitchEvents,
     };
   }
 
@@ -2747,6 +3925,7 @@ export function processCompletedProjectActivity(params: {
     nextAiCore,
     nextClock,
     gateTriggeredProject: nextProj.activeGate ? nextProj : undefined,
+    routerSwitchEvents: exec.routerSwitchEvents,
   };
 }
 
@@ -3155,17 +4334,57 @@ export function switchProjectAccount(params: {
       ok: false,
       nextProjects: params.projects,
       nextClock: params.clock,
-      error: 'subscription_inactive',
+      error: 'account_unavailable',
     };
   }
 
-  const diag = diagnoseSubscriptionQuota(core, targetSub.id, params.quotaNowMs);
-  if (!diag || !diag.isEligible) {
+  // Validate target account's OWN isolated quota pools (manual switching explicitly ignores auto-routing toggle!)
+  const targetQuota = getAccountQuotaStatus(core, targetAcct.id, params.quotaNowMs);
+  if (!targetQuota) {
     return {
       ok: false,
       nextProjects: params.projects,
       nextClock: params.clock,
-      error: diag?.reasons[0] ?? 'quota_exhausted',
+      error: 'account_unavailable',
+    };
+  }
+  if (targetQuota.weekly.quotaRemaining <= 0) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'monthly_quota_exhausted',
+    };
+  }
+  if (targetQuota.fiveHour.quotaRemaining <= 0) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'insufficient_remaining_quota',
+    };
+  }
+  if (
+    (targetAcct.budget.billingModel === 'pay_as_you_go_api' ||
+      typeof targetAcct.budget.prepaidCreditBalanceUsd === 'number') &&
+    (targetAcct.budget.prepaidCreditBalanceUsd ?? 0) <= 0
+  ) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'insufficient_prepaid_credits',
+    };
+  }
+  if (
+    targetAcct.budget.monthlyBudgetUsd !== null &&
+    targetAcct.budget.spentThisPeriodUsd >= targetAcct.budget.monthlyBudgetUsd
+  ) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'budget_limit_exceeded',
     };
   }
 
@@ -3243,8 +4462,16 @@ export function setProjectWaitForQuotaReset(params: {
   if (!proj.pauseInfo) {
     return { ok: false, nextProjects: params.projects, error: 'project_not_paused' };
   }
+  const canAutoWaitReset =
+    proj.pauseInfo.reason === 'quota_exhausted' ||
+    proj.pauseInfo.reason === 'monthly_quota_exhausted' ||
+    proj.pauseInfo.reason === 'insufficient_remaining_quota' ||
+    proj.pauseInfo.reason === 'rate_limited' ||
+    proj.pauseInfo.reason === 'concurrency_limit' ||
+    proj.pauseInfo.reason === 'budget_exhausted';
   const updated: StudioProject = {
     ...proj,
+    waitingReason: canAutoWaitReset ? 'quota_reset' : proj.waitingReason,
     pauseInfo: {
       ...proj.pauseInfo,
       waitingForReset: true,
@@ -3256,10 +4483,354 @@ export function setProjectWaitForQuotaReset(params: {
   };
 }
 
+function mapCanonicalBlockerToRejectionCode(blocker: AccountBlockingReason): string {
+  switch (blocker) {
+    case 'insufficient_prepaid_credits':
+      return 'insufficient_prepaid_credits';
+    case 'monthly_spending_cap_reached':
+      return 'budget_limit_exceeded';
+    case 'session_quota_exhausted':
+      return 'session_quota_exhausted';
+    case 'weekly_quota_exhausted':
+      return 'weekly_quota_exhausted';
+    case 'subscription_inactive':
+      return 'subscription_inactive';
+    case 'account_disabled':
+    case 'account_removed':
+      return 'account_inactive';
+    case 'account_not_found':
+      return 'account_not_found';
+    case 'concurrency_limit_reached':
+      return 'concurrency_limit_reached';
+    case 'cooldown_active':
+      return 'rpm_limit_exceeded';
+    default:
+      return 'session_quota_exhausted';
+  }
+}
+
+function isPauseReasonAccountRecoverable(reason: ProjectPauseInfo['reason']): boolean {
+  return (
+    reason === 'quota_exhausted' ||
+    reason === 'monthly_quota_exhausted' ||
+    reason === 'insufficient_remaining_quota' ||
+    reason === 'rate_limited' ||
+    reason === 'subscription_inactive' ||
+    reason === 'account_inactive' ||
+    reason === 'account_unavailable' ||
+    reason === 'concurrency_limit' ||
+    reason === 'budget_exhausted'
+  );
+}
+
 /**
- * Checks all projects paused in `waiting_for_resources` with `waitingForReset === true`
- * and automatically resumes ONLY those whose account, subscription, quota, model,
- * and concurrency conditions are now satisfied.
+ * Authoritative reconciliation & recovery for paused projects on one or all accounts.
+ * - Reconciles pools and cleans orphaned reservations on the assigned account(s).
+ * - NEVER silently switches provider, account, or model.
+ * - If the assigned account is now eligible and the pause reason is account/billing/quota
+ *   recoverable, clears stale pauseInfo and resumes the project from its exact checkpoint.
+ * - If still blocked (or blocked by a DIFFERENT constraint, e.g. $100 top-up cleared
+ *   insufficient_prepaid_credits while Monthly Spending Cap $220/$200 still blocks),
+ *   re-syncs pauseInfo to live canonical quota & exact active blocking reason so stale
+ *   errors and outdated token numbers can never stay latched in UI or state.
+ */
+export function reconcileAndRecoverPausedProjects(params: {
+  projects: StudioProject[];
+  aiCore: AiCoreState;
+  clock: GameClockState;
+  quotaNowMs: number;
+  targetAccountId?: string;
+  autoResumeEligible?: boolean;
+}): {
+  nextProjects: StudioProject[];
+  nextAiCore: AiCoreState;
+  nextClock: GameClockState;
+  resumedProjectIds: string[];
+  updatedProjectIds: string[];
+  releasedOrphanedReservations: number;
+  routerSwitchEvents: RouterSwitchEvent[];
+} {
+  let nextAiCore = reconcileAllPools(params.aiCore, params.quotaNowMs);
+  let nextClock = params.clock;
+  const resumedProjectIds: string[] = [];
+  const updatedProjectIds: string[] = [];
+  const routerSwitchEvents: RouterSwitchEvent[] = [];
+  let releasedOrphanedReservations = 0;
+  const autoResume = params.autoResumeEligible !== false;
+
+  // Reconcile targeted account (or all accounts assigned to paused projects)
+  const accountsToReconcile = new Set<string>();
+  if (params.targetAccountId) {
+    accountsToReconcile.add(params.targetAccountId);
+  } else {
+    for (const p of params.projects) {
+      if (p.state === 'waiting_for_resources' && p.accountId) {
+        accountsToReconcile.add(p.accountId);
+      }
+    }
+    // Also reconcile any active router-eligible accounts so stale reservations don't hide available failover targets
+    if (isRouterAutomatic(nextAiCore)) {
+      for (const acct of Object.values(nextAiCore.accounts)) {
+        if (!acct.removedAt && acct.status === 'active') {
+          accountsToReconcile.add(acct.id);
+        }
+      }
+    }
+  }
+  for (const acctId of accountsToReconcile) {
+    const rec = refreshAndReconcileAccountState(nextAiCore, acctId, params.quotaNowMs);
+    nextAiCore = rec.core;
+    releasedOrphanedReservations += rec.releasedOrphanedReservations;
+  }
+
+  // Track concurrency fairly FIFO across paused projects sharing an account
+  const reservedConcurrencyByAcct: Record<string, number> = {};
+  for (const [acctId, acct] of Object.entries(nextAiCore.accounts)) {
+    reservedConcurrencyByAcct[acctId] = acct.activeConcurrency;
+  }
+
+  const pausedCandidates = params.projects
+    .filter((proj) => {
+      if (proj.state !== 'waiting_for_resources' || !proj.pauseInfo) return false;
+      if (params.targetAccountId && proj.accountId !== params.targetAccountId) return false;
+      if (proj.waitingReason === 'human_approval' || proj.activeGate) return false;
+      return isPauseReasonAccountRecoverable(proj.pauseInfo.reason);
+    })
+    .sort(
+      (a, b) =>
+        (a.pauseInfo?.pausedAtSimMs ?? a.createdAtSimMs) -
+        (b.pauseInfo?.pausedAtSimMs ?? b.createdAtSimMs)
+    );
+
+  const updatedMap = new Map<string, StudioProject>();
+
+  for (const proj of pausedCandidates) {
+    const pauseInfo = proj.pauseInfo!;
+    const reqTokens = Math.max(1, pauseInfo.requiredTokens ?? 1);
+    const model = nextAiCore.models[proj.mainModelId];
+    const estCostUsd = model
+      ? Math.max(
+          0.001,
+          (reqTokens / 1_000_000) *
+            ((model.pricing.standardInputPerMillion ?? 1) * 0.65 +
+              (model.pricing.outputPerMillion ?? 3) * 0.35)
+        )
+      : 0.01;
+
+    const canonical = getAccountCanonicalStatus(
+      nextAiCore,
+      proj.accountId,
+      params.quotaNowMs,
+      reqTokens,
+      estCostUsd
+    );
+
+    const acct = nextAiCore.accounts[proj.accountId];
+    const sub = acct?.subscriptionInstanceId
+      ? nextAiCore.subscriptions?.[acct.subscriptionInstanceId]
+      : undefined;
+    const modelAllowed =
+      Boolean(sub) &&
+      getSelectableModelsForSubscription(nextAiCore, sub!.id).some(
+        (m) => m.id === proj.mainModelId
+      );
+    const usedSlots = reservedConcurrencyByAcct[proj.accountId] ?? 0;
+    const hasConcurrencySlot =
+      Boolean(acct) && usedSlots < Math.max(1, acct!.maxConcurrency);
+
+    if (canonical.eligible && modelAllowed && hasConcurrencySlot) {
+      if (autoResume) {
+        reservedConcurrencyByAcct[proj.accountId] = usedSlots + 1;
+        const resumedDraft: StudioProject = {
+          ...proj,
+          waitingReason: null,
+          pauseInfo: null,
+        };
+        const resumed = scheduleCheckpointTask(resumedDraft, nextClock, pauseInfo);
+        nextClock = resumed.clock;
+        resumedProjectIds.push(proj.id);
+        updatedMap.set(proj.id, {
+          ...resumed.project,
+          waitingReason: null,
+          pauseInfo: null,
+        });
+      }
+      continue;
+    }
+
+    // If Router is purchased, unlocked, enabled, and automatic (and project has no manual override),
+    // automatically fail over to an eligible alternative account instead of staying blocked!
+    const routerManaged = isProjectRouterAutomatic(nextAiCore, proj);
+    let routerSearch: ReturnType<typeof selectBestRouterAccountForProject> | null = null;
+    if (routerManaged && autoResume) {
+      routerSearch = selectBestRouterAccountForProject({
+        core: nextAiCore,
+        project: proj,
+        quotaNowMs: params.quotaNowMs,
+        requiredTokens: reqTokens,
+        estimatedCostUsd: estCostUsd,
+        reservedConcurrencyByAcct,
+      });
+      if (routerSearch.chosenAcctId && routerSearch.chosenSubId) {
+        const chosenAcct = nextAiCore.accounts[routerSearch.chosenAcctId];
+        reservedConcurrencyByAcct[routerSearch.chosenAcctId] =
+          (reservedConcurrencyByAcct[routerSearch.chosenAcctId] ?? 0) + 1;
+        const switched =
+          routerSearch.chosenAcctId !== proj.accountId ||
+          routerSearch.chosenModelId !== proj.mainModelId;
+        let switchedDraft: StudioProject = {
+          ...proj,
+          providerId: chosenAcct.providerId,
+          accountId: routerSearch.chosenAcctId,
+          subscriptionInstanceId: routerSearch.chosenSubId,
+          mainModelId: routerSearch.chosenModelId,
+          useRouterPolicy: true,
+          waitingReason: null,
+          pauseInfo: null,
+        };
+        if (switched) {
+          const swEv = buildRouterSwitchEvent({
+            core: nextAiCore,
+            project: proj,
+            fromAccountId: proj.accountId,
+            toAccountId: routerSearch.chosenAcctId,
+            fromModelId: proj.mainModelId,
+            toModelId: routerSearch.chosenModelId,
+            reasonCode: routerSearch.originReasonCode,
+            timestamp: params.clock.simEpochMs,
+          });
+          routerSwitchEvents.push(swEv);
+          nextAiCore = appendRouterFailoverDecision(nextAiCore, {
+            projectId: proj.id,
+            taskCategory: proj.taskCategory,
+            requestedModelId: proj.mainModelId,
+            fromAccountId: proj.accountId,
+            toAccountId: routerSearch.chosenAcctId,
+            toModelId: routerSearch.chosenModelId,
+            reasonCode: routerSearch.originReasonCode,
+            audits: routerSearch.audits,
+            checkedAccountsCount: routerSearch.checkedAccountsCount,
+            nowMs: params.quotaNowMs,
+          });
+          switchedDraft = appendProjectWorkspaceRecords(switchedDraft, {
+            events: [
+              {
+                id: `ev_router_reconcile_${proj.id}_${params.clock.simEpochMs}`,
+                projectId: proj.id,
+                taskId: `router_failover_${pauseInfo.checkpointStage}`,
+                agentId: 'ai_router',
+                agentRole: pauseInfo.checkpointAgentRole,
+                executionId: `router_${params.clock.simEpochMs}`,
+                stage: pauseInfo.checkpointStage,
+                eventType: 'started',
+                timestamp: params.clock.simEpochMs,
+                status: 'in_progress',
+                summary: swEv.messageEn,
+              },
+            ],
+          });
+        }
+        const resumed = scheduleCheckpointTask(switchedDraft, nextClock, pauseInfo);
+        nextClock = resumed.clock;
+        resumedProjectIds.push(proj.id);
+        updatedMap.set(proj.id, {
+          ...resumed.project,
+          waitingReason: null,
+          pauseInfo: null,
+        });
+        continue;
+      }
+    }
+
+    // Still blocked: refresh pauseInfo to live canonical blocker & live quota numbers
+    const activeBlocker: AccountBlockingReason | null = !canonical.eligible
+      ? canonical.blockingReason
+      : !hasConcurrencySlot
+      ? 'concurrency_limit_reached'
+      : null;
+
+    if (activeBlocker) {
+      const errCode = mapCanonicalBlockerToRejectionCode(activeBlocker);
+      const quotaView = getAccountQuotaStatus(nextAiCore, proj.accountId, params.quotaNowMs);
+      const classified = classifyAiRejectionForPause({
+        errCode,
+        requiredTokens: reqTokens,
+        quotaView,
+        quotaNowMs: params.quotaNowMs,
+      });
+
+      const earliestResetAt =
+        routerManaged && routerSearch && routerSearch.checkedAccountsCount > 1
+          ? routerSearch.earliestResetAt ?? classified.resetAt
+          : classified.resetAt;
+
+      const exactMessage =
+        routerManaged && routerSearch && routerSearch.checkedAccountsCount > 1
+          ? `Paused: Router checked ${routerSearch.checkedAccountsCount} eligible accounts and none can run this request right now (${formatRoutingRejectionReason(errCode, 'en')}). Will automatically resume as soon as any account recovers.`
+          : activeBlocker === 'monthly_spending_cap_reached'
+          ? `Paused: Monthly spending cap reached ($${canonical.restrictions.spentThisPeriodUsd.toFixed(2)} / $${(canonical.restrictions.monthlySpendingCapUsd ?? 0).toFixed(2)}). Prepaid credits ($${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(2)}) cannot be spent until the cap is raised or removed.`
+          : activeBlocker === 'insufficient_prepaid_credits'
+          ? `Paused: Pay-As-You-Go API credit balance ($${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(2)}) is too low. Top up credits or switch account.`
+          : classified.message;
+
+      const checkedCount = routerManaged ? routerSearch?.checkedAccountsCount : undefined;
+      const summaries =
+        routerManaged && routerSearch
+          ? summarizeCheckedRouterAccounts(nextAiCore, routerSearch.audits)
+          : undefined;
+
+      const changed =
+        pauseInfo.errorCode !== errCode ||
+        pauseInfo.reason !== classified.reason ||
+        pauseInfo.message !== exactMessage ||
+        pauseInfo.quotaRemaining !== classified.availableTokens ||
+        pauseInfo.quotaUsed !== classified.quotaUsed ||
+        pauseInfo.quotaTotal !== classified.quotaTotal ||
+        pauseInfo.resetAt !== earliestResetAt ||
+        pauseInfo.routerCheckedAccountsCount !== checkedCount ||
+        proj.waitingReason !== classified.waitingReason;
+
+      if (changed) {
+        updatedProjectIds.push(proj.id);
+        updatedMap.set(proj.id, {
+          ...proj,
+          waitingReason: classified.waitingReason,
+          pauseInfo: {
+            ...pauseInfo,
+            reason: classified.reason,
+            errorCode: errCode,
+            message: exactMessage,
+            quotaUsed: classified.quotaUsed,
+            quotaTotal: classified.quotaTotal,
+            quotaRemaining: classified.availableTokens,
+            availableTokens: classified.availableTokens,
+            resetAt: earliestResetAt,
+            quotaWindowType: classified.quotaWindowType,
+            waitingForReset:
+              pauseInfo.waitingForReset || classified.autoResumeOnReset || Boolean(earliestResetAt),
+            routerCheckedAccountsCount: checkedCount,
+            routerAccountSummaries: summaries,
+          },
+        });
+      }
+    }
+  }
+
+  return {
+    nextProjects: params.projects.map((p) => updatedMap.get(p.id) ?? p),
+    nextAiCore,
+    nextClock,
+    resumedProjectIds,
+    updatedProjectIds,
+    releasedOrphanedReservations,
+    routerSwitchEvents,
+  };
+}
+
+/**
+ * Checks all projects paused in `waiting_for_resources` and automatically resumes
+ * those whose account (or an eligible Router failover account when Router is active)
+ * can now satisfy quota, credit, model, and concurrency requirements.
  */
 export function resumeWaitingProjectsOnQuotaReset(params: {
   projects: StudioProject[];
@@ -3268,34 +4839,54 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
   quotaNowMs: number;
 }): {
   nextProjects: StudioProject[];
+  nextAiCore: AiCoreState;
   nextClock: GameClockState;
   resumedProjectIds: string[];
+  routerSwitchEvents: RouterSwitchEvent[];
 } {
-  const core = reconcileAllPools(params.aiCore, params.quotaNowMs);
+  let nextAiCore = reconcileAllPools(params.aiCore, params.quotaNowMs);
   let nextClock = params.clock;
   const resumedProjectIds: string[] = [];
+  const routerSwitchEvents: RouterSwitchEvent[] = [];
 
   // Track active concurrency reservations across multiple waiting projects fairly FIFO
   const reservedConcurrencyByAcct: Record<string, number> = {};
-  for (const [acctId, acct] of Object.entries(core.accounts)) {
+  for (const [acctId, acct] of Object.entries(nextAiCore.accounts)) {
     reservedConcurrencyByAcct[acctId] = acct.activeConcurrency;
   }
-
-  const routerUnlockedAndActive = Boolean(
-    core.router?.unlocked && core.router?.enabled
-  );
 
   const candidates = params.projects
     .filter((proj) => {
       if (proj.state !== 'waiting_for_resources' || !proj.pauseInfo) return false;
-      // Never auto-resume projects blocked on explicit Human Approval or manual model switch
+      // Never auto-resume projects blocked on explicit Human Approval or player/model decisions
       if (
         proj.waitingReason === 'human_approval' ||
-        proj.waitingReason === 'manual_account_selection' ||
         proj.waitingReason === 'player_decision' ||
         proj.waitingReason === 'failed_prerequisite'
       ) {
         return false;
+      }
+
+      const routerManaged = isProjectRouterAutomatic(nextAiCore, proj);
+      // When Router is unlocked & active, NEVER force the project to wait for Account #1's reset
+      // or stay stuck in manual_account_selection if another eligible account in the pool is ready!
+      if (routerManaged && isPauseReasonAccountRecoverable(proj.pauseInfo.reason)) {
+        return true;
+      }
+
+      if (proj.waitingReason === 'manual_account_selection') {
+        // Allow automatic recovery ONLY if the originally assigned account itself became
+        // healthy again (e.g., billing cycle reset spending cap or prepaid credits refilled)
+        if (!isPauseReasonAccountRecoverable(proj.pauseInfo.reason)) {
+          return false;
+        }
+        const canonical = getAccountCanonicalStatus(
+          nextAiCore,
+          proj.accountId,
+          params.quotaNowMs,
+          Math.max(1, proj.pauseInfo.requiredTokens ?? 1)
+        );
+        return canonical.eligible;
       }
       if (
         proj.pauseInfo.resetAt &&
@@ -3319,85 +4910,155 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
   const resumedMap = new Map<string, StudioProject>();
 
   for (const proj of candidates) {
-    // Respect manual account ownership before Router is unlocked;
-    // optionally allow Router fallback accounts ONLY if Router is unlocked+enabled and project opted in.
-    const canRoute = routerUnlockedAndActive && proj.useRouterPolicy;
-    const candidateAcctIds = canRoute
-      ? Array.from(
-          new Set([
-            proj.accountId,
-            ...Object.values(core.accounts)
-              .filter((a) => !a.removedAt && a.status === 'active' && a.routingEnabled !== false)
-              .sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99))
-              .map((a) => a.id),
-          ])
+    if (!proj.pauseInfo) continue;
+    const reqTokens = Math.max(1, proj.pauseInfo.requiredTokens ?? 1);
+    const model = nextAiCore.models[proj.mainModelId];
+    const estCostUsd = model
+      ? Math.max(
+          0.001,
+          (reqTokens / 1_000_000) *
+            ((model.pricing.standardInputPerMillion ?? 1) * 0.65 +
+              (model.pricing.outputPerMillion ?? 3) * 0.35)
         )
-      : [proj.accountId];
+      : 0.01;
 
+    const canRoute = isProjectRouterAutomatic(nextAiCore, proj);
     let chosenAcctId: string | null = null;
     let chosenSubId: string | null = null;
     let chosenModelId = proj.mainModelId;
+    let routerSearch: ReturnType<typeof selectBestRouterAccountForProject> | null = null;
 
-    for (const candId of candidateAcctIds) {
-      const acct = core.accounts[candId];
+    if (canRoute) {
+      routerSearch = selectBestRouterAccountForProject({
+        core: nextAiCore,
+        project: proj,
+        quotaNowMs: params.quotaNowMs,
+        requiredTokens: reqTokens,
+        estimatedCostUsd: estCostUsd,
+        reservedConcurrencyByAcct,
+      });
+      chosenAcctId = routerSearch.chosenAcctId;
+      chosenSubId = routerSearch.chosenSubId;
+      chosenModelId = routerSearch.chosenModelId;
+      if (chosenAcctId) {
+        reservedConcurrencyByAcct[chosenAcctId] =
+          (reservedConcurrencyByAcct[chosenAcctId] ?? 0) + 1;
+      }
+    } else {
+      const acct = nextAiCore.accounts[proj.accountId];
       const sub = acct?.subscriptionInstanceId
-        ? core.subscriptions?.[acct.subscriptionInstanceId]
+        ? nextAiCore.subscriptions?.[acct.subscriptionInstanceId]
         : undefined;
       if (
-        !acct ||
-        acct.removedAt ||
-        acct.status !== 'active' ||
-        !acct.subscriptionActive ||
-        !sub ||
-        sub.status !== 'active'
+        acct &&
+        !acct.removedAt &&
+        acct.status === 'active' &&
+        acct.subscriptionActive &&
+        sub &&
+        sub.status === 'active'
       ) {
-        continue;
-      }
-      const usedSlots = reservedConcurrencyByAcct[acct.id] ?? 0;
-      if (usedSlots >= Math.max(1, acct.maxConcurrency)) {
-        continue;
-      }
-      const diag = diagnoseSubscriptionQuota(core, sub.id, params.quotaNowMs);
-      if (!diag || !diag.isEligible) {
-        continue;
-      }
-      const selectable = getSelectableModelsForSubscription(core, sub.id);
-      if (!selectable.some((m) => m.id === proj.mainModelId)) {
-        if (!canRoute || selectable.length === 0) {
-          continue;
+        const usedSlots = reservedConcurrencyByAcct[acct.id] ?? 0;
+        if (usedSlots < Math.max(1, acct.maxConcurrency)) {
+          const canonical = getAccountCanonicalStatus(
+            nextAiCore,
+            acct.id,
+            params.quotaNowMs,
+            reqTokens,
+            estCostUsd
+          );
+          const diag = diagnoseSubscriptionQuota(nextAiCore, sub.id, params.quotaNowMs);
+          const selectable = getSelectableModelsForSubscription(nextAiCore, sub.id);
+          if (
+            canonical.eligible &&
+            diag?.isEligible &&
+            selectable.some((m) => m.id === proj.mainModelId)
+          ) {
+            chosenAcctId = acct.id;
+            chosenSubId = sub.id;
+            reservedConcurrencyByAcct[acct.id] = usedSlots + 1;
+          }
         }
-        chosenModelId = selectable[0].id;
       }
-      chosenAcctId = acct.id;
-      chosenSubId = sub.id;
-      reservedConcurrencyByAcct[acct.id] = usedSlots + 1;
-      break;
     }
 
-    if (!chosenAcctId || !chosenSubId || !proj.pauseInfo) {
+    if (!chosenAcctId || !chosenSubId) {
       continue;
     }
 
-    const chosenAcct = core.accounts[chosenAcctId];
-    const resumedProjDraft: StudioProject = {
+    const chosenAcct = nextAiCore.accounts[chosenAcctId];
+    const switched =
+      chosenAcctId !== proj.accountId || chosenModelId !== proj.mainModelId;
+
+    let resumedProjDraft: StudioProject = {
       ...proj,
       providerId: chosenAcct.providerId,
       accountId: chosenAcctId,
       subscriptionInstanceId: chosenSubId,
       mainModelId: chosenModelId,
+      useRouterPolicy: canRoute ? true : proj.useRouterPolicy,
       waitingReason: null,
     };
+
+    if (switched) {
+      const reasonCode =
+        routerSearch?.originReasonCode ?? proj.pauseInfo.errorCode ?? 'session_quota_exhausted';
+      const swEv = buildRouterSwitchEvent({
+        core: nextAiCore,
+        project: proj,
+        fromAccountId: proj.accountId,
+        toAccountId: chosenAcctId,
+        fromModelId: proj.mainModelId,
+        toModelId: chosenModelId,
+        reasonCode,
+        timestamp: params.clock.simEpochMs,
+      });
+      routerSwitchEvents.push(swEv);
+      if (routerSearch) {
+        nextAiCore = appendRouterFailoverDecision(nextAiCore, {
+          projectId: proj.id,
+          taskCategory: proj.taskCategory,
+          requestedModelId: proj.mainModelId,
+          fromAccountId: proj.accountId,
+          toAccountId: chosenAcctId,
+          toModelId: chosenModelId,
+          reasonCode,
+          audits: routerSearch.audits,
+          checkedAccountsCount: routerSearch.checkedAccountsCount,
+          nowMs: params.quotaNowMs,
+        });
+      }
+      resumedProjDraft = appendProjectWorkspaceRecords(resumedProjDraft, {
+        events: [
+          {
+            id: `ev_router_resume_${proj.id}_${params.clock.simEpochMs}`,
+            projectId: proj.id,
+            taskId: `router_failover_${proj.pauseInfo.checkpointStage}`,
+            agentId: 'ai_router',
+            agentRole: proj.pauseInfo.checkpointAgentRole,
+            executionId: `router_${params.clock.simEpochMs}`,
+            stage: proj.pauseInfo.checkpointStage,
+            eventType: 'started',
+            timestamp: params.clock.simEpochMs,
+            status: 'in_progress',
+            summary: swEv.messageEn,
+          },
+        ],
+      });
+    }
+
     const resumed = scheduleCheckpointTask(resumedProjDraft, nextClock, proj.pauseInfo);
     nextClock = resumed.clock;
     resumedProjectIds.push(proj.id);
-    resumedMap.set(proj.id, { ...resumed.project, waitingReason: null });
+    resumedMap.set(proj.id, { ...resumed.project, waitingReason: null, pauseInfo: null });
   }
 
   const nextProjects = params.projects.map((p) => resumedMap.get(p.id) ?? p);
   return {
     nextProjects,
+    nextAiCore,
     nextClock,
     resumedProjectIds,
+    routerSwitchEvents,
   };
 }
 
@@ -3463,11 +5124,13 @@ export function progressActiveProjectTokenStreams(params: {
   nextAiCore: AiCoreState;
   nextClock: GameClockState;
   paygCostDeltaUsd: number;
+  routerSwitchEvents: RouterSwitchEvent[];
 } {
   let nextCore = reconcileAllPools(params.aiCore, params.quotaNowMs);
   let nextClock = params.clock;
   const projectsMap = new Map(params.projects.map((p) => [p.id, p]));
   const pausedIds = new Set<string>();
+  const routerSwitchEvents: RouterSwitchEvent[] = [];
   let paygCostDeltaUsd = 0;
 
   for (const act of params.clock.scheduledActivities) {
@@ -3499,9 +5162,7 @@ export function progressActiveProjectTokenStreams(params: {
     const turnsTotal = resolveStageTurnsForProject(proj, stage, turnsOverride);
     const outputTokens = stage === 'implementation' ? 9_800 : stage === 'research' ? 4_800 : 5_200;
 
-    const routerActive = Boolean(
-      nextCore.router?.unlocked && nextCore.router?.enabled && proj.useRouterPolicy
-    );
+    const routerActive = isProjectRouterAutomatic(nextCore, proj);
     const taskCat: TaskCategory =
       agentRole === 'coder'
         ? 'coding'
@@ -3570,6 +5231,10 @@ export function progressActiveProjectTokenStreams(params: {
             preferredSubscriptionId: proj.subscriptionInstanceId,
             strictAccountLock: !routerActive,
             strictProviderLock: !routerActive,
+            allowModelFallback: Boolean(routerActive && proj.fallbackModelId),
+            allowCrossProviderFallback: Boolean(
+              routerActive && nextCore.router?.preferSameProviderFirst === false
+            ),
             taskCategory: taskCat,
             requestType: `project_${stage}`,
             stage,
@@ -3616,44 +5281,29 @@ export function progressActiveProjectTokenStreams(params: {
           nextCore = ab.core;
           const quotaView = getAccountQuotaStatus(nextCore, proj.accountId, params.quotaNowMs);
           const errCode = res.rejectionReason ?? 'session_quota_exhausted';
-          const isWeekly = errCode === 'weekly_quota_exhausted';
-          const snap = quotaView ? (isWeekly ? quotaView.weekly : quotaView.fiveHour) : null;
-          const isRateCooldown = errCode === 'tpm_limit_exceeded' || errCode === 'rpm_limit_exceeded';
-          const pauseReason: ProjectPauseInfo['reason'] =
-            errCode === 'concurrency_limit_reached'
-              ? 'concurrency_limit'
-              : errCode === 'budget_limit_exceeded' || errCode === 'insufficient_prepaid_credits'
-              ? 'budget_exhausted'
-              : errCode === 'subscription_inactive'
-              ? 'subscription_inactive'
-              : errCode === 'account_inactive' || errCode === 'account_not_found'
-              ? 'account_inactive'
-              : errCode === 'model_not_permitted_for_account'
-              ? 'model_incompatible'
-              : 'quota_exhausted';
-          const waitingReason: ProjectWaitingReason =
-            pauseReason === 'concurrency_limit'
-              ? 'concurrency_availability'
-              : pauseReason === 'model_incompatible' ||
-                pauseReason === 'subscription_inactive' ||
-                pauseReason === 'account_inactive' ||
-                pauseReason === 'budget_exhausted'
-              ? 'manual_account_selection'
-              : 'quota_reset';
-          const requiredTok = Math.max(1, Math.round(res.requiredTokens));
-          const availableTok = Math.max(0, Math.round(snap?.quotaRemaining ?? 0));
-          const exactResetAt = isRateCooldown
-            ? params.quotaNowMs + 65_000
-            : isWeekly
-            ? quotaView?.weekly.resetAt ?? null
-            : quotaView?.fiveHour.resetAt ?? null;
+          const classified = classifyAiRejectionForPause({
+            errCode,
+            requiredTokens: res.requiredTokens,
+            quotaView,
+            quotaNowMs: params.quotaNowMs,
+          });
+          const checkedCandIds = Array.from(
+            new Set(res.decision.candidates.map((c) => c.accountId))
+          );
+          const checkedCount = res.decision.checkedAccountsCount ?? checkedCandIds.length;
+          const earliestPoolReset =
+            routerActive && checkedCount > 1
+              ? computeEarliestPoolResetMs(
+                  nextCore,
+                  checkedCandIds,
+                  params.quotaNowMs,
+                  classified.resetAt
+                )
+              : classified.resetAt;
           const pauseMessage =
-            pauseReason === 'quota_exhausted' && !isRateCooldown
-              ? `Paused: The next estimated request requires ${requiredTok.toLocaleString()} tokens, but this account has only ${availableTok.toLocaleString()} available.`
-              : pauseReason === 'subscription_inactive'
-              ? 'Paused: Monthly AI subscription is expired or inactive. Renew subscription or switch account.'
-              : `AI quota/resource pause (${errCode}) — auto-recovery armed on reset`;
-
+            routerActive && checkedCount > 1
+              ? `Paused: Router checked ${checkedCount} eligible accounts and none can run this request right now (${formatRoutingRejectionReason(errCode, 'en')}). Will automatically resume as soon as any account recovers.`
+              : classified.message;
           const triggerRemTurns = Math.max(1, turnsTotal - ab.completedTurnsCount);
           const subtaskRem =
             stage === 'implementation'
@@ -3669,22 +5319,23 @@ export function progressActiveProjectTokenStreams(params: {
           proj = {
             ...proj,
             state: 'waiting_for_resources',
-            waitingReason,
+            waitingReason: classified.waitingReason,
             activeGate: null,
             pauseInfo: {
-              reason: pauseReason,
+              reason: classified.reason,
+              errorCode: errCode,
               message: pauseMessage,
               providerId: proj.providerId,
               accountId: proj.accountId,
               subscriptionInstanceId: proj.subscriptionInstanceId,
               modelId: proj.mainModelId,
-              quotaUsed: snap?.quotaUsed ?? 0,
-              quotaTotal: snap?.quotaTotal ?? 0,
-              quotaRemaining: availableTok,
-              requiredTokens: requiredTok,
-              availableTokens: availableTok,
-              resetAt: exactResetAt,
-              quotaWindowType: isWeekly ? 'weekly' : 'five_hour',
+              quotaUsed: classified.quotaUsed,
+              quotaTotal: classified.quotaTotal,
+              quotaRemaining: classified.availableTokens,
+              requiredTokens: Math.max(1, Math.round(res.requiredTokens)),
+              availableTokens: classified.availableTokens,
+              resetAt: earliestPoolReset,
+              quotaWindowType: classified.quotaWindowType,
               pausedAtSimMs: params.clock.simEpochMs,
               checkpointStage: stage,
               checkpointTaskName: taskName,
@@ -3698,7 +5349,11 @@ export function progressActiveProjectTokenStreams(params: {
               checkpointFixDefects: Boolean(act.payload.fixDefects) || undefined,
               checkpointIsRefactor: Boolean(act.payload.isRefactor) || undefined,
               checkpointIsRetest: Boolean(act.payload.isRetest) || undefined,
-              waitingForReset: pauseReason === 'quota_exhausted' || pauseReason === 'concurrency_limit',
+              waitingForReset: classified.autoResumeOnReset || Boolean(earliestPoolReset),
+              routerCheckedAccountsCount: routerActive ? checkedCount : undefined,
+              routerAccountSummaries: routerActive
+                ? summarizeCheckedRouterAccounts(nextCore, res.decision.candidates)
+                : undefined,
             },
           };
           projectsMap.set(projId, proj);
@@ -3717,6 +5372,65 @@ export function progressActiveProjectTokenStreams(params: {
           nextClock = cancelPendingActivitiesForProject(nextClock, projId);
           break;
         }
+
+        // CRITICAL: When Router automatically fails over during streaming, immediately update
+        // the project's active account/provider/subscription/model so the UI, subsequent turns,
+        // and saved state stay pinned to the healthy failover account instead of the exhausted one!
+        if (
+          res.stream.accountId !== proj.accountId ||
+          res.stream.modelId !== proj.mainModelId
+        ) {
+          const switchedAcct = nextCore.accounts[res.stream.accountId];
+          const fromAcctId = res.decision.fallbackFromAccountId ?? proj.accountId;
+          const reasonCode =
+            res.decision.fallbackReason ?? 'session_quota_exhausted';
+          const swEv = buildRouterSwitchEvent({
+            core: nextCore,
+            project: proj,
+            fromAccountId: fromAcctId,
+            toAccountId: res.stream.accountId,
+            fromModelId: proj.mainModelId,
+            toModelId: res.stream.modelId,
+            reasonCode,
+            timestamp: params.clock.simEpochMs,
+          });
+          routerSwitchEvents.push(swEv);
+          proj = appendProjectWorkspaceRecords(
+            {
+              ...proj,
+              providerId: switchedAcct?.providerId ?? proj.providerId,
+              accountId: res.stream.accountId,
+              subscriptionInstanceId:
+                res.stream.subscriptionInstanceId ??
+                switchedAcct?.subscriptionInstanceId ??
+                proj.subscriptionInstanceId,
+              mainModelId: res.stream.modelId,
+              useRouterPolicy: routerActive ? true : proj.useRouterPolicy,
+              waitingReason: null,
+              pauseInfo: null,
+            },
+            {
+              events: [
+                {
+                  id: `ev_router_stream_${act.id}_t${startIdx}_${params.clock.simEpochMs}`,
+                  projectId: proj.id,
+                  taskId: `${act.id}_${stage}`,
+                  agentId: 'ai_router',
+                  agentRole,
+                  executionId: act.id,
+                  stage,
+                  eventType: 'started',
+                  timestamp: params.clock.simEpochMs,
+                  status: 'in_progress',
+                  summary: swEv.messageEn,
+                },
+              ],
+            }
+          );
+          projectsMap.set(projId, proj);
+          builtReq = null;
+        }
+
         currentStream = res.stream;
       }
 
@@ -3772,6 +5486,7 @@ export function progressActiveProjectTokenStreams(params: {
     nextAiCore: nextCore,
     nextClock,
     paygCostDeltaUsd: Math.round(paygCostDeltaUsd * 1_000_000) / 1_000_000,
+    routerSwitchEvents,
   };
 }
 

@@ -1,28 +1,25 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
-  Bot,
+  AlertTriangle,
   CalendarClock,
-  CheckCircle2,
   Clock,
   Database,
-  GitBranch,
   Globe,
   Layers,
   Network,
   Plus,
   ReceiptText,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
-  Wrench,
 } from 'lucide-react';
 import { BALANCE } from '../config/balance';
 import {
-  CLIENT_CONTRACTS,
-  TOOL_LIST,
-  getDelegationRunMetrics,
-} from '../core/agents';
+  type AccountDeletionResolution,
+  inspectAccountDependencies,
+} from '../engine/simulation';
 import {
   DEFAULT_MODEL_ALIASES,
   DEFAULT_SESSION_POOL_ID,
@@ -38,9 +35,11 @@ import {
   compareModels,
   diagnoseSubscriptionQuota,
   evaluateProviderPlanEconomics,
+  evaluateRouterDiagnostics,
   formatResetDateTime,
   formatResetDiagnostics,
   formatSimDayAndTime,
+  getAccountCanonicalStatus,
   getAccountIndividualUsageStats,
   getAccountQuotaStatus,
   getAccountsByProvider,
@@ -63,7 +62,6 @@ import {
 import { AIPlanId, GameState } from '../types/game';
 import { CompactAiSelectionBar } from './CompactAiSelectionBar';
 import {
-  AgentRoleAvatar,
   ModelSpecCard,
   ProviderEmblem,
   QuotaReservoir,
@@ -90,7 +88,7 @@ const ROUTING_STRATEGIES: Array<{ id: RoutingStrategy; labelVi: string; labelEn:
   { id: 'manual', labelVi: 'Thủ công (Manual)', labelEn: 'Manual' },
 ];
 
-type AiPanelTab = 'accounts' | 'router' | 'catalog' | 'factory';
+type AiPanelTab = 'accounts' | 'router' | 'catalog';
 
 interface AiAgentsPanelProps {
   state: GameState;
@@ -105,6 +103,10 @@ interface AiAgentsPanelProps {
   onToggleAccountRouting?: (accountId: string, enabled: boolean) => void;
   onChangeAccountPriority?: (accountId: string, priority: number) => void;
   onRemoveAiAccount?: (accountId: string) => void;
+  onDeleteAiAccountWithResolution?: (
+    accountId: string,
+    resolution: AccountDeletionResolution
+  ) => void;
   onChangeRouterStrategy?: (
     strategy: RoutingStrategy,
     options?: { manualAccountId?: string | null; manualModelId?: string | null }
@@ -123,6 +125,7 @@ interface AiAgentsPanelProps {
   onToggleRouterEnabled?: (enabled: boolean) => void;
   onChangeFallbackOrder?: (fallbackOrder: string[]) => void;
   onTopUpApiCredits?: (accountId: string, amountUsd: number) => void;
+  onRefreshAiAccountStatus?: (accountId: string) => void;
   onUpdateApiBillingSettings?: (
     accountId: string,
     settings: {
@@ -144,9 +147,10 @@ export function AiAgentsPanel({
   onToggleAccountRouting,
   onChangeAccountPriority,
   onRemoveAiAccount,
+  onDeleteAiAccountWithResolution,
   onChangeRouterStrategy,
-  onLaunchContract,
-  onFastForward,
+  onLaunchContract: _onLaunchContract,
+  onFastForward: _onFastForward,
   onBuyProviderSubscription,
   onSelectSubscriptionModel,
   onToggleSubscriptionAutoRenew,
@@ -156,6 +160,7 @@ export function AiAgentsPanel({
   onToggleRouterEnabled,
   onChangeFallbackOrder,
   onTopUpApiCredits,
+  onRefreshAiAccountStatus,
   onUpdateApiBillingSettings,
 }: AiAgentsPanelProps) {
   const [activeTab, setActiveTab] = useState<AiPanelTab>('accounts');
@@ -165,6 +170,8 @@ export function AiAgentsPanel({
   const [openDiagSubId, setOpenDiagSubId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const [deleteTargetAccountId, setDeleteTargetAccountId] = useState<string | null>(null);
+  const [transferTargetAccountId, setTransferTargetAccountId] = useState<string>('');
 
   // Catalog filter & comparison state
   const [catalogSearch, setCatalogSearch] = useState('');
@@ -237,14 +244,174 @@ export function AiAgentsPanel({
       : 0;
 
   const routerState = state.aiCore.router;
-  const activeRun =
-    state.agentFactory.runs.find((r) => r.id === state.agentFactory.activeRunId) ??
-    state.agentFactory.runs[0] ??
-    null;
+  const deleteDeps = useMemo(
+    () =>
+      deleteTargetAccountId
+        ? inspectAccountDependencies(state, deleteTargetAccountId)
+        : null,
+    [deleteTargetAccountId, state]
+  );
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {/* Sub-navigation Tabs */}
+      {/* Safe Account Deletion & Dependency Transfer Modal */}
+      {deleteTargetAccountId && deleteDeps && (
+        <div
+          className="modal-overlay"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 120,
+            background: 'rgba(10, 15, 20, 0.72)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setDeleteTargetAccountId(null)}
+        >
+          <div
+            className="card"
+            style={{
+              maxWidth: 540,
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              borderColor: 'var(--coral)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <AlertTriangle size={18} color="var(--coral)" />
+              <strong style={{ fontSize: 15 }}>
+                {isVi
+                  ? 'Xác nhận Gỡ Tài khoản AI & Chuyển Giao Phụ thuộc'
+                  : 'Safe AI Account Removal & Dependency Transfer'}
+              </strong>
+            </div>
+
+            <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+              {isVi
+                ? `Tài khoản "${state.aiCore.accounts[deleteTargetAccountId]?.displayName ?? deleteTargetAccountId}". Lịch sử sử dụng token và chi phí trong sổ cái sẽ luôn được bảo toàn nguyên vẹn.`
+                : `Account "${state.aiCore.accounts[deleteTargetAccountId]?.displayName ?? deleteTargetAccountId}". Historical token & cost usage records in the ledger are strictly preserved.`}
+            </div>
+
+            {deleteDeps.hasDependencies ? (
+              <div className="inset-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                <strong style={{ color: 'var(--amber)' }}>
+                  {isVi ? 'Các tác vụ đang phụ thuộc vào tài khoản này:' : 'Active dependencies on this account:'}
+                </strong>
+                {deleteDeps.activeProjects.length > 0 && (
+                  <div>
+                    • {isVi ? 'Dự án đang chạy:' : 'Active projects:'}{' '}
+                    <strong>{deleteDeps.activeProjects.map((p) => p.title).join(', ')}</strong>
+                  </div>
+                )}
+                {deleteDeps.opsTeams.length > 0 && (
+                  <div>
+                    • {isVi ? 'Đội vận hành sản phẩm:' : 'Product Ops teams:'}{' '}
+                    <strong>{deleteDeps.opsTeams.map((t) => t.productName).join(', ')}</strong>
+                  </div>
+                )}
+                {deleteDeps.runningActivities.length > 0 && (
+                  <div>
+                    • {isVi ? 'Tác vụ nền đang chạy:' : 'Running background tasks:'}{' '}
+                    <strong>{deleteDeps.runningActivities.length}</strong>
+                  </div>
+                )}
+
+                {deleteDeps.eligibleTargetAccounts.length > 0 && (
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+                    <strong>
+                      {isVi ? 'Chuyển toàn bộ sang tài khoản thay thế:' : 'Transfer all workloads to replacement account:'}
+                    </strong>
+                    <select
+                      value={
+                        transferTargetAccountId ||
+                        deleteDeps.eligibleTargetAccounts[0]?.accountId ||
+                        ''
+                      }
+                      onChange={(e) => setTransferTargetAccountId(e.target.value)}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        border: '1px solid var(--border-soft)',
+                        background: 'var(--bg-surface)',
+                        color: 'var(--ink-primary)',
+                      }}
+                    >
+                      {deleteDeps.eligibleTargetAccounts.map((t) => (
+                        <option key={t.accountId} value={t.accountId}>
+                          {t.displayName} ({t.providerId} • {t.defaultModelId})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            ) : (
+              <div className="inset-panel" style={{ fontSize: 12, color: 'var(--teal)' }}>
+                {isVi
+                  ? 'Không có dự án hay đội vận hành nào đang phụ thuộc. Có thể gỡ tài khoản an toàn ngay.'
+                  : 'No active projects or operations teams depend on this account. Safe to remove immediately.'}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setDeleteTargetAccountId(null)}
+              >
+                {isVi ? 'Hủy' : 'Cancel'}
+              </button>
+              {deleteDeps.hasDependencies && deleteDeps.eligibleTargetAccounts.length > 0 && onDeleteAiAccountWithResolution && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const targetId =
+                      transferTargetAccountId ||
+                      deleteDeps.eligibleTargetAccounts[0]!.accountId;
+                    onDeleteAiAccountWithResolution(deleteTargetAccountId, {
+                      mode: 'transfer',
+                      targetAccountId: targetId,
+                    });
+                    setDeleteTargetAccountId(null);
+                  }}
+                >
+                  {isVi ? 'Chuyển Giao & Xóa Tài khoản' : 'Transfer & Delete Account'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  if (deleteDeps.hasDependencies && onDeleteAiAccountWithResolution) {
+                    onDeleteAiAccountWithResolution(deleteTargetAccountId, {
+                      mode: 'pause_and_delete',
+                    });
+                  } else {
+                    onRemoveAiAccount?.(deleteTargetAccountId);
+                  }
+                  setDeleteTargetAccountId(null);
+                }}
+              >
+                {deleteDeps.hasDependencies
+                  ? isVi
+                    ? 'Tạm dừng Dự án & Xóa'
+                    : 'Pause Workloads & Delete'
+                  : isVi
+                  ? 'Xác nhận Gỡ Tài khoản'
+                  : 'Confirm Remove'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sub-navigation Tabs (Global Subagent/Tool tab removed — embedded per Product Team) */}
       <div
         style={{
           display: 'flex',
@@ -259,7 +426,6 @@ export function AiAgentsPanel({
             { id: 'accounts', label: d.aiCore.tabs.accounts, icon: ShieldCheck },
             { id: 'router', label: d.aiCore.tabs.router, icon: Network },
             { id: 'catalog', label: `${d.aiCore.tabs.catalog} (${allModelsCount})`, icon: Database },
-            { id: 'factory', label: d.aiCore.tabs.factory, icon: GitBranch },
           ] as const
         ).map((t) => {
           const Icon = t.icon;
@@ -420,7 +586,8 @@ export function AiAgentsPanel({
                           padding: '2px 6px',
                           borderRadius: 6,
                           border: '1px solid var(--border-soft)',
-                          background: 'white',
+                          background: 'var(--bg-elevated)',
+                          color: 'var(--ink-primary)',
                         }}
                       >
                         {tzOptions.map((opt) => (
@@ -490,6 +657,7 @@ export function AiAgentsPanel({
                   : [];
                 const activeModelId = sub?.selectedModelId ?? selectableModels[0]?.id ?? '';
                 const qStatus = getAccountQuotaStatus(state.aiCore, acct.id, quotaNowMs);
+                const canonical = getAccountCanonicalStatus(state.aiCore, acct.id, quotaNowMs);
                 const sess = state.aiCore.sessionPools[acct.sessionPoolId];
                 const wk = state.aiCore.weeklyPools[acct.weeklyPoolId];
                 const stats = getAccountIndividualUsageStats(state.aiCore, acct.id);
@@ -507,6 +675,9 @@ export function AiAgentsPanel({
                     p.state !== 'cancelled' &&
                     p.state !== 'failed'
                 );
+                const runningProjs = activeProjs.filter(
+                  (p) => p.state !== 'waiting_for_resources'
+                );
                 const wkTotal = qStatus?.weekly.quotaTotal ?? wk?.limitTokens ?? 0;
                 const wkUsed = qStatus?.weekly.quotaUsed ?? wk?.usedTokens ?? 0;
                 const wkRem = qStatus?.weekly.quotaRemaining ?? wk?.remainingTokens ?? 0;
@@ -518,15 +689,25 @@ export function AiAgentsPanel({
                   !acct.subscriptionActive ||
                   subStatus === 'expired' ||
                   subStatus === 'renewal_required';
-                const statusLabel = isExpiredOrNeedsRenewal
+                const isBlocked = canonical ? !canonical.eligible : isExpiredOrNeedsRenewal;
+                const statusLabel = isBlocked && canonical
+                  ? isVi
+                    ? canonical.statusBadgeVi
+                    : canonical.statusBadgeEn
+                  : isExpiredOrNeedsRenewal
                   ? isVi ? 'Cần gia hạn' : 'Renewal Needed'
-                  : isPayg && (acct.budget.prepaidCreditBalanceUsd ?? 0) <= 0.01
-                  ? isVi ? 'Hết Prepaid' : 'Out of Credits'
-                  : wkRem <= 0 || (qStatus?.fiveHour.quotaRemaining ?? 0) <= 0
-                  ? isVi ? 'Hết hạn mức' : 'Exhausted'
+                  : runningProjs.length > 0
+                  ? isVi ? `Đang chạy (${runningProjs.length})` : `Running (${runningProjs.length})`
                   : activeProjs.length > 0
-                  ? isVi ? `Đang chạy (${activeProjs.length})` : `Running (${activeProjs.length})`
+                  ? isVi ? `Đang chờ (${activeProjs.length})` : `Waiting (${activeProjs.length})`
                   : isVi ? 'Sẵn sàng' : 'Available';
+                const statusPillClass = isBlocked
+                  ? canonical?.blockingReason === 'monthly_spending_cap_reached' ||
+                    canonical?.blockingReason === 'insufficient_prepaid_credits' ||
+                    canonical?.blockingReason === 'subscription_inactive'
+                    ? 'pill-rose'
+                    : 'pill-amber'
+                  : 'pill-teal';
                 const sessDiag =
                   qStatus?.fiveHour.resetAt && qStatus.fiveHour.resetAt > quotaNowMs
                     ? formatResetDiagnostics(qStatus.fiveHour.resetAt, quotaNowMs, state.locale)
@@ -619,7 +800,7 @@ export function AiAgentsPanel({
                           </div>
                         </div>
 
-                        <span className={`pill ${acct.subscriptionActive && enabled ? 'pill-teal' : 'pill-amber'}`} style={{ fontSize: 11 }}>
+                        <span className={`pill ${statusPillClass}`} style={{ fontSize: 11 }}>
                           {statusLabel}
                         </span>
                       </div>
@@ -654,26 +835,64 @@ export function AiAgentsPanel({
                         <div
                           className="card"
                           style={{
-                            padding: '9px 11px',
-                            background: '#fffbeb',
-                            borderColor: '#fde68a',
+                            padding: '10px 12px',
+                            background: canonical?.restrictions.spendingCapReached || canonical?.credit.creditStatus === 'exhausted'
+                              ? 'rgba(239, 68, 68, 0.14)'
+                              : 'var(--surface-secondary)',
+                            borderColor: canonical?.restrictions.spendingCapReached || canonical?.credit.creditStatus === 'exhausted'
+                              ? 'rgba(239, 68, 68, 0.55)'
+                              : 'var(--border-soft)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 7,
+                            gap: 8,
                             fontSize: 11.5,
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                            <div>
-                              <strong>{isVi ? 'Số dư API Prepaid Credit:' : 'API Prepaid Credit Balance:'}</strong>{' '}
-                              <span className="mono" style={{ fontSize: 13.5, fontWeight: 800, color: '#0f766e' }}>
-                                {formatCurrency(acct.budget.prepaidCreditBalanceUsd ?? 0, state.locale)}
-                              </span>{' '}
-                              • {isVi ? 'Đã chi tháng này:' : 'Spent this month:'}{' '}
-                              <span className="mono">
-                                {formatCurrency(acct.budget.spentThisPeriodUsd, state.locale)}
-                                {acct.budget.monthlyBudgetUsd !== null ? ` / ${formatCurrency(acct.budget.monthlyBudgetUsd, state.locale)}` : ''}
-                              </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <span>
+                                  <strong>{isVi ? 'Số dư API Prepaid Credit:' : 'API Prepaid Credit Balance:'}</strong>{' '}
+                                  <span
+                                    className="mono"
+                                    style={{
+                                      fontSize: 13.5,
+                                      fontWeight: 800,
+                                      color: (canonical?.credit.availablePrepaidAfterReservationsUsd ?? 0) > 0 ? 'var(--status-success)' : '#FCA5A5',
+                                    }}
+                                  >
+                                    {formatCurrency(acct.budget.prepaidCreditBalanceUsd ?? 0, state.locale)}
+                                  </span>
+                                </span>
+                                {canonical && canonical.reservations.reservedCostUsd > 0.001 && (
+                                  <span className="pill mono" style={{ fontSize: 10 }}>
+                                    {isVi ? 'Đang giữ:' : 'Reserved:'} {formatUsdCost(canonical.reservations.reservedCostUsd, state.locale)}
+                                  </span>
+                                )}
+                                <span>
+                                  • {isVi ? 'Đã chi tháng này:' : 'Spent this month:'}{' '}
+                                  <span
+                                    className="mono"
+                                    style={{
+                                      fontWeight: 700,
+                                      color: canonical?.restrictions.spendingCapReached ? '#FCA5A5' : 'var(--text-primary)',
+                                    }}
+                                  >
+                                    {formatCurrency(acct.budget.spentThisPeriodUsd, state.locale)}
+                                    {acct.budget.monthlyBudgetUsd !== null
+                                      ? ` / ${formatCurrency(acct.budget.monthlyBudgetUsd, state.locale)}`
+                                      : isVi
+                                      ? ' / Không giới hạn'
+                                      : ' / Unlimited'}
+                                  </span>
+                                </span>
+                              </div>
+                              {canonical?.lastVerifiedAtSimMs && (
+                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                                  {isVi ? 'Xác minh gần nhất:' : 'Last Verified:'}{' '}
+                                  <span className="mono">{formatSimDayAndTime(canonical.lastVerifiedAtSimMs, state.locale)}</span>
+                                </div>
+                              )}
                             </div>
                             {onTopUpApiCredits && (
                               <button
@@ -683,28 +902,69 @@ export function AiAgentsPanel({
                                 onClick={() => onTopUpApiCredits(acct.id, 100)}
                               >
                                 <Plus size={12} />
-                                {isVi ? 'Nạp +$100 Credit' : 'Top Up +$100'}
+                                {isVi
+                                  ? `Nạp +${formatCurrency(100, state.locale)}`
+                                  : `Top Up +${formatCurrency(100, state.locale)}`}
                               </button>
                             )}
                           </div>
+
+                          {canonical && !canonical.eligible && (
+                            <div
+                              style={{
+                                padding: '7px 9px',
+                                borderRadius: 8,
+                                background: 'rgba(239, 68, 68, 0.16)',
+                                border: '1px solid rgba(248, 113, 113, 0.45)',
+                                color: '#FEE2E2',
+                                fontSize: 11.5,
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: 7,
+                              }}
+                            >
+                              <AlertTriangle size={14} color="#F87171" style={{ flexShrink: 0, marginTop: 1 }} />
+                              <div>
+                                <div style={{ fontWeight: 700 }}>
+                                  {isVi ? canonical.summaryVi : canonical.summaryEn}
+                                </div>
+                                {(canonical.actionHintEn || canonical.actionHintVi) && (
+                                  <div style={{ fontSize: 11, color: '#FECACA', marginTop: 2 }}>
+                                    {isVi ? canonical.actionHintVi : canonical.actionHintEn}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                           {onUpdateApiBillingSettings && (
                             <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                              <span style={{ color: 'var(--ink-secondary)' }}>
-                                {isVi ? 'Giới hạn chi tháng (Spending Cap):' : 'Monthly Cap:'}
+                              <span style={{ color: 'var(--text-secondary)' }}>
+                                {isVi ? 'Giới hạn chi tháng (Monthly Cap):' : 'Monthly Cap:'}
                               </span>
-                              {[200, 350, 500].map((cap) => (
+                              {[200, 350, 500, 1000].map((cap) => (
                                 <button
                                   key={cap}
                                   type="button"
                                   className={`btn btn-sm ${
-                                    acct.budget.monthlyBudgetUsd === cap ? 'btn-secondary' : 'btn-outline'
+                                    acct.budget.monthlyBudgetUsd === cap ? 'btn-primary' : 'btn-outline'
                                   }`}
                                   style={{ padding: '2px 7px', fontSize: 10.5 }}
                                   onClick={() => onUpdateApiBillingSettings(acct.id, { monthlyBudgetUsd: cap })}
                                 >
-                                  ${cap}/mo
+                                  {formatCurrency(cap, state.locale)}/{isVi ? 'th' : 'mo'}
                                 </button>
                               ))}
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${
+                                  acct.budget.monthlyBudgetUsd === null ? 'btn-primary' : 'btn-outline'
+                                }`}
+                                style={{ padding: '2px 7px', fontSize: 10.5 }}
+                                onClick={() => onUpdateApiBillingSettings(acct.id, { monthlyBudgetUsd: null })}
+                              >
+                                {isVi ? 'Không giới hạn' : 'Unlimited'}
+                              </button>
                               <button
                                 type="button"
                                 className={`btn btn-sm ${acct.budget.autoRechargeEnabled ? 'btn-secondary' : 'btn-outline'}`}
@@ -716,8 +976,12 @@ export function AiAgentsPanel({
                                 }
                               >
                                 {acct.budget.autoRechargeEnabled
-                                  ? isVi ? 'Tự nạp <$25: BẬT (+$100)' : 'Auto-Recharge <$25: ON'
-                                  : isVi ? 'Tự nạp <$25: TẮT' : 'Auto-Recharge: OFF'}
+                                  ? isVi
+                                    ? `Tự nạp <${formatCurrency(25, state.locale)}: BẬT (+${formatCurrency(100, state.locale)})`
+                                    : `Auto-Recharge <${formatCurrency(25, state.locale)}: ON`
+                                  : isVi
+                                  ? `Tự nạp <${formatCurrency(25, state.locale)}: TẮT`
+                                  : 'Auto-Recharge: OFF'}
                               </button>
                             </div>
                           )}
@@ -733,7 +997,7 @@ export function AiAgentsPanel({
                             alignItems: 'center',
                             gap: 6,
                             flexWrap: 'wrap',
-                            background: isExpiredOrNeedsRenewal ? '#fdecec' : '#fff',
+                            background: isExpiredOrNeedsRenewal ? 'rgba(244,63,94,0.16)' : 'var(--bg-elevated)',
                           }}
                         >
                           <div>
@@ -773,6 +1037,16 @@ export function AiAgentsPanel({
                       </div>
 
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {onRefreshAiAccountStatus && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => onRefreshAiAccountStatus(acct.id)}
+                          >
+                            <RefreshCw size={12} />
+                            {isVi ? 'Làm mới Trạng thái' : 'Refresh Status'}
+                          </button>
+                        )}
                         {sub && (
                           <button
                             type="button"
@@ -820,12 +1094,15 @@ export function AiAgentsPanel({
                             Priority #{acct.priority ?? 1}
                           </button>
                         )}
-                        {onRemoveAiAccount && (
+                        {(onRemoveAiAccount || onDeleteAiAccountWithResolution) && (
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
-                            onClick={() => onRemoveAiAccount(acct.id)}
-                            title={isVi ? 'Gỡ tài khoản' : 'Remove account'}
+                            onClick={() => {
+                              setDeleteTargetAccountId(acct.id);
+                              setTransferTargetAccountId('');
+                            }}
+                            title={isVi ? 'Gỡ tài khoản an toàn' : 'Safely remove account'}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -833,7 +1110,7 @@ export function AiAgentsPanel({
                       </div>
 
                       {diagReport && (
-                        <div className="card" style={{ padding: 8, fontSize: 11, background: '#f3fbfc' }}>
+                        <div className="card" style={{ padding: 8, fontSize: 11, background: 'var(--bg-elevated)' }}>
                           <div>
                             <strong>Account:</strong> <span className="mono">{acct.id}</span> •{' '}
                             <strong>Reasons:</strong> <span className="mono">{diagReport.reasons.join(', ')}</span>
@@ -982,8 +1259,9 @@ export function AiAgentsPanel({
                           key={pl.id}
                           className="inset-panel"
                           style={{
-                            background: '#fffbeb',
-                            borderColor: '#fde68a',
+                            background: 'var(--surface-secondary)',
+                            borderColor: 'var(--border-soft)',
+                            borderLeft: '3px solid var(--status-warning)',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
@@ -999,22 +1277,21 @@ export function AiAgentsPanel({
                                 </span>
                               </span>
                               <span className="pill pill-amber mono" style={{ fontSize: 10 }}>
-                                $0/{isVi ? 'th' : 'mo'} + Prepaid
+                                {formatCurrency(0, state.locale)}/{isVi ? 'th' : 'mo'} + Prepaid
                               </span>
                             </div>
-                            <strong style={{ fontSize: 12.5, display: 'block', marginTop: 4 }}>{pl.name}</strong>
-                            <div style={{ fontSize: 11, color: '#b45309', fontWeight: 700, marginTop: 2 }}>
+                            <strong style={{ fontSize: 12.5, display: 'block', marginTop: 4, color: 'var(--text-primary)' }}>{pl.name}</strong>
+                            <div style={{ fontSize: 11, color: '#FBBF24', fontWeight: 700, marginTop: 2 }}>
                               {isVi ? 'Nạp sẵn:' : 'Deposit:'} {formatCurrency(deposit, state.locale)} • Cap{' '}
-                              {formatCurrency(econ.defaultMonthlySpendingCapUsd ?? 350, state.locale)}/mo
+                              {formatCurrency(econ.defaultMonthlySpendingCapUsd ?? 350, state.locale)}/{isVi ? 'th' : 'mo'}
                             </div>
-                            <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                              ~${econ.blendedModelRatePerMillionUsd}/1M blended model fee • Conc {pl.concurrencyLimit}
+                            <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              ~{formatCurrency(econ.blendedModelRatePerMillionUsd ?? 0, state.locale)}/1M {isVi ? 'phí token hỗn hợp' : 'blended model fee'} • Conc {pl.concurrencyLimit}
                             </div>
                           </div>
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            style={{ background: '#d97706', borderColor: '#d97706' }}
                             disabled={!canAfford}
                             onClick={() => onBuyProviderSubscription(pl.id)}
                           >
@@ -1279,6 +1556,134 @@ export function AiAgentsPanel({
             </div>
           </div>
 
+          {(() => {
+            const diag = evaluateRouterDiagnostics(state.aiCore, quotaNowMs);
+            const lastSwitch = diag.lastSwitch;
+            return (
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <ShieldCheck size={15} color="var(--teal-dark)" />
+                    {isVi ? 'Chẩn đoán Trực tiếp AI Router' : 'Live Router Diagnostics'}
+                  </h3>
+                  <span
+                    className={`pill ${diag.status === 'active' ? 'pill-teal' : 'pill-amber'}`}
+                    style={{ fontSize: 11 }}
+                  >
+                    {diag.eligibleAccountsCount} / {diag.totalAccountsCount}{' '}
+                    {isVi ? 'tài khoản sẵn sàng' : 'accounts eligible'}
+                  </span>
+                </div>
+
+                {lastSwitch && (
+                  <div
+                    className="inset-panel"
+                    style={{
+                      background: 'var(--teal-soft)',
+                      border: '1px solid rgba(52,125,131,0.35)',
+                      fontSize: 12,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <strong>{isVi ? 'Lần tự động chuyển gần nhất:' : 'Last Automatic Failover:'}</strong>{' '}
+                      {isVi ? lastSwitch.summaryVi : lastSwitch.summaryEn}
+                    </div>
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                      {formatResetDateTime(lastSwitch.timestamp, tz, state.locale)}
+                    </span>
+                  </div>
+                )}
+
+                {diag.accounts.length > 0 && (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                      <thead>
+                        <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-soft)', color: 'var(--ink-secondary)' }}>
+                          <th style={{ padding: '6px' }}>{isVi ? 'Tài khoản' : 'Account'}</th>
+                          <th style={{ padding: '6px' }}>{isVi ? 'Trạng thái' : 'Status'}</th>
+                          <th style={{ padding: '6px' }}>{isVi ? 'Hạn mức (5g / Tuần)' : 'Quota (5h / Weekly)'}</th>
+                          <th style={{ padding: '6px' }}>{isVi ? 'API Credit' : 'API Credit'}</th>
+                          <th style={{ padding: '6px' }}>{isVi ? 'Vai trò Router' : 'Router Role'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diag.accounts.map((row) => (
+                          <tr key={row.accountId} style={{ borderBottom: '1px solid var(--border-soft)' }}>
+                            <td style={{ padding: '6px', fontWeight: 700 }}>
+                              {row.displayName}
+                              <div style={{ fontSize: 10.5, fontWeight: 500, color: 'var(--ink-muted)' }}>
+                                {PROVIDER_REGISTRY[row.providerId]?.name ?? row.providerId} • #{row.priority}
+                              </div>
+                            </td>
+                            <td style={{ padding: '6px' }}>
+                              <span
+                                className={`pill ${row.available ? 'pill-teal' : 'pill-amber'}`}
+                                style={{ fontSize: 10.5 }}
+                              >
+                                {isVi ? row.statusLabelVi : row.statusLabelEn}
+                              </span>
+                            </td>
+                            <td className="mono" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
+                              {formatCompactTokens(row.fiveHourRemaining, state.locale)} / {formatCompactTokens(row.fiveHourTotal, state.locale)}
+                              <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+                                Wk: {formatCompactTokens(row.weeklyRemaining, state.locale)} / {formatCompactTokens(row.weeklyTotal, state.locale)}
+                              </div>
+                            </td>
+                            <td className="mono" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
+                              {row.isPayg && row.prepaidCreditUsd !== null
+                                ? formatCurrency(row.prepaidCreditUsd, state.locale)
+                                : isVi
+                                ? 'Theo gói tháng'
+                                : 'Subscription'}
+                            </td>
+                            <td style={{ padding: '6px' }}>
+                              <span
+                                className={`pill ${
+                                  row.routerRole === 'active'
+                                    ? 'pill-teal'
+                                    : row.routerRole === 'standby' || row.routerRole === 'manual_pin'
+                                    ? ''
+                                    : 'pill-amber'
+                                }`}
+                                style={{ fontSize: 10.5 }}
+                              >
+                                {row.routerRole === 'active'
+                                  ? isVi
+                                    ? 'Đang chạy'
+                                    : 'Active'
+                                  : row.routerRole === 'standby'
+                                  ? isVi
+                                    ? 'Dự phòng'
+                                    : 'Standby'
+                                  : row.routerRole === 'manual_pin'
+                                  ? isVi
+                                    ? 'Thủ công'
+                                    : 'Manual'
+                                  : isVi
+                                  ? 'Bỏ qua'
+                                  : 'Skipped'}
+                              </span>
+                              {row.routerRole === 'skipped' && (
+                                <div style={{ fontSize: 10.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                                  {isVi ? row.statusLabelVi : row.statusLabelEn}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="card">
             <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
               <Activity size={15} color="var(--amber-dark)" />
@@ -1297,37 +1702,71 @@ export function AiAgentsPanel({
                     <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border-soft)', color: 'var(--ink-secondary)' }}>
                       <th style={{ padding: '6px' }}>{d.aiCore.colTime}</th>
                       <th style={{ padding: '6px' }}>{isVi ? 'Chiến lược' : 'Strategy'}</th>
-                      <th style={{ padding: '6px' }}>{isVi ? 'Yêu cầu / Alias' : 'Requested'}</th>
+                      <th style={{ padding: '6px' }}>{isVi ? 'Mô hình yêu cầu' : 'Requested'}</th>
                       <th style={{ padding: '6px' }}>{isVi ? 'Tài khoản → Mô hình' : 'Selected Account → Model'}</th>
-                      <th style={{ padding: '6px' }}>Fallback</th>
+                      <th style={{ padding: '6px' }}>{isVi ? 'Chuyển mạch' : 'Routing'}</th>
                       <th style={{ padding: '6px' }}>{isVi ? 'Lý do' : 'Explanation'}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {routerState.history.slice(0, 15).map((dec) => (
-                      <tr key={dec.decisionId} style={{ borderBottom: '1px solid var(--border-soft)' }}>
-                        <td className="mono" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
-                          {formatResetDateTime(dec.timestamp, tz, state.locale)}
-                        </td>
-                        <td className="mono" style={{ padding: '6px' }}>{dec.strategyUsed}</td>
-                        <td className="mono" style={{ padding: '6px' }}>{dec.requestedModelOrAlias}</td>
-                        <td className="mono" style={{ padding: '6px' }}>
-                          {dec.selectedAccountId ?? '--'} → {dec.selectedModelId ?? '--'}
-                        </td>
-                        <td style={{ padding: '6px' }}>
-                          {dec.fallbackTriggered ? (
-                            <span className="pill" style={{ background: '#fff3cd', color: '#856404', fontSize: 11 }}>
-                              Fallback ({dec.fallbackFromAccountId})
-                            </span>
-                          ) : (
-                            <span className="pill pill-teal" style={{ fontSize: 11 }}>Direct</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '6px', fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                          {dec.explanation}
-                        </td>
-                      </tr>
-                    ))}
+                    {routerState.history.slice(0, 15).map((dec) => {
+                      const selAcctName =
+                        dec.selectedAccountName ??
+                        (dec.selectedAccountId
+                          ? state.aiCore.accounts[dec.selectedAccountId]?.displayName
+                          : null) ??
+                        (isVi ? 'Không có TK khả dụng' : 'None available');
+                      const selModelName =
+                        dec.selectedModelName ??
+                        (dec.selectedModelId
+                          ? state.aiCore.models[dec.selectedModelId]?.officialName
+                          : null) ??
+                        dec.selectedModelId ??
+                        '--';
+                      const fromAcctName =
+                        dec.fallbackFromAccountName ??
+                        (dec.fallbackFromAccountId
+                          ? state.aiCore.accounts[dec.fallbackFromAccountId]?.displayName
+                          : null);
+                      const stratObj = ROUTING_STRATEGIES.find((s) => s.id === dec.strategyUsed);
+                      const stratLabel = stratObj
+                        ? isVi
+                          ? stratObj.labelVi
+                          : stratObj.labelEn
+                        : dec.strategyUsed;
+                      return (
+                        <tr key={dec.decisionId} style={{ borderBottom: '1px solid var(--border-soft)' }}>
+                          <td className="mono" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
+                            {formatResetDateTime(dec.timestamp, tz, state.locale)}
+                          </td>
+                          <td style={{ padding: '6px', whiteSpace: 'nowrap' }}>{stratLabel}</td>
+                          <td className="mono" style={{ padding: '6px' }}>{dec.requestedModelOrAlias}</td>
+                          <td style={{ padding: '6px' }}>
+                            <strong>{selAcctName}</strong> → <span className="mono">{selModelName}</span>
+                          </td>
+                          <td style={{ padding: '6px' }}>
+                            {!dec.selectedAccountId ? (
+                              <span className="pill pill-amber" style={{ fontSize: 11 }}>
+                                {isVi ? 'Tạm dừng' : 'Paused'}
+                              </span>
+                            ) : dec.fallbackTriggered ? (
+                              <span className="pill pill-amber" style={{ fontSize: 11 }}>
+                                {isVi
+                                  ? `Chuyển từ ${fromAcctName ?? 'TK trước'}`
+                                  : `Switched from ${fromAcctName ?? 'previous'}`}
+                              </span>
+                            ) : (
+                              <span className="pill pill-teal" style={{ fontSize: 11 }}>
+                                {isVi ? 'Trực tiếp' : 'Direct'}
+                              </span>
+                            )}
+                          </td>
+                          <td style={{ padding: '6px', fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                            {dec.explanation}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -1353,14 +1792,14 @@ export function AiAgentsPanel({
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border-soft)', borderRadius: 8, padding: '4px 8px', background: 'white' }}>
-                <Search size={13} color="var(--ink-secondary)" />
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border-soft)', borderRadius: 8, padding: '4px 8px', background: 'var(--surface-input)' }}>
+                <Search size={13} color="var(--text-secondary)" />
                 <input
                   type="text"
                   placeholder={isVi ? 'Tìm model, family, developer...' : 'Search model, family, dev...'}
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  style={{ border: 'none', outline: 'none', fontSize: 12, width: 185 }}
+                  style={{ border: 'none', outline: 'none', fontSize: 12, width: 185, background: 'transparent', color: 'var(--text-primary)' }}
                 />
               </label>
 
@@ -1422,7 +1861,7 @@ export function AiAgentsPanel({
                       <th style={{ padding: '4px 6px' }}>Model</th>
                       <th style={{ padding: '4px 6px' }}>Dev / Platform</th>
                       <th style={{ padding: '4px 6px' }}>Context / Out</th>
-                      <th style={{ padding: '4px 6px' }}>USD / 1M (In / Cache / Out)</th>
+                      <th style={{ padding: '4px 6px' }}>{isVi ? 'Giá / 1M (In / Cache / Out)' : 'Price / 1M (In / Cache / Out)'}</th>
                       <th style={{ padding: '4px 6px' }}>Code / Rsn / Spd</th>
                       <th style={{ padding: '4px 6px' }}>Modalities</th>
                     </tr>
@@ -1436,7 +1875,7 @@ export function AiAgentsPanel({
                         <td className="mono" style={{ padding: '4px 6px' }}>
                           {m.pricing.pricingStatus === 'unknown'
                             ? 'Unknown'
-                            : `$${m.pricing.standardInputPerMillion} / $${m.pricing.cachedInputPerMillion ?? '-'} / $${m.pricing.outputPerMillion}`}
+                            : `${formatUsdCost(m.pricing.standardInputPerMillion, state.locale)} / ${m.pricing.cachedInputPerMillion != null ? formatUsdCost(m.pricing.cachedInputPerMillion, state.locale) : '-'} / ${formatUsdCost(m.pricing.outputPerMillion, state.locale)}`}
                         </td>
                         <td className="mono" style={{ padding: '4px 6px' }}>
                           {m.capabilities?.coding ?? '-'} / {m.capabilities?.reasoning ?? '-'} / {m.capabilities?.speed ?? '-'}
@@ -1466,175 +1905,6 @@ export function AiAgentsPanel({
                   </div>
                 );
               })}
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* ===================================================================== */}
-      {/* TAB 4: MULTI-AGENT CLIENT CONTRACTS, SUB-AGENT HIERARCHY & TOOLS      */}
-      {/* ===================================================================== */}
-      {activeTab === 'factory' && (
-        <>
-          {onLaunchContract && (
-            <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Bot size={15} color="var(--teal-dark)" />
-                  {isVi ? 'Hợp đồng Doanh nghiệp AI Factory (Multi-Agent & Sub-Agent)' : 'AI Factory Contracts (Multi-Agent & Sub-Agents)'}
-                </h3>
-                {onFastForward && activeRun?.status === 'running' && (
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-sm"
-                    onClick={() => onFastForward(60)}
-                  >
-                    {isVi ? 'Tua nhanh +1g thực thi' : 'Fast-forward +1h'}
-                  </button>
-                )}
-              </div>
-
-              <div className="grid-2">
-                {CLIENT_CONTRACTS.map((c) => (
-                  <div key={c.id} className="inset-panel" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                        <strong style={{ fontSize: 13 }}>{c.title}</strong>
-                        <span className="pill pill-teal mono">+{formatCurrency(c.rewardMoney, state.locale)}</span>
-                      </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
-                        {c.clientName} • Max depth {c.maxNestingDepth}, max {c.maxSubAgents} sub-agents
-                      </div>
-                      <p style={{ margin: '4px 0 0', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                        {c.description}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={agg.activeAccountCount === 0}
-                      onClick={() => onLaunchContract(c.id)}
-                    >
-                      <GitBranch size={12} />
-                      {agg.activeAccountCount === 0
-                        ? isVi
-                          ? 'Cần ít nhất 1 Tài khoản AI hoạt động'
-                          : 'Need at least 1 Active AI Account'
-                        : isVi
-                        ? 'Khởi chạy Dây chuyền Agent'
-                        : 'Launch Agent Delegation Run'}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Active / Recent Sub-Agent Hierarchy Tree */}
-          {activeRun && (() => {
-            const metrics = getDelegationRunMetrics(activeRun, state.aiCore);
-            return (
-              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <CheckCircle2 size={15} color="var(--teal-dark)" />
-                    {isVi ? 'Cây Ủy quyền Sub-Agent:' : 'Sub-Agent Delegation Tree:'} {activeRun.title}
-                  </h3>
-                  <span className={`pill ${activeRun.status === 'completed' ? 'pill-teal' : ''} mono`}>
-                    {activeRun.status.toUpperCase()} • {formatCompactTokens(metrics.totalTokens, state.locale)} tok • {formatUsdCost(metrics.totalCostUsd, state.locale)}
-                  </span>
-                </div>
-
-                {activeRun.finalReportSummary && (
-                  <div className="inset-panel" style={{ fontSize: 12, color: 'var(--teal-dark)', fontWeight: 700 }}>
-                    {activeRun.finalReportSummary}
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {activeRun.nodeOrder.map((nId) => {
-                    const node = activeRun.nodes[nId];
-                    if (!node) return null;
-                    return (
-                      <div
-                        key={node.id}
-                        className="inset-panel"
-                        style={{
-                          marginLeft: node.depth * 18,
-                          borderLeft: `3px solid ${
-                            node.status === 'completed'
-                              ? 'var(--teal)'
-                              : node.status === 'running'
-                              ? 'var(--amber-dark)'
-                              : 'var(--border-soft)'
-                          }`,
-                          fontSize: 12,
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                            <AgentRoleAvatar
-                              role={node.role}
-                              size={26}
-                              status={
-                                node.status === 'running'
-                                  ? 'working'
-                                  : node.status === 'completed'
-                                  ? 'idle'
-                                  : 'waiting'
-                              }
-                            />
-                            <strong>{node.name}</strong>
-                            <span className="pill mono" style={{ fontSize: 10.5 }}>
-                              d={node.depth} • {node.executionMode}
-                            </span>
-                          </div>
-                          <span className={`pill ${node.status === 'completed' ? 'pill-teal' : ''} mono`} style={{ fontSize: 10.5 }}>
-                            {node.status}
-                            {node.selectedAccountId ? ` • ${node.selectedAccountId}/${node.selectedModelId}` : ''}
-                            {node.tokensUsed > 0 ? ` • ${formatNumber(node.tokensUsed, state.locale)} tok` : ''}
-                          </span>
-                        </div>
-                        <div style={{ color: 'var(--ink-secondary)', marginTop: 2 }}>
-                          {node.outputSummary ?? node.objective}
-                        </div>
-                        {node.toolRuns.length > 0 && (
-                          <div style={{ fontSize: 11, color: 'var(--sage-dark)', marginTop: 2 }}>
-                            Tools: {node.toolRuns.map((t) => `${t.toolId} (${t.ok ? 'ok' : t.error})`).join(', ')}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Operational Tool Registry */}
-          <div className="card">
-            <h3 style={{ margin: '0 0 8px', fontSize: 14.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Wrench size={15} color="var(--amber-dark)" />
-              {isVi ? `Hệ thống Công cụ Tác vụ Agent (${TOOL_LIST.length} công cụ)` : `Operational Agent Tool Registry (${TOOL_LIST.length} tools)`}
-            </h3>
-            <div className="grid-3">
-              {TOOL_LIST.map((tool) => (
-                <div key={tool.id} className="inset-panel" style={{ fontSize: 11.5 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4 }}>
-                    <strong>{tool.name}</strong>
-                    <span className="pill mono" style={{ fontSize: 10 }}>
-                      {tool.requiredPermission}
-                    </span>
-                  </div>
-                  <div style={{ color: 'var(--ink-secondary)', marginTop: 3 }}>
-                    {tool.description}
-                  </div>
-                  <div className="mono" style={{ fontSize: 10.5, color: 'var(--teal-dark)', marginTop: 4 }}>
-                    {tool.durationSimMinutes}m • {formatUsdCost(tool.flatCostUsd, state.locale)}
-                    {tool.requiresVision ? ' • Vision' : ''}
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
         </>

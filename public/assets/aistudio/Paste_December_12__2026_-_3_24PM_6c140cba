@@ -1,0 +1,1357 @@
+# MASTER TASK: FINANCIAL SYSTEM ACCURACY, AUTOMATED AGENT EXPENSE ACCOUNTING & PROFESSIONAL GLOBAL UI THEME REDESIGN
+
+## AI FACTORY SIMULATOR
+
+This task addresses three major areas:
+
+1. Automatic AI Agent and Marketing Agent expenditure is not correctly deducted from the player's balance or recorded.
+2. Paying customers, subscription revenue and daily revenue calculations are inconsistent.
+3. The game's overall UI color design needs a professional redesign, including backgrounds, borders, typography, buttons and component surfaces.
+
+The goal is to make the business simulation financially consistent and the overall game interface visually comfortable, professional and suitable for long play sessions.
+
+This is an implementation task.
+
+Research first, audit the current implementation, identify root causes, correct the systems and test the actual game.
+
+---
+
+# PRIORITY 1 — FIX AUTOMATED MARKETING AND AI OPERATION COST ACCOUNTING
+
+## 1. Critical issue
+
+The game has two ways of running marketing campaigns:
+
+- The player manually launches a campaign.
+- Marketing Agents automatically research, schedule and execute campaigns.
+
+The current problem is that manually launched campaigns deduct money from the player's balance, but automated Agent-operated campaigns do not consistently deduct their expenditure.
+
+As a result:
+- Automated campaigns can run without reducing the player's balance.
+- Actual marketing expenditure may not appear in the financial ledger.
+- Campaign results can look profitable without accounting for their real costs.
+- Business profit and cash flow become inaccurate.
+- Players cannot understand how much money their automated systems actually consume.
+
+This is a serious economic simulation defect.
+
+**Automatic and manual campaign execution must use the same accounting system.**
+
+The same rule applies to actual AI Agent operating costs.
+
+## 1.1 Audit every spending path
+
+Trace all money-spending operations throughout the game.
+
+Inspect:
+- Manual marketing campaigns.
+- Automatic Marketing Agent campaigns.
+- Campaign scheduling.
+- Campaign execution.
+- Advertising placement.
+- Marketing budget consumption.
+- AI Agent research tasks.
+- AI Agent execution tasks.
+- Provider API usage.
+- Provider monthly subscriptions.
+- API prepaid credit purchases.
+- Infrastructure and operational expenses.
+- Other recurring company costs.
+
+Identify where money is:
+- Estimated.
+- Allocated.
+- Reserved.
+- Actually spent.
+- Deducted from the wallet.
+- Recorded in the ledger.
+- Reported in business summaries.
+
+Find the exact reason automated operations bypass the existing deduction logic.
+
+Do not merely reduce the displayed balance manually.
+
+---
+
+# 2. ESTABLISH ONE AUTHORITATIVE ACCOUNTING PIPELINE
+
+All real money movements must go through one centralized accounting/transaction service.
+
+Do not maintain separate incompatible spending implementations for:
+- Player actions.
+- Marketing Agents.
+- Other AI Agents.
+- Scheduled campaigns.
+- Automatic operational processes.
+
+Every actual financial event must use the same canonical accounting pipeline.
+
+Suggested transaction flow:
+
+Actual expense event
+→ Identify source and category
+→ Validate available funds
+→ Validate any allocated budget
+→ Create transaction
+→ Deduct the correct amount from the canonical wallet
+→ Update the relevant budget
+→ Update the financial ledger
+→ Update cash-flow reports
+→ Update business summaries.
+
+Use the existing player/company wallet and canonical transaction records.
+
+Do not create another independent balance variable.
+
+## 2.1 Idempotency and duplicate protection
+
+Each actual spending event must have a unique transaction/event identifier.
+
+An event must be charged exactly once.
+
+Prevent:
+- Duplicate deductions.
+- Duplicate campaign expenditure.
+- Repeated deductions after saving/loading.
+- Repeated deductions after task retries.
+- A campaign being charged again because its UI rerendered.
+- A transaction being recorded without its corresponding balance update.
+- A wallet deduction without its corresponding ledger entry.
+
+Use atomic or transaction-safe updates appropriate to the existing architecture.
+
+If a spending operation fails, do not record it as a completed expense.
+
+---
+
+# 3. SEPARATE BUDGET ALLOCATION FROM ACTUAL EXPENDITURE
+
+This distinction is essential.
+
+A budget allocation is not automatically an expense.
+
+For example:
+
+The player allocates $500 to a marketing campaign.
+
+That means the campaign has an approved spending limit of $500.
+
+It does not mean the campaign has immediately spent $500.
+
+If the campaign actually spends $35 on advertising, then:
+- Actual marketing expenditure = $35.
+- Remaining campaign allocation = $465.
+- Actual wallet deduction = $35.
+
+If the game uses an escrow or reserved-funds model, distinguish the reservation from the expense and avoid recording both as separate cash expenses.
+
+Never deduct the same money once when allocating the budget and again when executing the campaign.
+
+## 3.1 Automatic Marketing Agent spending
+
+When a Marketing Agent executes a real campaign:
+
+- It must consume the approved campaign allocation.
+- Actual expenditure must be recorded.
+- The appropriate amount must be deducted from the canonical wallet.
+- The transaction must identify the campaign and responsible Agent.
+- Remaining campaign funds must be recalculated.
+
+Example:
+
+Campaign budget: $500
+
+Actual spending:
+- Advertising: $25
+- Promotion placement: $10
+- Other approved campaign expenditure: $5
+
+Total actual marketing expenditure: $40
+
+Remaining campaign budget: $460.
+
+The player wallet must reflect the actual $40 expenditure.
+
+These are example values, not hardcoded game costs.
+
+### Important distinction
+
+If a Marketing Agent only researches, plans or produces a campaign proposal, do not charge an advertising expense that has not happened.
+
+However, any actual AI/API execution cost must follow the applicable AI operating-cost rules.
+
+The player must be able to distinguish:
+- Campaign planning.
+- Campaign execution.
+- Advertising expenditure.
+- Agent operating cost.
+
+Do not report estimated campaign budget as actual advertising expenditure.
+
+---
+
+# 4. ACCOUNT FOR AI AGENT OPERATING COSTS
+
+AI Agents are operating resources, not free workers.
+
+Their actual execution costs must be represented in the game economy.
+
+Audit the current Provider and Model pricing simulation.
+
+Track the applicable costs of:
+- Planning requests.
+- Research requests.
+- Development requests.
+- Marketing Agent requests.
+- Automated campaign tasks.
+- Analysis and reporting requests.
+- Other actual Provider-backed Agent operations.
+
+Use the project's actual Provider pricing configuration and usage data.
+
+Do not invent arbitrary costs.
+
+## 4.1 Distinguish Provider billing models
+
+This is especially important to prevent double charging.
+
+### Monthly subscription plans
+
+If the Provider account uses a fixed monthly subscription:
+
+- Deduct the subscription payment according to its renewal schedule.
+- Track token consumption separately.
+- Do not deduct an additional invented per-token fee from the company wallet unless the game explicitly models additional usage billing.
+
+### API Pay-as-you-go
+
+If the Provider charges by usage:
+
+- Calculate actual request costs from recorded input, output and other billable token categories.
+- Record the actual usage expense.
+- Deduct the applicable amount according to the game's existing billing model.
+
+### Prepaid API credit
+
+If the player previously purchases API credit:
+
+- Deduct the wallet when the prepaid credit is actually purchased.
+- Increase the corresponding Provider prepaid balance.
+- Subsequent API consumption reduces that prepaid balance.
+- Do not debit the company wallet again for the same prepaid amount.
+- Still record Provider usage and cost information for visibility and profitability analysis.
+
+The financial ledger must not double-count a top-up and the subsequent consumption of that same prepaid balance as two separate wallet expenses.
+
+## 4.2 Centralized expense categories
+
+Add or correct categories such as:
+
+- Marketing — Advertising.
+- Marketing — Campaign Services.
+- AI Operations — Provider Usage.
+- AI Operations — Subscription Plans.
+- Infrastructure and Hosting.
+- Product Development.
+- Operational Costs.
+- Other actual expenses supported by the game.
+
+Do not invent expenses simply to make the simulation look realistic.
+
+Only charge amounts corresponding to genuine simulated operations.
+
+---
+
+# 5. AUTOMATED CAMPAIGN EXECUTION AND WALLET RULES
+
+All campaign modes must respect actual available funds.
+
+Before a campaign spends:
+
+1. Validate the campaign allocation.
+2. Validate available wallet funds according to the existing funding policy.
+3. Determine the actual planned spend.
+4. Create a reservation if necessary.
+5. Execute the approved activity.
+6. Record actual expenditure.
+7. Deduct the actual amount.
+8. Release unused reservations.
+
+If the wallet cannot fund the operation:
+- Do not spend.
+- Do not let the balance become negative unless the existing game explicitly supports overdraft.
+- Pause or reject the operation clearly.
+- Explain the actual shortfall.
+- Preserve the campaign configuration.
+- Avoid unlimited automatic retry loops.
+
+Do not silently transfer money from unrelated budgets.
+
+---
+
+# 6. FINANCIAL LEDGER INTEGRATION
+
+Every automated and manual expense must appear in the same financial ledger.
+
+Each entry should contain:
+
+- In-game date.
+- In-game time.
+- Description.
+- Expense category.
+- Actual amount.
+- Campaign ID, where applicable.
+- Agent ID, where applicable.
+- Provider account or plan reference, where applicable.
+- Product or project reference, where applicable.
+- Transaction ID.
+- Actual / Forecast classification.
+- Status.
+
+Examples:
+
+| Transaction | Category | Amount |
+|---|---|---:|
+| Automated social campaign | Marketing | -$35 |
+| Marketing Agent execution | AI Operations | -$2.40 |
+| Provider subscription renewal | AI Operations | -$30 |
+| Manual advertising campaign | Marketing | -$50 |
+
+These are illustrative entries only.
+
+The real figures must come from actual simulation events.
+
+Positive income must remain clearly distinguishable from expenses.
+
+All transactions must reconcile with the player's wallet balance.
+
+---
+
+# PRIORITY 2 — FIX PAYING CUSTOMERS AND SUBSCRIPTION REVENUE CALCULATIONS
+
+## 7. Critical revenue inconsistency
+
+The current business simulation displays inconsistent revenue figures.
+
+Example reported by the player:
+
+- Paying customers: 18.
+- Subscription package price: $12.
+- Expected monthly subscription amount: $216.
+- The game then displays approximately $83/day.
+
+The calculation is not understandable.
+
+The player cannot determine how the game arrived at $83/day.
+
+**Audit the actual revenue formula and trace every displayed number back to its source.**
+
+Do not simply change $83 to $7.20 without investigating the complete revenue calculation.
+
+The daily figure may include other revenue sources, but if so, those sources must be explicitly identified and separately displayed.
+
+## 7.1 Define the core subscription metrics
+
+Use separate canonical metrics.
+
+### A. Paying Customers
+
+The number of distinct customer IDs that satisfy the game's defined paid-customer eligibility rules.
+
+Do not count:
+- Free users.
+- Unconverted trial users.
+- Failed payments as successful cash collections.
+- Duplicate records of the same customer.
+
+A customer may have more than one subscription.
+
+Therefore distinguish:
+
+- Unique Paying Customers.
+- Active Paid Subscriptions.
+
+Do not assume these are always identical.
+
+### B. Monthly Recurring Revenue (MRR)
+
+Calculate MRR from the monthly-normalized recurring value of eligible subscriptions.
+
+For monthly subscriptions:
+
+MRR = Sum of eligible monthly subscription values.
+
+For annual subscriptions:
+
+Monthly-normalized amount = Annual subscription price / 12.
+
+Apply the same normalization consistently to other supported billing intervals.
+
+Account for:
+- Discounts.
+- Plan upgrades.
+- Downgrades.
+- Cancellations.
+- Pauses.
+- Subscription quantities.
+- Failed payments.
+- Payment recovery.
+- Relevant subscription status transitions.
+
+Clearly document which subscription states contribute to the game's MRR.
+
+Do not count one-time purchases as MRR.
+
+Do not count free subscriptions as MRR.
+
+### C. Cash Collected
+
+Represents real simulated customer payments successfully received during the selected period.
+
+Calculate from actual payment collection events:
+- New successful subscriptions.
+- Successful renewals due during the period.
+- Other successful purchases.
+- Other collected revenue supported by the game.
+- Less refunds or reversed collections.
+
+A customer having an active subscription does not mean their payment is collected every day.
+
+Each subscription must retain its own next billing date.
+
+### D. Recognized Subscription Revenue
+
+The game currently uses a simplified 30-day accounting convention.
+
+Preserve that established simulation rule unless a specific defect requires correction.
+
+Under this convention:
+
+Daily Recognized Subscription Revenue = MRR / 30
+
+This is a simplified in-game revenue-recognition mechanic, not a claim that all real businesses use a universal 30-day accounting rule.
+
+### E. Other Revenue Sources
+
+Keep separate records for:
+- One-time product purchases.
+- Advertising revenue.
+- Usage-based revenue.
+- Other supported monetization models.
+
+Do not merge these into subscription MRR.
+
+---
+
+# 8. INVESTIGATE THE 18 × $12 = $83/DAY PROBLEM
+
+Reproduce this exact example using deterministic test data.
+
+Assume:
+
+- 18 distinct customers.
+- Each has one eligible active subscription.
+- Every subscription costs $12 per month.
+- There are no discounts or taxes in this example.
+
+Expected calculations:
+
+<escape>18 × $12 = $216 MRR</escape>
+
+Under the game's 30-day recognition convention:
+
+<escape>$216 / 30 = $7.20 per day</escape>
+
+Therefore:
+
+- MRR = $216.
+- Daily recognized subscription revenue = $7.20.
+- Cash collected today depends on which subscriptions actually have successful payments due today.
+
+If all 18 payments are successfully collected today, cash collected today could equal $216.
+
+If only 3 customers renew today, cash collected today could equal $36.
+
+The game must not automatically classify $216 as daily cash income.
+
+## Investigate why the game currently shows $83/day
+
+Trace:
+- The actual paying customer records.
+- Subscription IDs.
+- Subscription prices.
+- Billing intervals.
+- Next billing dates.
+- Successful payment events.
+- Revenue aggregation period.
+- Daily revenue formula.
+- Other revenue sources.
+- Duplicate counters.
+- Legacy revenue formulas.
+- Rounding and currency conversions.
+
+Determine whether $83/day represents:
+- Cash collected today.
+- Recognized subscription revenue.
+- Subscription revenue forecast.
+- Combined daily income.
+- An incorrect formula.
+- A duplicated or misclassified value.
+
+Do not guess.
+
+Provide an exact formula breakdown.
+
+If $83 includes other revenue sources, show them separately and explain their contribution.
+
+If it is intended to represent only the 18 monthly subscriptions, correct it.
+
+---
+
+# 9. CREATE A REVENUE CALCULATION TRACE
+
+Every displayed financial metric should be explainable.
+
+Add a developer diagnostic or detailed financial-inspection view.
+
+For example:
+
+**MRR Calculation**
+
+| Item | Value |
+|---|---:|
+| Active monthly subscribers | 18 |
+| Monthly plan price | $12 |
+| Total monthly recurring revenue | $216 |
+
+**Daily Subscription Revenue**
+
+| Calculation | Value |
+|---|---:|
+| Monthly recurring revenue | $216 |
+| Recognition days | 30 |
+| Daily recognized revenue | $7.20 |
+
+**Cash Collected Today**
+
+Show individual successful payment events due on the current in-game date.
+
+**Other Income**
+
+Show each other revenue category separately.
+
+This should make it possible to trace a total all the way down to its underlying transactions.
+
+Do not expose developer-only formula terminology in the standard player-facing interface.
+
+Use clear labels and contextual help.
+
+---
+
+# 10. PREVENT DOUBLE COUNTING
+
+This is essential.
+
+Do not add all of the following together as if they were separate income:
+
+- MRR.
+- Daily recognized subscription revenue.
+- Cash collected from the same subscription.
+
+These are different views of subscription economics, not automatically additive revenue streams.
+
+Likewise, do not count:
+- An invoice payment twice.
+- A subscription renewal as both new revenue and MRR collection.
+- An annual payment as 12 separate cash collections.
+- A forecast as realized income.
+- A payment retry as another successful payment unless it actually succeeds.
+
+Use unique payment transaction IDs and subscription billing records.
+
+Financial summaries must derive from authoritative transactions and subscription records.
+
+---
+
+# 11. DAILY, MONTHLY AND PERIODIC RECONCILIATION
+
+Verify financial consistency at every reporting level.
+
+### Cash position
+
+Closing Cash Balance =
+Opening Cash Balance
++ Actual Cash Inflows
+- Actual Cash Outflows
+
+### Net Cash Flow
+
+Net Cash Flow =
+Actual Cash Inflows
+- Actual Cash Outflows
+
+### MRR
+
+MRR =
+Sum of monthly-normalized eligible recurring subscription values.
+
+### Daily Recognized Subscription Revenue
+
+Daily Recognized Subscription Revenue =
+MRR / 30
+
+Use the game's current simplified convention.
+
+### Revenue and Profit
+
+Keep recognized revenue, expenses and cash movements clearly distinguished.
+
+Do not label cash flow as profit.
+
+Do not label MRR as cash in the wallet.
+
+Ensure daily and monthly reports reconcile with their underlying transaction records.
+
+---
+
+# 12. FINANCIAL UI IMPROVEMENTS
+
+Make it easy for the player to understand:
+
+- How many customers are paying.
+- How many subscriptions are active.
+- How much MRR exists.
+- How much cash was actually collected today.
+- How much revenue is recognized per day.
+- How much the company actually spent today.
+- How much automated marketing cost.
+- How much AI Agents and Provider operations cost.
+- What the net cash movement is.
+
+Use compact summaries.
+
+Clicking a metric should open a detailed calculation breakdown.
+
+Clearly separate:
+- Actual values.
+- Forecast values.
+- Recognized values.
+- Contracted recurring values.
+- Cash movements.
+
+Use the existing game currency formatting system consistently.
+
+The game's established conversion is:
+
+1 USD = 26,000 VND.
+
+Use one centralized conversion and formatting service.
+
+Do not create different exchange rates or independently convert values in individual panels.
+
+---
+
+# PRIORITY 3 — PROFESSIONAL GLOBAL UI COLOR AND VISUAL DESIGN RESEARCH
+
+## 13. Current UI quality concern
+
+The game UI is functional and generally looks good, but its overall professional quality is not yet where it should be.
+
+The player currently considers the visual design approximately 7/10.
+
+The remaining problems include:
+- Frame and panel colors.
+- Border treatment.
+- Text color.
+- Primary and secondary buttons.
+- Surface hierarchy.
+- Accent-color usage.
+- Visual density.
+- The relationship between different UI elements.
+
+The player wants a theme that feels comfortable and professional during long gaming sessions.
+
+**Do not simply replace a few colors. Research and redesign the complete UI visual language.**
+
+## 13.1 Research professional design systems
+
+Study the following:
+
+### Material Design 3
+
+https://developer.android.com/codelabs/m3-design-theming
+
+Study:
+- Semantic color roles.
+- Primary, secondary and tertiary colors.
+- Surface hierarchy.
+- Text and icon pairing.
+- Design tokens.
+- Typography scale.
+- Shape system.
+- Elevation and component styling.
+
+### WCAG 2.2 — Text Contrast
+
+https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
+
+Study:
+- Normal text contrast.
+- Large text contrast.
+- Readability.
+- Color perception and contrast.
+
+### WCAG 2.2 — Non-text Contrast
+
+https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast
+
+Study:
+- Interactive controls.
+- Icon visibility.
+- Component boundaries.
+- Focus and selection indicators.
+- Important graphical information.
+
+### Professional Game UI References
+
+Research actual interfaces from games such as:
+- Anno 1800.
+- Planet Coaster.
+- Two Point Hospital.
+- Software Inc.
+- Other professional simulation and management games.
+
+Study their:
+- HUD surfaces.
+- Panel frames.
+- Information cards.
+- Navigation.
+- Button hierarchy.
+- Financial dashboards.
+- Selected and disabled states.
+- Long-session readability.
+
+Do not copy another game's visual identity.
+
+Use the research to create an original AI Factory Simulator design system.
+
+---
+
+# 14. REDESIGN THE ENTIRE COLOR SYSTEM
+
+Audit the entire game's:
+- Backgrounds.
+- Main surfaces.
+- Secondary surfaces.
+- Elevated panels.
+- Modal panels.
+- Panel frames.
+- Borders.
+- Dividers.
+- Text colors.
+- Icon colors.
+- Buttons.
+- Selected states.
+- Focus states.
+- Hover states.
+- Disabled states.
+- Charts.
+- Tables.
+- Cards.
+- Inputs.
+- Dropdowns.
+- Tooltips.
+
+The goal is one cohesive visual system.
+
+## 14.1 Surface design
+
+Design a balanced surface hierarchy.
+
+Suggested semantic categories:
+
+- App Background.
+- Main Surface.
+- Secondary Surface.
+- Elevated Surface.
+- Recessed Surface.
+- Overlay.
+- Modal Surface.
+- Input Surface.
+
+The background should not compete with the content.
+
+Panels should be distinguishable through carefully controlled differences in:
+- Tone.
+- Border.
+- Shadow.
+- Layering.
+- Spacing.
+
+Avoid making every panel look like a separate floating white card.
+
+Avoid unnecessary heavy borders.
+
+Avoid excessive transparency.
+
+Avoid yellowish cream surfaces left over from previous UI versions.
+
+## 14.2 Frame and border design
+
+The current frame and border treatment needs professional refinement.
+
+Design:
+- Subtle borders for normal panels.
+- Stronger outlines for selected or focused controls.
+- Clear separators between logical sections.
+- Appropriate elevation hierarchy.
+- Consistent corner-radius scale.
+
+Borders must help organize the interface rather than make every component look like a separate box.
+
+Avoid thick outlines on every card.
+
+Do not use extremely faint borders that disappear against the background.
+
+## 14.3 Typography and text color
+
+Define roles for:
+- Primary text.
+- Secondary text.
+- Muted text.
+- Inverse text.
+- Positive values.
+- Negative values.
+- Warning values.
+- Information values.
+
+Use dark, readable text on light surfaces.
+
+Use light text only on appropriately dark surfaces.
+
+Do not use pale gray labels that disappear.
+
+Do not use random text colors just to add visual variety.
+
+The typography should have a controlled scale and hierarchy.
+
+## 14.4 Button design
+
+Redesign:
+- Primary buttons.
+- Secondary buttons.
+- Neutral buttons.
+- Destructive buttons.
+- Icon buttons.
+- Tabs.
+- Segmented controls.
+- Toggle controls.
+
+Keep the established green primary-action direction, but evaluate and refine the actual green shade and button appearance.
+
+Green should emphasize primary positive actions, not dominate every surface.
+
+Secondary and tertiary colors should support the visual hierarchy.
+
+Ensure all button states are visually clear:
+- Default.
+- Hover.
+- Pressed.
+- Active.
+- Selected.
+- Focused.
+- Disabled.
+
+Do not rely on color alone to indicate selection.
+
+## 14.5 Semantic colors
+
+Use a consistent semantic palette:
+
+- Success: green.
+- Warning: amber.
+- Error / destructive: red.
+- Information: blue.
+- Supporting categories: restrained secondary or tertiary accents.
+
+Ensure financial income and expenses remain easily distinguishable.
+
+Do not use decorative colors that conflict with these meanings.
+
+---
+
+# 15. CREATE A CENTRALIZED GLOBAL DESIGN-TOKEN SYSTEM
+
+All UI components must use shared theme tokens.
+
+Do not hardcode unrelated colors in individual screens.
+
+Create reusable tokens for:
+
+- Background.
+- Surface.
+- Surface Elevated.
+- Surface Subtle.
+- Text Primary.
+- Text Secondary.
+- Text Muted.
+- Text Inverse.
+- Border Subtle.
+- Border Default.
+- Border Strong.
+- Primary.
+- Primary Hover.
+- Primary Pressed.
+- Secondary.
+- Tertiary.
+- Success.
+- Warning.
+- Error.
+- Information.
+- Focus Ring.
+- Shadow.
+
+Also synchronize:
+- Typography.
+- Spacing.
+- Corner radius.
+- Button height.
+- Icon size.
+- Panel elevation.
+- Divider thickness.
+
+A single theme change must propagate correctly through all shared components.
+
+Do not create separate color definitions for the same semantic action in different game systems.
+
+## Global coverage
+
+Ensure the new visual system is applied consistently to:
+- Main Menu.
+- Physical Space.
+- Virtual Studio.
+- Build Studio.
+- Workshop Upgrades.
+- Product Studio.
+- Product Development.
+- Agent Management.
+- Provider Accounts.
+- Router.
+- Finance.
+- Marketing.
+- Academy.
+- Visual Glossary.
+- Guide Center.
+- Settings.
+- Save Management.
+- All dialogs and common components.
+
+Do not recolor the actual 2.5D map artwork or environmental assets as part of this task.
+
+This is a UI visual-system redesign, not an environment-art redesign.
+
+---
+
+# 16. CREATE MULTIPLE REAL UI COLOR PROTOTYPES
+
+Do not choose colors based solely on code defaults or personal intuition.
+
+Before committing to the final theme:
+
+1. Create three candidate color directions.
+2. Apply each to actual representative game screens.
+3. Compare panel surfaces, frames, borders, typography and buttons.
+4. Evaluate long-session comfort.
+5. Evaluate contrast and hierarchy.
+6. Compare the visual relationship between the game world and the UI.
+
+Use representative screens:
+- Main gameplay HUD.
+- Virtual Studio.
+- Product Studio.
+- Agent Management.
+- Financial Ledger.
+- Academy.
+
+The three candidates should be meaningfully different, not three nearly identical shades of green.
+
+Possible design directions:
+- Soft neutral professional.
+- Modern graphite and green.
+- Warm-neutral technology simulation.
+
+These are starting directions, not mandatory final palettes.
+
+Select the strongest design based on actual screenshots, readability and consistency.
+
+Do not stop after producing palette swatches.
+
+Implement the selected system across the entire game.
+
+---
+
+# 17. ACCESSIBILITY AND LONG-SESSION COMFORT
+
+Verify actual rendered color combinations.
+
+Target:
+- Normal text contrast: at least 4.5:1.
+- Large text contrast: at least 3:1.
+- Meaningful interactive components and graphical indicators: at least 3:1 against adjacent colors where applicable.
+
+Do not assume a color pairing passes because the colors look different.
+
+Use actual contrast-ratio calculations.
+
+Also inspect:
+- Normal display brightness.
+- Reduced display brightness.
+- Common window sizes.
+- Different UI scaling settings.
+- Color vision deficiencies.
+- Grayscale readability.
+- Selected and disabled states.
+
+Avoid:
+- Excessively bright saturated colors.
+- Large pure-white surfaces that create harsh glare.
+- Low-contrast gray text.
+- Extremely dark borders on every component.
+- Oversized neon accents.
+- Excessive gradients.
+- Colors that look different across unrelated panels despite having the same meaning.
+
+The final UI should feel comfortable during a long simulation session, not merely attractive in a single screenshot.
+
+---
+
+# PRIORITY 4 — INTEGRATE THE FINANCIAL AND UI SYSTEMS
+
+The financial ledger, automated expense reporting and business overview must all use the same canonical transaction data.
+
+Do not create separate calculations for:
+- Wallet balance.
+- Campaign expenses.
+- Agent operating expenses.
+- Daily cash movement.
+- Product revenue.
+- Financial dashboard.
+
+All these displays must reference the appropriate canonical records.
+
+When a Marketing Agent spends money:
+- The wallet updates.
+- The campaign expenditure updates.
+- The financial ledger updates.
+- The day's expenses update.
+- The net cash movement updates.
+- The relevant business report updates.
+
+All updates must occur exactly once.
+
+When a subscription is collected:
+- Cash collection updates.
+- The customer's billing date updates.
+- MRR is recalculated only if the subscription state or value changes.
+- Recognized revenue updates according to the configured period.
+- The wallet and financial ledger remain consistent.
+
+Do not duplicate a single payment in different metrics.
+
+---
+
+# PRIORITY 5 — REGRESSION AND VALIDATION TESTING
+
+## A. Automated marketing cost tests
+
+### Scenario 1 — Manual campaign
+
+- Player launches an approved campaign.
+- Campaign spends $40.
+
+Expected:
+- Wallet decreases by $40.
+- Campaign records $40 actual expenditure.
+- Ledger shows one $40 marketing transaction.
+- Cash-flow summary reflects the expense.
+
+### Scenario 2 — Agent-operated campaign
+
+- Marketing Agent executes an approved campaign.
+- Campaign spends $40.
+
+Expected:
+- Same wallet deduction.
+- Same ledger transaction behavior.
+- Expense belongs to the correct category.
+- Campaign identifies the responsible Agent.
+
+Manual and automatic execution must produce equivalent accounting results.
+
+### Scenario 3 — Agent research without advertising spend
+
+- Marketing Agent researches a campaign.
+- No advertising placement is executed.
+
+Expected:
+- No false $40 advertising expense.
+- Actual AI operating costs are recorded according to the Provider billing model.
+- Campaign remains a proposal or prepared state.
+
+### Scenario 4 — Insufficient wallet funds
+
+Expected:
+- No unauthorized spending.
+- No negative wallet balance unless explicitly supported.
+- Campaign pauses with a clear explanation.
+
+### Scenario 5 — Duplicate event
+
+Expected:
+- Reprocessing the same event does not deduct money twice.
+
+## B. AI Agent operating-cost tests
+
+Test:
+- Monthly Provider subscription renewal.
+- API Pay-as-you-go execution.
+- Prepaid credit purchase.
+- Prepaid API usage consumption.
+- Automatic Marketing Agent research.
+- Agent task retries.
+
+Verify there is no double charging.
+
+## C. Revenue tests
+
+### Scenario 1 — 18 monthly subscribers
+
+- 18 distinct customers.
+- One $12 monthly subscription each.
+- No discounts.
+
+Expected:
+- Paying customers: 18.
+- Eligible active subscriptions: 18.
+- MRR: $216.
+- Daily recognized subscription revenue: $7.20.
+
+Cash collected today depends on successful payments due today.
+
+### Scenario 2 — Different billing dates
+
+- 18 active monthly subscribers.
+- Payments due on different in-game dates.
+
+Expected:
+- MRR remains $216 if all subscription terms remain unchanged.
+- Cash collected each day varies according to actual successful collections.
+- No daily duplicate charging.
+
+### Scenario 3 — Annual subscription
+
+- One customer pays $144 upfront for an annual subscription.
+
+Expected:
+- MRR contribution: $12.
+- Cash collection on successful initial payment: $144.
+- Recognized revenue follows the game's configured service-period recognition rule.
+
+### Scenario 4 — One-time purchases
+
+Expected:
+- One-time purchase revenue appears in actual cash collection and the appropriate revenue category.
+- It does not increase MRR.
+
+### Scenario 5 — Refund or failed payment
+
+Expected:
+- Failed payment does not appear as cash collected.
+- Refunds and reversals are recorded clearly.
+- Subscription status and financial figures update consistently.
+
+### Scenario 6 — Current $83/day issue
+
+Reproduce the current situation and provide an exact calculation trace.
+
+If $83 includes other revenue sources, identify each source.
+
+If the amount derives from the 18 monthly subscribers alone, fix the formula.
+
+## D. Financial reconciliation tests
+
+Verify:
+- Wallet opening balance.
+- Actual income.
+- Actual expenditure.
+- Closing balance.
+- Daily cash flow.
+- Monthly cash flow.
+- MRR.
+- Recognized revenue.
+- Marketing expenditure.
+- AI operating costs.
+
+All totals must reconcile to the underlying transaction records.
+
+## E. UI testing
+
+Capture screenshots of:
+- Main Menu.
+- Physical Space HUD.
+- Virtual Studio.
+- Build Studio.
+- Workshop Upgrades.
+- Product Studio.
+- Agent Management.
+- Finance.
+- Financial Ledger.
+- Academy.
+- Guide Center.
+- Common dialogs.
+
+Verify:
+- Color hierarchy.
+- Text contrast.
+- Panel surfaces.
+- Frame and border consistency.
+- Button states.
+- Selected controls.
+- Readability at different brightness and UI scales.
+
+---
+
+# PRIORITY 6 — SAVE COMPATIBILITY AND DATA PROTECTION
+
+Preserve:
+- Current wallet balance.
+- Financial history.
+- Campaign progress.
+- Campaign budgets.
+- Actual marketing spending.
+- Agent identities.
+- Agent account assignments.
+- Provider subscriptions.
+- API prepaid balances.
+- Token history.
+- Customer records.
+- Subscription records.
+- Billing dates.
+- MRR history where supported.
+- Product identities.
+- Product versions.
+- Existing game progression.
+
+If the transaction structure or financial models change, use safe versioned migration.
+
+Do not reset the company's financial history.
+
+Do not fabricate historical expenses to make the old wallet balance match the new formula.
+
+If historical records are incomplete, mark them as historical/unreconciled rather than inventing values.
+
+Never silently delete financial transactions.
+
+Preserve the existing fixed USD/VND conversion.
+
+---
+
+# FINAL ACCEPTANCE CRITERIA
+
+The task is complete only when:
+
+## Automated spending
+1. Manual and automatic campaigns use the same accounting pipeline.
+2. Actual Marketing Agent expenditure is deducted from the canonical wallet.
+3. Actual AI Agent operating expenses are tracked according to Provider billing rules.
+4. Budget allocation is not mistaken for actual expenditure.
+5. No expense is deducted twice.
+6. All actual expenditures appear in the financial ledger.
+
+## Revenue calculations
+7. Paying customers and subscription counts are correctly distinguished.
+8. MRR is calculated from monthly-normalized eligible subscriptions.
+9. Cash collected follows actual payment events and billing dates.
+10. Daily recognized subscription revenue follows the configured 30-day game convention.
+11. The $83/day inconsistency has an exact, documented root-cause analysis.
+12. One-time purchases are not counted as MRR.
+13. No cash collection or revenue figure is double-counted.
+14. All financial totals reconcile.
+
+## Global UI
+15. A new professionally researched color system is implemented.
+16. Backgrounds, surfaces, frames, borders, typography and buttons are synchronized.
+17. The established green primary-action direction is refined and consistently applied.
+18. The UI feels comfortable, readable and cohesive across all major game systems.
+19. Meaningful components meet applicable contrast targets.
+20. The interface is tested in actual gameplay, not only in design mockups.
+
+---
+
+# FINAL DELIVERY
+
+Provide:
+
+### 1. Accounting and marketing
+- Root-cause analysis of missing automated marketing deductions.
+- Centralized accounting implementation details.
+- Actual campaign expenditure examples.
+- Agent operating-cost rules.
+- Transaction ledger screenshots.
+
+### 2. Revenue system
+- Formula documentation.
+- 18-subscriber test results.
+- Explanation of the previous $83/day result.
+- Revenue calculation trace.
+- Cash collection and MRR reconciliation.
+
+### 3. UI redesign
+- Research references.
+- Three palette prototypes.
+- Final selected palette.
+- Color-token documentation.
+- Contrast report.
+- Before-and-after screenshots of representative screens.
+- Global migration results.
+
+### 4. Regression
+- Save compatibility results.
+- Financial reconciliation tests.
+- Campaign idempotency tests.
+- UI responsiveness results.
+
+### 5. Windows release
+
+Build and test the actual Windows x64 executable.
+
+Use the established release directory:
+
+`release/AI-Factory-Simulator-Windows/`
+
+Launch the packaged executable and verify:
+- Automated campaign spending.
+- Agent operating costs.
+- Customer payments.
+- MRR.
+- Daily recognized revenue.
+- Wallet reconciliation.
+- Global UI theme.
+
+Do not claim completion based only on the development server.
+
+---
+
+# FINAL DESIGN AND ECONOMIC PRINCIPLES
+
+1. Every real marketing expense must affect the company's finances, regardless of whether it was initiated by the player or an Agent.
+2. AI operation costs must be transparent and must follow the correct Provider billing model.
+3. Budget allocation, reserved funds and actual expenditure must be different concepts.
+4. MRR, recognized revenue and cash collected must never be confused.
+5. Every displayed financial number must have an identifiable source and reproducible formula.
+6. Every major UI element must belong to one consistent visual design system.
+7. Color must create hierarchy and meaning, not decoration.
+8. Professional quality must be verified using actual gameplay screenshots and long-session readability tests.
+
+**FINAL GOAL: AI FACTORY SIMULATOR MUST BECOME A FINANCIALLY TRUSTWORTHY BUSINESS SIMULATION. AUTOMATED SYSTEMS MUST HAVE REAL ECONOMIC CONSEQUENCES, REVENUE FIGURES MUST BE MATHEMATICALLY EXPLAINABLE, AND THE ENTIRE GAME MUST HAVE A COHESIVE, COMFORTABLE, PROFESSIONAL VISUAL IDENTITY.**

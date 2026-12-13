@@ -22,6 +22,7 @@ import {
   PROVIDER_REGISTRY,
   SUBSCRIPTION_PLAN_REGISTRY,
   formatResetDiagnostics,
+  getAccountCanonicalStatus,
   getAccountQuotaStatus,
   getAccountsByProvider,
   getActiveSubscriptions,
@@ -32,6 +33,24 @@ import {
   computeAcademyGameplayModifiers,
 } from '../core/academy';
 import {
+  resolvePlayerFacingError,
+  sanitizeErrorForPlayer,
+} from '../core/errors';
+import {
+  CORE_FEATURE_BY_ID,
+  MAX_CORE_FEATURES,
+  MAX_TOTAL_FEATURES,
+  TARGET_AUDIENCE_BY_ID,
+  TARGET_AUDIENCE_CATALOG,
+  type CoreFeatureId,
+  type FeaturePriority,
+  type ProductStrategyConfig,
+  computeFeatureWorkloadMultipliers,
+  evaluateProductMarketFit,
+  getCompatibleCoreFeatures,
+  getRecommendedStrategyForCategory,
+} from '../core/products';
+import {
   ProjectAgentRole,
   ProjectAutonomyMode,
   ProjectMonetizationChoice,
@@ -41,6 +60,9 @@ import {
   StudioProject,
   computeProjectUsageBreakdown,
   evaluateProjectPreflight,
+  getLocalizedHumanGate,
+  getLocalizedIdeaTemplate,
+  isProjectRouterAutomatic,
   partitionStudioProjects,
   resolveComplexityTier,
 } from '../core/projects';
@@ -74,6 +96,17 @@ interface StudioProjectsPanelProps {
     newModelId?: string
   ) => void;
   onWaitForQuotaReset?: (projectId: string) => void;
+  onRefreshAiAccountStatus?: (accountId: string) => void;
+  onTopUpApiCredits?: (accountId: string, amountUsd: number) => void;
+  onUpdateApiBillingSettings?: (
+    accountId: string,
+    settings: {
+      monthlyBudgetUsd?: number | null;
+      autoRechargeEnabled?: boolean;
+      autoRechargeThresholdUsd?: number;
+      autoRechargeAmountUsd?: number;
+    }
+  ) => void;
   onFastForward: (simMinutes: number) => void;
   onOpenAiWindow: () => void;
   onSwitchMode: (mode: 'studio_ideas' | 'studio_projects') => void;
@@ -81,17 +114,17 @@ interface StudioProjectsPanelProps {
   onOpenAcademyConcept?: (conceptId: string) => void;
 }
 
-const CATEGORY_LABELS: Record<StudioIdeaCategory, { vi: string; en: string }> = {
-  website: { vi: 'Website', en: 'Website' },
-  mobile_app: { vi: 'App Di động', en: 'Mobile App' },
-  desktop_software: { vi: 'Phần mềm Desktop', en: 'Desktop App' },
-  game: { vi: 'Game', en: 'Game' },
-  automation_tool: { vi: 'Tự động hóa', en: 'Automation' },
-  marketing_campaign: { vi: 'Marketing', en: 'Marketing' },
-  content_system: { vi: 'Nội dung AI', en: 'Content System' },
-  research_product: { vi: 'Nghiên cứu', en: 'Research' },
-  data_analysis: { vi: 'Phân tích Dữ liệu', en: 'Data Analytics' },
-  digital_product: { vi: 'Sản phẩm Số', en: 'Digital Product' },
+const CATEGORY_LABELS: Record<StudioIdeaCategory, { vi: string; en: string; accent: string }> = {
+  website: { vi: 'Website', en: 'Website', accent: '#14b8a6' },
+  mobile_app: { vi: 'App Di động', en: 'Mobile App', accent: '#0ea5e9' },
+  desktop_software: { vi: 'Phần mềm Desktop', en: 'Desktop App', accent: '#3b82f6' },
+  game: { vi: 'Game', en: 'Game', accent: '#a855f7' },
+  automation_tool: { vi: 'Tự động hóa', en: 'Automation', accent: '#0ea5e9' },
+  marketing_campaign: { vi: 'Marketing', en: 'Marketing', accent: '#8b5cf6' },
+  content_system: { vi: 'Nội dung AI', en: 'Content System', accent: '#a855f7' },
+  research_product: { vi: 'Nghiên cứu', en: 'Research', accent: '#3b82f6' },
+  data_analysis: { vi: 'Phân tích Dữ liệu', en: 'Data Analytics', accent: '#14b8a6' },
+  digital_product: { vi: 'Sản phẩm Số', en: 'Digital Product', accent: '#8b5cf6' },
 };
 
 const ALL_ROLES: Array<{ id: ProjectAgentRole; vi: string; en: string }> = [
@@ -133,6 +166,9 @@ export function StudioProjectsPanel({
   onSubmitHumanGate,
   onSwitchProjectAccount,
   onWaitForQuotaReset,
+  onRefreshAiAccountStatus,
+  onTopUpApiCredits,
+  onUpdateApiBillingSettings,
   onFastForward,
   onOpenAiWindow,
   onSwitchMode,
@@ -187,18 +223,62 @@ export function StudioProjectsPanel({
       STUDIO_IDEA_CATALOG[0],
     [selectedIdeaId]
   );
+  const localizedSelectedTemplate = useMemo(
+    () => getLocalizedIdeaTemplate(selectedTemplate, state.locale),
+    [selectedTemplate, state.locale]
+  );
 
-  const [title, setTitle] = useState(selectedTemplate.title);
+  const [title, setTitle] = useState(() =>
+    getLocalizedIdeaTemplate(selectedTemplate, state.locale).title
+  );
+  const [titleEditedByUser, setTitleEditedByUser] = useState(false);
   const [customCategory, setCustomCategory] = useState<StudioIdeaCategory>('website');
-  const [vision, setVision] = useState(selectedTemplate.concept);
-  const [targetAudience, setTargetAudience] = useState(selectedTemplate.targetAudience);
-  const [mainProblem, setMainProblem] = useState(selectedTemplate.mainProblem);
-  const [featuresText, setFeaturesText] = useState(
-    selectedTemplate.defaultFeatures.join(', ')
+  const [vision, setVision] = useState(() =>
+    getLocalizedIdeaTemplate(selectedTemplate, state.locale).concept
   );
-  const [visualDirection, setVisualDirection] = useState(
-    selectedTemplate.designDirections[0]?.label ?? 'Tối giản Hiện đại'
+  const [visionEditedByUser, setVisionEditedByUser] = useState(false);
+  const [mainProblem, setMainProblem] = useState(() =>
+    getLocalizedIdeaTemplate(selectedTemplate, state.locale).mainProblem
   );
+  const [problemEditedByUser, setProblemEditedByUser] = useState(false);
+  const [strategy, setStrategy] = useState<ProductStrategyConfig>(() =>
+    getRecommendedStrategyForCategory(selectedTemplate.category)
+  );
+  const [customAudienceName, setCustomAudienceName] = useState('');
+  const [customAudiencePain, setCustomAudiencePain] = useState('');
+  const [customAudienceWtp, setCustomAudienceWtp] = useState(18);
+  const [selectedDirectionId, setSelectedDirectionId] = useState<string>(
+    selectedTemplate.designDirections[0]?.id ?? ''
+  );
+
+  // Sync untouched template defaults when switching VI <-> EN, never overwriting player-authored titles/copy
+  useEffect(() => {
+    if (isCustomIdea) {
+      if (!titleEditedByUser) {
+        setTitle(state.locale === 'vi' ? 'Ý tưởng Dự án Tùy chỉnh' : 'Custom AI Product Concept');
+      }
+      return;
+    }
+    const loc = getLocalizedIdeaTemplate(selectedTemplate, state.locale);
+    if (!titleEditedByUser) setTitle(loc.title);
+    if (!visionEditedByUser) setVision(loc.concept);
+    if (!problemEditedByUser) setMainProblem(loc.mainProblem);
+  }, [
+    state.locale,
+    selectedTemplate,
+    isCustomIdea,
+    titleEditedByUser,
+    visionEditedByUser,
+    problemEditedByUser,
+  ]);
+
+  const visualDirection = useMemo(() => {
+    const matched =
+      localizedSelectedTemplate.designDirections.find((d) => d.id === selectedDirectionId) ??
+      localizedSelectedTemplate.designDirections[0];
+    return matched?.label ?? (isVi ? 'Tối giản Hiện đại' : 'Modern Minimalist');
+  }, [localizedSelectedTemplate, selectedDirectionId, isVi]);
+
   const [priority, setPriority] = useState<'speed' | 'balanced' | 'quality'>('balanced');
   const [scope, setScope] = useState<'mvp' | 'standard' | 'ambitious'>('mvp');
   const [complexityTier, setComplexityTier] = useState<ProjectComplexityTier>(() =>
@@ -271,18 +351,121 @@ export function StudioProjectsPanel({
     }
   }, [providerAccounts, selectedAccountId, selectedModelId, state.aiCore]);
 
+  const activeCategory: StudioIdeaCategory = isCustomIdea
+    ? customCategory
+    : selectedTemplate.category;
+
+  const compatibleFeatures = useMemo(
+    () => getCompatibleCoreFeatures(activeCategory),
+    [activeCategory]
+  );
+
+  const effectiveStrategy: ProductStrategyConfig = useMemo(() => {
+    const validIds = new Set(compatibleFeatures.map((f) => f.id));
+    const filteredSelected = strategy.selectedFeatures.filter((f) => validIds.has(f.featureId));
+    return {
+      configured: true,
+      audienceId: strategy.audienceId,
+      customAudience:
+        strategy.audienceId === 'custom'
+          ? {
+              name: customAudienceName.trim() || (isVi ? 'Phân khúc Tùy chỉnh' : 'Custom Segment'),
+              painPoint: customAudiencePain.trim() || mainProblem,
+              priceSensitivity: customAudienceWtp <= 10 ? 'high' : customAudienceWtp <= 30 ? 'medium' : 'low',
+              wtpMaxUsd: Math.max(5, customAudienceWtp),
+              preferredChannels: ['mkt_community', 'mkt_content', 'mkt_social_ads'],
+            }
+          : undefined,
+      selectedFeatures: filteredSelected,
+      deliveredFeatureIds: [],
+    };
+  }, [
+    compatibleFeatures,
+    strategy,
+    customAudienceName,
+    customAudiencePain,
+    customAudienceWtp,
+    mainProblem,
+    isVi,
+  ]);
+
+  const strategyWorkload = useMemo(
+    () => computeFeatureWorkloadMultipliers(effectiveStrategy),
+    [effectiveStrategy]
+  );
+
+  const previewDefaultPrice =
+    monetizationModel === 'none' || monetizationModel === 'advertising'
+      ? 0
+      : monetizationModel === 'b2b_service'
+      ? 99
+      : monetizationModel === 'one_time'
+      ? 29
+      : 12;
+
+  const pmfPreview = useMemo(
+    () =>
+      evaluateProductMarketFit({
+        strategy: effectiveStrategy,
+        pricingUsd: previewDefaultPrice,
+        qualityScore: qualityTarget,
+        usePlannedForPreview: true,
+      }),
+    [effectiveStrategy, previewDefaultPrice, qualityTarget]
+  );
+
   const selectTemplate = (tplId: string) => {
     setIsCustomIdea(false);
     setSelectedIdeaId(tplId);
     const tpl =
       STUDIO_IDEA_CATALOG.find((i) => i.id === tplId) ?? STUDIO_IDEA_CATALOG[0];
-    setTitle(tpl.title);
-    setVision(tpl.concept);
-    setTargetAudience(tpl.targetAudience);
-    setMainProblem(tpl.mainProblem);
-    setFeaturesText(tpl.defaultFeatures.join(', '));
-    setVisualDirection(tpl.designDirections[0]?.label ?? '');
+    const loc = getLocalizedIdeaTemplate(tpl, state.locale);
+    setTitle(loc.title);
+    setTitleEditedByUser(false);
+    setVision(loc.concept);
+    setVisionEditedByUser(false);
+    setMainProblem(loc.mainProblem);
+    setProblemEditedByUser(false);
+    setStrategy(getRecommendedStrategyForCategory(tpl.category));
+    setSelectedDirectionId(tpl.designDirections[0]?.id ?? '');
     setComplexityTier(resolveComplexityTier(scope, tpl.category));
+  };
+
+  const toggleStrategyFeature = (featureId: CoreFeatureId) => {
+    setStrategy((prev) => {
+      const exists = prev.selectedFeatures.find((f) => f.featureId === featureId);
+      if (exists) {
+        if (prev.selectedFeatures.length <= 1) return prev;
+        return {
+          ...prev,
+          selectedFeatures: prev.selectedFeatures.filter((f) => f.featureId !== featureId),
+        };
+      }
+      if (prev.selectedFeatures.length >= MAX_TOTAL_FEATURES) return prev;
+      const coreCount = prev.selectedFeatures.filter((f) => f.priority === 'core').length;
+      const defaultPriority: FeaturePriority = coreCount < 2 ? 'core' : 'supporting';
+      return {
+        ...prev,
+        selectedFeatures: [...prev.selectedFeatures, { featureId, priority: defaultPriority }],
+      };
+    });
+  };
+
+  const setStrategyFeaturePriority = (featureId: CoreFeatureId, nextPriority: FeaturePriority) => {
+    setStrategy((prev) => {
+      if (nextPriority === 'core') {
+        const otherCoreCount = prev.selectedFeatures.filter(
+          (f) => f.featureId !== featureId && f.priority === 'core'
+        ).length;
+        if (otherCoreCount >= MAX_CORE_FEATURES) return prev;
+      }
+      return {
+        ...prev,
+        selectedFeatures: prev.selectedFeatures.map((f) =>
+          f.featureId === featureId ? { ...f, priority: nextPriority } : f
+        ),
+      };
+    });
   };
 
   const selectedAccount = providerAccounts.find((a) => a.id === selectedAccountId);
@@ -303,18 +486,35 @@ export function StudioProjectsPanel({
     state.aiCore.router?.unlocked && state.aiCore.router?.enabled
   );
 
+  const resolvedAudienceText =
+    effectiveStrategy.audienceId === 'custom'
+      ? effectiveStrategy.customAudience?.name ?? (isVi ? 'Đối tượng Tùy chỉnh' : 'Custom Audience')
+      : isVi
+      ? TARGET_AUDIENCE_BY_ID[effectiveStrategy.audienceId].nameVi
+      : TARGET_AUDIENCE_BY_ID[effectiveStrategy.audienceId].nameEn;
+
+  const resolvedCoreFeatureLabels = useMemo(
+    () =>
+      effectiveStrategy.selectedFeatures.map((sf) => {
+        const spec = CORE_FEATURE_BY_ID[sf.featureId];
+        return spec ? (isVi ? spec.nameVi : spec.nameEn) : sf.featureId;
+      }),
+    [effectiveStrategy.selectedFeatures, isVi]
+  );
+
   const setupConfig: ProjectSetupConfig = useMemo(
     () => ({
       ideaId: isCustomIdea ? 'custom_concept' : selectedTemplate.id,
-      title: title.trim() || selectedTemplate.title,
-      category: isCustomIdea ? customCategory : selectedTemplate.category,
-      vision: vision.trim() || selectedTemplate.concept,
-      targetAudience: targetAudience.trim() || selectedTemplate.targetAudience,
-      mainProblem: mainProblem.trim() || selectedTemplate.mainProblem,
-      coreFeatures: featuresText
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      title: title.trim() || localizedSelectedTemplate.title,
+      category: activeCategory,
+      vision: vision.trim() || localizedSelectedTemplate.concept,
+      targetAudience: resolvedAudienceText,
+      mainProblem: mainProblem.trim() || localizedSelectedTemplate.mainProblem,
+      coreFeatures:
+        resolvedCoreFeatureLabels.length > 0
+          ? resolvedCoreFeatureLabels
+          : localizedSelectedTemplate.defaultFeatures,
+      productStrategy: effectiveStrategy,
       visualDirection,
       priority,
       scope,
@@ -322,7 +522,7 @@ export function StudioProjectsPanel({
       monetizationModel,
       qualityTarget,
       deadlineDays,
-      budgetUsd: 50,
+      budgetUsd: 0,
       providerId: selectedAccount?.providerId ?? selectedProviderId,
       accountId: selectedAccount?.id ?? '',
       subscriptionInstanceId: selectedSub?.id ?? '',
@@ -338,12 +538,14 @@ export function StudioProjectsPanel({
     [
       isCustomIdea,
       selectedTemplate,
+      localizedSelectedTemplate,
       title,
-      customCategory,
+      activeCategory,
       vision,
-      targetAudience,
+      resolvedAudienceText,
       mainProblem,
-      featuresText,
+      resolvedCoreFeatureLabels,
+      effectiveStrategy,
       visualDirection,
       priority,
       scope,
@@ -458,7 +660,7 @@ export function StudioProjectsPanel({
             </button>
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn-dev-primary btn-sm"
               onClick={() => onSwitchMode('studio_ideas')}
             >
               <Plus size={12} /> {isVi ? 'Khởi tạo Dự án mới' : 'New AI Project'}
@@ -498,7 +700,7 @@ export function StudioProjectsPanel({
             {projectListTab === 'active' && (
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn-dev-primary btn-md"
                 onClick={() => onSwitchMode('studio_ideas')}
               >
                 <Lightbulb size={15} />
@@ -515,6 +717,26 @@ export function StudioProjectsPanel({
               const liveQuota = proj.accountId
                 ? getAccountQuotaStatus(state.aiCore, proj.accountId, quotaNowMs)
                 : null;
+              const reqPauseTokens = Math.max(1, proj.pauseInfo?.requiredTokens ?? 1);
+              const pauseModel = state.aiCore.models[proj.mainModelId];
+              const estPauseCostUsd = pauseModel
+                ? Math.max(
+                    0.001,
+                    (reqPauseTokens / 1_000_000) *
+                      ((pauseModel.pricing.standardInputPerMillion ?? 1) * 0.65 +
+                        (pauseModel.pricing.outputPerMillion ?? 3) * 0.35)
+                  )
+                : 0.01;
+              const canonicalAcct = proj.accountId
+                ? getAccountCanonicalStatus(
+                    state.aiCore,
+                    proj.accountId,
+                    quotaNowMs,
+                    reqPauseTokens,
+                    estPauseCostUsd
+                  )
+                : null;
+              const projRouterAutomatic = isProjectRouterAutomatic(state.aiCore, proj);
               const liveTasks = state.gameClock.scheduledActivities.filter(
                 (a) =>
                   a.payload?.studioProjectId === proj.id &&
@@ -595,8 +817,44 @@ export function StudioProjectsPanel({
                           {statusLabel}
                         </span>
                         {proj.waitingReason && (
-                          <span className="pill mono" style={{ fontSize: 10 }}>
-                            wait:{proj.waitingReason}
+                          <span className="pill" style={{ fontSize: 10 }}>
+                            {proj.waitingReason === 'quota_reset'
+                              ? isVi
+                                ? 'Chờ Reset Hạn mức'
+                                : 'Awaiting Quota Reset'
+                              : proj.waitingReason === 'manual_account_selection'
+                              ? isVi
+                                ? 'Cần Đổi Tài khoản / Nạp Credit'
+                                : 'Needs Account Switch / Top-up'
+                              : proj.waitingReason === 'human_approval'
+                              ? isVi
+                                ? 'Chờ Phê duyệt'
+                                : 'Awaiting Approval'
+                              : proj.waitingReason === 'concurrency_availability'
+                              ? isVi
+                                ? 'Chờ Luồng Trống'
+                                : 'Waiting for Slot'
+                              : isVi
+                              ? 'Đang chờ tài nguyên'
+                              : 'Waiting for Resources'}
+                          </span>
+                        )}
+                        {proj.state !== 'completed' && proj.state !== 'cancelled' && (
+                          <span
+                            className={`pill ${projRouterAutomatic ? 'pill-teal' : ''}`}
+                            style={{ fontSize: 10 }}
+                          >
+                            {projRouterAutomatic
+                              ? isVi
+                                ? 'Auto Router'
+                                : 'Auto Router'
+                              : proj.manualAccountOverride
+                              ? isVi
+                                ? 'Khóa Thủ công'
+                                : 'Manual Lock'
+                              : isVi
+                              ? 'Thủ công'
+                              : 'Manual'}
                           </span>
                         )}
                         <span className="pill mono" style={{ fontSize: 10 }}>
@@ -692,39 +950,155 @@ export function StudioProjectsPanel({
 
                   {/* Always-visible Gate / Blocker placement goes immediately after pipeline & resource tanks */}
 
-                  {/* Paused — Manual Account Switching OR Wait for Reset Box (Section 5) */}
-                  {proj.state === 'waiting_for_resources' && proj.pauseInfo && (
+                  {/* Paused — Live Canonical Blocker Diagnostics & Recovery Controls */}
+                  {proj.state === 'waiting_for_resources' && proj.pauseInfo && (() => {
+                    const liveBlocker = canonicalAcct?.blockingReason ?? null;
+                    const live5hRemaining =
+                      canonicalAcct?.quota.sessionRemainingTokens ??
+                      liveQuota?.fiveHour.quotaRemaining ??
+                      proj.pauseInfo.quotaRemaining;
+                    const live5hTotal =
+                      canonicalAcct?.quota.sessionTotalTokens ??
+                      liveQuota?.fiveHour.quotaTotal ??
+                      proj.pauseInfo.quotaTotal;
+                    const liveResetAt =
+                      projRouterAutomatic && proj.pauseInfo.resetAt && proj.pauseInfo.resetAt > quotaNowMs
+                        ? proj.pauseInfo.resetAt
+                        : liveBlocker === 'weekly_quota_exhausted'
+                        ? canonicalAcct?.quota.weeklyResetAt ?? liveQuota?.weekly.resetAt ?? proj.pauseInfo.resetAt
+                        : liveBlocker === 'session_quota_exhausted'
+                        ? canonicalAcct?.quota.sessionResetAt ?? liveQuota?.fiveHour.resetAt ?? proj.pauseInfo.resetAt
+                        : liveBlocker === 'cooldown_active'
+                        ? canonicalAcct?.restrictions.cooldownUntilMs ?? proj.pauseInfo.resetAt
+                        : proj.pauseInfo.resetAt ?? null;
+                    const isCapReached = liveBlocker === 'monthly_spending_cap_reached';
+                    const isCreditLow = liveBlocker === 'insufficient_prepaid_credits';
+                    const hasEnoughTokensForNextTurn =
+                      !proj.pauseInfo.requiredTokens || live5hRemaining >= proj.pauseInfo.requiredTokens;
+                    const isEligibleNow = Boolean(canonicalAcct?.eligible && hasEnoughTokensForNextTurn);
+                    const routerCheckedMultiple =
+                      projRouterAutomatic && (proj.pauseInfo.routerCheckedAccountsCount ?? 0) > 1;
+                    const suggestedCap = isCapReached && canonicalAcct
+                      ? Math.max(500, Math.ceil((canonicalAcct.restrictions.spentThisPeriodUsd + 150) / 100) * 100)
+                      : 500;
+
+                    const pauseTitle = isEligibleNow
+                      ? isVi
+                        ? 'Tài khoản đã sẵn sàng trở lại — Bấm Làm mới để tiếp tục'
+                        : 'Assigned Account Ready Again — Click Refresh to Resume'
+                      : routerCheckedMultiple
+                      ? isVi
+                        ? `Tất cả ${proj.pauseInfo.routerCheckedAccountsCount} tài khoản khả dụng trong Router đang tạm hết tài nguyên`
+                        : `All ${proj.pauseInfo.routerCheckedAccountsCount} Eligible Router Accounts Currently Unavailable`
+                      : isCapReached
+                      ? isVi
+                        ? 'Đã chạm Giới hạn Chi tiêu Tháng (Monthly Spending Cap)'
+                        : 'Monthly Spending Cap Reached — Prepaid Credits Locked'
+                      : isCreditLow
+                      ? isVi
+                        ? 'Số dư API Prepaid Credit không đủ'
+                        : 'Insufficient API Prepaid Credit Balance'
+                      : proj.pauseInfo.reason === 'subscription_inactive'
+                      ? isVi
+                        ? 'Gói đăng ký tháng đã hết hạn — Dự án tạm dừng'
+                        : 'Monthly subscription expired — Project paused'
+                      : proj.pauseInfo.reason === 'context_window_exceeded'
+                      ? isVi
+                        ? 'Vượt cửa sổ Ngữ cảnh Model — Dự án tạm dừng'
+                        : 'Model Context Window Exceeded — Project paused'
+                      : proj.pauseInfo.reason === 'rate_limited'
+                      ? isVi
+                        ? 'Chạm giới hạn Tốc độ tạm thời (Rate Limit) — Đang chờ'
+                        : 'Temporary Rate Limit Reached — Waiting'
+                      : proj.pauseInfo.reason === 'model_unavailable' || proj.pauseInfo.reason === 'model_incompatible'
+                      ? isVi
+                        ? 'Model không khả dụng trên Tài khoản hiện tại'
+                        : 'Selected Model Unavailable on Account'
+                      : proj.pauseInfo.reason === 'account_unavailable' || proj.pauseInfo.reason === 'account_inactive'
+                      ? isVi
+                        ? 'Tài khoản AI hiện không khả dụng'
+                        : 'AI Account Unavailable'
+                      : proj.pauseInfo.reason === 'monthly_quota_exhausted'
+                      ? isVi
+                        ? 'Tạm dừng — Đã dùng hết Hạn mức Tuần / Tháng'
+                        : 'Paused — Weekly / Monthly Quota Exhausted'
+                      : isVi
+                      ? 'Tạm dừng — Không đủ hạn mức cho yêu cầu tiếp theo'
+                      : 'Project paused — Insufficient quota for next request';
+
+                    const pauseMessage = routerCheckedMultiple
+                      ? isVi
+                        ? `Router đã kiểm tra ${proj.pauseInfo.routerCheckedAccountsCount} tài khoản và chưa có tài khoản nào đủ hạn mức/credit cho lượt tiếp theo. Dự án sẽ tự động tiếp tục ngay khi tài khoản đầu tiên hồi phục.`
+                        : sanitizeErrorForPlayer(proj.pauseInfo.message, state.locale).fullMessage
+                      : canonicalAcct && !isEligibleNow
+                      ? isVi
+                        ? canonicalAcct.summaryVi
+                        : canonicalAcct.summaryEn
+                      : sanitizeErrorForPlayer(proj.pauseInfo.message, state.locale).fullMessage;
+
+                    const pauseHint = routerCheckedMultiple && proj.pauseInfo.routerAccountSummaries?.length
+                      ? proj.pauseInfo.routerAccountSummaries.join(' • ')
+                      : canonicalAcct
+                      ? isVi
+                        ? canonicalAcct.actionHintVi
+                        : canonicalAcct.actionHintEn
+                      : null;
+
+                    return (
                     <div
                       className="card"
                       style={{
-                        background: '#fff7e6',
-                        borderColor: 'var(--amber-dark)',
+                        background: isEligibleNow
+                          ? 'var(--status-success-bg)'
+                          : isCapReached || isCreditLow
+                          ? 'var(--status-danger-bg)'
+                          : 'var(--status-warning-bg)',
+                        border: isEligibleNow
+                          ? '1.5px solid var(--status-success-border)'
+                          : isCapReached || isCreditLow
+                          ? '1.5px solid var(--status-danger-border)'
+                          : '1.5px solid var(--status-warning-border)',
+                        color: 'var(--text-primary)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 8,
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 13.5, color: '#8a5300' }}>
-                        <AlertTriangle size={16} />
-                        <span>
-                          {proj.pauseInfo.reason === 'subscription_inactive'
-                            ? isVi
-                              ? 'Gói đăng ký tháng đã hết hạn — Dự án tạm dừng'
-                              : 'Monthly subscription expired — Project paused'
-                            : isVi
-                            ? 'Tạm dừng — Không đủ hạn mức cho yêu cầu tiếp theo'
-                            : 'Project paused — Insufficient quota for next request'}
-                        </span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 7,
+                          fontWeight: 800,
+                          fontSize: 13.5,
+                          color: isEligibleNow
+                            ? 'var(--status-success-text)'
+                            : isCapReached || isCreditLow
+                            ? 'var(--status-danger-text)'
+                            : 'var(--status-warning-text)',
+                        }}
+                      >
+                        <AlertTriangle
+                          size={16}
+                          color={
+                            isEligibleNow
+                              ? 'var(--status-success-text)'
+                              : isCapReached || isCreditLow
+                              ? 'var(--status-danger-text)'
+                              : 'var(--status-warning-text)'
+                          }
+                        />
+                        <span>{pauseTitle}</span>
                       </div>
-                      <div style={{ fontSize: 12, color: '#6b3e00', fontWeight: 600 }}>
-                        {proj.pauseInfo.reason === 'quota_exhausted' &&
-                        (proj.pauseInfo.requiredTokens ?? 0) > 0
-                          ? isVi
-                            ? `Tạm dừng: Yêu cầu AI tiếp theo dự kiến cần ${proj.pauseInfo.requiredTokens!.toLocaleString()} token, nhưng tài khoản này chỉ còn ${(proj.pauseInfo.availableTokens ?? proj.pauseInfo.quotaRemaining).toLocaleString()} token khả dụng.`
-                            : proj.pauseInfo.message
-                          : proj.pauseInfo.message}
+                      <div style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 600 }}>
+                        {pauseMessage}
                       </div>
-                      <div style={{ fontSize: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 6 }}>
+                      {pauseHint && (
+                        <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                          {pauseHint}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 6 }}>
                         <div>
                           <strong>{isVi ? 'Nhà cung cấp:' : 'Provider:'}</strong> {provName}
                         </div>
@@ -736,20 +1110,57 @@ export function StudioProjectsPanel({
                           <strong>Model:</strong> <span className="mono">{proj.pauseInfo.modelId}</span>
                         </div>
                         <div>
-                          <strong>{isVi ? 'Hạn mức:' : 'Quota:'}</strong>{' '}
+                          <strong>{isVi ? 'Hạn mức 5g (Live):' : '5h Quota (Live):'}</strong>{' '}
                           <span className="mono">
-                            {formatCompactTokens(proj.pauseInfo.quotaRemaining, state.locale)} /{' '}
-                            {formatCompactTokens(proj.pauseInfo.quotaTotal, state.locale)} (used{' '}
-                            {formatCompactTokens(proj.pauseInfo.quotaUsed, state.locale)})
+                            {formatCompactTokens(live5hRemaining, state.locale)} /{' '}
+                            {formatCompactTokens(live5hTotal, state.locale)}
                           </span>
                         </div>
+                        {canonicalAcct?.credit.isPaygApi && (
+                          <>
+                            <div>
+                              <strong>{isVi ? 'API Prepaid Credit:' : 'API Prepaid Credit:'}</strong>{' '}
+                              <span
+                                className="mono"
+                                style={{
+                                  color:
+                                    (canonicalAcct.credit.availablePrepaidAfterReservationsUsd ?? 0) > 0
+                                      ? 'var(--status-success-text)'
+                                      : 'var(--status-danger-text)',
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {formatCurrency(canonicalAcct.credit.prepaidCreditBalanceUsd ?? 0, state.locale)}
+                              </span>
+                              {canonicalAcct.reservations.reservedCostUsd > 0.001 && (
+                                <span className="mono" style={{ color: 'var(--text-muted)', marginLeft: 4 }}>
+                                  ({isVi ? 'giữ' : 'res.'} {formatUsdCost(canonicalAcct.reservations.reservedCostUsd, state.locale)})
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <strong>{isVi ? 'Chi tháng / Trần:' : 'Monthly Spend / Cap:'}</strong>{' '}
+                              <span
+                                className="mono"
+                                style={{ color: isCapReached ? 'var(--status-danger-text)' : 'var(--text-primary)', fontWeight: isCapReached ? 800 : 600 }}
+                              >
+                                {formatCurrency(canonicalAcct.restrictions.spentThisPeriodUsd, state.locale)} /{' '}
+                                {canonicalAcct.restrictions.monthlySpendingCapUsd !== null
+                                  ? formatCurrency(canonicalAcct.restrictions.monthlySpendingCapUsd, state.locale)
+                                  : isVi
+                                  ? 'Không giới hạn'
+                                  : 'Unlimited'}
+                              </span>
+                            </div>
+                          </>
+                        )}
                         <div>
                           <strong>{isVi ? 'Reset tiếp theo:' : 'Next reset:'}</strong>{' '}
                           <span className="mono">
-                            {proj.pauseInfo.resetAt
+                            {liveResetAt && liveResetAt > quotaNowMs
                               ? (() => {
                                   const pd = formatResetDiagnostics(
-                                    proj.pauseInfo.resetAt!,
+                                    liveResetAt,
                                     quotaNowMs,
                                     state.locale
                                   );
@@ -764,9 +1175,64 @@ export function StudioProjectsPanel({
                       </div>
 
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {onRefreshAiAccountStatus && proj.accountId && (
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${isEligibleNow ? 'btn-primary' : 'btn-outline'}`}
+                            onClick={() => onRefreshAiAccountStatus(proj.accountId)}
+                          >
+                            <RefreshCw size={12} />
+                            {isVi ? 'Làm mới & Tiếp tục' : 'Refresh Status & Resume'}
+                          </button>
+                        )}
+
+                        {isCapReached && onUpdateApiBillingSettings && proj.accountId && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() =>
+                                onUpdateApiBillingSettings(proj.accountId, {
+                                  monthlyBudgetUsd: suggestedCap,
+                                })
+                              }
+                            >
+                              <Sparkles size={12} />
+                              {isVi
+                                ? `Nâng trần lên ${formatCurrency(suggestedCap, state.locale)} & Tiếp tục`
+                                : `Raise Cap to ${formatCurrency(suggestedCap, state.locale)} & Resume`}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() =>
+                                onUpdateApiBillingSettings(proj.accountId, {
+                                  monthlyBudgetUsd: null,
+                                })
+                              }
+                            >
+                              {isVi ? 'Bỏ giới hạn tháng & Tiếp tục' : 'Set Unlimited Cap & Resume'}
+                            </button>
+                          </>
+                        )}
+
+                        {isCreditLow && onTopUpApiCredits && proj.accountId && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={state.money < 100}
+                            onClick={() => onTopUpApiCredits(proj.accountId, 100)}
+                          >
+                            <Plus size={12} />
+                            {isVi
+                              ? `Nạp +${formatCurrency(100, state.locale)} & Tiếp tục`
+                              : `Top Up +${formatCurrency(100, state.locale)} & Resume`}
+                          </button>
+                        )}
+
                         <button
                           type="button"
-                          className="btn btn-primary btn-sm"
+                          className="btn btn-outline btn-sm"
                           onClick={() => {
                             if (isSwitchOpen) {
                               setSwitchOpenForProjId(null);
@@ -782,7 +1248,7 @@ export function StudioProjectsPanel({
                           {isVi ? 'Đổi Tài khoản Thủ công' : 'Switch Account Manually'}
                         </button>
 
-                        {onWaitForQuotaReset && !proj.pauseInfo.waitingForReset && (
+                        {onWaitForQuotaReset && !proj.pauseInfo.waitingForReset && !isCapReached && !isCreditLow && (
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -804,7 +1270,17 @@ export function StudioProjectsPanel({
                       </div>
 
                       {isSwitchOpen && (
-                        <div className="inset-panel" style={{ background: 'white', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        <div
+                          className="inset-panel"
+                          style={{
+                            background: 'var(--surface-panel)',
+                            border: '1px solid var(--border-default)',
+                            color: 'var(--text-primary)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                          }}
+                        >
                           {switchCandidates.length === 0 ? (
                             <div style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               <span>
@@ -875,7 +1351,7 @@ export function StudioProjectsPanel({
                                 </button>
                                 <button
                                   type="button"
-                                  className="btn btn-primary btn-sm"
+                                  className="btn-dev-primary btn-sm"
                                   disabled={
                                     !chosenSwitchAcct ||
                                     (!supportsCurrentModel && !resolvedSwitchModel)
@@ -904,10 +1380,13 @@ export function StudioProjectsPanel({
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Human-in-the-Loop Gate Review Box */}
-                  {proj.activeGate && (
+                  {proj.activeGate && (() => {
+                    const locGate = getLocalizedHumanGate(proj.activeGate, state.locale);
+                    return (
                     <div
                       className="card"
                       style={{
@@ -920,13 +1399,13 @@ export function StudioProjectsPanel({
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 13.5 }}>
                         <ShieldAlert size={16} color="var(--amber-dark)" />
-                        <span>{proj.activeGate.title}</span>
+                        <span>{locGate.title}</span>
                       </div>
-                      <div style={{ fontSize: 12.5 }}>{proj.activeGate.summary}</div>
-                      {proj.activeGate.proposedFeatures &&
-                        proj.activeGate.proposedFeatures.length > 0 && (
+                      <div style={{ fontSize: 12.5 }}>{locGate.summary}</div>
+                      {locGate.proposedFeatures &&
+                        locGate.proposedFeatures.length > 0 && (
                           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                            {proj.activeGate.proposedFeatures.map((feat) => (
+                            {locGate.proposedFeatures.map((feat) => (
                               <span key={feat} className="pill" style={{ fontSize: 11 }}>
                                 {feat}
                               </span>
@@ -934,12 +1413,12 @@ export function StudioProjectsPanel({
                           </div>
                         )}
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
-                        {proj.activeGate.options.map((opt, idx) => (
+                        {locGate.options.map((opt, idx) => (
                           <button
                             key={opt.id}
                             type="button"
                             className={`btn btn-sm ${
-                              idx === 0 ? 'btn-primary' : 'btn-outline'
+                              idx === 0 ? 'btn-dev-primary' : 'btn-outline'
                             }`}
                             onClick={() => onSubmitHumanGate(proj.id, opt.id)}
                             title={opt.impactSummary}
@@ -949,7 +1428,8 @@ export function StudioProjectsPanel({
                         ))}
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Expandable Panel: Review & Quality Assessment (Collapsed by default unless intervention needed) */}
                   {(() => {
@@ -965,8 +1445,9 @@ export function StudioProjectsPanel({
                       <div
                         style={{
                           borderRadius: 10,
-                          border: `1px solid ${hasUrgentQA ? 'var(--amber-dark)' : 'var(--border-soft)'}`,
-                          background: hasUrgentQA ? '#fffaf0' : 'rgba(255,255,255,0.9)',
+                          border: `1px solid ${hasUrgentQA ? 'var(--status-warning-border)' : 'var(--border-subtle)'}`,
+                          background: hasUrgentQA ? 'var(--status-warning-bg)' : 'var(--surface-secondary)',
+                          color: 'var(--text-primary)',
                           overflow: 'hidden',
                         }}
                       >
@@ -982,6 +1463,7 @@ export function StudioProjectsPanel({
                             padding: '8px 10px',
                             border: 'none',
                             background: 'transparent',
+                            color: 'var(--text-primary)',
                             cursor: 'pointer',
                             textAlign: 'left',
                           }}
@@ -1161,7 +1643,7 @@ export function StudioProjectsPanel({
                         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                           <button
                             type="button"
-                            className="btn btn-primary btn-sm"
+                            className="btn-dev-primary btn-sm"
                             onClick={onOpenMyProducts}
                           >
                             {isVi ? 'Xem trong Sản phẩm của tôi →' : 'Open in My Products →'}
@@ -1244,12 +1726,12 @@ export function StudioProjectsPanel({
   // =========================================================================
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Top Category Filter & Custom Concept Switch */}
+      {/* Top Category Filter & Custom Concept Switch — Vibrant Controlled Accents */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <button
           type="button"
           className={`btn btn-sm ${
-            !isCustomIdea && categoryFilter === 'all' ? 'btn-primary' : 'btn-outline'
+            !isCustomIdea && categoryFilter === 'all' ? 'btn-dev-primary' : 'btn-outline'
           }`}
           onClick={() => {
             setIsCustomIdea(false);
@@ -1258,28 +1740,43 @@ export function StudioProjectsPanel({
         >
           {isVi ? 'Tất cả' : 'All'} ({STUDIO_IDEA_CATALOG.length})
         </button>
-        {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            className={`btn btn-sm ${
-              !isCustomIdea && categoryFilter === cat ? 'btn-primary' : 'btn-outline'
-            }`}
-            onClick={() => {
-              setIsCustomIdea(false);
-              setCategoryFilter(cat);
-              const first = STUDIO_IDEA_CATALOG.find((i) => i.category === cat);
-              if (first) selectTemplate(first.id);
-            }}
-          >
-            {CATEGORY_LABELS[cat][isVi ? 'vi' : 'en']}
-          </button>
-        ))}
+        {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((cat) => {
+          const isActive = !isCustomIdea && categoryFilter === cat;
+          const accent = CATEGORY_LABELS[cat].accent;
+          return (
+            <button
+              key={cat}
+              type="button"
+              className={`btn btn-sm ${isActive ? 'btn-dev-primary' : 'btn-outline'}`}
+              style={
+                !isActive
+                  ? { borderLeft: `3px solid ${accent}` }
+                  : undefined
+              }
+              onClick={() => {
+                setIsCustomIdea(false);
+                setCategoryFilter(cat);
+                const first = STUDIO_IDEA_CATALOG.find((i) => i.category === cat);
+                if (first) selectTemplate(first.id);
+              }}
+            >
+              {CATEGORY_LABELS[cat][isVi ? 'vi' : 'en']}
+            </button>
+          );
+        })}
         <button
           type="button"
-          className={`btn btn-sm ${isCustomIdea ? 'btn-secondary' : 'btn-outline'}`}
+          className="btn btn-sm"
+          style={{
+            background: isCustomIdea ? '#6D28D9' : '#F5F3FF',
+            border: '1px solid #C4B5FD',
+            borderBottom: '3px solid #5B21B6',
+            color: isCustomIdea ? '#FFFFFF' : '#5B21B6',
+            fontWeight: 800,
+          }}
           onClick={() => {
             setIsCustomIdea(true);
+            setTitleEditedByUser(false);
             setTitle(isVi ? 'Ý tưởng Dự án Tùy chỉnh' : 'Custom AI Product Concept');
           }}
         >
@@ -1292,24 +1789,39 @@ export function StudioProjectsPanel({
         {/* Left List: Catalog Templates */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {filteredCatalog.map((tpl) => {
+            const locTpl = getLocalizedIdeaTemplate(tpl, state.locale);
             const selected = !isCustomIdea && selectedIdeaId === tpl.id;
+            const catMeta = CATEGORY_LABELS[tpl.category];
             return (
               <button
                 key={tpl.id}
                 type="button"
                 className={`selectable-card ${selected ? 'selected' : ''}`}
+                style={{
+                  borderLeft: `4px solid ${selected ? 'var(--primary-accent)' : catMeta.accent}`,
+                }}
                 onClick={() => selectTemplate(tpl.id)}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                  <strong style={{ fontSize: 13 }}>{tpl.title}</strong>
-                  <span className="pill" style={{ fontSize: 10 }}>
-                    {CATEGORY_LABELS[tpl.category][isVi ? 'vi' : 'en']}
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
+                  <strong style={{ fontSize: 13 }}>{locTpl.title}</strong>
+                  <span
+                    className="pill"
+                    style={{
+                      fontSize: 10,
+                      borderColor: catMeta.accent,
+                      background: `${catMeta.accent}18`,
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    {catMeta[isVi ? 'vi' : 'en']}
                   </span>
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
+                <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
                   ~{tpl.estimatedHours}{isVi ? 'g' : 'h'} •{' '}
                   {formatCompactTokens(tpl.estimatedTokens, state.locale)} tokens •{' '}
-                  <strong className="mono">{formatCurrency(tpl.baseReward, state.locale)}</strong>
+                  <strong className="mono" style={{ color: 'var(--status-success-text)' }}>
+                    {formatCurrency(tpl.baseReward, state.locale)}
+                  </strong>
                 </div>
               </button>
             );
@@ -1344,7 +1856,7 @@ export function StudioProjectsPanel({
                 ? isVi
                   ? 'Thiết lập Dự án Tự tạo'
                   : 'Custom Project Setup'
-                : selectedTemplate.title}
+                : localizedSelectedTemplate.title}
             </h3>
             {state.studioProjects.some((p) => p.state !== 'completed' && p.state !== 'cancelled' && p.state !== 'failed') && (
               <button
@@ -1365,7 +1877,10 @@ export function StudioProjectsPanel({
               <input
                 type="text"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  setTitleEditedByUser(true);
+                }}
                 style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
               />
             </label>
@@ -1374,7 +1889,11 @@ export function StudioProjectsPanel({
                 <strong>{isVi ? 'Danh mục' : 'Category'}</strong>
                 <select
                   value={customCategory}
-                  onChange={(e) => setCustomCategory(e.target.value as StudioIdeaCategory)}
+                  onChange={(e) => {
+                    const nextCat = e.target.value as StudioIdeaCategory;
+                    setCustomCategory(nextCat);
+                    setStrategy(getRecommendedStrategyForCategory(nextCat));
+                  }}
                   style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
                 >
                   {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((c) => (
@@ -1386,53 +1905,358 @@ export function StudioProjectsPanel({
               </label>
             ) : (
               <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
-                <strong>{isVi ? 'Đối tượng Mục tiêu' : 'Target Audience'}</strong>
+                <strong>{isVi ? 'Tầm nhìn & Giải pháp' : 'Vision & Solution'}</strong>
                 <input
                   type="text"
-                  value={targetAudience}
-                  onChange={(e) => setTargetAudience(e.target.value)}
+                  value={vision}
+                  onChange={(e) => {
+                    setVision(e.target.value);
+                    setVisionEditedByUser(true);
+                  }}
                   style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
                 />
               </label>
             )}
           </div>
 
-          <div className="grid-2" style={{ gap: 8 }}>
+          {isCustomIdea && (
             <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
               <strong>{isVi ? 'Tầm nhìn & Giải pháp' : 'Vision & Solution'}</strong>
               <input
                 type="text"
                 value={vision}
-                onChange={(e) => setVision(e.target.value)}
+                onChange={(e) => {
+                  setVision(e.target.value);
+                  setVisionEditedByUser(true);
+                }}
                 style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
               />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
-              <strong>{isVi ? 'Tính năng Cốt lõi (phân cách dấu phẩy)' : 'Core Features'}</strong>
-              <input
-                type="text"
-                value={featuresText}
-                onChange={(e) => setFeaturesText(e.target.value)}
-                style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
-              />
-            </label>
+          )}
+
+          {/* Structured Target Audience Selector (Directly drives Market Fit, Channels, Pricing & Reviews) */}
+          <div
+            data-testid="target-audience-picker"
+            style={{
+              padding: '11px 12px',
+              borderRadius: 11,
+              background: 'var(--surface-secondary)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 12.5, color: 'var(--text-primary)' }}>
+                {isVi ? 'Đối tượng Mục tiêu (Target Audience)' : 'Target Audience (Structured Segment)'}
+              </strong>
+              <span style={{ fontSize: 11, color: 'var(--status-info-text)', fontWeight: 600 }}>
+                {isVi
+                  ? 'Ảnh hưởng thật tới chuyển đổi, kênh marketing, mức giá & đánh giá'
+                  : 'Directly drives channels, conversion, pricing tolerance & reviews'}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 6 }}>
+              {TARGET_AUDIENCE_CATALOG.map((aud) => {
+                const active = strategy.audienceId === aud.id;
+                return (
+                  <button
+                    key={aud.id}
+                    type="button"
+                    data-testid={`audience-opt-${aud.id}`}
+                    onClick={() => setStrategy((prev) => ({ ...prev, audienceId: aud.id }))}
+                    style={{
+                      textAlign: 'left',
+                      padding: '7px 9px',
+                      borderRadius: 9,
+                      cursor: 'pointer',
+                      border: `1.5px solid ${active ? 'var(--primary-accent)' : 'var(--border-default)'}`,
+                      background: active ? 'var(--status-success-bg)' : 'var(--surface-panel)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 800, color: active ? 'var(--status-success-text)' : 'var(--text-primary)' }}>
+                      {isVi ? aud.nameVi : aud.nameEn}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                      WTP: ${aud.wtpMinUsd}–${aud.wtpMaxUsd}/{isVi ? 'th' : 'mo'} •{' '}
+                      {aud.priceSensitivity === 'high'
+                        ? isVi
+                          ? 'Nhạy giá'
+                          : 'Price-sensitive'
+                        : aud.priceSensitivity === 'low'
+                        ? isVi
+                          ? 'Chi cao'
+                          : 'High-WTP'
+                        : isVi
+                        ? 'Cân bằng'
+                        : 'Balanced'}
+                    </div>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                data-testid="audience-opt-custom"
+                onClick={() => setStrategy((prev) => ({ ...prev, audienceId: 'custom' }))}
+                style={{
+                  textAlign: 'left',
+                  padding: '7px 9px',
+                  borderRadius: 9,
+                  cursor: 'pointer',
+                  border: `1.5px solid ${strategy.audienceId === 'custom' ? 'var(--accent-purple)' : 'var(--border-default)'}`,
+                  background: strategy.audienceId === 'custom' ? '#F5F3FF' : 'var(--surface-panel)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: strategy.audienceId === 'custom' ? 'var(--accent-purple)' : 'var(--text-primary)' }}>
+                  + {isVi ? 'Tự định nghĩa phân khúc' : 'Custom Segment'}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {isVi ? 'Nhập tên, nỗi đau & trần giá' : 'Name, pain point & max WTP'}
+                </div>
+              </button>
+            </div>
+
+            {strategy.audienceId === 'custom' ? (
+              <div className="grid-3" style={{ gap: 6 }}>
+                <input
+                  type="text"
+                  value={customAudienceName}
+                  onChange={(e) => setCustomAudienceName(e.target.value)}
+                  placeholder={isVi ? 'Tên phân khúc (VD: Chủ tiệm thú cưng)' : 'Segment name'}
+                  style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-default)', background: 'var(--surface-input)', color: 'var(--text-primary)', fontSize: 11.5 }}
+                />
+                <input
+                  type="text"
+                  value={customAudiencePain}
+                  onChange={(e) => setCustomAudiencePain(e.target.value)}
+                  placeholder={isVi ? 'Nỗi đau chính' : 'Primary pain point'}
+                  style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-default)', background: 'var(--surface-input)', color: 'var(--text-primary)', fontSize: 11.5 }}
+                />
+                <input
+                  type="number"
+                  min={5}
+                  max={200}
+                  value={customAudienceWtp}
+                  onChange={(e) => setCustomAudienceWtp(Math.max(5, Number(e.target.value) || 15))}
+                  title={isVi ? 'Trần giá sẵn sàng chi (USD/th)' : 'Max WTP (USD/mo)'}
+                  style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-default)', background: 'var(--surface-input)', color: 'var(--text-primary)', fontSize: 11.5 }}
+                />
+              </div>
+            ) : (
+              (() => {
+                const a = TARGET_AUDIENCE_BY_ID[strategy.audienceId];
+                return (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', background: 'var(--surface-panel)', border: '1px solid var(--border-subtle)', padding: '7px 10px', borderRadius: 8 }}>
+                    <strong style={{ color: 'var(--text-primary)' }}>{isVi ? 'Kỳ vọng:' : 'Expectations:'}</strong>{' '}
+                    {isVi ? a.expectationsVi : a.expectationsEn}
+                  </div>
+                );
+              })()
+            )}
+          </div>
+
+          {/* Structured Core Features Picker + Priority Tiers + Live PMF Preview */}
+          <div
+            data-testid="core-features-picker"
+            style={{
+              padding: '11px 12px',
+              borderRadius: 11,
+              background: 'var(--surface-secondary)',
+              border: '1px solid var(--border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 12.5, color: 'var(--text-primary)' }}>
+                {isVi ? 'Tính năng Cốt lõi & Phạm vi (Core Features)' : 'Core Features & Scope Priority'}
+              </strong>
+              <div style={{ display: 'flex', gap: 8, fontSize: 11, color: 'var(--text-secondary)' }}>
+                <span className="mono">
+                  Core: <strong style={{ color: 'var(--status-success-text)' }}>{strategyWorkload.coreCount}/{MAX_CORE_FEATURES}</strong>
+                </span>
+                <span className="mono">
+                  {isVi ? 'Tổng:' : 'Total:'} <strong style={{ color: 'var(--text-primary)' }}>{strategyWorkload.totalCount}/{MAX_TOTAL_FEATURES}</strong>
+                </span>
+                <span className="mono">
+                  {isVi ? 'Tải xây dựng:' : 'Build Load:'}{' '}
+                  <strong style={{ color: 'var(--status-info-text)' }}>{strategyWorkload.tokenMultiplier.toFixed(2)}x</strong>
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 6 }}>
+              {compatibleFeatures.map((feat) => {
+                const picked = effectiveStrategy.selectedFeatures.find(
+                  (f) => f.featureId === feat.id
+                );
+                const isEssentialForAudience =
+                  strategy.audienceId !== 'custom' &&
+                  TARGET_AUDIENCE_BY_ID[strategy.audienceId].essentialFeatureIds.includes(feat.id);
+
+                return (
+                  <div
+                    key={feat.id}
+                    style={{
+                      padding: '7px 9px',
+                      borderRadius: 9,
+                      border: `1.5px solid ${picked ? 'var(--primary-accent)' : 'var(--border-default)'}`,
+                      background: picked ? 'var(--status-success-bg)' : 'var(--surface-panel)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 5,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
+                      <button
+                        type="button"
+                        onClick={() => toggleStrategyFeature(feat.id)}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: picked ? 'var(--status-success-text)' : 'var(--text-primary)',
+                          fontWeight: 800,
+                          fontSize: 11.5,
+                          textAlign: 'left',
+                          padding: 0,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {picked ? '☑ ' : '☐ '}
+                        {isVi ? feat.nameVi : feat.nameEn}
+                      </button>
+                      {isEssentialForAudience && (
+                        <span
+                          style={{
+                            fontSize: 9.5,
+                            padding: '1px 5px',
+                            borderRadius: 6,
+                            background: 'var(--status-info-bg)',
+                            color: 'var(--status-info-text)',
+                            border: '1px solid var(--status-info-border)',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {isVi ? 'Thiết yếu' : 'Essential'}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: 1.3 }}>
+                      {isVi ? feat.problemSolvedVi : feat.problemSolvedEn}
+                    </div>
+                    {picked && (
+                      <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+                        {(['core', 'supporting', 'optional'] as FeaturePriority[]).map((pr) => (
+                          <button
+                            key={pr}
+                            type="button"
+                            onClick={() => setStrategyFeaturePriority(feat.id, pr)}
+                            style={{
+                              fontSize: 9.5,
+                              padding: '2px 6px',
+                              borderRadius: 6,
+                              cursor: 'pointer',
+                              border: `1px solid ${picked.priority === pr ? 'var(--primary)' : 'var(--border-default)'}`,
+                              background: picked.priority === pr ? 'var(--primary)' : 'var(--surface-panel)',
+                              color: picked.priority === pr ? '#FFFFFF' : 'var(--text-secondary)',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {pr === 'core'
+                              ? isVi
+                                ? 'Cốt lõi'
+                                : 'Core'
+                              : pr === 'supporting'
+                              ? isVi
+                                ? 'Bổ trợ'
+                                : 'Supporting'
+                              : isVi
+                              ? 'Tùy chọn'
+                              : 'Optional'}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Live Planned PMF Preview Banner */}
+            <div
+              style={{
+                padding: '9px 11px',
+                borderRadius: 9,
+                background:
+                  pmfPreview.tier === 'strong'
+                    ? 'var(--status-success-bg)'
+                    : pmfPreview.tier === 'moderate'
+                    ? 'var(--status-warning-bg)'
+                    : 'var(--status-danger-bg)',
+                border: `1px solid ${
+                  pmfPreview.tier === 'strong'
+                    ? 'var(--status-success-border)'
+                    : pmfPreview.tier === 'moderate'
+                    ? 'var(--status-warning-border)'
+                    : 'var(--status-danger-border)'
+                }`,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+                fontSize: 11.5,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <div>
+                <strong>
+                  {isVi ? 'Dự báo Độ phù hợp Thị trường (PMF):' : 'Planned PMF Preview:'}{' '}
+                  <span
+                    className="mono"
+                    style={{
+                      color:
+                        pmfPreview.tier === 'strong'
+                          ? 'var(--status-success-text)'
+                          : pmfPreview.tier === 'moderate'
+                          ? 'var(--status-warning-text)'
+                          : 'var(--status-danger-text)',
+                    }}
+                  >
+                    {pmfPreview.score}/100
+                  </span>
+                </strong>{' '}
+                — {isVi ? pmfPreview.summaryVi : pmfPreview.summaryEn}
+              </div>
+              <span style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
+                {isVi
+                  ? 'Chỉ có hiệu lực sau khi lập trình & QA bàn giao'
+                  : 'Takes effect only after build & QA delivery'}
+              </span>
+            </div>
           </div>
 
           {/* Design Direction & Scope/Autonomy */}
-          {!isCustomIdea && selectedTemplate.designDirections.length > 0 && (
+          {!isCustomIdea && localizedSelectedTemplate.designDirections.length > 0 && (
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 5 }}>
                 {isVi ? 'Hướng Thiết kế (Design Direction):' : 'Design Direction:'}
               </div>
               <div className="grid-3" style={{ gap: 6 }}>
-                {selectedTemplate.designDirections.map((dir) => (
+                {localizedSelectedTemplate.designDirections.map((dir) => (
                   <button
                     key={dir.id}
                     type="button"
                     className={`selectable-card ${
-                      visualDirection === dir.label ? 'selected' : ''
+                      selectedDirectionId === dir.id ? 'selected' : ''
                     }`}
-                    onClick={() => setVisualDirection(dir.label)}
+                    onClick={() => setSelectedDirectionId(dir.id)}
                   >
                     <strong style={{ fontSize: 12 }}>{dir.label}</strong>
                     <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 2 }}>
@@ -1452,11 +2276,11 @@ export function StudioProjectsPanel({
                 onChange={(e) => setComplexityTier(e.target.value as ProjectComplexityTier)}
                 style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
               >
-                <option value="prototype">Prototype (1M–3M tok)</option>
-                <option value="website">Small Website (5M–15M tok)</option>
-                <option value="web_app">Web App / SaaS (15M–50M tok)</option>
-                <option value="medium_fullstack">Medium Full-Stack (30M–80M tok)</option>
-                <option value="complex_fullstack">Complex Full-Stack (50M–150M+ tok)</option>
+                <option value="prototype">{isVi ? 'Nguyên mẫu (1M–3M tok)' : 'Prototype (1M–3M tok)'}</option>
+                <option value="website">{isVi ? 'Website nhỏ (5M–15M tok)' : 'Small Website (5M–15M tok)'}</option>
+                <option value="web_app">{isVi ? 'Web App / SaaS (15M–50M tok)' : 'Web App / SaaS (15M–50M tok)'}</option>
+                <option value="medium_fullstack">{isVi ? 'Full-Stack Vừa (30M–80M tok)' : 'Medium Full-Stack (30M–80M tok)'}</option>
+                <option value="complex_fullstack">{isVi ? 'Full-Stack Lớn (50M–150M+ tok)' : 'Complex Full-Stack (50M–150M+ tok)'}</option>
               </select>
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
@@ -1470,7 +2294,7 @@ export function StudioProjectsPanel({
                 <option value="advertising">{isVi ? 'Quảng cáo (Ads)' : 'Advertising (Ads)'}</option>
                 <option value="subscription">{isVi ? 'Thuê bao định kỳ' : 'Subscription'}</option>
                 <option value="one_time">{isVi ? 'Bán một lần' : 'One-Time Purchase'}</option>
-                <option value="saas">SaaS Recurring</option>
+                <option value="saas">{isVi ? 'SaaS Định kỳ' : 'SaaS Recurring'}</option>
                 <option value="b2b_service">{isVi ? 'Hợp đồng B2B' : 'B2B Client Service'}</option>
               </select>
             </label>
@@ -1490,9 +2314,9 @@ export function StudioProjectsPanel({
                 }}
                 style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
               >
-                <option value="mvp">MVP (Nhanh, gọn)</option>
-                <option value="standard">Standard (Cân bằng)</option>
-                <option value="ambitious">Ambitious (Đầy đủ)</option>
+                <option value="mvp">{isVi ? 'MVP (Nhanh, gọn)' : 'MVP (Fast & Lean)'}</option>
+                <option value="standard">{isVi ? 'Standard (Cân bằng)' : 'Standard (Balanced)'}</option>
+                <option value="ambitious">{isVi ? 'Ambitious (Đầy đủ)' : 'Ambitious (Full Scope)'}</option>
               </select>
             </label>
           </div>
@@ -1577,7 +2401,7 @@ export function StudioProjectsPanel({
                 </div>
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn-dev-primary btn-sm"
                   onClick={onOpenAiWindow}
                 >
                   {isVi ? 'Đi tới Cửa hàng Nhà cung cấp' : 'Visit Provider Store'}
@@ -1600,7 +2424,7 @@ export function StudioProjectsPanel({
                 <button
                   key={modeVal}
                   type="button"
-                  className={`btn btn-sm ${contextFocusMode === modeVal ? 'btn-primary' : 'btn-outline'}`}
+                  className={`btn btn-sm ${contextFocusMode === modeVal ? 'btn-dev-primary' : 'btn-outline'}`}
                   onClick={() => setContextFocusMode(modeVal)}
                   style={{ padding: '3px 8px', fontSize: 11 }}
                 >
@@ -1621,7 +2445,7 @@ export function StudioProjectsPanel({
                   <button
                     key={r.id}
                     type="button"
-                    className={`btn btn-sm ${active ? 'btn-secondary' : 'btn-outline'}`}
+                    className={`btn btn-sm ${active ? 'btn-selected' : 'btn-outline'}`}
                     onClick={() => toggleRole(r.id)}
                   >
                     <AgentRoleAvatar role={r.id} size={20} status={active ? 'working' : undefined} />
@@ -1636,25 +2460,27 @@ export function StudioProjectsPanel({
           <div
             className="inset-panel"
             style={{
-              background: preflight.ok ? '#f3fbfc' : 'var(--amber-soft)',
+              background: preflight.ok ? 'var(--status-success-bg)' : 'var(--status-warning-bg)',
+              border: `1.5px solid ${preflight.ok ? 'var(--status-success-border)' : 'var(--status-warning-border)'}`,
+              color: 'var(--text-primary)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              gap: 10,
+              gap: 12,
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 3 }}>
-              <div style={{ fontWeight: 800 }}>
+            <div style={{ fontSize: 12, display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--text-secondary)' }}>
+              <div style={{ fontWeight: 800, color: preflight.ok ? 'var(--status-success-text)' : 'var(--status-warning-text)', fontSize: 12.5 }}>
                 {isVi ? 'Bước 4 — Xác nhận Cấu hình Thực thi:' : 'Step 4 — Execution Configuration Summary:'}
               </div>
               <div>
-                <strong>{PROVIDER_REGISTRY[selectedProviderId]?.name ?? selectedProviderId}</strong> →{' '}
-                <strong>{selectedAccount?.displayName ?? (isVi ? 'Chưa chọn TK' : 'No Account')}</strong> (
+                <strong style={{ color: 'var(--text-primary)' }}>{PROVIDER_REGISTRY[selectedProviderId]?.name ?? selectedProviderId}</strong> →{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>{selectedAccount?.displayName ?? (isVi ? 'Chưa chọn TK' : 'No Account')}</strong> (
                 {selectedSub
                   ? SUBSCRIPTION_PLAN_REGISTRY[selectedSub.planId]?.name ?? selectedSub.planId
                   : '--'}
-                ) → <strong className="mono">{selectedModelId || '--'}</strong> •{' '}
+                ) → <strong className="mono" style={{ color: 'var(--status-info-text)' }}>{selectedModelId || '--'}</strong> •{' '}
                 <span className="pill" style={{ fontSize: 10.5 }}>
                   {routerActive
                     ? isVi
@@ -1665,16 +2491,16 @@ export function StudioProjectsPanel({
                     : 'Manual Account Mode'}
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Clock size={13} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
+                <Clock size={13} color="var(--status-success-text)" />
                 <span>
                   {isVi ? 'Quota còn:' : 'Remaining:'}{' '}
-                  <strong className="mono">
+                  <strong className="mono" style={{ color: 'var(--text-primary)' }}>
                     {selectedAcctQuota
                       ? `${formatCompactTokens(selectedAcctQuota.weekly.quotaRemaining, state.locale)} Wk / ${formatCompactTokens(selectedAcctQuota.fiveHour.quotaRemaining, state.locale)} 5h`
                       : '0'}
                   </strong>{' '}
-                  • <strong className="mono">{formatUsdCost(preflight.estimatedCostUsd, state.locale)}</strong> •{' '}
+                  • <strong className="mono" style={{ color: 'var(--status-success-text)' }}>{formatUsdCost(preflight.estimatedCostUsd, state.locale)}</strong> •{' '}
                   {preflight.parallelTasksCount} Sub-Agents •{' '}
                   {preflight.requiredHumanGates.length} {isVi ? 'cổng HITL' : 'HITL gates'}
                 </span>
@@ -1693,21 +2519,34 @@ export function StudioProjectsPanel({
                   {formatCompactTokens(preflight.highReworkTokens ?? preflight.estimatedTokensMax, state.locale)}
                 </span>
               </div>
-              {preflight.riskFactors && preflight.riskFactors.length > 0 && (
-                <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
-                  {preflight.riskFactors.join(' • ')}
-                </div>
-              )}
+              {(() => {
+                const localizedRisks = isVi
+                  ? preflight.riskFactorsVi ?? preflight.riskFactors
+                  : preflight.riskFactorsEn ?? preflight.riskFactors;
+                return localizedRisks && localizedRisks.length > 0 ? (
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                    {localizedRisks.join(' • ')}
+                  </div>
+                ) : null;
+              })()}
               {!preflight.ok && (
-                <div style={{ color: 'var(--amber-dark)', fontWeight: 700, marginTop: 2 }}>
-                  {isVi ? 'Chặn tiền kiểm:' : 'Preflight blockers:'} {preflight.blockers.join(', ')}
+                <div style={{ color: 'var(--status-warning-text)', fontWeight: 700, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                  {(preflight.issues.length > 0
+                    ? preflight.issues.map((iss) => resolvePlayerFacingError(iss, state.locale))
+                    : preflight.blockers.map((code) => resolvePlayerFacingError(code, state.locale))
+                  ).map((err, idx) => (
+                    <div key={`${err.code}_${idx}`} style={{ fontSize: 11.5, lineHeight: 1.4 }}>
+                      <strong>{err.title}:</strong> {err.reason}{' '}
+                      <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{err.resolution}</span>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
 
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn-dev-primary btn-md"
               disabled={!preflight.ok}
               onClick={() => onLaunchProject(setupConfig)}
             >

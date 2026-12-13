@@ -510,8 +510,9 @@ export function CompactAiSelectionBar({
               className="card"
               style={{
                 padding: '9px 11px',
-                background: '#f8fafc',
-                borderColor: 'var(--teal)',
+                background: 'var(--surface-secondary)',
+                borderColor: 'var(--action-primary-border)',
+                color: 'var(--text-primary)',
                 fontSize: 11.5,
                 display: 'flex',
                 flexDirection: 'column',

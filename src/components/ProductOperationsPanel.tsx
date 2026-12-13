@@ -36,7 +36,12 @@ import {
   type UpgradeImprovementCategory,
   summarizeProductReviews,
 } from '../core/products';
-import { formatCompactTokens } from '../i18n/format';
+import {
+  buildProductTeamsForProduct,
+  type ProductDepartmentId,
+} from '../core/agents/productTeamArchitecture';
+import { resolvePlayerFacingError } from '../core/errors';
+import { formatCompactTokens, formatCurrency } from '../i18n/format';
 import { GameState } from '../types/game';
 
 interface ProductOperationsPanelProps {
@@ -126,6 +131,158 @@ export function ProductOperationsPanel({
   const [campaignsExpanded, setCampaignsExpanded] = useState(true);
   const [reportsExpanded, setReportsExpanded] = useState(true);
   const [budgetEditOpen, setBudgetEditOpen] = useState(false);
+  const [expandedDeptId, setExpandedDeptId] = useState<ProductDepartmentId | null>('marketing_growth');
+
+  const linkedProject =
+    state.studioProjects.find(
+      (p) => p.targetProductId === product.productId || p.id === product.sourceProjectId
+    ) ?? null;
+  const teamArch = buildProductTeamsForProduct({
+    product,
+    project: linkedProject,
+    state,
+  });
+
+  const renderProductTeamArchitectureSection = () => (
+    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <strong style={{ fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Users size={15} color="var(--teal)" />
+            {isVi
+              ? `Cơ cấu 8 Đội ngũ AI Chuyên biệt cho "${product.title}"`
+              : `8 Product-Specific AI Teams for "${product.title}"`}
+          </strong>
+          <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 2 }}>
+            {isVi
+              ? 'Subagents & Công cụ được gắn trực tiếp trong từng Agent theo sản phẩm. Đội Marketing chờ lệnh Founder mới chạy.'
+              : 'Subagents & Tools are embedded inside each product Agent. Marketing specialists remain idle until authorized.'}
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <span className="pill pill-teal mono">
+            {teamArch.activeAgents}/{teamArch.totalAgents} {isVi ? 'đang chạy' : 'active'}
+          </span>
+          <span className="pill mono">
+            {teamArch.idleAgents} {isVi ? 'chờ lệnh' : 'idle'}
+          </span>
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {teamArch.departments.map((dept) => {
+          const isOpen = expandedDeptId === dept.departmentId;
+          const activeInDept = dept.agents.filter((a) => a.status === 'working').length;
+          return (
+            <div
+              key={dept.departmentId}
+              style={{
+                border: '1px solid var(--border-soft)',
+                borderRadius: 10,
+                background: 'var(--bg-elevated)',
+                overflow: 'hidden',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setExpandedDeptId(isOpen ? null : dept.departmentId)}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+                  {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  <strong style={{ fontSize: 12 }}>
+                    {isVi ? dept.nameVi : dept.nameEn}
+                  </strong>
+                  <span style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+                    {isVi ? dept.scalingRationaleVi : dept.scalingRationaleEn}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                  {dept.departmentId === 'marketing_growth' && !dept.authorizedToRun && (
+                    <span className="pill pill-amber mono" style={{ fontSize: 9.5 }}>
+                      {isVi ? 'CHỜ CẤP PHÉP' : 'IDLE / GATED'}
+                    </span>
+                  )}
+                  <span className="pill mono" style={{ fontSize: 10 }}>
+                    {activeInDept}/{dept.agents.length}
+                  </span>
+                </div>
+              </button>
+
+              {isOpen && (
+                <div
+                  style={{
+                    padding: '8px 10px 10px',
+                    borderTop: '1px solid var(--border-soft)',
+                    background: 'var(--bg-surface)',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))',
+                    gap: 8,
+                  }}
+                >
+                  {dept.agents.map((ag) => (
+                    <div
+                      key={ag.agentId}
+                      className="inset-panel"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                        fontSize: 11,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                        <strong>
+                          {ag.name} {ag.isTeamLead ? (isVi ? '★ Trưởng nhóm' : '★ Lead') : ''}
+                        </strong>
+                        <span
+                          className={`pill mono ${ag.status === 'working' ? 'pill-teal' : ''}`}
+                          style={{ fontSize: 9.5 }}
+                        >
+                          {ag.status === 'working'
+                            ? isVi ? 'Đang chạy' : 'Working'
+                            : isVi ? 'Chờ lệnh' : 'Idle'}
+                        </span>
+                      </div>
+                      <div style={{ color: 'var(--ink-secondary)', fontSize: 10.5 }}>
+                        {isVi ? ag.roleTitleVi : ag.roleTitleEn}
+                      </div>
+                      <div style={{ color: 'var(--ink-muted)', fontSize: 10 }}>
+                        {isVi ? ag.currentTaskVi : ag.currentTaskEn}
+                      </div>
+                      <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
+                        {ag.providerId} • {ag.modelId} • acct:{ag.accountId.slice(0, 12)}
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                        <strong>Subagents ({ag.subagents.length}):</strong>{' '}
+                        {ag.subagents.map((s) => `${s.name} [${s.specialty}]`).join(' · ')}
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--teal)' }}>
+                        <strong>{isVi ? 'Công cụ:' : 'Tools:'}</strong>{' '}
+                        {ag.tools.map((t) => t.name).join(', ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const toggleObjective = (obj: OperationalObjective) => {
     setObjectives((prev) =>
@@ -142,6 +299,8 @@ export function ProductOperationsPanel({
 
   if (!team) {
     return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {renderProductTeamArchitectureSection()}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div>
@@ -159,7 +318,7 @@ export function ProductOperationsPanel({
         </div>
 
         {activeSubs.length === 0 ? (
-          <div className="inset-panel" style={{ background: '#fff5eb', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="inset-panel" style={{ background: 'rgba(245,158,11,0.12)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12 }}>
               {isVi
                 ? 'Cần ít nhất 1 Gói AI Provider đang hoạt động để cấp hạn mức & mô hình cho Đội Vận hành.'
@@ -267,7 +426,7 @@ export function ProductOperationsPanel({
                         padding: '6px 8px',
                         borderRadius: 8,
                         border: `1px solid ${active ? 'var(--teal)' : 'var(--border-soft)'}`,
-                        background: active ? 'rgba(240,250,248,0.85)' : '#fff',
+                        background: active ? 'rgba(44,234,163,0.12)' : 'var(--bg-elevated)',
                         cursor: meta.role === 'ops_manager' ? 'default' : 'pointer',
                         fontSize: 11,
                       }}
@@ -387,6 +546,7 @@ export function ProductOperationsPanel({
           </>
         )}
       </div>
+      </div>
     );
   }
 
@@ -412,6 +572,7 @@ export function ProductOperationsPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {renderProductTeamArchitectureSection()}
       {/* Header & Controls */}
       <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -473,16 +634,35 @@ export function ProductOperationsPanel({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
           <div className="inset-panel">
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Chi Hôm nay / Ngày' : 'Daily Spend / Cap'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>${team.spentTodayUsd} / ${team.dailyBudget}</div>
+            <div className="mono" style={{ fontWeight: 800 }}>
+              {formatCurrency(team.spentTodayUsd, state.locale)} / {formatCurrency(team.dailyBudget, state.locale)}
+            </div>
           </div>
           <div className="inset-panel">
-            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Chi Tháng / Trần Tháng' : 'Monthly Spend / Cap'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>${team.spentThisMonthUsd} / ${team.monthlyBudget}</div>
+            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Ngân sách Vận hành (Tháng)' : 'Operating Spend / Monthly Cap'}</div>
+            <div className="mono" style={{ fontWeight: 800 }}>
+              {formatCurrency(team.spentThisMonthUsd, state.locale)} / {formatCurrency(team.monthlyBudget, state.locale)}
+            </div>
+          </div>
+          <div className="inset-panel">
+            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Ngân sách Marketing (Tháng)' : 'Marketing Spend / Monthly Cap'}</div>
+            <div className="mono" style={{ fontWeight: 800 }}>
+              {formatCurrency(team.marketingSpentThisMonthUsd, state.locale)} / {formatCurrency(team.spendingLimits.maxMarketingMonthlyUsd, state.locale)}
+            </div>
+            <div style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
+              {isVi ? 'Còn lại:' : 'Remaining:'}{' '}
+              <span className="mono">
+                {formatCurrency(
+                  Math.max(0, team.spendingLimits.maxMarketingMonthlyUsd - team.marketingSpentThisMonthUsd),
+                  state.locale
+                )}
+              </span>
+            </div>
           </div>
           <div className="inset-panel">
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Lưu lượng & Người dùng' : 'Users & Revenue/d'}</div>
             <div className="mono" style={{ fontWeight: 800 }}>
-              {product.businessMetrics?.activeUsers ?? 0} {isVi ? 'ND' : 'u'} • ${product.businessMetrics?.dailyRevenue ?? 0}/d
+              {product.businessMetrics?.activeUsers ?? 0} {isVi ? 'ND' : 'u'} • {formatCurrency(product.businessMetrics?.dailyRevenue ?? 0, state.locale)}/d
             </div>
           </div>
           <div className="inset-panel">
@@ -496,9 +676,9 @@ export function ProductOperationsPanel({
         </div>
 
         {budgetEditOpen && (
-          <div className="inset-panel" style={{ background: '#f8faf9', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div className="inset-panel" style={{ background: 'var(--bg-elevated)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label style={{ fontSize: 11 }}>
-              <strong>{isVi ? 'Tự chủ' : 'Autonomy'}</strong>
+              <strong>{isVi ? 'Chế độ tự chủ' : 'Autonomy'}</strong>
               <select
                 value={team.autonomyMode}
                 onChange={(e) =>
@@ -514,29 +694,99 @@ export function ProductOperationsPanel({
               </select>
             </label>
             <label style={{ fontSize: 11 }}>
-              <strong>{isVi ? 'Trần Ngày ($)' : 'Daily Cap ($)'}</strong>
+              <strong>{isVi ? 'Vận hành / Ngày ($)' : 'Operating Daily ($)'}</strong>
               <input
                 type="number"
+                min={0}
                 value={team.dailyBudget}
                 onChange={(e) =>
                   onUpdateOperationsConfig(team.operationsTeamId, {
-                    dailyBudget: Math.max(5, Number(e.target.value) || 5),
-                  })
-                }
-                style={{ display: 'block', width: 90, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
-              />
-            </label>
-            <label style={{ fontSize: 11 }}>
-              <strong>{isVi ? 'Trần Tháng ($)' : 'Monthly Cap ($)'}</strong>
-              <input
-                type="number"
-                value={team.monthlyBudget}
-                onChange={(e) =>
-                  onUpdateOperationsConfig(team.operationsTeamId, {
-                    monthlyBudget: Math.max(20, Number(e.target.value) || 20),
+                    dailyBudget: Math.max(0, Number(e.target.value) || 0),
                   })
                 }
                 style={{ display: 'block', width: 95, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              <strong>{isVi ? 'Vận hành / Tháng ($)' : 'Operating Monthly ($)'}</strong>
+              <input
+                type="number"
+                min={0}
+                value={team.monthlyBudget}
+                onChange={(e) =>
+                  onUpdateOperationsConfig(team.operationsTeamId, {
+                    monthlyBudget: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                style={{ display: 'block', width: 105, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              <strong>{isVi ? 'Marketing / Tháng ($)' : 'Marketing Monthly ($)'}</strong>
+              <input
+                type="number"
+                min={0}
+                value={team.spendingLimits.maxMarketingMonthlyUsd}
+                onChange={(e) =>
+                  onUpdateOperationsConfig(team.operationsTeamId, {
+                    spendingLimits: {
+                      ...team.spendingLimits,
+                      maxMarketingMonthlyUsd: Math.max(0, Number(e.target.value) || 0),
+                    },
+                  })
+                }
+                style={{ display: 'block', width: 110, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              <strong>{isVi ? 'Trần mỗi Chiến dịch ($)' : 'Per-Campaign Cap ($)'}</strong>
+              <input
+                type="number"
+                min={0}
+                value={team.spendingLimits.maxPerCampaignUsd}
+                onChange={(e) =>
+                  onUpdateOperationsConfig(team.operationsTeamId, {
+                    spendingLimits: {
+                      ...team.spendingLimits,
+                      maxPerCampaignUsd: Math.max(0, Number(e.target.value) || 0),
+                    },
+                  })
+                }
+                style={{ display: 'block', width: 110, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              <strong>{isVi ? 'Chi phí AI / Tháng ($)' : 'Ops AI Monthly ($)'}</strong>
+              <input
+                type="number"
+                min={0}
+                value={team.spendingLimits.maxAiMonthlyUsd}
+                onChange={(e) =>
+                  onUpdateOperationsConfig(team.operationsTeamId, {
+                    spendingLimits: {
+                      ...team.spendingLimits,
+                      maxAiMonthlyUsd: Math.max(0, Number(e.target.value) || 0),
+                    },
+                  })
+                }
+                style={{ display: 'block', width: 105, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
+              />
+            </label>
+            <label style={{ fontSize: 11 }}>
+              <strong>{isVi ? 'Dự phòng tiền mặt ($)' : 'Cash Reserve ($)'}</strong>
+              <input
+                type="number"
+                min={0}
+                value={team.spendingLimits.emergencyReserveUsd}
+                onChange={(e) =>
+                  onUpdateOperationsConfig(team.operationsTeamId, {
+                    spendingLimits: {
+                      ...team.spendingLimits,
+                      emergencyReserveUsd: Math.max(0, Number(e.target.value) || 0),
+                    },
+                  })
+                }
+                style={{ display: 'block', width: 100, padding: '4px 6px', borderRadius: 6, marginTop: 2 }}
               />
             </label>
           </div>
@@ -545,13 +795,13 @@ export function ProductOperationsPanel({
 
       {/* Always-Visible Approvals & Blocker Alerts */}
       {(pendingApprovals.length > 0 || blockedTasks.length > 0) && (
-        <div className="card" style={{ borderColor: 'var(--amber-dark)', background: '#fffaf0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 12.5, color: '#9a3412' }}>
+        <div className="card" style={{ borderColor: 'var(--amber)', background: 'rgba(245,158,11,0.12)', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 12.5, color: 'var(--amber)' }}>
             <AlertTriangle size={15} />
             <span>
               {isVi
-                ? `Cần chú ý Vận hành: ${pendingApprovals.length} chờ duyệt • ${blockedTasks.length} bị chặn tài nguyên`
-                : `Operational Attention Needed: ${pendingApprovals.length} awaiting approval • ${blockedTasks.length} blocked`}
+                ? `Cần chú ý Vận hành: ${pendingApprovals.length} chờ duyệt • ${blockedTasks.length} đang tạm dừng`
+                : `Operational Attention Needed: ${pendingApprovals.length} awaiting approval • ${blockedTasks.length} paused`}
             </span>
           </div>
 
@@ -559,12 +809,12 @@ export function ProductOperationsPanel({
             <div
               key={task.taskId}
               className="inset-panel"
-              style={{ background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
+              style={{ background: 'var(--bg-surface)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
             >
               <div style={{ fontSize: 11.5 }}>
                 <strong>{isVi ? task.titleVi : task.titleEn}</strong>{' '}
                 <span className="pill mono" style={{ fontSize: 10 }}>
-                  {task.role} • ${task.moneyCostUsd}
+                  {task.role} • {formatCurrency(task.moneyCostUsd, state.locale)}
                 </span>
                 <div style={{ color: 'var(--ink-secondary)', fontSize: 11 }}>
                   {isVi ? task.descriptionVi : task.descriptionEn}
@@ -607,11 +857,73 @@ export function ProductOperationsPanel({
             </div>
           ))}
 
-          {blockedTasks.map((task) => (
-            <div key={task.taskId} style={{ fontSize: 11.5, color: '#9a3412' }}>
-              • <strong>{isVi ? task.titleVi : task.titleEn}:</strong> {task.blockerReason}
-            </div>
-          ))}
+          {blockedTasks.map((task) => {
+            const err = resolvePlayerFacingError(
+              task.blockerIssue ?? task.blockerReason ?? 'unknown_error',
+              state.locale
+            );
+            const canOpenBudget =
+              err.suggestedAction === 'adjust_marketing_budget' ||
+              err.suggestedAction === 'adjust_operating_budget' ||
+              err.suggestedAction === 'open_marketing_management';
+            const canOpenAi =
+              err.suggestedAction === 'open_ai_billing' ||
+              err.suggestedAction === 'switch_ai_account' ||
+              err.suggestedAction === 'wait_quota_reset';
+
+            return (
+              <div
+                key={task.taskId}
+                className="inset-panel"
+                style={{
+                  background: 'var(--bg-surface)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  fontSize: 11.5,
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 220 }}>
+                  <div style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
+                    {isVi ? task.titleVi : task.titleEn}{' '}
+                    <span className="pill pill-amber" style={{ fontSize: 10, marginLeft: 4 }}>
+                      {err.title}
+                    </span>
+                  </div>
+                  <div style={{ color: 'var(--ink-secondary)', marginTop: 2, lineHeight: 1.4 }}>
+                    {err.reason}
+                  </div>
+                  <div style={{ color: 'var(--ink-muted)', fontSize: 10.8, marginTop: 2, lineHeight: 1.35 }}>
+                    {err.resolution}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                  {canOpenBudget && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => setBudgetEditOpen(true)}
+                    >
+                      <Sliders size={12} />
+                      {err.actionLabel ?? (isVi ? 'Điều chỉnh Ngân sách' : 'Adjust Budget')}
+                    </button>
+                  )}
+                  {canOpenAi && onGoToAiAgents && (
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={onGoToAiAgents}
+                    >
+                      <Cpu size={12} />
+                      {err.actionLabel ?? (isVi ? 'Mở Thanh toán AI' : 'Open AI Billing')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -663,7 +975,7 @@ export function ProductOperationsPanel({
                   style={{
                     border: '1px solid var(--border-soft)',
                     borderRadius: 9,
-                    background: '#fff',
+                    background: 'var(--bg-elevated)',
                     overflow: 'hidden',
                   }}
                 >
@@ -681,6 +993,7 @@ export function ProductOperationsPanel({
                       border: 'none',
                       cursor: 'pointer',
                       textAlign: 'left',
+                      color: 'var(--ink-primary)',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
@@ -705,31 +1018,61 @@ export function ProductOperationsPanel({
                   </button>
 
                   {isOpen && (
-                    <div style={{ padding: '8px 12px', borderTop: '1px solid var(--border-soft)', background: '#fafbfa', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11.5 }}>
+                    <div style={{ padding: '8px 12px', borderTop: '1px solid var(--border-soft)', background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11.5 }}>
                       <div style={{ color: 'var(--ink-secondary)' }}>
                         {isVi ? meta.descVi : meta.descEn}
                       </div>
                       {agentTasks.length === 0 ? (
                         <div style={{ color: 'var(--ink-muted)' }}>{isVi ? 'Chưa có lịch sử tác vụ.' : 'No task history yet.'}</div>
                       ) : (
-                        agentTasks.slice(-6).reverse().map((t) => (
-                          <div key={t.taskId} className="inset-panel" style={{ background: '#fff', fontSize: 11 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                              <span>{isVi ? t.titleVi : t.titleEn}</span>
-                              <span className="mono">{t.status} • {t.resourceUsage.tokensUsed} tok</span>
+                        agentTasks.slice(-6).reverse().map((t) => {
+                          const statusLabel =
+                            t.status === 'running'
+                              ? isVi ? 'Đang chạy' : 'Running'
+                              : t.status === 'completed'
+                              ? isVi ? 'Hoàn tất' : 'Completed'
+                              : t.status === 'waiting_approval'
+                              ? isVi ? 'Chờ duyệt' : 'Awaiting Approval'
+                              : t.status === 'blocked_budget'
+                              ? isVi ? 'Tạm dừng (Ngân sách)' : 'Paused (Budget)'
+                              : t.status === 'blocked_quota'
+                              ? isVi ? 'Tạm dừng (AI/Quota)' : 'Paused (AI/Quota)'
+                              : t.status === 'rejected'
+                              ? isVi ? 'Đã từ chối' : 'Rejected'
+                              : isVi ? 'Đang chờ' : 'Queued';
+                          const blockerSummary =
+                            (t.status === 'blocked_budget' || t.status === 'blocked_quota') &&
+                            (t.blockerIssue || t.blockerReason)
+                              ? resolvePlayerFacingError(
+                                  t.blockerIssue ?? t.blockerReason!,
+                                  state.locale
+                                ).reason
+                              : null;
+
+                          return (
+                            <div key={t.taskId} className="inset-panel" style={{ background: 'var(--bg-elevated)', fontSize: 11 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, gap: 6 }}>
+                                <span>{isVi ? t.titleVi : t.titleEn}</span>
+                                <span className="mono">{statusLabel} • {t.resourceUsage.tokensUsed} tok</span>
+                              </div>
+                              {blockerSummary && (
+                                <div style={{ color: 'var(--amber-dark)', marginTop: 2, lineHeight: 1.35 }}>
+                                  {blockerSummary}
+                                </div>
+                              )}
+                              {t.dependencies.length > 0 && (
+                                <div style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
+                                  {isVi ? 'Phụ thuộc:' : 'Depends on:'} {t.dependencies.join(', ')}
+                                </div>
+                              )}
+                              {(isVi ? t.outputSummaryVi : t.outputSummaryEn) && (
+                                <div style={{ color: 'var(--teal-dark)', marginTop: 2 }}>
+                                  → {isVi ? t.outputSummaryVi : t.outputSummaryEn}
+                                </div>
+                              )}
                             </div>
-                            {t.dependencies.length > 0 && (
-                              <div style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
-                                {isVi ? 'Phụ thuộc:' : 'Depends on:'} {t.dependencies.join(', ')}
-                              </div>
-                            )}
-                            {(isVi ? t.outputSummaryVi : t.outputSummaryEn) && (
-                              <div style={{ color: 'var(--teal-dark)', marginTop: 2 }}>
-                                → {isVi ? t.outputSummaryVi : t.outputSummaryEn}
-                              </div>
-                            )}
-                          </div>
-                        ))
+                          );
+                        })
                       )}
                     </div>
                   )}
@@ -812,17 +1155,50 @@ export function ProductOperationsPanel({
               {teamCampaigns.length === 0 ? (
                 <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{isVi ? 'Chưa có chiến dịch.' : 'No campaigns yet.'}</div>
               ) : (
-                teamCampaigns.slice(-6).reverse().map((c) => (
-                  <div key={c.campaignId} className="inset-panel" style={{ fontSize: 11 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                      <span>{c.campaignType.toUpperCase()} (${c.budget})</span>
-                      <span className="pill mono" style={{ fontSize: 10 }}>{c.status}</span>
+                teamCampaigns.slice(-6).reverse().map((c) => {
+                  const spent = Math.round((c.spentUsd ?? (c.status === 'running' || c.status === 'completed' ? c.budget : 0)) * 100) / 100;
+                  const remaining = Math.max(0, Math.round((c.budget - spent) * 100) / 100);
+                  const statusLabel =
+                    c.status === 'running'
+                      ? isVi ? 'Đang chạy' : 'Running'
+                      : c.status === 'completed'
+                      ? isVi ? 'Hoàn tất' : 'Completed'
+                      : c.status === 'paused' || c.status === 'blocked'
+                      ? isVi ? 'Tạm dừng' : 'Paused'
+                      : isVi ? 'Đã lên kế hoạch' : 'Planned';
+                  const pauseDetails =
+                    (c.status === 'paused' || c.status === 'blocked') &&
+                    (c.pauseIssue || c.pauseReasonCode)
+                      ? resolvePlayerFacingError(
+                          c.pauseIssue ?? c.pauseReasonCode!,
+                          state.locale
+                        )
+                      : null;
+
+                  return (
+                    <div key={c.campaignId} className="inset-panel" style={{ fontSize: 11 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, gap: 6 }}>
+                        <span>{c.campaignType.toUpperCase()}</span>
+                        <span className={`pill mono ${c.status === 'paused' || c.status === 'blocked' ? 'pill-amber' : ''}`} style={{ fontSize: 10 }}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <div className="mono" style={{ color: 'var(--ink-secondary)', marginTop: 2 }}>
+                        {isVi ? 'Ngân sách:' : 'Budget:'} {formatCurrency(c.budget, state.locale)} •{' '}
+                        {isVi ? 'Đã chi:' : 'Spent:'} {formatCurrency(spent, state.locale)} •{' '}
+                        {isVi ? 'Còn:' : 'Left:'} {formatCurrency(remaining, state.locale)}
+                      </div>
+                      {pauseDetails && (
+                        <div style={{ color: 'var(--amber-dark)', marginTop: 3, lineHeight: 1.35 }}>
+                          <strong>{pauseDetails.title}:</strong> {pauseDetails.reason}
+                        </div>
+                      )}
+                      <div className="mono" style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
+                        {c.performanceMetrics.impressions} imp • {c.performanceMetrics.visitors} vis • {c.performanceMetrics.conversions} conv • ROI {c.performanceMetrics.roiPct}%
+                      </div>
                     </div>
-                    <div className="mono" style={{ color: 'var(--ink-secondary)' }}>
-                      {c.performanceMetrics.impressions} imp • {c.performanceMetrics.visitors} vis • {c.performanceMetrics.conversions} conv • ROI {c.performanceMetrics.roiPct}%
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           )}

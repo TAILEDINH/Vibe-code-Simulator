@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   BatteryCharging,
+  Bike,
   ClipboardList,
   Clock,
   Coffee,
+  Home,
   Lock,
   Moon,
   Receipt,
@@ -11,6 +13,7 @@ import {
 import { BALANCE } from '../config/balance';
 import { JOBS } from '../data/jobs';
 import { computeWeeklyLivingExpenses } from '../engine/formulas';
+import { isWorkAcceptanceOpenAt } from '../engine/simulation';
 import { getDict } from '../i18n';
 import {
   formatCurrency,
@@ -31,6 +34,8 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
   const [jobCategory, setJobCategory] = useState<JobCategory | 'all'>('all');
   const d = getDict(state.locale);
   const isVi = state.locale === 'vi';
+  const workHours = isWorkAcceptanceOpenAt(state.gameClock.simEpochMs);
+  const clockLabel = `${String(workHours.hour).padStart(2, '0')}:${String(workHours.minute).padStart(2, '0')}`;
   const activePlayerTask =
     state.gameClock?.scheduledActivities.find(
       (a) =>
@@ -78,11 +83,31 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
       state.calendar.energy >= job.energyCost;
     const locJob = d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs];
     const payStr = formatCurrency(job.basePay, state.locale);
+    const locMode = job.locationMode ?? 'home';
+    const locationBadge =
+      locMode === 'cafe'
+        ? {
+            icon: <Coffee size={11} />,
+            label: isVi ? 'Quán Cà phê Góc phố' : 'Corner Café (Walk)',
+            cls: 'pill-amber',
+          }
+        : locMode === 'delivery'
+        ? {
+            icon: <Bike size={11} />,
+            label: isVi ? 'Giao hàng xe máy' : 'Scooter Delivery',
+            cls: 'pill-teal',
+          }
+        : {
+            icon: <Home size={11} />,
+            label: isVi ? 'Làm tại nhà' : 'Home Workstation',
+            cls: 'pill-sage',
+          };
 
     return (
       <article
         key={job.id}
         className="card"
+        data-testid={`job-card-${job.id}`}
         style={{
           display: 'flex',
           flexDirection: 'column',
@@ -92,22 +117,27 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
         }}
       >
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-            <span
-              className={`pill ${
-                job.category === 'freelance'
-                  ? 'pill-teal'
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              <span
+                className={`pill ${
+                  job.category === 'freelance'
+                    ? 'pill-teal'
+                    : job.category === 'online_gig'
+                    ? 'pill-sage'
+                    : 'pill-amber'
+                }`}
+              >
+                {job.category === 'part_time'
+                  ? d.life.partTime
                   : job.category === 'online_gig'
-                  ? 'pill-sage'
-                  : 'pill-amber'
-              }`}
-            >
-              {job.category === 'part_time'
-                ? d.life.partTime
-                : job.category === 'online_gig'
-                ? d.life.onlineGig
-                : d.life.freelance}
-            </span>
+                  ? d.life.onlineGig
+                  : d.life.freelance}
+              </span>
+              <span className={`pill ${locationBadge.cls}`} style={{ fontSize: 10.5 }}>
+                {locationBadge.icon} {locationBadge.label}
+              </span>
+            </div>
             <span className="mono positive" style={{ fontWeight: 800, fontSize: 14 }}>
               +{payStr}
             </span>
@@ -153,15 +183,19 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
           <button
             type="button"
             className={`btn btn-sm ${
-              isRecommendedStarter ? 'btn-primary' : 'btn-outline'
+              isRecommendedStarter && workHours.open ? 'btn-primary' : 'btn-outline'
             }`}
-            disabled={!unlocked || !hasTimeAndEnergy || Boolean(activePlayerTask)}
+            disabled={!unlocked || !hasTimeAndEnergy || !workHours.open || Boolean(activePlayerTask)}
             onClick={() => onDoJob(job.id)}
           >
             {activePlayerTask
               ? isVi
                 ? 'Đang làm ca khác...'
                 : 'Shift running...'
+              : !workHours.open
+              ? isVi
+                ? 'Đóng nhận việc (từ 22:00)'
+                : 'Closed from 22:00'
               : !unlocked
               ? d.life.locked
               : state.calendar.hoursRemaining < job.hoursCost
@@ -179,37 +213,90 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
     <div className="two-col-screen">
       {/* Left: Available & Locked Jobs */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {/* Working Hours Policy Banner */}
+        <div
+          className="inset-panel"
+          data-testid="work-hours-banner"
+          style={{
+            background: workHours.open
+              ? 'var(--status-success-bg)'
+              : 'var(--status-warning-bg)',
+            borderColor: workHours.open
+              ? 'var(--status-success-border)'
+              : 'var(--status-warning-border)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            fontSize: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-primary)' }}>
+            {workHours.open ? (
+              <Clock size={14} color="var(--accent-teal)" />
+            ) : (
+              <Moon size={14} color="var(--status-warning)" />
+            )}
+            <span>
+              {workHours.open
+                ? isVi
+                  ? `Giờ nhận việc: 06:00 – 21:59 (Hiện tại ${clockLabel}). Ca nhận trước 22:00 vẫn chạy tới lúc hoàn tất.`
+                  : `Working hours: 06:00 – 21:59 (Now ${clockLabel}). Shifts accepted before 22:00 finish normally.`
+                : isVi
+                ? `Đã quá 22:00 (${clockLabel}) — không thể nhận công việc mới. Hãy nghỉ ngơi và bắt đầu lại từ 06:00 sáng.`
+                : `After 22:00 (${clockLabel}) — new jobs are closed until 06:00 AM. Sleep to start a fresh day.`}
+            </span>
+          </div>
+          {!workHours.open && (
+            <button type="button" className="btn btn-sm btn-primary" onClick={onEndDay}>
+              <Moon size={12} />
+              {isVi ? 'Đi ngủ ngay' : 'Sleep Now'}
+            </button>
+          )}
+        </div>
+
         {activePlayerTask && (
           <div
             className="card"
+            data-testid="active-work-shift-card"
             style={{
-              background: '#f2fbfb',
-              borderColor: 'var(--teal)',
+              background: 'var(--status-info-bg)',
+              borderColor: 'var(--status-info-border)',
+              color: 'var(--text-primary)',
               display: 'flex',
               flexDirection: 'column',
               gap: 6,
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong style={{ fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Clock size={14} color="var(--teal-dark)" />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <strong style={{ fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-primary)' }}>
+                <Clock size={14} color="var(--accent-teal)" />
                 {isVi ? 'Đang thực hiện theo Đồng hồ:' : 'Active Timed Shift:'} {activePlayerTask.title}
               </strong>
               <span className="pill pill-teal mono" style={{ fontSize: 11 }}>
                 {Math.round(activePlayerTask.progress * 100)}%
               </span>
             </div>
-            <div style={{ height: 7, background: 'var(--border-soft)', borderRadius: 999, overflow: 'hidden' }}>
+            <div style={{ height: 7, background: 'var(--surface-recessed)', borderRadius: 999, overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${Math.min(100, Math.max(3, activePlayerTask.progress * 100))}%`,
                   height: '100%',
-                  background: 'var(--teal)',
+                  background: 'var(--accent-teal)',
                 }}
               />
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-              {isVi
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
+              {activePlayerTask.payload?.locationMode === 'cafe'
+                ? isVi
+                  ? 'Founder đang đi bộ & làm ca tại Quán Cà phê Góc phố trên bản đồ Khu phố. Thù lao sẽ tự động cộng khi hết ca.'
+                  : 'Founder is walking & working at the Corner Café on the neighborhood map. Pay settles automatically upon completion.'
+                : activePlayerTask.payload?.locationMode === 'delivery'
+                ? isVi
+                  ? 'Founder đang chạy xe máy giao hàng trên mạng đường khu phố. Thù lao sẽ tự động cộng khi hoàn tất tuyến giao.'
+                  : 'Founder is riding the delivery scooter along neighborhood streets. Pay settles automatically upon completion.'
+                : isVi
                 ? 'Thù lao & kinh nghiệm sẽ tự động cộng khi hết ca trên GameClock.'
                 : 'Wages & XP settle automatically on the GameClock when the shift finishes.'}
             </div>
@@ -380,8 +467,8 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
             </div>
           ) : (
             <div className="build-log">
-              {state.activityLog.slice(0, 8).map((item) => (
-                <div key={item.id}>• {item.text}</div>
+              {state.activityLog.slice(0, 8).map((item, idx) => (
+                <div key={`${item.id}_${idx}`}>• {item.text}</div>
               ))}
             </div>
           )}

@@ -34,6 +34,7 @@ export interface AiFactoryHierarchyViewProps {
   onAssignProductIndustry: (productId: string, industryId: string) => void;
   chatOpen?: boolean;
   chatUnreadCount?: number;
+  buildMode?: boolean;
   onToggleCompanyChat?: () => void;
   productStudioCanvas: React.ReactNode;
 }
@@ -56,6 +57,7 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
   onAssignProductIndustry,
   chatOpen = false,
   chatUnreadCount = 0,
+  buildMode = false,
   onToggleCompanyChat,
   productStudioCanvas,
 }) => {
@@ -221,8 +223,8 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
         )}
       </div>
 
-      {/* CONTEXTUAL PRODUCT-SPECIFIC UPGRADE SUGGESTIONS (non-blocking) */}
-      {hierarchy.activeView === 'product_studio' && suggestions.length > 0 && (
+      {/* CONTEXTUAL PRODUCT-SPECIFIC UPGRADE SUGGESTIONS (non-blocking; hidden during Build Mode) */}
+      {hierarchy.activeView === 'product_studio' && !buildMode && suggestions.length > 0 && (
         <div className="factory-suggestion-pill hud-glass">
           <span>💡 {suggestions[0]}</span>
         </div>
@@ -453,12 +455,12 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
 
             {industryItems.length === 0 ? (
               <div className="factory-empty-box">
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+                <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-primary)' }}>
                   {isVi
                     ? 'Chưa có sản phẩm nào trong ngành này.'
                     : 'No delivered products or active projects in this division yet.'}
                 </div>
-                <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
                   {isVi
                     ? 'Hãy khởi tạo dự án ở mục Phát triển, hoặc mở Studio Khởi Nghiệp để thiết kế mặt bằng 2.5D trước.'
                     : 'Launch a project from Development, or open the Flagship Starter Studio to practice designing your 2.5D layout.'}

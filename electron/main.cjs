@@ -51,14 +51,20 @@ const MIME_TYPES = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.m4a': 'audio/mp4',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.vtt': 'text/vtt; charset=utf-8',
   '.srt': 'text/plain; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 let mainWindow = null;
@@ -1004,16 +1010,38 @@ async function runAutomatedSmokeTest(win, reportPath, offline) {
   app.quit();
 }
 
+function readStartupSettings() {
+  try {
+    const raw = readJsonFileSafe(getSettingsFilePath(), false);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // Use defaults
+  }
+  return null;
+}
+
 function createMainWindow() {
+  const startupSettings = readStartupSettings();
+  const isDarkTheme =
+    startupSettings?.uiTheme === 'dark' ||
+    startupSettings?.uiTheme === 'cyber_soft_layers';
+  let initialWidth = 1366;
+  let initialHeight = 860;
+  const resMatch = /^(\d+)x(\d+)$/.exec(String(startupSettings?.resolution || ''));
+  if (resMatch) {
+    initialWidth = Math.max(1024, Math.min(3840, parseInt(resMatch[1], 10)));
+    initialHeight = Math.max(680, Math.min(2160, parseInt(resMatch[2], 10)));
+  }
+
   const iconPath = path.join(app.getAppPath(), 'build', 'icon.ico');
   const win = new BrowserWindow({
-    width: 1366,
-    height: 860,
+    width: initialWidth,
+    height: initialHeight,
     minWidth: 1024,
     minHeight: 680,
     title: 'AI Factory Simulator',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
-    backgroundColor: '#c7d2c1',
+    backgroundColor: isDarkTheme ? '#0D1524' : '#F3E9D4',
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -1022,10 +1050,78 @@ function createMainWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      devTools: Boolean(process.env.AIFACTORY_DEV_URL || process.env.AIFACTORY_DEV_TOOLS === '1'),
     },
   });
 
+  if (
+    startupSettings?.windowMode === 'fullscreen' ||
+    startupSettings?.windowMode === 'borderless'
+  ) {
+    win.setFullScreen(true);
+  }
+
   Menu.setApplicationMenu(null);
+
+  // Desktop-game native context menu: ONLY allow Edit menu in editable text inputs or explicit selections
+  win.webContents.on('context-menu', (_event, params) => {
+    if (params.isEditable) {
+      const editMenu = Menu.buildFromTemplate([
+        { role: 'undo', enabled: params.editFlags.canUndo },
+        { role: 'redo', enabled: params.editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', enabled: params.editFlags.canCut },
+        { role: 'copy', enabled: params.editFlags.canCopy },
+        { role: 'paste', enabled: params.editFlags.canPaste },
+        { role: 'selectAll', enabled: params.editFlags.canSelectAll },
+      ]);
+      editMenu.popup({ window: win });
+    } else if (params.selectionText && params.selectionText.trim().length > 0) {
+      const copyMenu = Menu.buildFromTemplate([
+        { role: 'copy', enabled: params.editFlags.canCopy },
+      ]);
+      copyMenu.popup({ window: win });
+    }
+  });
+
+  // Desktop-game keyboard policy: block browser zoom/navigation/release-reload, allow F11 fullscreen
+  const allowDevShortcuts = Boolean(
+    process.env.AIFACTORY_DEV_URL || process.env.AIFACTORY_DEV_TOOLS === '1'
+  );
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
+    const keyLower = (input.key || '').toLowerCase();
+    const ctrlOrMeta = input.control || input.meta;
+
+    if (input.key === 'F11') {
+      event.preventDefault();
+      win.setFullScreen(!win.isFullScreen());
+      return;
+    }
+
+    if (ctrlOrMeta && (keyLower === '+' || keyLower === '-' || keyLower === '=' || keyLower === '0')) {
+      event.preventDefault();
+      return;
+    }
+
+    if (input.alt && (input.key === 'ArrowLeft' || input.key === 'ArrowRight')) {
+      event.preventDefault();
+      return;
+    }
+
+    if (!allowDevShortcuts) {
+      if (
+        input.key === 'F5' ||
+        input.key === 'F12' ||
+        (ctrlOrMeta && keyLower === 'r') ||
+        (ctrlOrMeta && input.shift && keyLower === 'i')
+      ) {
+        event.preventDefault();
+      }
+    }
+  });
+
+  win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
 
   let shown = false;
   const revealWindow = () => {
@@ -1093,6 +1189,59 @@ app.on('second-instance', () => {
   }
 });
 
+function getSettingsFilePath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function getSlotsDir() {
+  return path.join(app.getPath('userData'), 'saves', 'slots');
+}
+
+function getSlotIndexFilePath() {
+  return path.join(app.getPath('userData'), 'saves', 'index.json');
+}
+
+function sanitizeElectronSlotId(slotId) {
+  return String(slotId || '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64) || 'slot_default';
+}
+
+function writeFileAtomicSync(targetPath, content) {
+  if (typeof content !== 'string' || !content.trim()) return false;
+  try {
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const tmpPath = `${targetPath}.tmp`;
+    const bakPath = `${targetPath}.bak`;
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    if (fs.existsSync(targetPath)) {
+      try {
+        fs.copyFileSync(targetPath, bakPath);
+      } catch {
+        // Non-fatal backup failure
+      }
+    }
+    fs.renameSync(tmpPath, targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readJsonFileSafe(targetPath, preferBackup = false) {
+  const bakPath = `${targetPath}.bak`;
+  const candidates = preferBackup ? [bakPath] : [targetPath, bakPath];
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const raw = fs.readFileSync(candidate, 'utf8');
+        if (raw && raw.trim().startsWith('{')) return raw;
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
 app.whenReady().then(() => {
   registerAppProtocol();
 
@@ -1110,6 +1259,109 @@ app.whenReady().then(() => {
   });
   ipcMain.on('storage:path', (event) => {
     event.returnValue = getSaveFilePath();
+  });
+
+  // Multi-slot atomic save IPC
+  ipcMain.on('slots:read-index', (event) => {
+    event.returnValue = readJsonFileSafe(getSlotIndexFilePath(), false);
+  });
+  ipcMain.on('slots:write-index', (event, json) => {
+    event.returnValue = writeFileAtomicSync(getSlotIndexFilePath(), json);
+  });
+  ipcMain.on('slots:read-slot', (event, slotId) => {
+    const file = path.join(getSlotsDir(), `${sanitizeElectronSlotId(slotId)}.json`);
+    event.returnValue = readJsonFileSafe(file, false);
+  });
+  ipcMain.on('slots:read-slot-backup', (event, slotId) => {
+    const file = path.join(getSlotsDir(), `${sanitizeElectronSlotId(slotId)}.json`);
+    event.returnValue = readJsonFileSafe(file, true);
+  });
+  ipcMain.on('slots:write-slot', (event, slotId, json) => {
+    const file = path.join(getSlotsDir(), `${sanitizeElectronSlotId(slotId)}.json`);
+    event.returnValue = writeFileAtomicSync(file, json);
+  });
+  ipcMain.handle('slots:write-slot-async', async (_event, slotId, json) => {
+    const file = path.join(getSlotsDir(), `${sanitizeElectronSlotId(slotId)}.json`);
+    return writeFileAtomicSync(file, json);
+  });
+  ipcMain.on('slots:delete-slot', (event, slotId) => {
+    try {
+      const base = path.join(getSlotsDir(), `${sanitizeElectronSlotId(slotId)}.json`);
+      for (const f of [base, `${base}.bak`, `${base}.tmp`]) {
+        if (fs.existsSync(f)) fs.unlinkSync(f);
+      }
+      event.returnValue = true;
+    } catch {
+      event.returnValue = false;
+    }
+  });
+  ipcMain.handle('slots:export-dialog', async (_event, defaultFileName, jsonContent) => {
+    try {
+      const res = await dialog.showSaveDialog(mainWindow || undefined, {
+        title: 'Export AI Factory Simulator Save',
+        defaultPath: path.join(app.getPath('documents'), String(defaultFileName || 'save.aifs.json')),
+        filters: [{ name: 'AI Factory Save (*.aifs.json, *.json)', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+      fs.writeFileSync(res.filePath, String(jsonContent || ''), 'utf8');
+      return { ok: true, filePath: res.filePath };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  });
+  ipcMain.handle('slots:import-dialog', async () => {
+    try {
+      const res = await dialog.showOpenDialog(mainWindow || undefined, {
+        title: 'Import AI Factory Simulator Save',
+        properties: ['openFile'],
+        filters: [{ name: 'AI Factory Save (*.aifs.json, *.json)', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
+        return { ok: false, canceled: true };
+      }
+      const chosen = res.filePaths[0];
+      const stat = fs.statSync(chosen);
+      if (stat.size > 15 * 1024 * 1024) {
+        return { ok: false, error: 'Selected file exceeds maximum save size (15 MB).' };
+      }
+      const content = fs.readFileSync(chosen, 'utf8');
+      return { ok: true, fileName: path.basename(chosen), content };
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  });
+
+  // Independent Settings persistence, Display configuration & Quit IPC
+  ipcMain.on('settings:read', (event) => {
+    event.returnValue = readJsonFileSafe(getSettingsFilePath(), false);
+  });
+  ipcMain.on('settings:write', (event, json) => {
+    event.returnValue = writeFileAtomicSync(getSettingsFilePath(), json);
+  });
+  ipcMain.handle('window:apply-display', async (_event, opts) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+    try {
+      const mode = opts?.windowMode || 'windowed';
+      if (mode === 'fullscreen' || mode === 'borderless') {
+        mainWindow.setFullScreen(true);
+      } else {
+        if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+        const resStr = String(opts?.resolution || 'auto');
+        const m = /^(\d+)x(\d+)$/.exec(resStr);
+        if (m) {
+          const rw = Math.max(1024, Math.min(3840, parseInt(m[1], 10)));
+          const rh = Math.max(680, Math.min(2160, parseInt(m[2], 10)));
+          mainWindow.setSize(rw, rh, true);
+          mainWindow.center();
+        }
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  });
+  ipcMain.on('app:quit', () => {
+    app.quit();
   });
 
   const win = createMainWindow();
@@ -1140,6 +1392,19 @@ app.whenReady().then(() => {
       app.quit();
     });
   }
+});
+
+let quittingAfterFlush = false;
+app.on('before-quit', (event) => {
+  if (quittingAfterFlush) return;
+  event.preventDefault();
+  quittingAfterFlush = true;
+  Promise.race([
+    asyncWriteQueue.catch(() => false),
+    new Promise((resolve) => setTimeout(resolve, 1500)),
+  ]).finally(() => {
+    app.quit();
+  });
 });
 
 app.on('window-all-closed', () => {

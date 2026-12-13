@@ -1,10 +1,12 @@
 import type { GameState } from '../../types/game';
+import { formatCurrency } from '../../i18n/format';
 import { getActiveSubscriptions, getSelectableModelsForSubscription } from '../ai';
 import { getDailyResetDayKey } from '../clock';
 import type { OperationalAgentRole, OperationalTask } from '../operations/productOperations';
 import type { ProductRecord } from '../products/productRegistry';
 import type { StudioProject } from '../projects/projectOrchestrator';
 import { computePreflightTokenRanges } from '../projects/tokenEconomy';
+import { resolvePlayerFacingError } from '../errors';
 import {
   COMPANY_AGENT_DIRECTORY,
   getBossIdentity,
@@ -563,14 +565,19 @@ export function deriveCurrentProductIssues(
     }
 
     if (bm && bm.daysLive >= 2 && bm.dailyNetProfit < 0) {
+      const dailyCost =
+        bm.dailyHostingCost +
+        bm.dailyInfraCost +
+        bm.dailyMaintenanceCost +
+        bm.dailyMarketingSpent;
       issues.push({
         issueId: `issue_profit_${product.productId}`,
         title: isVi
-          ? `Lỗ ròng hằng ngày (-$${Math.abs(bm.dailyNetProfit).toFixed(2)}/ngày)`
-          : `Negative Daily Net (-$${Math.abs(bm.dailyNetProfit).toFixed(2)}/day)`,
+          ? `Lỗ ròng hằng ngày (-${formatCurrency(Math.abs(bm.dailyNetProfit), state.locale)}/ngày)`
+          : `Negative Daily Net (-${formatCurrency(Math.abs(bm.dailyNetProfit), state.locale)}/day)`,
         detail: isVi
-          ? `Chi phí vận hành ($${(bm.dailyHostingCost + bm.dailyInfraCost + bm.dailyMaintenanceCost + bm.dailyMarketingSpent).toFixed(2)}) vượt doanh thu ($${bm.dailyRevenue.toFixed(2)}).`
-          : `Daily operating cost ($${(bm.dailyHostingCost + bm.dailyInfraCost + bm.dailyMaintenanceCost + bm.dailyMarketingSpent).toFixed(2)}) exceeds revenue ($${bm.dailyRevenue.toFixed(2)}).`,
+          ? `Chi phí vận hành (${formatCurrency(dailyCost, state.locale)}) vượt doanh thu (${formatCurrency(bm.dailyRevenue, state.locale)}).`
+          : `Daily operating cost (${formatCurrency(dailyCost, state.locale)}) exceeds revenue (${formatCurrency(bm.dailyRevenue, state.locale)}).`,
         severity: 'medium',
         productArea: 'unit_economics',
         status: 'open',
@@ -588,10 +595,19 @@ export function deriveCurrentProductIssues(
   for (const task of opsTasks) {
     if (task.status === 'waiting_approval' || task.status === 'blocked_budget' || task.status === 'blocked_quota') {
       const agent = getChatAgentByRole(task.role);
+      const resolvedBlocker =
+        task.blockerIssue || task.blockerReason
+          ? resolvePlayerFacingError(
+              task.blockerIssue ?? task.blockerReason!,
+              state.locale
+            ).fullMessage
+          : isVi
+          ? task.descriptionVi
+          : task.descriptionEn;
       issues.push({
         issueId: `issue_opstask_${task.taskId}`,
         title: isVi ? task.titleVi : task.titleEn,
-        detail: task.blockerReason || (isVi ? task.descriptionVi : task.descriptionEn),
+        detail: resolvedBlocker,
         severity: task.status === 'blocked_quota' ? 'high' : 'medium',
         productArea: task.costCategory,
         status: task.status === 'waiting_approval' ? 'waiting_approval' : 'blocked',
@@ -1547,33 +1563,30 @@ export function buildBossAckMessages(
 ): CompanyChatMessage[] {
   const isVi = state.locale === 'vi';
   const out: CompanyChatMessage[] = [];
-  const { displayTitle } = resolveStudioTargetEntities(state, params.productId);
+  const { product, project, displayTitle } = resolveStudioTargetEntities(
+    state,
+    params.productId
+  );
+  const liveUsers = product?.businessMetrics?.activeUsers ?? 0;
+  const liveBugs =
+    (product?.knownIssues ?? []).filter((i) => !i.resolved).length ||
+    (project?.openDefects ?? 0);
 
+  // Enforce explicit hierarchy: Specialist Agents inspect & hand off -> Team Lead synthesizes -> reports back to Founder
   if (params.scope === 'ui_ux' || params.scope === 'bug_fixes' || params.scope === 'feature_upgrade') {
     out.push(
-      createAgentMessage(state, {
-        groupId: params.groupId,
-        agentId: 'agent_planner',
-        messageType: 'progress_update',
-        content: isVi
-          ? `Đã rõ. Mình đã chốt phạm vi cho "${displayTitle}" và đưa vào lịch trình xử lý ngay.`
-          : `Understood. I've logged a scoped work plan for "${displayTitle}" and queued it cleanly.`,
-        createdAt: params.createdAt + 1,
-        suffix: 'ack_plan',
-        relatedProjectId: params.relatedProjectId,
-      }),
       createAgentMessage(state, {
         groupId: params.groupId,
         agentId: params.scope === 'bug_fixes' ? 'agent_coder' : 'agent_designer',
         messageType: 'task_handoff',
         content: isVi
           ? params.scope === 'bug_fixes'
-            ? `Mình đang kiểm tra nguyên nhân lỗi và bắt đầu vá trên nhánh công việc hiện tại.`
-            : `Mình sẽ kiểm tra bố cục hiện tại và chuẩn bị phương án giao diện sửa đổi.`
+            ? `[Báo cáo Trưởng nhóm] Mình đang rà soát ${liveBugs} lỗi mở trên "${displayTitle}" và lập nhánh vá để gửi QA xác minh.`
+            : `[Báo cáo Trưởng nhóm] Mình đã kiểm tra bố cục hiện tại của "${displayTitle}" và đang dựng phương án UX cải tiến.`
           : params.scope === 'bug_fixes'
-          ? `I'm diagnosing the root cause and preparing the patch now.`
-          : `I'll inspect the current layout and prepare the updated design right away.`,
-        createdAt: params.createdAt + 2,
+          ? `[To Team Lead] Diagnosing ${liveBugs} open issue(s) on "${displayTitle}" and preparing the patch for QA verification.`
+          : `[To Team Lead] Auditing current layout flows on "${displayTitle}" and drafting the updated UX proposal.`,
+        createdAt: params.createdAt + 1,
         suffix: 'ack_exec',
         relatedProjectId: params.relatedProjectId,
       }),
@@ -1582,30 +1595,27 @@ export function buildBossAckMessages(
         agentId: 'agent_qa',
         messageType: 'progress_update',
         content: isVi
-          ? `Mình đang chuẩn bị bộ test hồi quy & kiểm tra hiển thị để xác nhận khi xong.`
-          : `I'm preparing the regression and responsive verification suite for when it lands.`,
-        createdAt: params.createdAt + 3,
+          ? `[Báo cáo Trưởng nhóm] Bộ kiểm thử hồi quy cho "${displayTitle}" đã sẵn sàng để kiểm định ngay khi hoàn tất bản sửa.`
+          : `[To Team Lead] Regression & responsiveness verification suite for "${displayTitle}" is staged and ready once the fix lands.`,
+        createdAt: params.createdAt + 2,
         suffix: 'ack_qa',
+        relatedProjectId: params.relatedProjectId,
+      }),
+      createAgentMessage(state, {
+        groupId: params.groupId,
+        agentId: 'agent_planner',
+        messageType: 'progress_update',
+        content: isVi
+          ? `[Trưởng nhóm → Founder] Đã tiếp nhận chỉ thị cho "${displayTitle}" và phân công đội Kỹ thuật/Thiết kế/QA phối hợp (${liveUsers.toLocaleString()} người dùng hoạt động). Mình sẽ tổng hợp kết quả báo lại Founder ngay khi đạt mốc.`
+          : `[Team Lead → Founder] Synthesized your directive for "${displayTitle}" and dispatched Engineering/Design/QA (${liveUsers.toLocaleString()} active users). I'll consolidate their findings and report back at the milestone.`,
+        createdAt: params.createdAt + 3,
+        suffix: 'ack_plan',
         relatedProjectId: params.relatedProjectId,
       })
     );
   } else {
     const leadId = params.targetAgents[0] ?? 'agent_ops';
     const secondId = params.targetAgents[1];
-    out.push(
-      createAgentMessage(state, {
-        groupId: params.groupId,
-        agentId: leadId,
-        messageType: 'progress_update',
-        content: isVi
-          ? `Đã nhận chỉ thị cho "${displayTitle}". Tác vụ thực thi đã được đưa vào hàng đợi và sẽ báo cáo kết quả tại đây.`
-          : `Received instruction for "${displayTitle}". Task is queued in Operations and I'll report findings back here.`,
-        createdAt: params.createdAt + 1,
-        suffix: 'ack_ops1',
-        relatedTaskId: params.relatedTaskId,
-        relatedProjectId: params.relatedProjectId,
-      })
-    );
     if (secondId && secondId !== leadId && COMPANY_AGENT_DIRECTORY[secondId]) {
       out.push(
         createAgentMessage(state, {
@@ -1613,14 +1623,28 @@ export function buildBossAckMessages(
           agentId: secondId,
           messageType: 'progress_update',
           content: isVi
-            ? `Mình sẽ phối hợp kiểm tra số liệu thực tế và chi phí AI để bảo đảm nằm trong giới hạn cho phép.`
-            : `Coordinating on live metrics and AI budget checks to keep execution efficient.`,
-          createdAt: params.createdAt + 2,
+            ? `[Báo cáo Trưởng nhóm] Đang kiểm tra dữ liệu thực tế (${liveUsers.toLocaleString()} ND, ngân sách AI khả dụng) cho "${displayTitle}" trước khi tổng hợp.`
+            : `[To Team Lead] Checking live telemetry (${liveUsers.toLocaleString()} users, available AI budget) for "${displayTitle}" before synthesis.`,
+          createdAt: params.createdAt + 1,
           suffix: 'ack_ops2',
           relatedTaskId: params.relatedTaskId,
         })
       );
     }
+    out.push(
+      createAgentMessage(state, {
+        groupId: params.groupId,
+        agentId: leadId,
+        messageType: 'progress_update',
+        content: isVi
+          ? `[Trưởng nhóm → Founder] Đã nhận lệnh cho "${displayTitle}". Các chuyên viên đã vào hàng đợi thực thi; mình sẽ gom số liệu thực tế báo cáo lại Founder.`
+          : `[Team Lead → Founder] Directive received for "${displayTitle}". Specialists are queued and I'll report consolidated real metrics back here.`,
+        createdAt: params.createdAt + 2,
+        suffix: 'ack_ops1',
+        relatedTaskId: params.relatedTaskId,
+        relatedProjectId: params.relatedProjectId,
+      })
+    );
   }
   return out;
 }

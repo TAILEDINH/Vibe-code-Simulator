@@ -873,7 +873,7 @@ export function DevWorkspace({
               </div>
 
               {unresolvedIncidents.length > 0 && (
-                <div className="card" style={{ borderColor: 'var(--amber)', background: '#fff9f0' }}>
+                <div className="card" style={{ borderColor: 'var(--status-warning)', background: 'var(--status-warning-soft)' }}>
                   <strong style={{ fontSize: 14 }}>
                     {unresolvedIncidents.length} {d.workspace.openIncidentsWarning}
                   </strong>

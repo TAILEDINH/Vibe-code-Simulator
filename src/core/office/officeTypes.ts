@@ -283,8 +283,8 @@ export interface DepartmentRequirementSpec {
   requiredEquipmentNoteVi: string;
 }
 
-export const VIRTUAL_OFFICE_GRID_WIDTH = 24;
-export const VIRTUAL_OFFICE_GRID_HEIGHT = 18;
+export const VIRTUAL_OFFICE_GRID_WIDTH = 32;
+export const VIRTUAL_OFFICE_GRID_HEIGHT = 32;
 export const ROOM_TILE_BUILD_COST = 18;
 export const WALL_SEGMENT_COST = 12;
 export const DOOR_SEGMENT_COST = 35;

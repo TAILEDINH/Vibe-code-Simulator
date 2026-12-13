@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   Award,
   BookOpen,
@@ -10,12 +11,15 @@ import {
   Code2,
   Compass,
   Cpu,
+  Gift,
   Layers,
   Lightbulb,
   Lock,
   Palette,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
+  Trophy,
   X,
   XCircle,
 } from 'lucide-react';
@@ -27,28 +31,23 @@ import {
   LEARNING_PATHS,
   computeAcademyGameplayModifiers,
   getAcademyTrackSummary,
+  getCanonicalAcademyProgress,
   getLessonsForAcademy,
   getNextReviewQuestion,
   getQuestionsForLesson,
+  getTrackRewardMeta,
   getUnlockedAiAcademyLevels,
+  isLessonCanonicallyCompleted,
   resolveVideoForLesson,
 } from '../core/academy';
 import type {
   AcademyLesson,
   AcademyQuestion,
   AcademyTrackId,
-  ConceptMasteryStatus,
   QuizSubmissionEvaluation,
 } from '../core/academy/types';
 import { GameState } from '../types/game';
 import { AcademyVideoPlayer } from './AcademyVideoPlayer';
-import { AcademyVisualDemo } from './AcademyVisualDemo';
-import {
-  ConceptIllustration,
-  type ConceptKey,
-  UiHierarchyComparisonSvg,
-  UiStyleGallery,
-} from './visuals';
 
 interface AcademyQuizPanelProps {
   state: GameState;
@@ -57,24 +56,20 @@ interface AcademyQuizPanelProps {
   onSubmitAnswer: (
     questionId: string,
     submittedAnswer: string | string[]
-  ) => { evaluation: QuizSubmissionEvaluation; xpAwarded: number } | undefined;
+  ) =>
+    | {
+        evaluation: QuizSubmissionEvaluation;
+        xpAwarded: number;
+        lessonJustCompleted?: boolean;
+        trackJustCompleted?: boolean;
+      }
+    | undefined;
   onDismissRecommendation: (recommendationId: string) => void;
   onSaveLessonStep?: (lessonId: string, step: number) => void;
   onCompleteLesson?: (lessonId: string) => void;
 }
 
 type AcademySubView = 'hub' | 'track' | 'lesson' | 'review';
-
-const MASTERY_BADGE: Record<
-  ConceptMasteryStatus,
-  { vi: string; en: string; cls: string }
-> = {
-  unknown: { vi: 'Chưa học', en: 'Unknown', cls: 'pill' },
-  introduced: { vi: 'Đã giới thiệu', en: 'Introduced', cls: 'pill' },
-  practicing: { vi: 'Đang thực hành', en: 'Practicing', cls: 'pill pill-amber' },
-  competent: { vi: 'Thành thạo', en: 'Competent', cls: 'pill pill-teal' },
-  mastered: { vi: 'Tinh thông', en: 'Mastered', cls: 'pill pill-teal' },
-};
 
 const TRACK_ICON: Record<AcademyTrackId, typeof Palette> = {
   design: Palette,
@@ -84,33 +79,22 @@ const TRACK_ICON: Record<AcademyTrackId, typeof Palette> = {
   ai: Cpu,
 };
 
-function renderTrackGraphic(visualType: string, locale: GameState['locale']) {
-  if (visualType === 'ui_styles') {
-    return <UiStyleGallery locale={locale} />;
+function getTrackEarnedStatText(
+  trackId: AcademyTrackId,
+  mods: ReturnType<typeof computeAcademyGameplayModifiers>
+): string {
+  switch (trackId) {
+    case 'design':
+      return `UI +${mods.uiQualityBonus ?? 0}`;
+    case 'technical':
+      return `Debug +${Math.round((mods.debuggingEfficiencyBonus ?? 0) * 100)}%`;
+    case 'product':
+      return `Scope +${Math.round((mods.scopeClarityBonus ?? 0) * 100)}%`;
+    case 'business':
+      return `Biz +${Math.round((mods.marketingEfficiencyBonus ?? 0) * 100)}%`;
+    case 'ai':
+      return `AI Prompt +${Math.round((mods.promptEfficiencyBonus ?? 0) * 100)}%`;
   }
-  if (visualType === 'ui_hierarchy') {
-    return <UiHierarchyComparisonSvg locale={locale} />;
-  }
-  const conceptMap: Record<string, ConceptKey> = {
-    llm_core: 'llm_core',
-    tokens: 'tokens',
-    context_window: 'context_window',
-    prompt_blueprint: 'prompt_blueprint',
-    provider_vs_model: 'provider_vs_model',
-    accounts_quota: 'accounts_quota',
-    agents_tools: 'agents_tools',
-    memory_archive: 'memory_archive',
-    orchestration: 'orchestration',
-    router_node: 'router_node',
-    load_balancing: 'load_balancing',
-    hitl_gate: 'hitl_gate',
-    qa_station: 'qa_station',
-    hallucination: 'qa_station',
-    temperature: 'prompt_blueprint',
-    agi_frontier: 'agi_frontier',
-  };
-  const mappedKey: ConceptKey = conceptMap[visualType] ?? 'llm_core';
-  return <ConceptIllustration conceptKey={mappedKey} width={280} height={144} />;
 }
 
 export function AcademyQuizPanel({
@@ -141,8 +125,12 @@ export function AcademyQuizPanel({
   );
   const [lessonStep, setLessonStep] = useState<number>(() => {
     const lid = initialLesson?.id ?? ACADEMY_LESSONS[0].id;
-    return academy.lessonDrafts?.[lid]?.currentStep ?? 1;
+    if (isLessonCanonicallyCompleted(academy, lid)) return 1;
+    const saved = academy.lessonDrafts?.[lid]?.currentStep;
+    return saved === 2 ? 2 : 1;
   });
+  const [isReplayingLesson, setIsReplayingLesson] = useState<boolean>(false);
+  const [sessionSolvedIds, setSessionSolvedIds] = useState<string[]>([]);
   const [activeQuestionId, setActiveQuestionId] = useState<string>(() => {
     const lid = initialLesson?.id ?? ACADEMY_LESSONS[0].id;
     const qs = getQuestionsForLesson(lid);
@@ -158,14 +146,19 @@ export function AcademyQuizPanel({
   const [lastEvaluation, setLastEvaluation] = useState<{
     evaluation: QuizSubmissionEvaluation;
     xpAwarded: number;
+    lessonJustCompleted?: boolean;
+    trackJustCompleted?: boolean;
   } | null>(null);
   const [videoSeekSec, setVideoSeekSec] = useState<number | null>(null);
+  const [showCourseCertBanner, setShowCourseCertBanner] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialConceptId) {
       const target = ACADEMY_LESSONS.find((l) => l.conceptId === initialConceptId);
       if (target) {
-        openLesson(target, academy.lessonDrafts?.[target.id]?.currentStep ?? 1);
+        const done = isLessonCanonicallyCompleted(academy, target.id, target.conceptId);
+        const saved = academy.lessonDrafts?.[target.id]?.currentStep;
+        openLesson(target, done ? 1 : saved === 2 ? 2 : 1, done);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -191,12 +184,6 @@ export function AcademyQuizPanel({
     [selectedLesson.id]
   );
 
-  useEffect(() => {
-    if (subView === 'lesson' && lessonStep === 6 && selectedLesson?.id) {
-      onCompleteLesson?.(selectedLesson.id);
-    }
-  }, [subView, lessonStep, selectedLesson?.id, onCompleteLesson]);
-
   const currentLessonIdx = useMemo(
     () => trackLessons.findIndex((l) => l.id === selectedLesson.id),
     [trackLessons, selectedLesson.id]
@@ -207,11 +194,33 @@ export function AcademyQuizPanel({
       : null;
 
   const lessonConceptMastery = academy?.conceptMastery?.[selectedLesson.conceptId];
-  const solvedInLessonCount = lessonQuestions.filter(
-    (q) =>
-      lessonConceptMastery?.answeredQuestionIds.includes(q.questionId) &&
-      !lessonConceptMastery?.incorrectQuestionIds.includes(q.questionId)
+  const isSelectedLessonCompleted = isLessonCanonicallyCompleted(
+    academy,
+    selectedLesson.id,
+    selectedLesson.conceptId
+  );
+
+  const isQuestionSolved = (qId: string): boolean => {
+    if (isReplayingLesson) {
+      return sessionSolvedIds.includes(qId);
+    }
+    if (sessionSolvedIds.includes(qId)) return true;
+    return Boolean(
+      lessonConceptMastery?.answeredQuestionIds.includes(qId) &&
+        !lessonConceptMastery?.incorrectQuestionIds.includes(qId)
+    );
+  };
+
+  const solvedInLessonCount = lessonQuestions.filter((q) =>
+    isQuestionSolved(q.questionId)
   ).length;
+
+  const allLessonQuestionsPassed =
+    lessonQuestions.length > 0 && solvedInLessonCount >= lessonQuestions.length;
+
+  const showCertificateCard =
+    lessonStep === 2 &&
+    (allLessonQuestionsPassed || (!isReplayingLesson && isSelectedLessonCompleted));
 
   const activeQuestion: AcademyQuestion = useMemo(
     () =>
@@ -251,20 +260,51 @@ export function AcademyQuizPanel({
   };
 
   const changeLessonStep = (lessonId: string, nextStep: number) => {
-    const clamped = Math.max(1, Math.min(6, nextStep));
+    const clamped = Math.max(1, Math.min(2, nextStep));
     setLessonStep(clamped);
-    onSaveLessonStep?.(lessonId, clamped);
+    // Only persist draft step for lessons that are NOT yet completed
+    if (!isLessonCanonicallyCompleted(academy, lessonId)) {
+      onSaveLessonStep?.(lessonId, clamped);
+    }
   };
 
-  const openLesson = (lesson: AcademyLesson, resumeStep?: number) => {
+  const openLesson = (
+    lesson: AcademyLesson,
+    explicitStep?: number,
+    replayMode = false
+  ) => {
+    const alreadyDone = isLessonCanonicallyCompleted(
+      academy,
+      lesson.id,
+      lesson.conceptId
+    );
     const savedStep = academy.lessonDrafts?.[lesson.id]?.currentStep;
-    const stepToUse = resumeStep ?? savedStep ?? 1;
+    const stepToUse =
+      explicitStep ?? (alreadyDone || replayMode ? 1 : savedStep === 2 ? 2 : 1);
+
     setSelectedTrackId(lesson.academyId);
     setSelectedLessonId(lesson.id);
     setLessonStep(stepToUse);
-    onSaveLessonStep?.(lesson.id, stepToUse);
+    setIsReplayingLesson(replayMode || alreadyDone);
+    setSessionSolvedIds([]);
+    setVideoSeekSec(null);
+
+    if (!alreadyDone) {
+      onSaveLessonStep?.(lesson.id, stepToUse);
+    }
     const qs = getQuestionsForLesson(lesson.id);
-    loadQuestion(qs[0] ?? ACADEMY_QUESTIONS[0]);
+    // If resuming an incomplete lesson at Step 2, open the first unsolved question
+    const firstUnsolved =
+      !alreadyDone && !replayMode
+        ? qs.find((q) => {
+            const m = academy.conceptMastery[lesson.conceptId];
+            return !(
+              m?.answeredQuestionIds.includes(q.questionId) &&
+              !m?.incorrectQuestionIds.includes(q.questionId)
+            );
+          })
+        : qs[0];
+    loadQuestion(firstUnsolved ?? qs[0] ?? ACADEMY_QUESTIONS[0]);
     setSubView('lesson');
   };
 
@@ -290,9 +330,28 @@ export function AcademyQuizPanel({
     }
 
     const res = onSubmitAnswer(activeQuestion.questionId, payload);
-    if (res) {
-      setLastEvaluation(res);
-      changeLessonStep(selectedLesson.id, 6);
+    if (!res) return;
+
+    setLastEvaluation(res);
+
+    if (res.evaluation.isCorrect && subView === 'lesson') {
+      const nextSolved = Array.from(
+        new Set([...sessionSolvedIds, activeQuestion.questionId])
+      );
+      setSessionSolvedIds(nextSolved);
+
+      const solvedNowCount = lessonQuestions.filter((q) => {
+        if (nextSolved.includes(q.questionId)) return true;
+        if (isReplayingLesson) return false;
+        return Boolean(
+          lessonConceptMastery?.answeredQuestionIds.includes(q.questionId) &&
+            !lessonConceptMastery?.incorrectQuestionIds.includes(q.questionId)
+        );
+      }).length;
+
+      if (lessonQuestions.length > 0 && solvedNowCount >= lessonQuestions.length) {
+        onCompleteLesson?.(selectedLesson.id);
+      }
     }
   };
 
@@ -308,7 +367,13 @@ export function AcademyQuizPanel({
     }
     if (activeQuestion.kind === 'short_answer') return shortAnswerText.trim().length > 0;
     return selectedSingle.length > 0;
-  }, [activeQuestion, matchSelections, selectedMulti.length, selectedSingle.length, shortAnswerText]);
+  }, [
+    activeQuestion,
+    matchSelections,
+    selectedMulti.length,
+    selectedSingle.length,
+    shortAnswerText,
+  ]);
 
   const moveOrderItem = (idx: number, dir: -1 | 1) => {
     const cur =
@@ -321,24 +386,44 @@ export function AcademyQuizPanel({
     setOrderedIds(cur);
   };
 
-  const totalMasteredOrCompetent = Object.values(academy?.conceptMastery ?? {}).filter(
-    (m) => m.status === 'mastered' || m.status === 'competent'
-  ).length;
-
+  const canonicalProgress = getCanonicalAcademyProgress(academy);
   const currentTrackMeta = ACADEMY_TRACKS_BY_ID[selectedTrackId];
+  const currentTrackSummary = getAcademyTrackSummary(academy, selectedTrackId);
+  const currentTrackReward = getTrackRewardMeta(selectedTrackId);
+  const isTrackFullyCompleted = currentTrackSummary.progressPct === 100;
+
+  const nextUnsolvedQuestionInLesson = lessonQuestions.find(
+    (q) => q.questionId !== activeQuestion.questionId && !isQuestionSolved(q.questionId)
+  );
 
   const renderQuestionInteractive = (question: AcademyQuestion) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
         <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
-          {question.kind.replace(/_/g, ' ').toUpperCase()} • {question.difficulty}
+          {isVi ? 'Câu hỏi kiểm tra' : 'Verification Question'} • {question.difficulty}
         </span>
-        <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+        <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
           {isVi ? question.learningObjectiveVi : question.learningObjectiveEn}
         </span>
       </div>
 
-      <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.45, whiteSpace: 'pre-line' }}>
+      <div
+        style={{
+          fontSize: 14.5,
+          fontWeight: 700,
+          lineHeight: 1.5,
+          whiteSpace: 'pre-line',
+          color: 'var(--ink-primary)',
+        }}
+      >
         {isVi ? question.questionVi : question.questionEn}
       </div>
 
@@ -349,8 +434,9 @@ export function AcademyQuizPanel({
             margin: 0,
             padding: 10,
             borderRadius: 8,
-            background: '#0f172a',
-            color: '#e2e8f0',
+            background: 'var(--surface-recessed)',
+            border: '1px solid var(--border-subtle)',
+            color: 'var(--text-primary)',
             fontSize: 11.5,
             overflowX: 'auto',
             lineHeight: 1.45,
@@ -361,7 +447,9 @@ export function AcademyQuizPanel({
       )}
 
       {/* match_concept with pairs */}
-      {question.kind === 'match_concept' && question.matchPairs && question.matchPairs.length > 0 ? (
+      {question.kind === 'match_concept' &&
+      question.matchPairs &&
+      question.matchPairs.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {question.matchPairs.map((pair) => (
             <div
@@ -375,7 +463,9 @@ export function AcademyQuizPanel({
                 alignItems: 'center',
               }}
             >
-              <strong style={{ fontSize: 12.5 }}>{isVi ? pair.leftVi : pair.leftEn}</strong>
+              <strong style={{ fontSize: 12.5, color: 'var(--ink-primary)' }}>
+                {isVi ? pair.leftVi : pair.leftEn}
+              </strong>
               <select
                 aria-label={isVi ? `Chọn ghép cho ${pair.leftVi}` : `Match ${pair.leftEn}`}
                 value={matchSelections[pair.leftId] ?? ''}
@@ -388,12 +478,15 @@ export function AcademyQuizPanel({
                 style={{
                   padding: '6px 8px',
                   borderRadius: 7,
-                  border: '1px solid var(--border-soft)',
-                  background: '#fff',
+                  border: '1px solid var(--slate-border)',
+                  background: 'var(--slate-deep)',
+                  color: 'var(--ink-primary)',
                   fontSize: 12,
                 }}
               >
-                <option value="">{isVi ? '-- Chọn định nghĩa khớp --' : '-- Choose matching meaning --'}</option>
+                <option value="">
+                  {isVi ? '-- Chọn định nghĩa khớp --' : '-- Choose matching meaning --'}
+                </option>
                 {question.matchPairs?.map((optPair) => (
                   <option key={optPair.rightId} value={optPair.rightId}>
                     {isVi ? optPair.rightVi : optPair.rightEn}
@@ -418,9 +511,11 @@ export function AcademyQuizPanel({
             style={{
               padding: '9px 11px',
               borderRadius: 8,
-              border: '1px solid var(--border-soft)',
+              border: '1px solid var(--slate-border)',
+              background: 'var(--slate-deep)',
+              color: 'var(--ink-primary)',
               fontSize: 13.5,
-              maxWidth: 320,
+              maxWidth: 340,
             }}
           />
         </div>
@@ -442,7 +537,7 @@ export function AcademyQuizPanel({
                     gap: 8,
                   }}
                 >
-                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-primary)' }}>
                     <span className="mono">#{idx + 1}</span> {isVi ? opt.labelVi : opt.labelEn}
                   </span>
                   <div style={{ display: 'flex', gap: 4 }}>
@@ -477,11 +572,12 @@ export function AcademyQuizPanel({
                 key={opt.id}
                 className={`selectable-card ${checked ? 'selected' : ''}`}
                 style={{
-                  padding: '8px 10px',
+                  padding: '9px 11px',
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 8,
                   cursor: 'pointer',
+                  color: 'var(--ink-primary)',
                 }}
               >
                 <input
@@ -510,7 +606,12 @@ export function AcademyQuizPanel({
                 key={opt.id}
                 type="button"
                 className={`selectable-card ${picked ? 'selected' : ''}`}
-                style={{ padding: '9px 11px', textAlign: 'left', fontSize: 12.5 }}
+                style={{
+                  padding: '10px 12px',
+                  textAlign: 'left',
+                  fontSize: 13,
+                  color: 'var(--ink-primary)',
+                }}
                 onClick={() => setSelectedSingle(opt.id)}
               >
                 {isVi ? opt.labelVi : opt.labelEn}
@@ -528,96 +629,111 @@ export function AcademyQuizPanel({
           disabled={!canSubmit}
           onClick={handleSubmit}
         >
-          {isVi ? 'Kiểm tra & Giải thích' : 'Submit Answer'}
+          {isVi ? 'Kiểm tra đáp án' : 'Submit Answer'}
         </button>
 
-        {lastEvaluation && (
+        {lastEvaluation && !lastEvaluation.evaluation.isCorrect && (
           <button
             type="button"
             className="btn btn-outline btn-sm"
-            onClick={() => {
-              const altId = lastEvaluation.evaluation.alternativeQuestionId;
-              const nextQ =
-                (altId && ACADEMY_QUESTIONS.find((q) => q.questionId === altId)) ||
-                getNextReviewQuestion(
-                  academy,
-                  question.conceptId,
-                  state.gameClock.simEpochMs,
-                  question.questionId
-                );
-              loadQuestion(nextQ);
-              changeLessonStep(selectedLesson.id, 5);
-            }}
+            onClick={() => loadQuestion(question)}
           >
             <RefreshCw size={12} />
-            {isVi ? 'Thử câu hỏi biến thể / Làm lại' : 'Practice Variation / Retry'}
+            {isVi ? 'Thử lại câu này' : 'Retry Question'}
           </button>
         )}
+
+        {lastEvaluation &&
+          lastEvaluation.evaluation.isCorrect &&
+          subView === 'lesson' &&
+          nextUnsolvedQuestionInLesson && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              style={{
+                background: 'var(--primary)',
+                borderColor: 'var(--primary)',
+                color: '#FFFFFF',
+                fontWeight: 800,
+              }}
+              onClick={() => loadQuestion(nextUnsolvedQuestionInLesson)}
+            >
+              {isVi ? 'Sang Câu tiếp theo' : 'Next Question'}
+              <ArrowRight size={13} />
+            </button>
+          )}
       </div>
 
-      {/* Immediate Post-Submission Explanation (NEVER shown beforehand) */}
+      {/* Immediate Post-Submission Feedback (NEVER shown beforehand) */}
       {lastEvaluation && (
         <div
           className="inset-panel"
           style={{
-            padding: 11,
-            background: lastEvaluation.evaluation.isCorrect ? '#f0fdf4' : '#fef2f2',
+            padding: 12,
+            background: lastEvaluation.evaluation.isCorrect
+              ? 'var(--status-success-bg)'
+              : 'var(--status-danger-bg)',
             border: `1px solid ${
-              lastEvaluation.evaluation.isCorrect ? '#86efac' : '#fecaca'
+              lastEvaluation.evaluation.isCorrect
+                ? 'var(--status-success-border)'
+                : 'var(--status-danger-border)'
             }`,
             display: 'flex',
             flexDirection: 'column',
-            gap: 5,
+            gap: 6,
+            color: 'var(--text-primary)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 800, fontSize: 13.5, color: lastEvaluation.evaluation.isCorrect ? 'var(--status-success-text)' : 'var(--status-danger-text)' }}>
             {lastEvaluation.evaluation.isCorrect ? (
               <>
-                <CheckCircle2 size={15} color="#15803d" />
+                <CheckCircle2 size={16} color="var(--status-success-text)" />
                 {lastEvaluation.xpAwarded > 0
                   ? isVi
                     ? `Chính xác! +${lastEvaluation.xpAwarded} XP kỹ năng`
                     : `Correct! +${lastEvaluation.xpAwarded} Skill XP`
                   : isVi
-                  ? 'Chính xác! (Đã ghi nhận XP trước đó — không cộng trùng)'
-                  : 'Correct! (XP already awarded previously)'}
+                  ? 'Chính xác! (Đã nhận thưởng bài này trước đó)'
+                  : 'Correct! (Reward already claimed previously)'}
               </>
             ) : (
               <>
-                <XCircle size={15} color="#b91c1c" />
+                <XCircle size={16} color="var(--status-danger-text)" />
                 {isVi
-                  ? `Chưa đúng — Đáp án chuẩn & Lý do (+${lastEvaluation.xpAwarded} XP học hỏi)`
-                  : `Not quite — Review why (+${lastEvaluation.xpAwarded} study XP)`}
+                  ? 'Chưa chính xác — Xem giải thích và chọn lại đáp án đúng nhé!'
+                  : 'Not quite — Review why and try again!'}
               </>
             )}
           </div>
           {!lastEvaluation.evaluation.isCorrect && (
-            <div style={{ fontSize: 12, color: '#991b1b' }}>
-              <strong>{isVi ? 'Vì sao lựa chọn chưa phù hợp:' : 'Why your choice misses:'}</strong>{' '}
+            <div style={{ fontSize: 12.5, color: 'var(--status-danger-text)' }}>
+              <strong>{isVi ? 'Lý do chưa đúng:' : 'Why your choice misses:'}</strong>{' '}
               {(isVi
                 ? lastEvaluation.evaluation.selectedFeedbackVi
                 : lastEvaluation.evaluation.selectedFeedbackEn) ??
-                (isVi ? 'Hãy xem giải thích khoa học bên dưới rồi thử lại câu biến thể.' : 'See mechanism explanation below and retry.')}
+                (isVi
+                  ? 'Hãy đối chiếu với giải thích bên dưới và thử lại.'
+                  : 'Review the explanation below and retry.')}
             </div>
           )}
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: 12.5, color: 'var(--text-primary)', lineHeight: 1.5 }}>
             <strong>{isVi ? 'Giải thích:' : 'Explanation:'}</strong>{' '}
             {isVi
               ? lastEvaluation.evaluation.explanationVi
               : lastEvaluation.evaluation.explanationEn}
           </div>
-          <div style={{ fontSize: 11.5, color: '#0f766e' }}>
-            <Sparkles size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+          <div style={{ fontSize: 12, color: 'var(--accent-teal)', fontWeight: 600 }}>
+            <Sparkles size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
             {isVi
               ? lastEvaluation.evaluation.gameplayTipVi
               : lastEvaluation.evaluation.gameplayTipEn}
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
             <button
               type="button"
               data-testid="rewatch-video-btn"
               className="btn btn-outline btn-sm"
-              style={{ fontSize: 11, background: '#fff' }}
+              style={{ fontSize: 11.5 }}
               onClick={() => {
                 const targetLesson =
                   ACADEMY_LESSONS.find((l) => l.id === activeQuestion.lessonId) ?? selectedLesson;
@@ -628,7 +744,7 @@ export function AcademyQuizPanel({
                 setSubView('lesson');
               }}
             >
-              {isVi ? '↺ Xem lại Video minh họa' : '↺ Rewatch Video Demonstration'}
+              {isVi ? '↺ Xem lại Video tình huống' : '↺ Rewatch Video'}
             </button>
           </div>
         </div>
@@ -638,42 +754,93 @@ export function AcademyQuizPanel({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Live Skill Effects Summary Strip (Hidden while watching lesson to keep focus on video) */}
+      {/* Live Skill Effects Summary Strip */}
       {subView !== 'lesson' && (
-        <div className="card" style={{ background: 'var(--bg-surface)', padding: '10px 14px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Award size={16} color="var(--teal-dark)" />
-              {isVi
-                ? '5 Học viện Kỹ năng Thực chiến — Học qua Tương tác & Minh họa'
-                : 'Five Practical Skill Academies — Interactive & Visual Mastery'}
+        <div className="card" style={{ background: 'var(--bg-surface)', padding: '11px 14px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: 14.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Award size={16} color="var(--mint)" />
+                {isVi
+                  ? '5 Học viện Kỹ năng — Học & Nhận Điểm Cộng Trực Tiếp'
+                  : 'Five Skill Academies — Direct Per-Lesson Skill Rewards'}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+                {isVi
+                  ? `Đã hoàn thành ${canonicalProgress.completedCount}/${ACADEMY_LESSONS.length} bài học • Trả lời đúng ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} câu hỏi • Hoàn thành mỗi bài được cộng điểm kỹ năng ngay lập tức`
+                  : `Completed ${canonicalProgress.completedCount}/${ACADEMY_LESSONS.length} lessons • Correct ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} • Every completed lesson grants immediate stat bonuses`}
+              </div>
             </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
-              {isVi
-                ? `Đã trả lời đúng ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} • ${totalMasteredOrCompetent}/${ACADEMY_LESSONS.length} khái niệm Thành thạo (không tự động hoàn thành theo thời gian)`
-                : `Correct ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} • ${totalMasteredOrCompetent}/${ACADEMY_LESSONS.length} Concepts Competent/Mastered (participation-based)`}
-            </div>
-          </div>
 
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-            <span className="pill mono" style={{ background: '#f5f3ff', color: '#5b21b6' }}>
-              UI +{mods.uiQualityBonus ?? 0}
-            </span>
-            <span className="pill mono" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
-              Debug +{Math.round((mods.debuggingEfficiencyBonus ?? 0) * 100)}%
-            </span>
-            <span className="pill mono" style={{ background: '#f0fdfa', color: '#0f766e' }}>
-              Scope +{Math.round((mods.scopeClarityBonus ?? 0) * 100)}%
-            </span>
-            <span className="pill mono" style={{ background: '#fffbeb', color: '#b45309' }}>
-              Biz +{Math.round((mods.marketingEfficiencyBonus ?? 0) * 100)}%
-            </span>
-            <span className="pill mono" style={{ background: '#eef2ff', color: '#4338ca' }}>
-              AI Prompt +{Math.round((mods.promptEfficiencyBonus ?? 0) * 100)}%
-            </span>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                className="pill mono"
+                style={{
+                  background: 'var(--surface-secondary)',
+                  border: '1px solid var(--border-default)',
+                  color: 'var(--accent-purple)',
+                }}
+              >
+                UI +{mods.uiQualityBonus ?? 0}
+              </span>
+              <span
+                className="pill mono"
+                style={{
+                  background: 'var(--status-info-bg)',
+                  border: '1px solid var(--status-info-border)',
+                  color: 'var(--status-info-text)',
+                }}
+              >
+                Debug +{Math.round((mods.debuggingEfficiencyBonus ?? 0) * 100)}%
+              </span>
+              <span
+                className="pill mono"
+                style={{
+                  background: 'var(--status-success-bg)',
+                  border: '1px solid var(--status-success-border)',
+                  color: 'var(--status-success-fg)',
+                }}
+              >
+                Scope +{Math.round((mods.scopeClarityBonus ?? 0) * 100)}%
+              </span>
+              <span
+                className="pill mono"
+                style={{
+                  background: 'var(--status-warning-bg)',
+                  border: '1px solid var(--status-warning-border)',
+                  color: 'var(--status-warning-text)',
+                }}
+              >
+                Biz +{Math.round((mods.marketingEfficiencyBonus ?? 0) * 100)}%
+              </span>
+              <span
+                className="pill mono"
+                style={{
+                  background: 'var(--status-info-bg)',
+                  border: '1px solid var(--status-info-border)',
+                  color: 'var(--accent-purple)',
+                }}
+              >
+                AI Prompt +{Math.round((mods.promptEfficiencyBonus ?? 0) * 100)}%
+              </span>
+            </div>
           </div>
-        </div>
         </div>
       )}
 
@@ -719,8 +886,9 @@ export function AcademyQuizPanel({
                 data-testid="academy-crumb-lesson"
                 className="pill"
                 style={{
-                  background: currentTrackMeta.surfaceTint,
-                  color: currentTrackMeta.accentHex,
+                  background: 'var(--surface-secondary)',
+                  border: `1px solid ${currentTrackMeta.accentHex}`,
+                  color: 'var(--text-primary)',
                   fontWeight: 700,
                 }}
               >
@@ -732,23 +900,48 @@ export function AcademyQuizPanel({
             type="button"
             className={`btn btn-sm ${subView === 'review' ? 'btn-primary' : 'btn-outline'}`}
             onClick={() => {
-              const reviewQ = getNextReviewQuestion(academy, undefined, state.gameClock.simEpochMs);
+              const reviewQ = getNextReviewQuestion(
+                academy,
+                undefined,
+                state.gameClock.simEpochMs
+              );
               loadQuestion(reviewQ);
               setSubView('review');
             }}
           >
             <RefreshCw size={13} />
-            {isVi ? `Ôn tập Lặp ngắt quãng (${dueConcepts.length})` : `Spaced Review (${dueConcepts.length})`}
+            {isVi
+              ? `Ôn tập Lặp ngắt quãng (${dueConcepts.length})`
+              : `Spaced Review (${dueConcepts.length})`}
           </button>
         </div>
       </div>
 
       {/* Recommendations triggered by real gameplay mistakes */}
       {subView === 'hub' && activeRecommendations.length > 0 && (
-        <div className="card" style={{ background: '#fffbeb', borderColor: '#f59e0b', padding: 11 }}>
-          <div style={{ fontSize: 12.5, fontWeight: 800, marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Lightbulb size={14} color="#b45309" />
-            {isVi ? 'Đề xuất Học tập từ Tình huống Dự án Thực tế:' : 'Recommended from Real Project Mistakes:'}
+        <div
+          className="card"
+          style={{
+            background: 'var(--status-warning-bg)',
+            borderColor: 'var(--status-warning-border)',
+            padding: 12,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12.5,
+              fontWeight: 800,
+              marginBottom: 8,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              color: 'var(--status-warning-text)',
+            }}
+          >
+            <Lightbulb size={14} color="var(--status-warning-text)" />
+            {isVi
+              ? 'Đề xuất Học tập từ Tình huống Dự án Thực tế:'
+              : 'Recommended from Real Project Mistakes:'}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {activeRecommendations.slice(0, 3).map((rec) => {
@@ -762,14 +955,17 @@ export function AcademyQuizPanel({
                     alignItems: 'center',
                     gap: 8,
                     flexWrap: 'wrap',
-                    padding: '6px 9px',
-                    borderRadius: 7,
-                    background: '#fff',
+                    padding: '8px 10px',
+                    borderRadius: 8,
+                    background: 'var(--slate-deep)',
+                    border: '1px solid var(--slate-border)',
                   }}
                 >
                   <div style={{ fontSize: 12 }}>
-                    <strong>{isVi ? rec.titleVi : rec.titleEn}</strong>
-                    <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                    <strong style={{ color: 'var(--ink-primary)' }}>
+                      {isVi ? rec.titleVi : rec.titleEn}
+                    </strong>
+                    <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
                       {isVi ? rec.reasonVi : rec.reasonEn}
                     </div>
                   </div>
@@ -777,7 +973,7 @@ export function AcademyQuizPanel({
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => targetLesson && openLesson(targetLesson)}
+                      onClick={() => targetLesson && openLesson(targetLesson, 1)}
                     >
                       {isVi ? 'Học ngay' : 'Open Lesson'}
                     </button>
@@ -797,51 +993,47 @@ export function AcademyQuizPanel({
         </div>
       )}
 
-      {/* VIEW 1: CLEAN FIVE-ACADEMY LEARNING HUB (Hides 8-level AI tree!) */}
+      {/* VIEW 1: CLEAN FIVE-ACADEMY LEARNING HUB */}
       {subView === 'hub' && (
         <div
           data-testid="learning-hub"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(265px, 1fr))',
             gap: 12,
           }}
         >
           {ACADEMY_TRACKS.map((track) => {
             const Icon = TRACK_ICON[track.id];
             const summary = getAcademyTrackSummary(academy, track.id);
+            const reward = getTrackRewardMeta(track.id);
             const skillLv = state.skills[track.linkedSkill]?.level ?? 1;
             const trackLessonsList = getLessonsForAcademy(track.id);
             const nextLesson =
               trackLessonsList.find((l) => l.id === summary.nextRecommendedLessonId) ??
               trackLessonsList[0];
-            const challengeCount = trackLessonsList.reduce(
-              (s, l) => s + getQuestionsForLesson(l.id).length,
-              0
-            );
+            const trackCompleted = summary.progressPct === 100;
 
             return (
               <div
                 key={track.id}
                 data-testid={`academy-track-${track.id}`}
+                className="card"
                 style={{
-                  borderRadius: 12,
-                  background: '#fff',
-                  border: `1px solid ${track.borderTint}`,
-                  borderTop: `6px solid ${track.accentHex}`,
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                  padding: 0,
+                  borderTop: `4px solid ${track.accentHex}`,
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   overflow: 'hidden',
                 }}
               >
-                {/* Distinct Color Header Region */}
+                {/* Header */}
                 <div
                   style={{
-                    background: track.surfaceTint,
+                    background: 'var(--surface-secondary)',
                     padding: '12px 14px',
-                    borderBottom: `1px solid ${track.borderTint}`,
+                    borderBottom: '1px solid var(--border-subtle)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'flex-start',
@@ -851,24 +1043,20 @@ export function AcademyQuizPanel({
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: track.accentHex }}>
                       <Icon size={17} />
-                      <strong style={{ fontSize: 14, color: '#0f172a' }}>
+                      <strong style={{ fontSize: 14, color: 'var(--ink-primary)' }}>
                         {isVi ? track.titleVi : track.titleEn}
                       </strong>
                     </div>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: track.accentHex, marginTop: 3 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-secondary)', marginTop: 3 }}>
                       {isVi ? track.subtitleVi : track.subtitleEn}
                     </div>
                   </div>
                   <span
-                    className="mono"
+                    className="pill mono"
                     style={{
                       fontSize: 11,
                       fontWeight: 800,
-                      padding: '3px 8px',
-                      borderRadius: 999,
-                      background: '#fff',
-                      border: `1px solid ${track.borderTint}`,
-                      color: track.accentHex,
+                      borderColor: track.accentHex,
                       flexShrink: 0,
                     }}
                   >
@@ -882,14 +1070,37 @@ export function AcademyQuizPanel({
                     {isVi ? track.purposeVi : track.purposeEn}
                   </p>
 
+                  {/* Per-lesson reward badge */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 6,
+                      padding: '6px 9px',
+                      borderRadius: 8,
+                      background: 'var(--slate-deep)',
+                      border: '1px solid var(--slate-border)',
+                      fontSize: 11.5,
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--ink-secondary)' }}>
+                      <Gift size={13} color="var(--mint)" />
+                      {isVi ? `Mỗi bài: ${reward.statDeltaLabel}` : `Per lesson: ${reward.statDeltaLabel}`}
+                    </span>
+                    <strong className="mono" style={{ color: 'var(--mint)' }}>
+                      {getTrackEarnedStatText(track.id, mods)}
+                    </strong>
+                  </div>
+
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 4 }}>
-                      <span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
+                      <span style={{ color: 'var(--ink-secondary)' }}>
                         {isVi
-                          ? `${summary.completedLessons}/${summary.totalLessons} bài học • ${challengeCount} thực hành`
-                          : `${summary.completedLessons}/${summary.totalLessons} lessons • ${challengeCount} challenges`}
+                          ? `${summary.completedLessons}/${summary.totalLessons} bài học hoàn thành`
+                          : `${summary.completedLessons}/${summary.totalLessons} lessons completed`}
                       </span>
-                      <strong className="mono" style={{ color: track.accentHex }}>
+                      <strong className="mono" style={{ color: trackCompleted ? 'var(--mint)' : 'var(--ink-primary)' }}>
                         {summary.progressPct}%
                       </strong>
                     </div>
@@ -898,19 +1109,35 @@ export function AcademyQuizPanel({
                         className="progress-fill"
                         style={{
                           width: `${summary.progressPct}%`,
-                          background: track.accentHex,
+                          background: trackCompleted ? '#10b981' : track.accentHex,
                         }}
                       />
                     </div>
                   </div>
 
-                  {nextLesson && (
-                    <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                      {isVi ? 'Tiếp theo:' : 'Recommended next:'}{' '}
-                      <strong style={{ color: 'var(--ink-primary)' }}>
-                        {isVi ? nextLesson.titleVi : nextLesson.titleEn}
-                      </strong>
+                  {trackCompleted ? (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        color: 'var(--status-success-text)',
+                      }}
+                    >
+                      <Trophy size={13} />
+                      {isVi ? 'Đã cấp Chứng nhận Hoàn thành Khóa học!' : 'Course Certificate Earned!'}
                     </div>
+                  ) : (
+                    nextLesson && (
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
+                        {isVi ? 'Bài tiếp theo:' : 'Next:'}{' '}
+                        <strong style={{ color: 'var(--ink-primary)' }}>
+                          {isVi ? nextLesson.titleVi : nextLesson.titleEn}
+                        </strong>
+                      </div>
+                    )
                   )}
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 2 }}>
@@ -921,6 +1148,7 @@ export function AcademyQuizPanel({
                       style={{ background: track.accentHex, borderColor: track.accentHex, flex: 1 }}
                       onClick={() => {
                         setSelectedTrackId(track.id);
+                        setShowCourseCertBanner(false);
                         setSubView('track');
                       }}
                     >
@@ -930,9 +1158,19 @@ export function AcademyQuizPanel({
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        onClick={() => openLesson(nextLesson)}
+                        onClick={() => openLesson(nextLesson, 1, trackCompleted)}
                       >
-                        {isVi ? 'Học tiếp' : 'Continue'}
+                        {trackCompleted
+                          ? isVi
+                            ? 'Học lại'
+                            : 'Replay'
+                          : summary.completedLessons > 0
+                          ? isVi
+                            ? 'Học tiếp'
+                            : 'Continue'
+                          : isVi
+                          ? 'Bắt đầu'
+                          : 'Start'}
                       </button>
                     )}
                   </div>
@@ -943,14 +1181,13 @@ export function AcademyQuizPanel({
         </div>
       )}
 
-      {/* VIEW 2: INSIDE AN ACADEMY (Reveals 8-Level AI Discovery Map ONLY inside AI Skills) */}
+      {/* VIEW 2: INSIDE AN ACADEMY */}
       {subView === 'track' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div
             className="card"
             style={{
-              background: currentTrackMeta.surfaceTint,
-              borderColor: currentTrackMeta.borderTint,
+              borderLeft: `4px solid ${currentTrackMeta.accentHex}`,
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -959,31 +1196,91 @@ export function AcademyQuizPanel({
             }}
           >
             <div>
-              <strong style={{ fontSize: 15, color: currentTrackMeta.accentHex }}>
-                {isVi ? currentTrackMeta.titleVi : currentTrackMeta.titleEn}
-              </strong>
-              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <strong style={{ fontSize: 15.5, color: 'var(--ink-primary)' }}>
+                  {isVi ? currentTrackMeta.titleVi : currentTrackMeta.titleEn}
+                </strong>
+                <span className="pill pill-teal mono" style={{ fontSize: 11 }}>
+                  {getTrackEarnedStatText(selectedTrackId, mods)} ({currentTrackSummary.completedLessons}/{currentTrackSummary.totalLessons})
+                </span>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 3 }}>
                 {isVi ? currentTrackMeta.purposeVi : currentTrackMeta.purposeEn}
               </div>
+              <div style={{ fontSize: 11.5, color: 'var(--mint)', marginTop: 4, fontWeight: 700 }}>
+                <Gift size={12} style={{ verticalAlign: 'middle', marginRight: 5 }} />
+                {isVi
+                  ? `Phần thưởng mỗi bài hoàn thành: ${currentTrackReward.statDeltaLabel} + ${currentTrackReward.completionXpBonus} XP thưởng hoàn thành`
+                  : `Reward per completed lesson: ${currentTrackReward.statDeltaLabel} + ${currentTrackReward.completionXpBonus} completion XP`}
+              </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => setSubView('hub')}
-            >
-              <ArrowLeft size={12} />
-              {isVi ? 'Về 5 Học viện' : 'All 5 Academies'}
-            </button>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {isTrackFullyCompleted && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{
+                    background: 'var(--status-success-bg)',
+                    border: '1px solid var(--status-success-border)',
+                    color: 'var(--status-success-text)',
+                    fontWeight: 700,
+                  }}
+                  onClick={() => setShowCourseCertBanner((prev) => !prev)}
+                >
+                  <Trophy size={13} />
+                  {isVi ? 'Chứng nhận Khóa học' : 'Course Certificate'}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setSubView('hub')}
+              >
+                <ArrowLeft size={12} />
+                {isVi ? 'Về 5 Học viện' : 'All 5 Academies'}
+              </button>
+            </div>
           </div>
 
-          {/* Progressive 8-Level AI Discovery Strip — hidden everywhere outside AI Skills */}
+          {/* Course Completion Certificate Banner when 100% done */}
+          {isTrackFullyCompleted && showCourseCertBanner && (
+            <div
+              className="card"
+              style={{
+                background:
+                  'linear-gradient(135deg, #ECFDF3 0%, #FFFFFF 55%, #FFFBEB 100%)',
+                border: '2px solid var(--status-success-border)',
+                padding: 18,
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <Trophy size={30} color="var(--status-warning-text)" />
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', color: 'var(--status-success-text)', textTransform: 'uppercase' }}>
+                {isVi ? 'CHỨNG NHẬN HOÀN THÀNH KHÓA HỌC' : 'CERTIFICATE OF COURSE COMPLETION'}
+              </div>
+              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--text-primary)' }}>
+                {isVi ? currentTrackMeta.titleVi : currentTrackMeta.titleEn}
+              </div>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                {isVi
+                  ? `Chứng nhận nhà sáng lập ${state.studioName} đã hoàn thành xuất sắc ${currentTrackSummary.totalLessons}/${currentTrackSummary.totalLessons} bài học và nhận trọn bộ ${getTrackEarnedStatText(selectedTrackId, mods)}.`
+                  : `Awarded to ${state.studioName} for completing ${currentTrackSummary.totalLessons}/${currentTrackSummary.totalLessons} modules and unlocking ${getTrackEarnedStatText(selectedTrackId, mods)}.`}
+              </div>
+            </div>
+          )}
+
+          {/* Progressive 8-Level AI Discovery Strip — ONLY inside AI Skills */}
           {selectedTrackId === 'ai' && (
             <div
               data-testid="ai-8level-discovery-map"
               className="card"
-              style={{ borderColor: '#c7d2fe', background: '#f8fafc', padding: 11 }}
+              style={{ borderColor: '#C4B5FD', background: '#FAF5FF', padding: 11 }}
             >
-              <div style={{ fontSize: 12, fontWeight: 800, color: '#4338ca', marginBottom: 7 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent-purple)', marginBottom: 7 }}>
                 {isVi
                   ? `Hành trình Khám phá AI 8 Cấp độ (${unlockedAiLevels.length}/8 cấp đã mở khóa)`
                   : `8-Level AI Discovery Map (${unlockedAiLevels.length}/8 levels unlocked)`}
@@ -1005,17 +1302,15 @@ export function AcademyQuizPanel({
                       disabled={!unlocked}
                       className="btn btn-sm btn-outline"
                       style={{
-                        borderColor: unlocked ? '#818cf8' : '#cbd5e1',
-                        background: unlocked ? '#fff' : '#f1f5f9',
-                        opacity: unlocked ? 1 : 0.72,
+                        opacity: unlocked ? 1 : 0.6,
                         fontSize: 11.5,
                       }}
-                      onClick={() => unlocked && targetLesson && openLesson(targetLesson)}
+                      onClick={() => unlocked && targetLesson && openLesson(targetLesson, 1)}
                     >
                       {unlocked ? (
-                        <CheckCircle2 size={12} color="#4338ca" />
+                        <CheckCircle2 size={12} color="var(--status-success-text)" />
                       ) : (
-                        <Lock size={12} color="#64748b" />
+                        <Lock size={12} color="var(--text-muted)" />
                       )}
                       <span>
                         {unlocked
@@ -1023,8 +1318,8 @@ export function AcademyQuizPanel({
                             ? path.titleVi
                             : path.titleEn
                           : isVi
-                          ? `Cấp ${path.level} — Hoàn thành thử thách Cấp ${path.level - 1} để mở`
-                          : `Level ${path.level} — Practice Level ${path.level - 1} to discover`}
+                          ? `Cấp ${path.level} — Hoàn thành Cấp ${path.level - 1} để mở`
+                          : `Level ${path.level} — Finish Level ${path.level - 1} to unlock`}
                       </span>
                     </button>
                   );
@@ -1039,8 +1334,14 @@ export function AcademyQuizPanel({
               const mastery = academy.conceptMastery[lesson.conceptId];
               const prog = academy.lessonProgress[lesson.id];
               const draft = academy.lessonDrafts?.[lesson.id];
-              const status: ConceptMasteryStatus = mastery?.status ?? 'unknown';
-              const badge = MASTERY_BADGE[status];
+              const isCompleted = isLessonCanonicallyCompleted(
+                academy,
+                lesson.id,
+                lesson.conceptId
+              );
+              const hasActiveStep2Draft = !isCompleted && draft?.currentStep === 2;
+              const isInProgress =
+                !isCompleted && (hasActiveStep2Draft || (mastery?.attempts ?? 0) > 0);
               const isAiLocked =
                 selectedTrackId === 'ai' &&
                 !unlockedAiLevels.includes(lesson.moduleNumber);
@@ -1051,55 +1352,153 @@ export function AcademyQuizPanel({
                   key={lesson.id}
                   className="card"
                   style={{
-                    borderLeft: `4px solid ${isAiLocked ? '#94a3b8' : currentTrackMeta.accentHex}`,
+                    borderLeft: `4px solid ${
+                      isAiLocked
+                        ? '#64748b'
+                        : isCompleted
+                        ? '#10b981'
+                        : currentTrackMeta.accentHex
+                    }`,
                     opacity: isAiLocked ? 0.72 : 1,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: 8,
+                    gap: 10,
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 6 }}>
-                      <strong style={{ fontSize: 13 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                      }}
+                    >
+                      <strong style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>
                         {isVi ? lesson.titleVi : lesson.titleEn}
                       </strong>
-                      <span className={badge.cls} style={{ fontSize: 10.5, flexShrink: 0 }}>
-                        {isVi ? badge.vi : badge.en}
-                      </span>
+                      {isCompleted ? (
+                        <span
+                          className="pill pill-teal"
+                          style={{
+                            fontSize: 10.5,
+                            flexShrink: 0,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          <CheckCircle2 size={11} />
+                          {isVi ? 'Đã hoàn thành' : 'Completed'}
+                        </span>
+                      ) : isInProgress ? (
+                        <span className="pill pill-amber" style={{ fontSize: 10.5, flexShrink: 0 }}>
+                          {isVi ? 'Đang học' : 'In Progress'}
+                        </span>
+                      ) : (
+                        <span className="pill" style={{ fontSize: 10.5, flexShrink: 0 }}>
+                          {isVi ? 'Chưa học' : 'Not Started'}
+                        </span>
+                      )}
                     </div>
-                    <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--ink-secondary)', lineHeight: 1.4 }}>
+
+                    <p
+                      style={{
+                        margin: '6px 0 0',
+                        fontSize: 12,
+                        color: 'var(--ink-secondary)',
+                        lineHeight: 1.45,
+                      }}
+                    >
                       {isVi ? lesson.definitionVi : lesson.definitionEn}
                     </p>
-                    <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 6 }}>
-                      {qCount} {isVi ? 'thử thách thực hành' : 'practical challenges'} •{' '}
-                      {prog?.bestScorePct ? `${isVi ? 'Điểm cao:' : 'Best:'} ${prog.bestScorePct}%` : isVi ? 'Chưa làm bài' : 'Not started'}
-                      {draft ? ` • ${isVi ? `Đang học bước ${draft.currentStep}/6` : `Saved at step ${draft.currentStep}/6`}` : ''}
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 6,
+                        fontSize: 11.5,
+                        color: 'var(--ink-muted)',
+                        marginTop: 8,
+                      }}
+                    >
+                      <span>
+                        {isCompleted
+                          ? isVi
+                            ? `Đã hoàn thành • Điểm: ${Math.max(100, prog?.bestScorePct ?? 100)}%`
+                            : `Completed • Score: ${Math.max(100, prog?.bestScorePct ?? 100)}%`
+                          : hasActiveStep2Draft
+                          ? isVi
+                            ? `${qCount} câu hỏi • Đang ở bước 2/2`
+                            : `${qCount} questions • Step 2/2`
+                          : isVi
+                          ? `${qCount} câu hỏi • 2 bước gọn nhẹ`
+                          : `${qCount} questions • 2 concise steps`}
+                      </span>
+                      <span
+                        className="mono"
+                        style={{
+                          fontWeight: 700,
+                          color: isCompleted ? 'var(--status-success-text)' : 'var(--status-warning-text)',
+                        }}
+                      >
+                        {isCompleted
+                          ? isVi
+                            ? `✓ Đã nhận ${currentTrackReward.statDeltaLabel}`
+                            : `✓ Earned ${currentTrackReward.statDeltaLabel}`
+                          : isVi
+                          ? `Thưởng: ${currentTrackReward.statDeltaLabel}`
+                          : `Reward: ${currentTrackReward.statDeltaLabel}`}
+                      </span>
                     </div>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      data-testid={`academy-open-lesson-${lesson.id}`}
-                      className="btn btn-sm btn-primary"
-                      style={{ background: currentTrackMeta.accentHex, borderColor: currentTrackMeta.accentHex }}
-                      disabled={isAiLocked}
-                      onClick={() => openLesson(lesson)}
-                    >
-                      {isAiLocked ? (
-                        <>
-                          <Lock size={12} />
-                          {isVi ? 'Chưa mở khóa' : 'Locked'}
-                        </>
-                      ) : draft ? (
-                        isVi ? `Tiếp tục (Bước ${draft.currentStep}/6)` : `Resume (Step ${draft.currentStep}/6)`
-                      ) : isVi ? (
-                        'Bắt đầu Bài học & Thực hành'
-                      ) : (
-                        'Start Visual Lesson'
-                      )}
-                    </button>
+                    {isAiLocked ? (
+                      <button
+                        type="button"
+                        data-testid={`academy-open-lesson-${lesson.id}`}
+                        className="btn btn-sm btn-outline"
+                        disabled
+                      >
+                        <Lock size={12} />
+                        {isVi ? 'Chưa mở khóa' : 'Locked'}
+                      </button>
+                    ) : isCompleted ? (
+                      <button
+                        type="button"
+                        data-testid={`academy-open-lesson-${lesson.id}`}
+                        className="btn btn-sm btn-outline"
+                        onClick={() => openLesson(lesson, 1, true)}
+                      >
+                        <RefreshCw size={12} />
+                        {isVi ? 'Học lại' : 'Replay Lesson'}
+                      </button>
+                    ) : hasActiveStep2Draft ? (
+                      <button
+                        type="button"
+                        data-testid={`academy-open-lesson-${lesson.id}`}
+                        className="btn btn-sm btn-primary"
+                        onClick={() => openLesson(lesson, 2, false)}
+                      >
+                        {isVi ? 'Tiếp tục (Bước 2/2)' : 'Resume (Step 2/2)'}
+                        <ArrowRight size={12} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={`academy-open-lesson-${lesson.id}`}
+                        className="btn btn-sm btn-primary"
+                        onClick={() => openLesson(lesson, 1, false)}
+                      >
+                        {isVi ? 'Bắt đầu học' : 'Start Lesson'}
+                        <ArrowRight size={12} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -1108,28 +1507,55 @@ export function AcademyQuizPanel({
         </div>
       )}
 
-      {/* VIEW 3: LAYERED VISUAL LESSON + PRACTICAL CHALLENGES (6 Steps) */}
+      {/* VIEW 3: STREAMLINED 2-STEP LESSON (1. Video & Tình huống -> 2. Câu hỏi & Trả lời -> Chứng nhận) */}
       {subView === 'lesson' && (
-        <div className="card" style={{ borderColor: currentTrackMeta.borderTint, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div
+          className="card"
+          style={{
+            borderColor: currentTrackMeta.accentHex,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
             <div>
-              <span
-                className="pill"
-                style={{
-                  background: currentTrackMeta.surfaceTint,
-                  color: currentTrackMeta.accentHex,
-                  fontSize: 10.5,
-                  marginBottom: 4,
-                  display: 'inline-block',
-                }}
-              >
-                {isVi ? currentTrackMeta.titleVi : currentTrackMeta.titleEn} •{' '}
-                {isVi ? `Bước ${lessonStep}/6` : `Step ${lessonStep}/6`}
-              </span>
-              <h3 style={{ margin: 0, fontSize: 16.5 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
+                <span
+                  className="pill"
+                  style={{
+                    borderColor: currentTrackMeta.accentHex,
+                    fontSize: 10.5,
+                  }}
+                >
+                  {isVi ? currentTrackMeta.titleVi : currentTrackMeta.titleEn} •{' '}
+                  {isVi ? `Bước ${lessonStep}/2` : `Step ${lessonStep}/2`}
+                </span>
+                <span className="pill pill-teal mono" style={{ fontSize: 10.5 }}>
+                  <Gift size={11} style={{ marginRight: 3 }} />
+                  {isVi
+                    ? `Thưởng: ${currentTrackReward.statDeltaLabel}`
+                    : `Reward: ${currentTrackReward.statDeltaLabel}`}
+                </span>
+                {isSelectedLessonCompleted && (
+                  <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
+                    <CheckCircle2 size={11} style={{ marginRight: 3 }} />
+                    {isVi ? 'Đã hoàn thành' : 'Completed'}
+                  </span>
+                )}
+              </div>
+              <h3 style={{ margin: 0, fontSize: 16.5, color: 'var(--ink-primary)' }}>
                 {isVi ? selectedLesson.titleVi : selectedLesson.titleEn}
               </h3>
-              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
                 {isVi
                   ? selectedLesson.learningObjectivesVi[0]
                   : selectedLesson.learningObjectivesEn[0]}
@@ -1145,27 +1571,18 @@ export function AcademyQuizPanel({
             </button>
           </div>
 
-          {/* 6-Step Layer Switcher */}
-          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+          {/* Clean 2-Step Switcher */}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {[
-              { step: 1, vi: '1. Video & Tình huống', en: '1. Video & Problem' },
-              { step: 2, vi: '2. Minh họa & Tương tác', en: '2. Interactive Visual' },
-              { step: 3, vi: '3. Khái niệm Khoa học', en: '3. Scientific Mechanism' },
-              { step: 4, vi: '4. Ứng dụng AI Factory', en: '4. Real Factory Example' },
-              { step: 5, vi: '5. Thực hành & Trả lời', en: '5. Practical Challenge' },
-              { step: 6, vi: '6. Tổng kết & Mở rộng', en: '6. Outcome Review' },
+              { step: 1, vi: '1. Video & Tình huống', en: '1. Video & Scenario' },
+              { step: 2, vi: '2. Câu hỏi & Trả lời', en: '2. Quiz & Certificate' },
             ].map((item) => (
               <button
                 key={item.step}
                 type="button"
                 data-testid={`academy-step-${item.step}`}
                 className={`btn btn-sm ${lessonStep === item.step ? 'btn-primary' : 'btn-outline'}`}
-                style={{
-                  fontSize: 11,
-                  padding: '4px 9px',
-                  background: lessonStep === item.step ? currentTrackMeta.accentHex : undefined,
-                  borderColor: lessonStep === item.step ? currentTrackMeta.accentHex : undefined,
-                }}
+                style={{ fontSize: 12, padding: '6px 12px' }}
                 onClick={() => changeLessonStep(selectedLesson.id, item.step)}
               >
                 {isVi ? item.vi : item.en}
@@ -1173,9 +1590,9 @@ export function AcademyQuizPanel({
             ))}
           </div>
 
-          {/* Step 1: Video Micro-Lesson First + Familiar Problem & Key Terms */}
+          {/* STEP 1: Video & Tình huống */}
           {lessonStep === 1 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               <AcademyVideoPlayer
                 videoAsset={lessonVideo}
                 locale={state.locale}
@@ -1188,308 +1605,317 @@ export function AcademyQuizPanel({
                 transcriptVi={selectedLesson.transcriptVi}
                 transcriptEn={selectedLesson.transcriptEn}
                 initialSeekSec={videoSeekSec}
-                onContinueToExercise={() => changeLessonStep(selectedLesson.id, 5)}
+                onContinueToExercise={() => changeLessonStep(selectedLesson.id, 2)}
               />
-              <div className="inset-panel" style={{ padding: 12, background: currentTrackMeta.surfaceTint }}>
-                <strong style={{ fontSize: 13 }}>
-                  {isVi ? 'Bắt đầu từ Tình huống Quen thuộc:' : 'Start with a Familiar Problem:'}
+
+              <div className="inset-panel" style={{ padding: 12 }}>
+                <strong style={{ fontSize: 13, color: 'var(--ink-primary)' }}>
+                  {isVi ? 'Tình huống thực tế:' : 'Real-World Scenario:'}
                 </strong>
-                <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5 }}>
+                <p
+                  style={{
+                    margin: '6px 0 0',
+                    fontSize: 13,
+                    lineHeight: 1.55,
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
                   {isVi ? selectedLesson.familiarProblemVi : selectedLesson.familiarProblemEn}
                 </p>
               </div>
+
               {selectedLesson.keyTerms && selectedLesson.keyTerms.length > 0 && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 8 }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                    gap: 8,
+                  }}
+                >
                   {selectedLesson.keyTerms.map((kt) => (
                     <div key={kt.term} className="inset-panel" style={{ padding: '8px 10px' }}>
-                      <strong style={{ fontSize: 11.5, color: currentTrackMeta.accentHex }}>
+                      <strong style={{ fontSize: 12, color: 'var(--mint)' }}>
                         {kt.term}
                       </strong>
-                      <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 2, lineHeight: 1.4 }}>
+                      <div
+                        style={{
+                          fontSize: 11.5,
+                          color: 'var(--ink-secondary)',
+                          marginTop: 2,
+                          lineHeight: 1.4,
+                        }}
+                      >
                         {isVi ? kt.plainVi : kt.plainEn}
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-              <div className="inset-panel" style={{ padding: 10 }}>
-                <strong style={{ fontSize: 12 }}>{isVi ? 'Mục tiêu đạt được:' : 'Learning Objectives:'}</strong>
-                <ul style={{ margin: '6px 0 0 18px', padding: 0, fontSize: 12, lineHeight: 1.5 }}>
-                  {(isVi ? selectedLesson.learningObjectivesVi : selectedLesson.learningObjectivesEn).map((obj) => (
-                    <li key={obj}>{obj}</li>
-                  ))}
-                </ul>
-              </div>
             </div>
           )}
 
-          {/* Step 2: Interactive Animation / Video Controls / Diagrams */}
+          {/* STEP 2: Câu hỏi & Trả lời -> Chứng nhận Hoàn thành ngay khi trả lời đúng */}
           {lessonStep === 2 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <AcademyVisualDemo
-                demoType={selectedLesson.visualDemoType}
-                locale={state.locale}
-                captionVi={selectedLesson.visualCaptionVi}
-                captionEn={selectedLesson.visualCaptionEn}
-                transcriptVi={selectedLesson.transcriptVi}
-                transcriptEn={selectedLesson.transcriptEn}
-                externalReferences={selectedLesson.externalReferences}
-              />
-              <div style={{ display: 'flex', justifyContent: 'center' }}>
-                {renderTrackGraphic(selectedLesson.visualType, state.locale)}
-              </div>
-            </div>
-          )}
-
-          {/* Step 3: Clear Analogy vs Formal Scientific Definition */}
-          {lessonStep === 3 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {(selectedLesson.analogyVi || selectedLesson.analogyEn) && (
-                <div className="inset-panel" style={{ padding: 11, background: '#fffbeb', borderColor: '#fde68a' }}>
-                  <strong style={{ fontSize: 12, color: '#b45309' }}>
-                    {isVi ? 'Ví dụ So sánh Trực quan (Analogy — Chỉ để hình dung):' : 'Analogy (Mental Model Only):'}
-                  </strong>
-                  <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.45 }}>
-                    {isVi ? selectedLesson.analogyVi : selectedLesson.analogyEn}
-                  </p>
-                </div>
-              )}
-              <div className="inset-panel" style={{ padding: 12, background: '#f8fafc', borderColor: '#cbd5e1' }}>
-                <strong style={{ fontSize: 12.5, color: '#0f172a' }}>
-                  {isVi ? 'Định nghĩa & Cơ chế Khoa học Chính xác:' : 'Formal Scientific Mechanism:'}
-                </strong>
-                <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.55 }}>
-                  {isVi ? selectedLesson.formalMechanismVi : selectedLesson.formalMechanismEn}
-                </p>
-                <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 8 }}>
-                  {isVi ? 'Nguồn chuẩn:' : 'Reference:'} {selectedLesson.sourceReference}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: Practical AI Factory Application & Common Misconception */}
-          {lessonStep === 4 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="inset-panel" style={{ padding: 11, background: '#f0fdfa', borderColor: '#99f6e4' }}>
-                <strong style={{ fontSize: 12.5, color: '#0f766e' }}>
-                  {isVi ? 'Áp dụng Thực tế trong Xưởng AI Factory:' : 'Practical AI Factory Application:'}
-                </strong>
-                <p style={{ margin: '5px 0 0', fontSize: 12.5, lineHeight: 1.5 }}>
-                  {isVi ? selectedLesson.exampleVi : selectedLesson.exampleEn}
-                </p>
-                <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6, color: '#0d9488' }}>
-                  {isVi ? selectedLesson.gameplayBenefitVi : selectedLesson.gameplayBenefitEn}
-                </div>
-              </div>
-              <div className="inset-panel" style={{ padding: 11, background: '#fef2f2', borderColor: '#fecaca' }}>
-                <strong style={{ fontSize: 12, color: '#b91c1c' }}>
-                  {isVi ? 'Ngộ nhận Phổ biến cần Tránh:' : 'Common Misconception:'}
-                </strong>
-                <p style={{ margin: '4px 0 0', fontSize: 12.5, lineHeight: 1.45 }}>
-                  {isVi ? selectedLesson.misconceptionVi : selectedLesson.misconceptionEn}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Step 5: Interactive Challenge + Immediate Evaluation */}
-          {lessonStep === 5 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {/* Question selector when a lesson has 2+ questions */}
               {lessonQuestions.length > 1 && (
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {lessonQuestions.map((lq, i) => (
-                    <button
-                      key={lq.questionId}
-                      type="button"
-                      className={`btn btn-sm ${
-                        activeQuestion.questionId === lq.questionId ? 'btn-primary' : 'btn-outline'
-                      }`}
-                      onClick={() => loadQuestion(lq)}
-                    >
-                      {isVi ? `Thử thách #${i + 1}` : `Challenge #${i + 1}`}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {renderQuestionInteractive(activeQuestion)}
-              {(lastEvaluation || solvedInLessonCount > 0) && (
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    paddingTop: 4,
-                  }}
-                >
-                  <button
-                    type="button"
-                    data-testid="academy-goto-summary-btn"
-                    className="btn btn-primary btn-sm"
-                    style={{
-                      background: currentTrackMeta.accentHex,
-                      borderColor: currentTrackMeta.accentHex,
-                    }}
-                    onClick={() => changeLessonStep(selectedLesson.id, 6)}
-                  >
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {lessonQuestions.map((lq, i) => {
+                    const solved = isQuestionSolved(lq.questionId);
+                    return (
+                      <button
+                        key={lq.questionId}
+                        type="button"
+                        className={`btn btn-sm ${
+                          activeQuestion.questionId === lq.questionId
+                            ? 'btn-primary'
+                            : 'btn-outline'
+                        }`}
+                        onClick={() => loadQuestion(lq)}
+                      >
+                        {solved && <CheckCircle2 size={12} color="var(--status-success-text)" />}
+                        {isVi ? `Câu ${i + 1}/${lessonQuestions.length}` : `Q${i + 1}/${lessonQuestions.length}`}
+                      </button>
+                    );
+                  })}
+                  <span style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginLeft: 'auto' }}>
                     {isVi
-                      ? 'Đến Bước 6: Tổng kết & Hoàn thành →'
-                      : 'Continue to Step 6: Completion Summary →'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Step 6: Dedicated Completion Summary & Clean Exit Navigation */}
-          {lessonStep === 6 && (
-            <div
-              data-testid="academy-lesson-complete-summary"
-              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-            >
-              <div
-                className="inset-panel"
-                style={{
-                  padding: 14,
-                  background: '#f0fdf4',
-                  border: '1px solid #86efac',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 8,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <CheckCircle2 size={20} color="#15803d" />
-                    <strong style={{ fontSize: 15, color: '#14532d' }}>
-                      {isVi ? 'Hoàn thành Bài học Thực hành!' : 'Practical Lesson Completed!'}
-                    </strong>
-                  </div>
-                  <span
-                    className={
-                      MASTERY_BADGE[lessonConceptMastery?.status ?? 'introduced'].cls
-                    }
-                  >
-                    {isVi
-                      ? MASTERY_BADGE[lessonConceptMastery?.status ?? 'introduced'].vi
-                      : MASTERY_BADGE[lessonConceptMastery?.status ?? 'introduced'].en}
+                      ? `Hoàn thành: ${solvedInLessonCount}/${lessonQuestions.length} câu`
+                      : `Solved: ${solvedInLessonCount}/${lessonQuestions.length}`}
                   </span>
                 </div>
+              )}
 
-                <div style={{ fontSize: 13, color: '#166534' }}>
-                  {isVi
-                    ? `Bạn đã giải đúng ${solvedInLessonCount}/${lessonQuestions.length} thử thách trong bài "${selectedLesson.titleVi}".`
-                    : `You solved ${solvedInLessonCount}/${lessonQuestions.length} challenges in "${selectedLesson.titleEn}".`}
-                </div>
+              {/* Question Form */}
+              {renderQuestionInteractive(activeQuestion)}
 
+              {/* Certificate & Reward Card — shown immediately upon answering correctly! */}
+              {showCertificateCard && (
                 <div
+                  data-testid="academy-lesson-complete-summary"
                   style={{
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: '#ffffff',
-                    border: '1px solid #bbf7d0',
-                    fontSize: 12,
-                    color: '#0f766e',
+                    padding: 16,
+                    borderRadius: 12,
+                    background:
+                      'linear-gradient(135deg, #ECFDF3 0%, #FFFFFF 55%, #FFFBEB 100%)',
+                    border: '2px solid var(--status-success-border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
                   }}
                 >
-                  <strong>{isVi ? 'Lợi ích Áp dụng Vào Game:' : 'Unlocked Factory Application:'}</strong>{' '}
-                  {isVi ? selectedLesson.gameplayBenefitVi : selectedLesson.gameplayBenefitEn}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                {nextLessonInTrack && (
-                  <button
-                    type="button"
-                    data-testid="academy-next-lesson-btn"
-                    className="btn btn-primary btn-sm"
+                  <div
                     style={{
-                      background: currentTrackMeta.accentHex,
-                      borderColor: currentTrackMeta.accentHex,
-                    }}
-                    onClick={() => {
-                      onCompleteLesson?.(selectedLesson.id);
-                      openLesson(nextLessonInTrack, 1);
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 8,
                     }}
                   >
-                    {isVi
-                      ? `Bài tiếp theo: ${nextLessonInTrack.titleVi} →`
-                      : `Continue to Next Lesson →`}
-                  </button>
-                )}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
+                      {isTrackFullyCompleted ? (
+                        <Trophy size={24} color="var(--status-warning-text)" />
+                      ) : (
+                        <ShieldCheck size={24} color="var(--status-success-text)" />
+                      )}
+                      <div>
+                        <div
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            letterSpacing: '0.1em',
+                            color: isTrackFullyCompleted ? 'var(--status-warning-text)' : 'var(--status-success-text)',
+                            textTransform: 'uppercase',
+                          }}
+                        >
+                          {isTrackFullyCompleted
+                            ? isVi
+                              ? 'CHỨNG NHẬN HOÀN THÀNH KHÓA HỌC'
+                              : 'COURSE COMPLETION CERTIFICATE'
+                            : isVi
+                            ? 'CHỨNG NHẬN HOÀN THÀNH BÀI HỌC'
+                            : 'LESSON COMPLETION CERTIFICATE'}
+                        </div>
+                        <strong style={{ fontSize: 15.5, color: 'var(--text-primary)' }}>
+                          {isTrackFullyCompleted
+                            ? isVi
+                              ? currentTrackMeta.titleVi
+                              : currentTrackMeta.titleEn
+                            : isVi
+                            ? selectedLesson.titleVi
+                            : selectedLesson.titleEn}
+                        </strong>
+                      </div>
+                    </div>
+                    <span className="pill pill-teal mono" style={{ fontWeight: 800 }}>
+                      {isVi
+                        ? `Tiến độ khóa: ${currentTrackSummary.completedLessons}/${currentTrackSummary.totalLessons}`
+                        : `Course: ${currentTrackSummary.completedLessons}/${currentTrackSummary.totalLessons}`}
+                    </span>
+                  </div>
 
-                <button
-                  type="button"
-                  data-testid="academy-return-course-btn"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    onCompleteLesson?.(selectedLesson.id);
-                    setSubView('track');
-                  }}
-                >
-                  <ArrowLeft size={13} />
-                  {isVi ? 'Quay lại Khóa học' : 'Return to Course Overview'}
-                </button>
+                  {/* Tangible Reward Breakdown */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      padding: '10px 12px',
+                      borderRadius: 9,
+                      background: 'var(--surface-panel)',
+                      border: '1px solid var(--status-success-border)',
+                    }}
+                  >
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      {isVi ? 'Phần thưởng đã cộng:' : 'Rewards Granted:'}
+                    </span>
+                    <span
+                      className="pill mono"
+                      style={{
+                        background: 'var(--status-success-bg)',
+                        border: '1px solid var(--status-success-border)',
+                        color: 'var(--status-success-text)',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {currentTrackReward.statDeltaLabel} ({isVi ? 'Tổng' : 'Total'}: {getTrackEarnedStatText(selectedTrackId, mods)})
+                    </span>
+                    <span
+                      className="pill mono"
+                      style={{
+                        background: 'var(--status-warning-bg)',
+                        border: '1px solid var(--status-warning-border)',
+                        color: 'var(--status-warning-text)',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {lastEvaluation && lastEvaluation.xpAwarded > 0
+                        ? `+${lastEvaluation.xpAwarded} XP ${isVi ? currentTrackReward.skillNameVi : currentTrackReward.skillNameEn}`
+                        : isVi
+                        ? `✓ Đã cộng XP ${currentTrackReward.skillNameVi}`
+                        : `✓ ${currentTrackReward.skillNameEn} XP Earned`}
+                    </span>
+                  </div>
 
-                <button
-                  type="button"
-                  data-testid="academy-return-hub-btn"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => {
-                    onCompleteLesson?.(selectedLesson.id);
-                    setSubView('hub');
-                  }}
-                >
-                  <Compass size={13} />
-                  {isVi ? 'Về 5 Học viện' : 'Back to Academy'}
-                </button>
+                  <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+                    <strong style={{ color: 'var(--status-success-text)' }}>
+                      {isVi ? 'Hiệu lực trong Xưởng:' : 'Active Factory Buff:'}
+                    </strong>{' '}
+                    {isVi ? selectedLesson.gameplayBenefitVi : selectedLesson.gameplayBenefitEn}
+                  </div>
 
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => changeLessonStep(selectedLesson.id, 5)}
-                >
-                  <RefreshCw size={12} />
-                  {isVi ? 'Xem lại Thử thách' : 'Review Challenges'}
-                </button>
-              </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
+                    {nextLessonInTrack && (
+                      <button
+                        type="button"
+                        data-testid="academy-next-lesson-btn"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => {
+                          onCompleteLesson?.(selectedLesson.id);
+                          openLesson(nextLessonInTrack, 1, false);
+                        }}
+                      >
+                        {isVi
+                          ? `Bài tiếp theo: ${nextLessonInTrack.titleVi} →`
+                          : `Next Lesson →`}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      data-testid="academy-return-course-btn"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        onCompleteLesson?.(selectedLesson.id);
+                        setSubView('track');
+                      }}
+                    >
+                      <ArrowLeft size={13} />
+                      {isVi ? 'Quay về Danh sách Bài học' : 'Return to Modules'}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-testid="academy-return-hub-btn"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => {
+                        onCompleteLesson?.(selectedLesson.id);
+                        setSubView('hub');
+                      }}
+                    >
+                      <Compass size={13} />
+                      {isVi ? 'Về 5 Học viện' : 'Back to Hub'}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => openLesson(selectedLesson, 1, true)}
+                    >
+                      <RefreshCw size={12} />
+                      {isVi ? 'Học lại bài này' : 'Replay Lesson'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Step Navigation Footer */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-soft)', paddingTop: 10 }}>
+          {/* Clean 2-Step Footer Navigation */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              borderTop: '1px solid var(--slate-border)',
+              paddingTop: 10,
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
             <button
               type="button"
               className="btn btn-outline btn-sm"
               disabled={lessonStep <= 1}
-              onClick={() => changeLessonStep(selectedLesson.id, lessonStep - 1)}
+              onClick={() => changeLessonStep(selectedLesson.id, 1)}
             >
-              {isVi ? '← Bước trước' : '← Previous Step'}
+              {isVi ? '← Quay lại Video' : '← Back to Video'}
             </button>
-            <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-              {isVi ? 'Tiến độ học được lưu tự động khi bạn rời đi' : 'Lesson step progress is saved automatically'}
-            </span>
-            {lessonStep < 6 ? (
+
+            {lessonStep === 1 ? (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                style={{ background: currentTrackMeta.accentHex, borderColor: currentTrackMeta.accentHex }}
-                onClick={() => changeLessonStep(selectedLesson.id, lessonStep + 1)}
+                onClick={() => changeLessonStep(selectedLesson.id, 2)}
               >
-                {isVi ? 'Bước tiếp theo →' : 'Next Step →'}
+                {isVi ? 'Bước tiếp theo: Câu hỏi & Trả lời →' : 'Next: Quiz & Certificate →'}
               </button>
-            ) : (
+            ) : showCertificateCard ? (
               <button
                 type="button"
                 data-testid="academy-finish-lesson-btn"
                 className="btn btn-primary btn-sm"
-                style={{ background: '#15803d', borderColor: '#15803d' }}
+                style={{
+                  background: 'var(--primary)',
+                  borderColor: 'var(--primary)',
+                  color: '#FFFFFF',
+                  fontWeight: 800,
+                }}
                 onClick={() => {
                   onCompleteLesson?.(selectedLesson.id);
                   setSubView('track');
                 }}
               >
-                {isVi ? 'Hoàn thành & Về Khóa học ✓' : 'Finish & Return to Course ✓'}
+                {isVi ? 'Hoàn thành & Về Khóa học ✓' : 'Done & Return to Course ✓'}
               </button>
+            ) : (
+              <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {isVi
+                  ? 'Trả lời đúng câu hỏi để nhận Chứng nhận & Điểm thưởng'
+                  : 'Answer correctly to unlock Certificate & Skill Reward'}
+              </span>
             )}
           </div>
         </div>
@@ -1498,7 +1924,15 @@ export function AcademyQuizPanel({
       {/* VIEW 4: SPACED RETRIEVAL REVIEW */}
       {subView === 'review' && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
             <strong style={{ fontSize: 15 }}>
               {isVi ? 'Ôn tập Lặp ngắt quãng (Spaced Review)' : 'Spaced Repetition Review'}
             </strong>

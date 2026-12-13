@@ -10,6 +10,21 @@ interface AppErrorBoundaryState {
   errorMessage: string;
 }
 
+function detectSavedLocale(): 'en' | 'vi' {
+  try {
+    const raw = window.localStorage.getItem('ai_factory_simulator_save_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { locale?: string };
+      if (parsed?.locale === 'vi') return 'vi';
+      if (parsed?.locale === 'en') return 'en';
+    }
+    const lang = (navigator.language || '').toLowerCase();
+    return lang.startsWith('vi') ? 'vi' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 export class AppErrorBoundary extends Component<
   AppErrorBoundaryProps,
   AppErrorBoundaryState
@@ -44,6 +59,8 @@ export class AppErrorBoundary extends Component<
       return this.props.children;
     }
 
+    const isVi = detectSavedLocale() === 'vi';
+
     return (
       <div
         style={{
@@ -52,36 +69,41 @@ export class AppErrorBoundary extends Component<
           alignItems: 'center',
           justifyContent: 'center',
           padding: 24,
-          background: 'linear-gradient(160deg, #e9e2d5 0%, #c7d2c1 100%)',
-          color: '#333d4b',
+          background: 'var(--surface-app, #F3E9D4)',
+          color: 'var(--text-primary, #3A2B1D)',
         }}
       >
         <div
           style={{
             maxWidth: 520,
             width: '100%',
-            background: '#fcfaf5',
-            border: '2px solid #333d4b',
+            background: 'var(--surface-panel, #FAF3E3)',
+            border: '1px solid var(--border-default, #CBB38B)',
             borderRadius: 16,
             padding: 24,
-            boxShadow: '0 12px 30px rgba(36, 44, 55, 0.16)',
+            boxShadow: 'var(--shadow-modal, 0 16px 38px rgba(68, 48, 26, 0.18))',
             display: 'flex',
             flexDirection: 'column',
             gap: 12,
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>
-            AI Factory Simulator gặp sự cố hiển thị / Unexpected Error
+          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--text-primary, #3A2B1D)' }}>
+            {isVi
+              ? 'AI Factory Simulator gặp sự cố hiển thị'
+              : 'AI Factory Simulator Encountered an Unexpected Error'}
           </h2>
-          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: '#546070' }}>
-            Ứng dụng đã ghi nhận lỗi và bảo toàn dữ liệu lưu trữ của bạn. Bạn có thể
-            tải lại cửa sổ ngay hoặc đặt lại bản lưu nếu tệp dữ liệu bị hỏng.
+          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--text-secondary, #624D38)' }}>
+            {isVi
+              ? 'Ứng dụng đã ghi nhận lỗi và bảo toàn dữ liệu lưu trữ của bạn. Bạn có thể tải lại cửa sổ ngay hoặc đặt lại bản lưu nếu tệp dữ liệu bị hỏng.'
+              : 'The app caught an unexpected error while keeping your saved progress intact. Reload the window to continue, or reset your local save if the save data is corrupted.'}
           </p>
           <div
-            className="mono"
+            className="mono allow-select"
+            data-selectable="true"
             style={{
-              background: '#fbe9e7',
-              color: '#8f291e',
+              background: 'var(--status-danger-bg, #F7DFDC)',
+              border: '1px solid var(--status-danger-border, #E0ABA4)',
+              color: 'var(--status-danger-text, #9B2C24)',
               padding: '8px 10px',
               borderRadius: 8,
               fontSize: 12,
@@ -96,14 +118,14 @@ export class AppErrorBoundary extends Component<
               className="btn btn-primary"
               onClick={this.handleReload}
             >
-              Tải lại Ứng dụng / Reload App
+              {isVi ? 'Tải lại Ứng dụng' : 'Reload App'}
             </button>
             <button
               type="button"
               className="btn btn-outline"
               onClick={this.handleResetAndReload}
             >
-              Đặt lại Bản lưu An toàn / Safe Reset
+              {isVi ? 'Đặt lại Bản lưu An toàn' : 'Safe Reset Save'}
             </button>
           </div>
         </div>

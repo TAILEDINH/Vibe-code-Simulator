@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, PlayCircle } from 'lucide-react';
 import { SKILL_ORDER } from '../data/skills';
 import { getDict } from '../i18n';
 import { GameState, SkillId } from '../types/game';
 import type { AcademyTrackId, QuizSubmissionEvaluation } from '../core/academy/types';
-import { ACADEMY_LESSONS } from '../core/academy';
+import { getCanonicalAcademyProgress } from '../core/academy';
+import { GLOSSARY_VIDEO_CATALOG } from '../core/academy/glossaryVideoCatalog';
 import { AcademyQuizPanel } from './AcademyQuizPanel';
+import { GlossaryVideoModal } from './GlossaryVideoModal';
 import {
   CONCEPT_VISUAL_LIBRARY,
   ConceptIllustration,
+  ConceptKey,
   GameIcon,
   InteractiveAiLabs,
   KnowledgeTreeMap,
@@ -25,7 +28,14 @@ interface SkillAcademyProps {
   onSubmitAcademyAnswer?: (
     questionId: string,
     submittedAnswer: string | string[]
-  ) => { evaluation: QuizSubmissionEvaluation; xpAwarded: number } | undefined;
+  ) =>
+    | {
+        evaluation: QuizSubmissionEvaluation;
+        xpAwarded: number;
+        lessonJustCompleted?: boolean;
+        trackJustCompleted?: boolean;
+      }
+    | undefined;
   onDismissAcademyRecommendation?: (recommendationId: string) => void;
   onSaveLessonStep?: (lessonId: string, step: number) => void;
   onCompleteLesson?: (lessonId: string) => void;
@@ -44,6 +54,7 @@ export function SkillAcademy({
   const [selectedSkill, setSelectedSkill] = useState<SkillId | 'all'>(
     initialSkillFilter
   );
+  const [activeVideoConcept, setActiveVideoConcept] = useState<ConceptKey | null>(null);
   const d = getDict(state.locale);
   const isVi = state.locale === 'vi';
 
@@ -61,9 +72,7 @@ export function SkillAcademy({
   const totalXp = Math.max(1, totalPractical + totalCourses);
   const practicalPct = Math.round((totalPractical / totalXp) * 100);
 
-  const completedConceptsCount = Object.values(
-    state.academy?.conceptMastery ?? {}
-  ).filter((m) => m.status === 'competent' || m.status === 'mastered').length;
+  const canonicalProgress = getCanonicalAcademyProgress(state.academy);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -108,13 +117,15 @@ export function SkillAcademy({
             onClick={() => setAcademyTab('concepts')}
           >
             <GameIcon name="knowledge" size={13} />
-            {isVi ? 'Thư viện Minh họa (14)' : 'Concept Visuals (14)'}
+            {isVi
+              ? `Thư viện Video Minh họa (${CONCEPT_VISUAL_LIBRARY.length})`
+              : `Visual Glossary Videos (${CONCEPT_VISUAL_LIBRARY.length})`}
           </button>
         </div>
 
-        <span className="pill pill-teal mono">
-          {completedConceptsCount}/{ACADEMY_LESSONS.length}{' '}
-          {isVi ? 'Khái niệm Thành thạo' : 'Mastered Concepts'}
+        <span className="pill pill-teal mono" data-testid="academy-canonical-counter">
+          {canonicalProgress.completedCount}/{canonicalProgress.totalLessons}{' '}
+          {isVi ? 'Bài học Hoàn thành' : 'Lessons Completed'}
         </span>
       </div>
 
@@ -176,32 +187,97 @@ export function SkillAcademy({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-            gap: 10,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))',
+            gap: 12,
           }}
         >
-          {CONCEPT_VISUAL_LIBRARY.map((c) => (
-            <div
-              key={c.key}
-              className="card"
-              style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 11 }}
-            >
-              <ConceptIllustration conceptKey={c.key} width={220} height={116} />
-              <strong style={{ fontSize: 13.5 }}>{isVi ? c.titleVi : c.titleEn}</strong>
-              <p
+          {CONCEPT_VISUAL_LIBRARY.map((c) => {
+            const vidEntry = GLOSSARY_VIDEO_CATALOG[c.key];
+            const sec = Math.round(vidEntry?.videoAsset.durationSec ?? 25);
+            const durLabel = `0:${String(sec).padStart(2, '0')}`;
+            return (
+              <button
+                key={c.key}
+                type="button"
+                data-testid={`glossary-card-${c.key}`}
+                className="card"
+                onClick={() => setActiveVideoConcept(c.key)}
                 style={{
-                  margin: 0,
-                  fontSize: 11.5,
-                  color: 'var(--ink-secondary)',
-                  lineHeight: 1.4,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: 11,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  background: 'var(--surface-panel)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-primary)',
                 }}
               >
-                {isVi ? c.taglineVi : c.taglineEn}
-              </p>
-            </div>
-          ))}
+                <div style={{ position: 'relative', width: '100%' }}>
+                  <ConceptIllustration conceptKey={c.key} width={640} height={360} />
+                  <span
+                    className="mono"
+                    style={{
+                      position: 'absolute',
+                      left: 6,
+                      bottom: 6,
+                      padding: '2px 6px',
+                      borderRadius: 5,
+                      background: 'rgba(15, 23, 42, 0.84)',
+                      border: '1px solid rgba(255, 255, 255, 0.2)',
+                      color: '#F8FAFC',
+                      fontSize: 10,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {durLabel}
+                  </span>
+                  <span
+                    style={{
+                      position: 'absolute',
+                      right: 6,
+                      bottom: 6,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      padding: '3px 8px',
+                      borderRadius: 6,
+                      background: 'var(--primary)',
+                      border: '1px solid var(--primary-hover)',
+                      color: '#FFFFFF',
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <PlayCircle size={12} />
+                    {isVi ? 'Xem Video' : 'Watch Video'}
+                  </span>
+                </div>
+                <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
+                  {isVi ? c.titleVi : c.titleEn}
+                </strong>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 11.5,
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  {isVi ? c.taglineVi : c.taglineEn}
+                </p>
+              </button>
+            );
+          })}
         </div>
       )}
+
+      <GlossaryVideoModal
+        conceptKey={activeVideoConcept}
+        locale={state.locale}
+        onClose={() => setActiveVideoConcept(null)}
+      />
     </div>
   );
 }

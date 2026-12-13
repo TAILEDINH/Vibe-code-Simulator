@@ -243,6 +243,76 @@ export function saveLessonDraftProgress(
   };
 }
 
+/**
+ * Canonical single-source-of-truth check for whether a lesson is completed.
+ * Deduplicates lesson completion across lessonProgress timestamps and concept mastery
+ * so every UI badge, track summary, and Academy header displays the exact same count.
+ */
+export function isLessonCanonicallyCompleted(
+  academy: PlayerAcademyState | undefined | null,
+  lessonId: string,
+  conceptId?: string
+): boolean {
+  if (!academy) return false;
+  if (academy.lessonProgress?.[lessonId]?.completedAtSimMs != null) {
+    return true;
+  }
+  const cid =
+    conceptId ?? ACADEMY_LESSONS.find((l) => l.id === lessonId)?.conceptId;
+  if (!cid) return false;
+  const st = academy.conceptMastery?.[cid]?.status;
+  return st === 'competent' || st === 'mastered';
+}
+
+export function getCanonicalAcademyProgress(
+  academy: PlayerAcademyState | undefined | null
+): {
+  totalLessons: number;
+  completedLessonIds: string[];
+  completedCount: number;
+  progressPct: number;
+  byTrack: Record<
+    AcademyTrackId,
+    { totalLessons: number; completedLessons: number; progressPct: number }
+  >;
+} {
+  const completedSet = new Set<string>();
+  const trackIds: AcademyTrackId[] = ['ai', 'design', 'technical', 'product', 'business'];
+  const byTrack = {} as Record<
+    AcademyTrackId,
+    { totalLessons: number; completedLessons: number; progressPct: number }
+  >;
+
+  for (const tid of trackIds) {
+    const lessons = getLessonsForAcademy(tid);
+    let trackDone = 0;
+    for (const l of lessons) {
+      if (isLessonCanonicallyCompleted(academy, l.id, l.conceptId)) {
+        completedSet.add(l.id);
+        trackDone += 1;
+      }
+    }
+    byTrack[tid] = {
+      totalLessons: lessons.length,
+      completedLessons: trackDone,
+      progressPct:
+        lessons.length > 0 ? Math.round((trackDone / lessons.length) * 100) : 0,
+    };
+  }
+
+  const totalLessons = ACADEMY_LESSONS.length;
+  const completedLessonIds = Array.from(completedSet);
+  const completedCount = completedLessonIds.length;
+  return {
+    totalLessons,
+    completedLessonIds,
+    completedCount,
+    progressPct:
+      totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0,
+    byTrack,
+  };
+}
+
 export function getAcademyTrackSummary(
   academy: PlayerAcademyState,
   academyId: AcademyTrackId
@@ -261,30 +331,27 @@ export function getAcademyTrackSummary(
   let nextRecommendedLessonId = lessons[0]?.id ?? '';
 
   for (const l of lessons) {
-    const lp = academy.lessonProgress[l.id];
+    const canonDone = isLessonCanonicallyCompleted(academy, l.id, l.conceptId);
     const m = academy.conceptMastery[l.conceptId];
-    if (lp?.completedAtSimMs) completedLessons += 1;
+    if (canonDone) completedLessons += 1;
     if (m && (m.status === 'competent' || m.status === 'mastered')) {
       masteredOrCompetent += 1;
     }
-    if (Boolean(lp?.completedAtSimMs) || (m && m.status !== 'unknown' && m.status !== 'introduced')) {
+    if (canonDone || (m && m.status !== 'unknown' && m.status !== 'introduced')) {
       practicingOrAbove += 1;
     }
   }
 
-  const nextUnfinished = lessons.find((l) => {
-    const m = academy.conceptMastery[l.conceptId];
-    return !m || m.status === 'unknown' || m.status === 'introduced' || m.status === 'practicing';
-  });
+  const nextUnfinished = lessons.find(
+    (l) => !isLessonCanonicallyCompleted(academy, l.id, l.conceptId)
+  );
   if (nextUnfinished) {
     nextRecommendedLessonId = nextUnfinished.id;
   }
 
   const progressPct =
     lessons.length > 0
-      ? Math.round(
-          ((completedLessons * 0.6 + practicingOrAbove * 0.4) / lessons.length) * 100
-        )
+      ? Math.round((completedLessons / lessons.length) * 100)
       : 0;
 
   return {
@@ -294,6 +361,109 @@ export function getAcademyTrackSummary(
     practicingOrAbove,
     progressPct: Math.min(100, progressPct),
     nextRecommendedLessonId,
+  };
+}
+
+export interface LessonRewardMeta {
+  academyId: AcademyTrackId;
+  statLabelVi: string;
+  statLabelEn: string;
+  statDeltaLabel: string;
+  uiPointsPerLesson: number;
+  pctPerLesson: number;
+  completionXpBonus: number;
+  skillNameVi: string;
+  skillNameEn: string;
+}
+
+const TRACK_REWARD_META: Record<AcademyTrackId, LessonRewardMeta> = {
+  design: {
+    academyId: 'design',
+    statLabelVi: 'UI',
+    statLabelEn: 'UI',
+    statDeltaLabel: '+3 UI',
+    uiPointsPerLesson: 3,
+    pctPerLesson: 0.04,
+    completionXpBonus: 20,
+    skillNameVi: 'Thiết kế (UI/UX)',
+    skillNameEn: 'Design (UI/UX)',
+  },
+  technical: {
+    academyId: 'technical',
+    statLabelVi: 'Debug',
+    statLabelEn: 'Debug',
+    statDeltaLabel: '+4% Debug',
+    uiPointsPerLesson: 0,
+    pctPerLesson: 0.04,
+    completionXpBonus: 20,
+    skillNameVi: 'Kỹ thuật',
+    skillNameEn: 'Technical',
+  },
+  product: {
+    academyId: 'product',
+    statLabelVi: 'Scope',
+    statLabelEn: 'Scope',
+    statDeltaLabel: '+4% Scope',
+    uiPointsPerLesson: 0,
+    pctPerLesson: 0.04,
+    completionXpBonus: 20,
+    skillNameVi: 'Sản phẩm',
+    skillNameEn: 'Product',
+  },
+  business: {
+    academyId: 'business',
+    statLabelVi: 'Biz',
+    statLabelEn: 'Biz',
+    statDeltaLabel: '+4% Biz',
+    uiPointsPerLesson: 0,
+    pctPerLesson: 0.04,
+    completionXpBonus: 20,
+    skillNameVi: 'Kinh doanh',
+    skillNameEn: 'Business',
+  },
+  ai: {
+    academyId: 'ai',
+    statLabelVi: 'AI Prompt',
+    statLabelEn: 'AI Prompt',
+    statDeltaLabel: '+3% AI Prompt',
+    uiPointsPerLesson: 0,
+    pctPerLesson: 0.03,
+    completionXpBonus: 20,
+    skillNameVi: 'AI Prompting',
+    skillNameEn: 'AI Prompting',
+  },
+};
+
+export function getTrackRewardMeta(academyId: AcademyTrackId): LessonRewardMeta {
+  return TRACK_REWARD_META[academyId];
+}
+
+function applyCourseXpToSkill(
+  skills: Record<SkillId, SkillState>,
+  skillId: SkillId,
+  xpGain: number
+): Record<SkillId, SkillState> {
+  if (xpGain <= 0) return skills;
+  const prevSk = skills[skillId];
+  let nextLevel = prevSk.level;
+  let nextXp = prevSk.xp + xpGain;
+  while (nextLevel < 100) {
+    const threshold = Math.max(40, nextLevel * 35);
+    if (nextXp >= threshold) {
+      nextLevel += 1;
+      nextXp -= threshold;
+    } else {
+      break;
+    }
+  }
+  return {
+    ...skills,
+    [skillId]: {
+      ...prevSk,
+      level: nextLevel,
+      xp: nextXp,
+      totalXpFromCourses: prevSk.totalXpFromCourses + xpGain,
+    },
   };
 }
 
@@ -309,6 +479,8 @@ export function submitAcademyAnswer(params: {
   evaluation: QuizSubmissionEvaluation;
   xpAwarded: number;
   alreadyCompleted?: boolean;
+  lessonJustCompleted?: boolean;
+  trackJustCompleted?: boolean;
 } {
   const question = ACADEMY_QUESTIONS.find((q) => q.questionId === params.questionId);
   if (!question) {
@@ -341,6 +513,8 @@ export function submitAcademyAnswer(params: {
       evaluation,
       xpAwarded: 0,
       alreadyCompleted: true,
+      lessonJustCompleted: false,
+      trackJustCompleted: false,
       nextSkills: params.skills,
       nextAcademy: params.academy,
     };
@@ -380,26 +554,10 @@ export function submitAcademyAnswer(params: {
 
   const lesson = ACADEMY_LESSONS.find((l) => l.id === question.lessonId);
   const linkedSkill = resolveGameSkillId(lesson?.linkedSkill);
-  const xpAwarded = evaluation.isCorrect ? (isFirstTimeCorrectOnThisQ ? 18 : 6) : 2;
-  const prevSk = params.skills[linkedSkill];
-  let nextLevel = prevSk.level;
-  let nextXp = prevSk.xp + xpAwarded;
-  const threshold = Math.max(40, nextLevel * 35);
-  if (nextXp >= threshold && nextLevel < 100) {
-    nextLevel += 1;
-    nextXp -= threshold;
-  }
-  const nextSkills: Record<SkillId, SkillState> = {
-    ...params.skills,
-    [linkedSkill]: {
-      ...prevSk,
-      level: nextLevel,
-      xp: nextXp,
-      totalXpFromCourses: prevSk.totalXpFromCourses + xpAwarded,
-    },
-  };
+  const rewardMeta = lesson ? getTrackRewardMeta(lesson.academyId) : TRACK_REWARD_META.ai;
 
   const prevLessonProg = params.academy.lessonProgress[question.lessonId];
+  const wasLessonCompleted = prevLessonProg?.completedAtSimMs != null;
   const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === question.lessonId);
   const lessonCorrectCount = lessonQs.filter(
     (q) =>
@@ -408,12 +566,29 @@ export function submitAcademyAnswer(params: {
   ).length;
   const lessonPct =
     lessonQs.length > 0 ? Math.round((lessonCorrectCount / lessonQs.length) * 100) : 100;
+  const allLessonQuestionsSolved =
+    lessonQs.length > 0 && lessonCorrectCount >= lessonQs.length;
+  const lessonJustCompleted = !wasLessonCompleted && allLessonQuestionsSolved;
+
+  const questionXp = evaluation.isCorrect ? (isFirstTimeCorrectOnThisQ ? 18 : 6) : 2;
+  const completionBonusXp = lessonJustCompleted ? rewardMeta.completionXpBonus : 0;
+  const xpAwarded = questionXp + completionBonusXp;
+  const nextSkills = applyCourseXpToSkill(params.skills, linkedSkill, xpAwarded);
 
   const nextRecs = evaluation.isCorrect
     ? params.academy.recommendations.map((r) =>
         r.conceptId === question.conceptId ? { ...r, dismissed: true } : r
       )
     : params.academy.recommendations;
+
+  const nextDrafts = { ...(params.academy.lessonDrafts ?? {}) };
+  if (allLessonQuestionsSolved) {
+    delete nextDrafts[question.lessonId];
+  }
+
+  const prevTrackDone = lesson
+    ? getAcademyTrackSummary(params.academy, lesson.academyId).progressPct === 100
+    : false;
 
   const draftAcademy: PlayerAcademyState = {
     ...params.academy,
@@ -426,33 +601,43 @@ export function submitAcademyAnswer(params: {
       [question.lessonId]: {
         lessonId: question.lessonId,
         viewedAtSimMs: prevLessonProg?.viewedAtSimMs ?? params.simEpochMs,
-        completedAtSimMs:
-          lessonPct >= 50
-            ? prevLessonProg?.completedAtSimMs ?? params.simEpochMs
-            : prevLessonProg?.completedAtSimMs ?? null,
+        completedAtSimMs: allLessonQuestionsSolved
+          ? prevLessonProg?.completedAtSimMs ?? params.simEpochMs
+          : prevLessonProg?.completedAtSimMs ?? null,
         bestScorePct: Math.max(prevLessonProg?.bestScorePct ?? 0, lessonPct),
       },
     },
+    lessonDrafts: nextDrafts,
     recommendations: nextRecs,
     totalQuestionsAnswered: params.academy.totalQuestionsAnswered + 1,
     totalCorrectAnswers:
       params.academy.totalCorrectAnswers + (evaluation.isCorrect ? 1 : 0),
   };
 
+  const nextAcademy: PlayerAcademyState = {
+    ...draftAcademy,
+    unlockedAiLevels: getUnlockedAiAcademyLevels(draftAcademy),
+  };
+
+  const trackJustCompleted = Boolean(
+    lesson &&
+      !prevTrackDone &&
+      getAcademyTrackSummary(nextAcademy, lesson.academyId).progressPct === 100
+  );
+
   return {
     evaluation,
     xpAwarded,
+    lessonJustCompleted,
+    trackJustCompleted,
     nextSkills,
-    nextAcademy: {
-      ...draftAcademy,
-      unlockedAiLevels: getUnlockedAiAcademyLevels(draftAcademy),
-    },
+    nextAcademy,
   };
 }
 
 /**
  * Explicitly and idempotently marks a lesson complete when the learner finishes
- * Step 6 summary or reaches 100% completion, without duplicating progress or timestamps.
+ * a lesson's questions, clearing stale step drafts without duplicating completion timestamps.
  */
 export function completeAcademyLesson(
   academy: PlayerAcademyState,
@@ -460,7 +645,16 @@ export function completeAcademyLesson(
   simEpochMs: number
 ): { nextAcademy: PlayerAcademyState; newlyCompleted: boolean } {
   const prev = academy.lessonProgress[lessonId];
+  const nextDrafts = { ...(academy.lessonDrafts ?? {}) };
+  delete nextDrafts[lessonId];
+
   if (prev?.completedAtSimMs) {
+    if (academy.lessonDrafts?.[lessonId]) {
+      return {
+        nextAcademy: { ...academy, lessonDrafts: nextDrafts },
+        newlyCompleted: false,
+      };
+    }
     return { nextAcademy: academy, newlyCompleted: false };
   }
   const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === lessonId);
@@ -476,6 +670,7 @@ export function completeAcademyLesson(
 
   const nextAcademy: PlayerAcademyState = {
     ...academy,
+    lessonDrafts: nextDrafts,
     lessonProgress: {
       ...academy.lessonProgress,
       [lessonId]: {
@@ -721,37 +916,85 @@ export function computeAcademyGameplayModifiers(
     'financial_planning',
   ]);
 
+  const canonical = getCanonicalAcademyProgress(academy);
+  const designDone = canonical.byTrack.design.completedLessons;
+  const techDone = canonical.byTrack.technical.completedLessons;
+  const productDone = canonical.byTrack.product.completedLessons;
+  const businessDone = canonical.byTrack.business.completedLessons;
+  const aiDone = canonical.byTrack.ai.completedLessons;
+
+  const designUiFromLessons = designDone * TRACK_REWARD_META.design.uiPointsPerLesson;
+  const designUiFromMastery = Math.round(
+    (bonusFor('ui_hierarchy') + bonusFor('ui_styles') + designBonus * 0.6) * 18
+  );
+
+  const techPctFromLessons = Math.min(0.32, techDone * TRACK_REWARD_META.technical.pctPerLesson);
+  const productPctFromLessons = Math.min(0.32, productDone * TRACK_REWARD_META.product.pctPerLesson);
+  const businessPctFromLessons = Math.min(0.32, businessDone * TRACK_REWARD_META.business.pctPerLesson);
+  const aiPctFromLessons = Math.min(0.3, aiDone * TRACK_REWARD_META.ai.pctPerLesson);
+
   return {
     promptEfficiencyBonus: Math.max(
+      aiPctFromLessons,
       bonusFor('prompt_engineering'),
       bonusFor('understanding_models') * 0.7
     ),
-    contextEfficiencyBonus:
+    contextEfficiencyBonus: Math.max(
+      aiPctFromLessons * 0.85,
       bonusFor('context_window') +
-      bonusFor('tokens') * 0.4 +
-      Math.min(0.15, (skills?.ai?.level ?? 1) * 0.004),
-    uiQualityBonus: Math.round(
-      (bonusFor('ui_hierarchy') + bonusFor('ui_styles') + designBonus * 0.6) * 18
+        bonusFor('tokens') * 0.4 +
+        Math.min(0.15, (skills?.ai?.level ?? 1) * 0.004)
     ),
-    designReworkReduction: Math.min(0.35, designBonus + (skills?.design?.level ?? 1) * 0.002),
-    debuggingEfficiencyBonus: Math.max(bonusFor('debugging_qa'), techBonus),
-    testingDetectionBonus: Math.max(bonusFor('debugging_qa'), techBonus * 0.9),
+    uiQualityBonus: Math.max(designUiFromLessons, designUiFromMastery),
+    designReworkReduction: Math.min(
+      0.35,
+      Math.max(
+        designDone * TRACK_REWARD_META.design.pctPerLesson,
+        designBonus + (skills?.design?.level ?? 1) * 0.002
+      )
+    ),
+    debuggingEfficiencyBonus: Math.max(
+      techPctFromLessons,
+      bonusFor('debugging_qa'),
+      techBonus
+    ),
+    testingDetectionBonus: Math.max(
+      techPctFromLessons * 0.9,
+      bonusFor('debugging_qa'),
+      techBonus * 0.9
+    ),
     orchestrationBonus: Math.max(
+      aiPctFromLessons * 0.8,
       bonusFor('agent_orchestration'),
       bonusFor('factory_management') * 0.75
     ),
-    scopeClarityBonus: Math.min(0.35, productBonus + (skills?.product?.level ?? 1) * 0.002),
+    scopeClarityBonus: Math.min(
+      0.35,
+      Math.max(
+        productPctFromLessons,
+        productBonus + (skills?.product?.level ?? 1) * 0.002
+      )
+    ),
     planningReworkReduction: Math.min(
-      0.3,
-      bonusFor('product_requirements') * 0.7 + bonusFor('mvp_scope') * 0.5
+      0.32,
+      Math.max(
+        productPctFromLessons * 0.85,
+        bonusFor('product_requirements') * 0.7 + bonusFor('mvp_scope') * 0.5
+      )
     ),
     pricingAccuracyBonus: Math.min(
-      0.28,
-      bonusFor('unit_economics') * 0.7 + businessBonus * 0.4
+      0.32,
+      Math.max(
+        businessPctFromLessons * 0.85,
+        bonusFor('unit_economics') * 0.7 + businessBonus * 0.4
+      )
     ),
     marketingEfficiencyBonus: Math.min(
-      0.3,
-      bonusFor('marketing_channels') * 0.7 + bonusFor('business_funnels') * 0.5
+      0.32,
+      Math.max(
+        businessPctFromLessons,
+        bonusFor('marketing_channels') * 0.7 + bonusFor('business_funnels') * 0.5
+      )
     ),
   };
 }

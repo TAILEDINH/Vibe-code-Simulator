@@ -11,8 +11,11 @@ import {
 import { FIVE_HOURS_MS, derivePoolStatus, reconcileAllPools } from './quotaEngine';
 import { DEFAULT_MODEL_ALIASES } from './router';
 import {
+  AccountBlockingReason,
+  AccountCanonicalStatus,
   AiAccountState,
   AiCoreState,
+  ApiCreditStatus,
   CoreModelSpec,
   FiveHourSessionPool,
   SubscriptionInstance,
@@ -816,7 +819,8 @@ export function renameAiAccount(
 export function topUpApiAccountCredits(
   core: AiCoreState,
   accountId: string,
-  amountUsd: number
+  amountUsd: number,
+  nowMs?: number
 ): { ok: boolean; nextCore: AiCoreState; addedUsd: number; reason?: string } {
   const acct = core.accounts[accountId];
   if (!acct) return { ok: false, nextCore: core, addedUsd: 0, reason: 'account_not_found' };
@@ -825,6 +829,7 @@ export function topUpApiAccountCredits(
 
   const curBal = acct.budget.prepaidCreditBalanceUsd ?? 0;
   const curDep = acct.budget.totalPrepaidDepositedUsd ?? curBal;
+  const nextBal = Math.round((curBal + added) * 1_000_000) / 1_000_000;
   return {
     ok: true,
     addedUsd: added,
@@ -834,10 +839,11 @@ export function topUpApiAccountCredits(
         ...core.accounts,
         [accountId]: {
           ...acct,
+          lastVerifiedAtSimMs: nowMs ?? acct.lastVerifiedAtSimMs ?? null,
           budget: {
             ...acct.budget,
             billingModel: acct.budget.billingModel ?? 'pay_as_you_go_api',
-            prepaidCreditBalanceUsd: Math.round((curBal + added) * 1_000_000) / 1_000_000,
+            prepaidCreditBalanceUsd: nextBal,
             totalPrepaidDepositedUsd: Math.round((curDep + added) * 100) / 100,
           },
         },
@@ -854,7 +860,8 @@ export function updateApiAccountBillingSettings(
     autoRechargeEnabled?: boolean;
     autoRechargeThresholdUsd?: number;
     autoRechargeAmountUsd?: number;
-  }
+  },
+  nowMs?: number
 ): AiCoreState {
   const acct = core.accounts[accountId];
   if (!acct) return core;
@@ -864,6 +871,7 @@ export function updateApiAccountBillingSettings(
       ...core.accounts,
       [accountId]: {
         ...acct,
+        lastVerifiedAtSimMs: nowMs ?? acct.lastVerifiedAtSimMs ?? null,
         budget: {
           ...acct.budget,
           monthlyBudgetUsd:
@@ -876,11 +884,11 @@ export function updateApiAccountBillingSettings(
               : acct.budget.autoRechargeEnabled,
           autoRechargeThresholdUsd:
             settings.autoRechargeThresholdUsd !== undefined
-              ? Math.max(5, settings.autoRechargeThresholdUsd)
+              ? Math.max(1, settings.autoRechargeThresholdUsd)
               : acct.budget.autoRechargeThresholdUsd,
           autoRechargeAmountUsd:
             settings.autoRechargeAmountUsd !== undefined
-              ? Math.max(25, settings.autoRechargeAmountUsd)
+              ? Math.max(5, settings.autoRechargeAmountUsd)
               : acct.budget.autoRechargeAmountUsd,
         },
       },
@@ -1446,6 +1454,481 @@ export interface QuotaDiagnosticReport {
   sharedPoolOwnerSubscriptionId: string | null;
 }
 
+/**
+ * Computes the single authoritative canonical status for any AI account, cleanly
+ * separating Plan/Usage Quota, API Prepaid Credit, Active Usage Reservations,
+ * and Billing Restrictions (including Monthly Spending Cap).
+ */
+export function getAccountCanonicalStatus(
+  rawCore: AiCoreState,
+  accountId: string,
+  clockMs: number,
+  requiredTokens = 1,
+  estimatedRequestCostUsd = 0.01
+): AccountCanonicalStatus {
+  const core = reconcileAllPools(rawCore, clockMs);
+  const acct = core.accounts[accountId];
+  if (!acct) {
+    return {
+      accountId,
+      providerId: 'unknown',
+      displayName: accountId,
+      planId: 'unknown',
+      subscriptionInstanceId: null,
+      verifiedAtSimMs: clockMs,
+      lastVerifiedAtSimMs: null,
+      accountScopeLabel: 'Missing Account',
+      quota: {
+        sessionPoolId: null,
+        sessionTotalTokens: 0,
+        sessionUsedTokens: 0,
+        sessionReservedTokens: 0,
+        sessionRemainingTokens: 0,
+        sessionUtilizationPct: 100,
+        sessionResetAt: null,
+        sessionActive: false,
+        weeklyPoolId: null,
+        weeklyTotalTokens: 0,
+        weeklyUsedTokens: 0,
+        weeklyReservedTokens: 0,
+        weeklyRemainingTokens: 0,
+        weeklyUtilizationPct: 100,
+        weeklyResetAt: null,
+        quotaHealthy: false,
+      },
+      credit: {
+        billingModel: 'fixed_subscription',
+        isPaygApi: false,
+        currency: 'USD',
+        prepaidCreditBalanceUsd: null,
+        availablePrepaidAfterReservationsUsd: null,
+        creditStatus: 'not_applicable',
+        autoRechargeEnabled: false,
+        autoRechargeThresholdUsd: 0,
+        autoRechargeAmountUsd: 0,
+      },
+      reservations: {
+        activeReservationCount: 0,
+        orphanedReservationCount: 0,
+        reservedSessionTokens: 0,
+        reservedWeeklyTokens: 0,
+        reservedCostUsd: 0,
+        activeConcurrency: 0,
+        maxConcurrency: 0,
+      },
+      restrictions: {
+        accountStatus: 'inactive',
+        subscriptionStatus: 'missing',
+        billingEnabled: false,
+        routingEnabled: false,
+        monthlySpendingCapUsd: null,
+        spentThisPeriodUsd: 0,
+        projectedSpendWithReservationsUsd: 0,
+        remainingMonthlyCapUsd: null,
+        spendingCapReached: false,
+        cooldownUntilMs: null,
+        cooldownActive: false,
+      },
+      eligible: false,
+      blockingReason: 'account_not_found',
+      allBlockingReasons: ['account_not_found'],
+      severity: 'blocked',
+      statusBadgeEn: 'Missing Account',
+      statusBadgeVi: 'Không tìm thấy TK',
+      summaryEn: 'Assigned AI account no longer exists.',
+      summaryVi: 'Tài khoản AI được gán không còn tồn tại.',
+      actionHintEn: 'Select another active AI account.',
+      actionHintVi: 'Chọn một tài khoản AI đang hoạt động khác.',
+    };
+  }
+
+  const sub = acct.subscriptionInstanceId
+    ? core.subscriptions?.[acct.subscriptionInstanceId] ?? null
+    : null;
+  const sess = core.sessionPools[acct.sessionPoolId] ?? null;
+  const wk = core.weeklyPools[acct.weeklyPoolId] ?? null;
+  const providerName = PROVIDER_REGISTRY[acct.providerId]?.name ?? acct.providerId;
+  const planSpec = sub
+    ? SUBSCRIPTION_PLAN_REGISTRY[sub.planId]
+    : SUBSCRIPTION_PLAN_REGISTRY[acct.planKey ?? acct.planId];
+
+  // Reservations & orphan check
+  const activeStreamsForAcct = Object.values(core.activeStreams ?? {}).filter(
+    (s) => s.accountId === acct.id
+  );
+  const streamByReqId = new Map(activeStreamsForAcct.map((s) => [s.requestId, s]));
+  const acctReservations = Object.values(core.activeReservations ?? {}).filter(
+    (r) => r.accountId === acct.id
+  );
+  let reservedSessionTokens = 0;
+  let reservedWeeklyTokens = 0;
+  let reservedCostUsd = 0;
+  let orphanedReservationCount = 0;
+  for (const res of acctReservations) {
+    reservedSessionTokens += Math.max(0, res.reservedSessionTokens);
+    reservedWeeklyTokens += Math.max(0, res.reservedWeeklyTokens);
+    const st = streamByReqId.get(res.requestId);
+    if (st) {
+      reservedCostUsd += Math.max(0, st.plannedTurnCostUsd - st.consumedCostInTurn);
+    } else {
+      reservedCostUsd += Math.max(0, res.estimatedCostUsd ?? 0);
+      // Reservations older than 2 sim hours without an active stream are orphaned
+      if (clockMs - res.createdAt > 2 * 3_600_000) {
+        orphanedReservationCount += 1;
+      }
+    }
+  }
+  reservedCostUsd = Math.round(reservedCostUsd * 1_000_000) / 1_000_000;
+
+  // Plan / Usage Quota
+  const sessTotal = sess?.limitTokens ?? 0;
+  const sessUsed = sess?.usedTokens ?? 0;
+  const sessRes = sess?.reservedTokens ?? 0;
+  const sessRem = sess?.remainingTokens ?? 0;
+  const sessUtilPct =
+    sessTotal > 0 ? Math.min(100, Math.round(((sessUsed + sessRes) / sessTotal) * 100)) : 100;
+
+  const wkTotal = wk?.limitTokens ?? 0;
+  const wkUsed = wk?.usedTokens ?? 0;
+  const wkRes = wk?.reservedTokens ?? 0;
+  const wkRem = wk?.remainingTokens ?? 0;
+  const wkUtilPct =
+    wkTotal > 0 ? Math.min(100, Math.round(((wkUsed + wkRes) / wkTotal) * 100)) : 100;
+
+  const minReqTokens = Math.max(1, requiredTokens);
+  const sessExhausted = !sess || sessRem < minReqTokens;
+  const wkExhausted = !wk || wkRem < minReqTokens;
+
+  // API Billing Credit
+  const billingModel =
+    acct.budget.billingModel ??
+    planSpec?.billingModel ??
+    (typeof acct.budget.prepaidCreditBalanceUsd === 'number'
+      ? 'pay_as_you_go_api'
+      : 'fixed_subscription');
+  const isPaygApi =
+    billingModel === 'pay_as_you_go_api' ||
+    typeof acct.budget.prepaidCreditBalanceUsd === 'number';
+  const prepaidBalance = isPaygApi
+    ? Math.max(0, Math.round((acct.budget.prepaidCreditBalanceUsd ?? 0) * 1_000_000) / 1_000_000)
+    : null;
+  const availablePrepaid =
+    prepaidBalance !== null
+      ? Math.max(0, Math.round((prepaidBalance - reservedCostUsd) * 1_000_000) / 1_000_000)
+      : null;
+  const minReqCost = Math.max(0.0001, estimatedRequestCostUsd);
+  const prepaidExhausted = isPaygApi && (availablePrepaid ?? 0) + 1e-9 < minReqCost;
+  const autoThresh = acct.budget.autoRechargeThresholdUsd ?? 25;
+  const creditStatus: ApiCreditStatus = !isPaygApi
+    ? 'not_applicable'
+    : prepaidExhausted
+    ? 'exhausted'
+    : (availablePrepaid ?? 0) < Math.max(10, autoThresh)
+    ? 'low'
+    : 'verified_available';
+
+  // Billing & Account Restrictions
+  const capUsd = acct.budget.monthlyBudgetUsd ?? null;
+  const spentUsd = Math.max(0, Math.round(acct.budget.spentThisPeriodUsd * 1_000_000) / 1_000_000);
+  const projectedSpendUsd = Math.round((spentUsd + reservedCostUsd) * 1_000_000) / 1_000_000;
+  const remainingCapUsd =
+    capUsd !== null
+      ? Math.max(0, Math.round((capUsd - projectedSpendUsd) * 100) / 100)
+      : null;
+  const spendingCapReached = capUsd !== null && projectedSpendUsd + 1e-9 >= capUsd;
+  const cooldownActive = Boolean(acct.cooldownUntilMs && clockMs < acct.cooldownUntilMs);
+  const subStatus = sub ? sub.status : acct.subscriptionActive ? 'active' : 'expired';
+  const subInactive = !acct.subscriptionActive || (sub !== null && sub.status !== 'active');
+
+  // Collect ALL active blocking reasons in strict priority order
+  const reasons: AccountBlockingReason[] = [];
+  if (acct.removedAt) reasons.push('account_removed');
+  if (acct.status !== 'active') reasons.push('account_disabled');
+  if (subInactive) reasons.push('subscription_inactive');
+  if (prepaidExhausted) reasons.push('insufficient_prepaid_credits');
+  if (spendingCapReached) reasons.push('monthly_spending_cap_reached');
+  if (sessExhausted) reasons.push('session_quota_exhausted');
+  if (wkExhausted) reasons.push('weekly_quota_exhausted');
+  if (cooldownActive) reasons.push('cooldown_active');
+  if (acct.activeConcurrency >= acct.maxConcurrency) {
+    reasons.push('concurrency_limit_reached');
+  }
+
+  const primaryBlocker = reasons[0] ?? null;
+  const eligible = reasons.length === 0;
+
+  // Format crisp, truthful status messages & actions
+  let statusBadgeEn = acct.activeConcurrency > 0 ? `Running (${acct.activeConcurrency})` : 'Available';
+  let statusBadgeVi = acct.activeConcurrency > 0 ? `Đang chạy (${acct.activeConcurrency})` : 'Sẵn sàng';
+  let summaryEn = isPaygApi
+    ? `Ready — $${(availablePrepaid ?? 0).toFixed(2)} prepaid credit available.`
+    : `Ready — ${sessRem.toLocaleString()} 5h tokens & ${wkRem.toLocaleString()} weekly tokens available.`;
+  let summaryVi = isPaygApi
+    ? `Sẵn sàng — còn $${(availablePrepaid ?? 0).toFixed(2)} số dư API trả trước.`
+    : `Sẵn sàng — còn ${sessRem.toLocaleString()} token 5h & ${wkRem.toLocaleString()} token tuần.`;
+  let actionHintEn: string | null = null;
+  let actionHintVi: string | null = null;
+  let severity: AccountCanonicalStatus['severity'] = 'healthy';
+
+  if (primaryBlocker === 'account_removed' || primaryBlocker === 'account_disabled') {
+    severity = 'blocked';
+    statusBadgeEn = 'Disabled';
+    statusBadgeVi = 'Đang tắt';
+    summaryEn = 'Account is disabled and cannot execute requests.';
+    summaryVi = 'Tài khoản đang bị tắt và không thể xử lý yêu cầu.';
+    actionHintEn = 'Enable this account or switch to another active account.';
+    actionHintVi = 'Bật lại tài khoản này hoặc chuyển sang tài khoản đang hoạt động.';
+  } else if (primaryBlocker === 'subscription_inactive') {
+    severity = 'blocked';
+    statusBadgeEn = 'Subscription Expired';
+    statusBadgeVi = 'Hết hạn gói';
+    summaryEn = 'Monthly subscription is inactive or expired.';
+    summaryVi = 'Gói đăng ký hàng tháng đã hết hạn hoặc tạm dừng.';
+    actionHintEn = 'Renew the subscription or switch account.';
+    actionHintVi = 'Gia hạn gói đăng ký hoặc chuyển tài khoản.';
+  } else if (primaryBlocker === 'insufficient_prepaid_credits') {
+    severity = 'blocked';
+    statusBadgeEn = 'Prepaid Depleted';
+    statusBadgeVi = 'Hết tín dụng API';
+    summaryEn = `API prepaid credit balance is $${(prepaidBalance ?? 0).toFixed(2)} (available $${(availablePrepaid ?? 0).toFixed(2)} after reservations).`;
+    summaryVi = `Số dư API trả trước là $${(prepaidBalance ?? 0).toFixed(2)} (khả dụng $${(availablePrepaid ?? 0).toFixed(2)} sau giữ chỗ).`;
+    actionHintEn = 'Top up API prepaid credits to resume automatically.';
+    actionHintVi = 'Nạp thêm tín dụng API trả trước để tiếp tục tự động.';
+  } else if (primaryBlocker === 'monthly_spending_cap_reached') {
+    severity = 'blocked';
+    statusBadgeEn = 'Spending Cap Reached';
+    statusBadgeVi = 'Chạm trần chi tiêu';
+    summaryEn = `Monthly spending cap reached ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Prepaid credits ($${(prepaidBalance ?? 0).toFixed(2)}) cannot be spent until the cap is raised or removed.`;
+    summaryVi = `Đã chạm trần chi tiêu tháng ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Số dư API ($${(prepaidBalance ?? 0).toFixed(2)}) chưa thể dùng cho tới khi nâng hoặc bỏ trần chi tiêu.`;
+    actionHintEn = 'Raise or remove the Monthly Spending Cap to resume immediately.';
+    actionHintVi = 'Nâng hoặc gỡ Trần chi tiêu hàng tháng để tiếp tục ngay.';
+  } else if (primaryBlocker === 'session_quota_exhausted') {
+    severity = 'blocked';
+    statusBadgeEn = '5h Quota Exhausted';
+    statusBadgeVi = 'Hết Quota 5h';
+    summaryEn = `5-hour rolling token quota exhausted (${sessRem.toLocaleString()} / ${sessTotal.toLocaleString()} remaining).`;
+    summaryVi = `Hết hạn mức cửa sổ 5 giờ (còn ${sessRem.toLocaleString()} / ${sessTotal.toLocaleString()}).`;
+    actionHintEn = 'Wait for the 5-hour quota reset or switch account.';
+    actionHintVi = 'Chờ mốc hồi Quota 5h hoặc đổi tài khoản.';
+  } else if (primaryBlocker === 'weekly_quota_exhausted') {
+    severity = 'blocked';
+    statusBadgeEn = 'Weekly Exhausted';
+    statusBadgeVi = 'Hết Quota tuần';
+    summaryEn = `Weekly token pool exhausted (${wkRem.toLocaleString()} / ${wkTotal.toLocaleString()} remaining).`;
+    summaryVi = `Hết hồ Quota tuần (còn ${wkRem.toLocaleString()} / ${wkTotal.toLocaleString()}).`;
+    actionHintEn = 'Wait for Monday weekly reset or switch account.';
+    actionHintVi = 'Chờ mốc hồi Quota tuần hoặc đổi tài khoản.';
+  } else if (primaryBlocker === 'cooldown_active') {
+    severity = 'blocked';
+    statusBadgeEn = 'Cooldown';
+    statusBadgeVi = 'Đang làm mát';
+    summaryEn = 'Account is in temporary rate-limit cooldown.';
+    summaryVi = 'Tài khoản đang trong thời gian chờ giới hạn tốc độ.';
+    actionHintEn = 'Wait briefly for cooldown to expire.';
+    actionHintVi = 'Chờ giây lát để hết thời gian làm mát.';
+  } else if (primaryBlocker === 'concurrency_limit_reached') {
+    severity = 'warning';
+    statusBadgeEn = `Busy (${acct.activeConcurrency}/${acct.maxConcurrency})`;
+    statusBadgeVi = `Đầy luồng (${acct.activeConcurrency}/${acct.maxConcurrency})`;
+    summaryEn = `All ${acct.maxConcurrency} concurrency slots are currently busy.`;
+    summaryVi = `Toàn bộ ${acct.maxConcurrency} luồng đồng thời đang bận.`;
+    actionHintEn = 'Will auto-resume as soon as an active task finishes.';
+    actionHintVi = 'Sẽ tự tiếp tục ngay khi một luồng đang chạy hoàn tất.';
+  } else if (creditStatus === 'low' || sessUtilPct >= 85 || wkUtilPct >= 85) {
+    severity = 'warning';
+  }
+
+  return {
+    accountId: acct.id,
+    providerId: acct.providerId,
+    displayName: acct.displayName,
+    planId: sub?.planId ?? acct.planKey ?? acct.planId,
+    subscriptionInstanceId: acct.subscriptionInstanceId ?? null,
+    verifiedAtSimMs: clockMs,
+    lastVerifiedAtSimMs: acct.lastVerifiedAtSimMs ?? null,
+    accountScopeLabel: `${providerName} · ${planSpec?.name ?? acct.planId}`,
+    quota: {
+      sessionPoolId: sess?.id ?? null,
+      sessionTotalTokens: sessTotal,
+      sessionUsedTokens: sessUsed,
+      sessionReservedTokens: sessRes,
+      sessionRemainingTokens: sessRem,
+      sessionUtilizationPct: sessUtilPct,
+      sessionResetAt: sess?.sessionResetAt ?? null,
+      sessionActive: Boolean(sess && sess.sessionStartedAt !== null),
+      weeklyPoolId: wk?.id ?? null,
+      weeklyTotalTokens: wkTotal,
+      weeklyUsedTokens: wkUsed,
+      weeklyReservedTokens: wkRes,
+      weeklyRemainingTokens: wkRem,
+      weeklyUtilizationPct: wkUtilPct,
+      weeklyResetAt: wk?.nextResetAt ?? null,
+      quotaHealthy: !sessExhausted && !wkExhausted,
+    },
+    credit: {
+      billingModel,
+      isPaygApi,
+      currency: 'USD',
+      prepaidCreditBalanceUsd: prepaidBalance,
+      availablePrepaidAfterReservationsUsd: availablePrepaid,
+      creditStatus,
+      autoRechargeEnabled: Boolean(acct.budget.autoRechargeEnabled),
+      autoRechargeThresholdUsd: autoThresh,
+      autoRechargeAmountUsd: acct.budget.autoRechargeAmountUsd ?? 100,
+    },
+    reservations: {
+      activeReservationCount: acctReservations.length,
+      orphanedReservationCount,
+      reservedSessionTokens,
+      reservedWeeklyTokens,
+      reservedCostUsd,
+      activeConcurrency: acct.activeConcurrency,
+      maxConcurrency: acct.maxConcurrency,
+    },
+    restrictions: {
+      accountStatus: acct.status,
+      subscriptionStatus: subStatus,
+      billingEnabled: acct.status === 'active' && !subInactive,
+      routingEnabled: acct.routingEnabled !== false,
+      monthlySpendingCapUsd: capUsd,
+      spentThisPeriodUsd: spentUsd,
+      projectedSpendWithReservationsUsd: projectedSpendUsd,
+      remainingMonthlyCapUsd: remainingCapUsd,
+      spendingCapReached,
+      cooldownUntilMs: acct.cooldownUntilMs ?? null,
+      cooldownActive,
+    },
+    eligible,
+    blockingReason: primaryBlocker,
+    allBlockingReasons: reasons,
+    severity,
+    statusBadgeEn,
+    statusBadgeVi,
+    summaryEn,
+    summaryVi,
+    actionHintEn,
+    actionHintVi,
+  };
+}
+
+/**
+ * Explicitly reconciles an account's pools, releases orphaned/stale reservations
+ * (preventing leaked quota, reserved cost, or stuck concurrency), stamps
+ * lastVerifiedAtSimMs, and returns the fresh canonical account status.
+ */
+export function refreshAndReconcileAccountState(
+  rawCore: AiCoreState,
+  accountId: string,
+  clockMs: number
+): {
+  core: AiCoreState;
+  status: AccountCanonicalStatus;
+  releasedOrphanedReservations: number;
+} {
+  let core = reconcileAllPools(rawCore, clockMs);
+  const acct = core.accounts[accountId];
+  if (!acct) {
+    return {
+      core,
+      status: getAccountCanonicalStatus(core, accountId, clockMs),
+      releasedOrphanedReservations: 0,
+    };
+  }
+
+  const liveStreamReqIds = new Set(
+    Object.values(core.activeStreams ?? {})
+      .filter((s) => s.accountId === accountId)
+      .map((s) => s.requestId)
+  );
+
+  let releasedCount = 0;
+  let releasedSessTok = 0;
+  let releasedWkTok = 0;
+  const nextReservations = { ...(core.activeReservations ?? {}) };
+
+  for (const [reqId, res] of Object.entries(nextReservations)) {
+    if (res.accountId !== accountId) continue;
+    // Orphaned if not backed by any active stream (e.g., interrupted/saved mid-flight)
+    if (!liveStreamReqIds.has(reqId)) {
+      releasedSessTok += Math.max(0, res.reservedSessionTokens);
+      releasedWkTok += Math.max(0, res.reservedWeeklyTokens);
+      delete nextReservations[reqId];
+      releasedCount += 1;
+    }
+  }
+
+  const liveAcctReservations = Object.values(nextReservations).filter(
+    (r) => r.accountId === accountId
+  );
+  const expectedConcurrency = Math.max(liveAcctReservations.length, liveStreamReqIds.size);
+
+  let nextSessionPools = core.sessionPools;
+  const sess = core.sessionPools[acct.sessionPoolId];
+  if (sess && (releasedSessTok > 0 || (liveAcctReservations.length === 0 && sess.reservedTokens > 0))) {
+    const nextResTok =
+      liveAcctReservations.length === 0
+        ? 0
+        : Math.max(0, sess.reservedTokens - releasedSessTok);
+    const nextRem = Math.max(0, sess.limitTokens - sess.usedTokens - nextResTok);
+    nextSessionPools = {
+      ...core.sessionPools,
+      [sess.id]: {
+        ...sess,
+        reservedTokens: nextResTok,
+        remainingTokens: nextRem,
+        quotaRemaining: nextRem,
+      },
+    };
+  }
+
+  let nextWeeklyPools = core.weeklyPools;
+  const wk = core.weeklyPools[acct.weeklyPoolId];
+  if (wk && (releasedWkTok > 0 || (liveAcctReservations.length === 0 && wk.reservedTokens > 0))) {
+    const nextResTok =
+      liveAcctReservations.length === 0
+        ? 0
+        : Math.max(0, wk.reservedTokens - releasedWkTok);
+    const nextRem = Math.max(0, wk.limitTokens - wk.usedTokens - nextResTok);
+    nextWeeklyPools = {
+      ...core.weeklyPools,
+      [wk.id]: {
+        ...wk,
+        reservedTokens: nextResTok,
+        remainingTokens: nextRem,
+        quotaRemaining: nextRem,
+      },
+    };
+  }
+
+  const nextCooldown =
+    acct.cooldownUntilMs && clockMs >= acct.cooldownUntilMs ? null : acct.cooldownUntilMs;
+
+  core = reconcileAllPools(
+    {
+      ...core,
+      activeReservations: nextReservations,
+      sessionPools: nextSessionPools,
+      weeklyPools: nextWeeklyPools,
+      accounts: {
+        ...core.accounts,
+        [accountId]: {
+          ...acct,
+          activeConcurrency: Math.min(acct.maxConcurrency, expectedConcurrency),
+          cooldownUntilMs: nextCooldown,
+          lastVerifiedAtSimMs: clockMs,
+        },
+      },
+    },
+    clockMs
+  );
+
+  return {
+    core,
+    status: getAccountCanonicalStatus(core, accountId, clockMs),
+    releasedOrphanedReservations: releasedCount,
+  };
+}
+
 export function diagnoseSubscriptionQuota(
   rawCore: AiCoreState,
   subscriptionId: string,
@@ -1463,17 +1946,18 @@ export function diagnoseSubscriptionQuota(
   if (!acct) {
     reasons.push('missing_account_record');
   } else {
+    const canonical = getAccountCanonicalStatus(core, acct.id, clockMs);
     if (acct.removedAt) reasons.push('account_removed');
     if (acct.status !== 'active') reasons.push(`account_status:${acct.status}`);
     if (!acct.subscriptionActive) reasons.push('account_subscription_inactive');
     if (acct.routingEnabled === false) reasons.push('routing_disabled');
-    if (acct.cooldownUntilMs && clockMs < acct.cooldownUntilMs) {
+    if (canonical.restrictions.cooldownActive) {
       reasons.push('cooldown_active');
     }
-    if (
-      acct.budget.monthlyBudgetUsd !== null &&
-      acct.budget.spentThisPeriodUsd >= acct.budget.monthlyBudgetUsd
-    ) {
+    if (canonical.credit.isPaygApi && canonical.credit.creditStatus === 'exhausted') {
+      reasons.push('insufficient_prepaid_credits');
+    }
+    if (canonical.restrictions.spendingCapReached) {
       reasons.push('spending_budget_exhausted');
     }
   }

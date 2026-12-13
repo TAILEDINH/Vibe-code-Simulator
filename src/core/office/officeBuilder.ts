@@ -178,8 +178,8 @@ export function createInitialVirtualOfficeState(
     id: 'room_starter_hq',
     departmentId: 'general',
     customName: null,
-    x: 9,
-    y: 6,
+    x: 13,
+    y: 13,
     width: 6,
     height: 5,
     floorStyle: 'warm_oak',
@@ -195,18 +195,18 @@ export function createInitialVirtualOfficeState(
     false
   );
   // Crisp glass windows on North wall + welcoming front entrance door on South wall
-  wallEdges[makeWallEdgeKey('H', 10, 6)] = 'window';
-  wallEdges[makeWallEdgeKey('H', 13, 6)] = 'window';
-  wallEdges[makeWallEdgeKey('H', 12, 11)] = 'door';
+  wallEdges[makeWallEdgeKey('H', 14, 13)] = 'window';
+  wallEdges[makeWallEdgeKey('H', 17, 13)] = 'window';
+  wallEdges[makeWallEdgeKey('H', 16, 18)] = 'door';
 
   const placedObjects: PlacedOfficeObject[] = [
-    // Work Zone beneath North-West window H(10,6): Desk faces SW (+Y), Monitor+KB+Mouse face SW, Chair faces NE (270°) into desk
+    // Work Zone beneath North-West window H(14,13): Desk faces SW (+Y), Monitor+KB+Mouse face SW, Chair faces NE (270°) into desk
     {
       instanceId: 'vo_init_desk',
       itemId: 'desk_simple',
       roomId: starterRoom.id,
-      gridX: 10,
-      gridY: 6,
+      gridX: 14,
+      gridY: 13,
       width: 1,
       height: 1,
       rotationDeg: 90,
@@ -217,8 +217,8 @@ export function createInitialVirtualOfficeState(
       instanceId: 'vo_init_pc',
       itemId: 'pc_desktop',
       roomId: starterRoom.id,
-      gridX: 10,
-      gridY: 6,
+      gridX: 14,
+      gridY: 13,
       width: 1,
       height: 1,
       rotationDeg: 90,
@@ -229,21 +229,21 @@ export function createInitialVirtualOfficeState(
       instanceId: 'vo_init_chair',
       itemId: 'chair_ergonomic',
       roomId: starterRoom.id,
-      gridX: 10,
-      gridY: 7,
+      gridX: 14,
+      gridY: 14,
       width: 1,
       height: 1,
       rotationDeg: 270,
       placementLayer: 'floor',
       placedAtSimMs: simEpochMs,
     },
-    // Storage & Reference Zone aligned against West wall (y=8 leaves (9,6)-(9,7) corner circulation clear!)
+    // Storage & Reference Zone aligned against West wall
     {
       instanceId: 'vo_init_shelf',
       itemId: 'bookshelf_oak',
       roomId: starterRoom.id,
-      gridX: 9,
-      gridY: 8,
+      gridX: 13,
+      gridY: 15,
       width: 1,
       height: 1,
       rotationDeg: 0,
@@ -254,8 +254,8 @@ export function createInitialVirtualOfficeState(
       instanceId: 'vo_init_art',
       itemId: 'wall_art_frame',
       roomId: starterRoom.id,
-      gridX: 9,
-      gridY: 6,
+      gridX: 13,
+      gridY: 13,
       width: 1,
       height: 1,
       rotationDeg: 0,
@@ -267,8 +267,8 @@ export function createInitialVirtualOfficeState(
       instanceId: 'vo_init_plant',
       itemId: 'plant_small',
       roomId: starterRoom.id,
-      gridX: 14,
-      gridY: 6,
+      gridX: 18,
+      gridY: 13,
       width: 1,
       height: 1,
       rotationDeg: 0,
@@ -282,12 +282,12 @@ export function createInitialVirtualOfficeState(
     gridWidth: VIRTUAL_OFFICE_GRID_WIDTH,
     gridHeight: VIRTUAL_OFFICE_GRID_HEIGHT,
     unlockedBounds: {
-      minX: 6,
-      minY: 4,
-      maxX: 18,
-      maxY: 14,
+      minX: 10,
+      minY: 10,
+      maxX: 22,
+      maxY: 22,
     },
-    mainEntrance: { x: 12, y: 11 },
+    mainEntrance: { x: 16, y: 18 },
     rooms: [starterRoom],
     wallEdges,
     placedObjects,
@@ -444,12 +444,14 @@ export function normalizeVirtualOfficeState(
     return createInitialVirtualOfficeState(simEpochMs);
   }
   const typed = obj as unknown as VirtualOfficeState;
+  const nextGridW = Math.max(VIRTUAL_OFFICE_GRID_WIDTH, typed.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH);
+  const nextGridH = Math.max(VIRTUAL_OFFICE_GRID_HEIGHT, typed.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT);
   const normalized: VirtualOfficeState = {
     schemaVersion: 2,
-    gridWidth: typed.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH,
-    gridHeight: typed.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT,
-    unlockedBounds: typed.unlockedBounds ?? { minX: 6, minY: 4, maxX: 18, maxY: 14 },
-    mainEntrance: typed.mainEntrance ?? { x: 12, y: 11 },
+    gridWidth: nextGridW,
+    gridHeight: nextGridH,
+    unlockedBounds: typed.unlockedBounds ?? { minX: 10, minY: 10, maxX: 22, maxY: 22 },
+    mainEntrance: typed.mainEntrance ?? { x: 16, y: 18 },
     rooms: typed.rooms,
     wallEdges: typed.wallEdges ?? {},
     placedObjects: Array.isArray(typed.placedObjects) ? typed.placedObjects : [],

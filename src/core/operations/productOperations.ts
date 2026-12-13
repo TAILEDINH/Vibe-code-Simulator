@@ -1,14 +1,22 @@
 import {
   AiCoreState,
   TaskCategory,
+  formatRoutingRejectionReason,
   getSelectableModelsForSubscription,
+  isRouterAutomatic,
   reconcileAllPools,
   selectAndExecuteRoute,
 } from '../ai';
 import {
   GameClockState,
+  getDailyResetDayKey,
   scheduleActivity,
 } from '../clock/gameClock';
+import {
+  normalizeFinancialLedger,
+  recordCanonicalFinancialEvent,
+  roundUsd,
+} from '../finance';
 import {
   ProductMonetizationModel,
   ProductRecord,
@@ -16,7 +24,17 @@ import {
   applyUserCohortReviewsToProduct,
   summarizeProductReviews,
 } from '../products';
-import { SkillId, SkillState } from '../../types/game';
+import {
+  FinancialLedgerState,
+  FinancialTransactionCategory,
+  SkillId,
+  SkillState,
+} from '../../types/game';
+import type { Locale } from '../../i18n/types';
+import {
+  type StructuredValidationIssue,
+  resolvePlayerFacingError,
+} from '../errors';
 
 export type OperationalAgentRole =
   | 'ops_manager'
@@ -95,6 +113,8 @@ export interface ProductOperationsTeam {
   subscriptionInstanceId: string;
   modelId: string;
   useRouterPolicy: boolean;
+  /** Optional explicit manual lock opting this operations team out of automatic Router failover. */
+  manualAccountOverride?: boolean;
   spentTodayUsd: number;
   spentThisMonthUsd: number;
   aiSpentThisMonthUsd: number;
@@ -150,6 +170,11 @@ export interface OperationalTask {
   outputSummaryEn?: string;
   outputSummaryVi?: string;
   blockerReason?: string;
+  blockerIssue?: StructuredValidationIssue;
+  blockedAtSimMs?: number;
+  blockedSnapshotKey?: string;
+  /** Canonical idempotency eventKey recorded once this task's cash spend has been charged */
+  chargedEventKey?: string;
   proposedUpgradeCategories?: UpgradeImprovementCategory[];
   proposedUpgradeDescription?: string;
   proposedPricingPatch?: { model: ProductMonetizationModel; priceUsd: number };
@@ -163,9 +188,13 @@ export interface OperationalCampaign {
   targetAudience: string;
   objective: OperationalObjective;
   budget: number;
+  spentUsd?: number;
   startTime: number;
   endTime: number | null;
   status: 'planned' | 'running' | 'completed' | 'paused' | 'blocked';
+  pauseReasonCode?: string;
+  pauseIssue?: StructuredValidationIssue;
+  pausedAtSimMs?: number;
   performanceMetrics: {
     impressions: number;
     clicks: number;
@@ -355,44 +384,273 @@ export function canAutoExecuteOperationalTask(
   return true;
 }
 
+export function evaluateOperationsBudgetValidation(
+  team: ProductOperationsTeam,
+  currentMoneyUsd: number,
+  moneyCostUsd: number,
+  costCategory: 'ai' | 'marketing' | 'content' | 'general',
+  meta?: {
+    entityId?: string | null;
+    entityLabel?: string | null;
+  }
+): { ok: true } | { ok: false; reason: string; issue: StructuredValidationIssue } {
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  if (moneyCostUsd <= 0) return { ok: true };
+
+  if (currentMoneyUsd - moneyCostUsd < team.spendingLimits.emergencyReserveUsd) {
+    const availAboveReserve = Math.max(
+      0,
+      round2(currentMoneyUsd - team.spendingLimits.emergencyReserveUsd)
+    );
+    return {
+      ok: false,
+      reason: 'emergency_reserve_protected',
+      issue: {
+        code: 'emergency_reserve_protected',
+        owningSystem: 'product_operations',
+        resourceCategory: 'company_cash',
+        budgetCategory: 'company_cash',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: availAboveReserve,
+        shortfall: Math.max(0, round2(moneyCostUsd - availAboveReserve)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_operating_budget',
+        severity: 'warning',
+        params: { reserve: round2(team.spendingLimits.emergencyReserveUsd) },
+      },
+    };
+  }
+
+  if (currentMoneyUsd < moneyCostUsd) {
+    const availCash = Math.max(0, round2(currentMoneyUsd));
+    return {
+      ok: false,
+      reason: 'insufficient_studio_funds',
+      issue: {
+        code: 'insufficient_studio_funds',
+        owningSystem: 'product_operations',
+        resourceCategory: 'company_cash',
+        budgetCategory: 'company_cash',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: availCash,
+        shortfall: Math.max(0, round2(moneyCostUsd - availCash)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'none',
+        severity: 'error',
+      },
+    };
+  }
+
+  if (team.spentTodayUsd + moneyCostUsd > team.dailyBudget) {
+    const remainingDaily = Math.max(0, round2(team.dailyBudget - team.spentTodayUsd));
+    return {
+      ok: false,
+      reason: 'daily_ops_budget_exceeded',
+      issue: {
+        code: 'daily_ops_budget_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'operating_budget',
+        budgetCategory: 'operating_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: remainingDaily,
+        shortfall: Math.max(0, round2(moneyCostUsd - remainingDaily)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_operating_budget',
+        severity: 'warning',
+      },
+    };
+  }
+
+  if (team.spentThisMonthUsd + moneyCostUsd > team.monthlyBudget) {
+    const remainingMonthly = Math.max(0, round2(team.monthlyBudget - team.spentThisMonthUsd));
+    return {
+      ok: false,
+      reason: 'monthly_ops_budget_exceeded',
+      issue: {
+        code: 'monthly_ops_budget_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'operating_budget',
+        budgetCategory: 'operating_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: remainingMonthly,
+        shortfall: Math.max(0, round2(moneyCostUsd - remainingMonthly)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_operating_budget',
+        severity: 'warning',
+      },
+    };
+  }
+
+  if (
+    (costCategory === 'marketing' || costCategory === 'content') &&
+    moneyCostUsd > team.spendingLimits.maxPerCampaignUsd
+  ) {
+    const maxPer = Math.max(0, round2(team.spendingLimits.maxPerCampaignUsd));
+    return {
+      ok: false,
+      reason: 'per_campaign_limit_exceeded',
+      issue: {
+        code: 'per_campaign_limit_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'marketing_budget',
+        budgetCategory: 'marketing_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: maxPer,
+        shortfall: Math.max(0, round2(moneyCostUsd - maxPer)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_marketing_budget',
+        severity: 'warning',
+      },
+    };
+  }
+
+  if (
+    costCategory === 'ai' &&
+    team.aiSpentThisMonthUsd + moneyCostUsd > team.spendingLimits.maxAiMonthlyUsd
+  ) {
+    const remainingAi = Math.max(
+      0,
+      round2(team.spendingLimits.maxAiMonthlyUsd - team.aiSpentThisMonthUsd)
+    );
+    return {
+      ok: false,
+      reason: 'monthly_ai_limit_exceeded',
+      issue: {
+        code: 'monthly_ai_limit_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'operating_budget',
+        budgetCategory: 'operating_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: remainingAi,
+        shortfall: Math.max(0, round2(moneyCostUsd - remainingAi)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_operating_budget',
+        severity: 'warning',
+      },
+    };
+  }
+
+  if (
+    (costCategory === 'marketing' || costCategory === 'content') &&
+    team.marketingSpentThisMonthUsd + moneyCostUsd > team.spendingLimits.maxMarketingMonthlyUsd
+  ) {
+    const remainingMkt = Math.max(
+      0,
+      round2(team.spendingLimits.maxMarketingMonthlyUsd - team.marketingSpentThisMonthUsd)
+    );
+    return {
+      ok: false,
+      reason: 'monthly_marketing_limit_exceeded',
+      issue: {
+        code: 'monthly_marketing_limit_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'marketing_budget',
+        budgetCategory: 'marketing_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: team.productId,
+        entityId: meta?.entityId ?? null,
+        entityLabel: meta?.entityLabel ?? null,
+        requiredAmount: round2(moneyCostUsd),
+        availableAmount: remainingMkt,
+        shortfall: Math.max(0, round2(moneyCostUsd - remainingMkt)),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_marketing_budget',
+        severity: 'warning',
+      },
+    };
+  }
+
+  return { ok: true };
+}
+
 export function checkOperationsBudgetAllowance(
   team: ProductOperationsTeam,
   currentMoneyUsd: number,
   moneyCostUsd: number,
   costCategory: 'ai' | 'marketing' | 'content' | 'general'
 ): { ok: boolean; reason?: string } {
-  if (moneyCostUsd <= 0) return { ok: true };
-  if (currentMoneyUsd - moneyCostUsd < team.spendingLimits.emergencyReserveUsd) {
-    return { ok: false, reason: 'emergency_reserve_protected' };
+  const res = evaluateOperationsBudgetValidation(team, currentMoneyUsd, moneyCostUsd, costCategory);
+  return res.ok ? { ok: true } : { ok: false, reason: res.reason };
+}
+
+function buildOperationsBudgetSnapshotKey(
+  team: ProductOperationsTeam,
+  currentMoneyUsd: number
+): string {
+  return [
+    team.dailyBudget,
+    team.monthlyBudget,
+    team.spentTodayUsd,
+    team.spentThisMonthUsd,
+    team.aiSpentThisMonthUsd,
+    team.marketingSpentThisMonthUsd,
+    team.spendingLimits.maxAiMonthlyUsd,
+    team.spendingLimits.maxMarketingMonthlyUsd,
+    team.spendingLimits.maxPerCampaignUsd,
+    team.spendingLimits.emergencyReserveUsd,
+    team.lastDayKey,
+    team.lastMonthKey,
+    Math.floor(currentMoneyUsd),
+  ].join('|');
+}
+
+/**
+ * Consolidates redundant duplicate blocked operational tasks of the same team + taskType
+ * (for example from legacy saves created before blocked-task deduplication).
+ */
+export function deduplicateBlockedOperationalTasks(
+  opsState: ProductOperationsState
+): ProductOperationsState {
+  const seenBlocked = new Set<string>();
+  let removedAny = false;
+  const kept: OperationalTask[] = [];
+  // Iterate newest-first so we preserve the latest blocked task for each (team, taskType)
+  for (let i = opsState.tasks.length - 1; i >= 0; i--) {
+    const task = opsState.tasks[i];
+    if (task.status === 'blocked_budget' || task.status === 'blocked_quota') {
+      const key = `${task.operationsTeamId}::${task.taskType}`;
+      if (seenBlocked.has(key)) {
+        removedAny = true;
+        continue;
+      }
+      seenBlocked.add(key);
+    }
+    kept.push(task);
   }
-  if (currentMoneyUsd < moneyCostUsd) {
-    return { ok: false, reason: 'insufficient_studio_funds' };
-  }
-  if (team.spentTodayUsd + moneyCostUsd > team.dailyBudget) {
-    return { ok: false, reason: 'daily_ops_budget_exceeded' };
-  }
-  if (team.spentThisMonthUsd + moneyCostUsd > team.monthlyBudget) {
-    return { ok: false, reason: 'monthly_ops_budget_exceeded' };
-  }
-  if (
-    (costCategory === 'marketing' || costCategory === 'content') &&
-    moneyCostUsd > team.spendingLimits.maxPerCampaignUsd
-  ) {
-    return { ok: false, reason: 'per_campaign_limit_exceeded' };
-  }
-  if (
-    costCategory === 'ai' &&
-    team.aiSpentThisMonthUsd + moneyCostUsd > team.spendingLimits.maxAiMonthlyUsd
-  ) {
-    return { ok: false, reason: 'monthly_ai_limit_exceeded' };
-  }
-  if (
-    (costCategory === 'marketing' || costCategory === 'content') &&
-    team.marketingSpentThisMonthUsd + moneyCostUsd > team.spendingLimits.maxMarketingMonthlyUsd
-  ) {
-    return { ok: false, reason: 'monthly_marketing_limit_exceeded' };
-  }
-  return { ok: true };
+  if (!removedAny) return opsState;
+  kept.reverse();
+  return { ...opsState, tasks: kept };
 }
 
 export function resetOperationsPeriodSpendIfNeeded(
@@ -402,11 +660,13 @@ export function resetOperationsPeriodSpendIfNeeded(
   const dayKey = getDayKey(simEpochMs);
   const monthKey = getMonthKey(simEpochMs);
   let changed = false;
+  const resetTeamIds = new Set<string>();
   const teams = opsState.teams.map((t) => {
     const newDay = t.lastDayKey !== dayKey;
     const newMonth = t.lastMonthKey !== monthKey;
     if (!newDay && !newMonth) return t;
     changed = true;
+    resetTeamIds.add(t.operationsTeamId);
     return {
       ...t,
       spentTodayUsd: newDay ? 0 : t.spentTodayUsd,
@@ -417,7 +677,13 @@ export function resetOperationsPeriodSpendIfNeeded(
       lastMonthKey: monthKey,
     };
   });
-  return changed ? { ...opsState, teams } : opsState;
+  if (!changed) return opsState;
+  const tasks = opsState.tasks.map((task) =>
+    resetTeamIds.has(task.operationsTeamId) && task.status === 'blocked_budget'
+      ? { ...task, blockedSnapshotKey: undefined }
+      : task
+  );
+  return { ...opsState, teams, tasks };
 }
 
 export interface ActivateOperationsTeamConfig {
@@ -471,12 +737,12 @@ export function activateProductOperationsTeam(params: {
       config.operatingObjectives.length > 0
         ? config.operatingObjectives
         : ['grow_mau', 'improve_user_rating'],
-    dailyBudget: Math.max(5, config.dailyBudget),
-    monthlyBudget: Math.max(25, config.monthlyBudget),
+    dailyBudget: Math.max(0, config.dailyBudget),
+    monthlyBudget: Math.max(0, config.monthlyBudget),
     spendingLimits: {
-      maxAiMonthlyUsd: Math.max(5, config.spendingLimits.maxAiMonthlyUsd),
-      maxMarketingMonthlyUsd: Math.max(10, config.spendingLimits.maxMarketingMonthlyUsd),
-      maxPerCampaignUsd: Math.max(5, config.spendingLimits.maxPerCampaignUsd),
+      maxAiMonthlyUsd: Math.max(0, config.spendingLimits.maxAiMonthlyUsd),
+      maxMarketingMonthlyUsd: Math.max(0, config.spendingLimits.maxMarketingMonthlyUsd),
+      maxPerCampaignUsd: Math.max(0, config.spendingLimits.maxPerCampaignUsd),
       emergencyReserveUsd: Math.max(0, config.spendingLimits.emergencyReserveUsd),
     },
     providerId: config.providerId,
@@ -539,7 +805,34 @@ export function updateProductOperationsConfig(
 ): ProductOperationsState {
   return {
     ...opsState,
-    teams: opsState.teams.map((t) => (t.operationsTeamId === teamId ? { ...t, ...patch } : t)),
+    teams: opsState.teams.map((t) => {
+      if (t.operationsTeamId !== teamId) return t;
+      return {
+        ...t,
+        ...patch,
+        dailyBudget:
+          typeof patch.dailyBudget === 'number' ? Math.max(0, patch.dailyBudget) : t.dailyBudget,
+        monthlyBudget:
+          typeof patch.monthlyBudget === 'number'
+            ? Math.max(0, patch.monthlyBudget)
+            : t.monthlyBudget,
+        spendingLimits: patch.spendingLimits
+          ? {
+              maxAiMonthlyUsd: Math.max(0, patch.spendingLimits.maxAiMonthlyUsd),
+              maxMarketingMonthlyUsd: Math.max(0, patch.spendingLimits.maxMarketingMonthlyUsd),
+              maxPerCampaignUsd: Math.max(0, patch.spendingLimits.maxPerCampaignUsd),
+              emergencyReserveUsd: Math.max(0, patch.spendingLimits.emergencyReserveUsd),
+            }
+          : t.spendingLimits,
+      };
+    }),
+    // Re-enable blocked tasks on this team to re-evaluate cleanly after player adjusts limits/account
+    tasks: opsState.tasks.map((task) =>
+      task.operationsTeamId === teamId &&
+      (task.status === 'blocked_budget' || task.status === 'blocked_quota')
+        ? { ...task, blockedSnapshotKey: undefined }
+        : task
+    ),
   };
 }
 
@@ -588,7 +881,7 @@ export function planOperationsWorkflowCycle(params: {
   );
   const roleMap = new Map(teamAssignments.map((a) => [a.role, a.agentId]));
 
-  // Check already pending/running taskTypes for this team to prevent redundant token waste
+  // Check already pending/running/blocked taskTypes for this team to prevent redundant duplicates & spam
   const liveTypes = new Set(
     opsState.tasks
       .filter(
@@ -596,7 +889,9 @@ export function planOperationsWorkflowCycle(params: {
           t.operationsTeamId === teamId &&
           (t.status === 'queued' ||
             t.status === 'waiting_approval' ||
-            t.status === 'running')
+            t.status === 'running' ||
+            t.status === 'blocked_budget' ||
+            t.status === 'blocked_quota')
       )
       .map((t) => t.taskType)
   );
@@ -953,18 +1248,29 @@ export function dispatchReadyOperationalTasks(params: {
   simEpochMs: number;
   quotaNowMs: number;
   approvedTaskIds?: Set<string>;
+  locale?: Locale;
+  financialLedger?: FinancialLedgerState;
+  dayKey?: string;
 }): {
   opsState: ProductOperationsState;
   aiCore: AiCoreState;
   clock: GameClockState;
   moneyUsd: number;
+  financialLedger: FinancialLedgerState;
+  productMarketingSpendByProductId: Record<string, number>;
   dispatchedTaskIds: string[];
   notifications: Array<{ tone: 'info' | 'warning' | 'success'; title: string; detail: string }>;
 } {
-  let nextOps = resetOperationsPeriodSpendIfNeeded(params.opsState, params.simEpochMs);
+  const locale: Locale = params.locale ?? 'en';
+  const effectiveDayKey = params.dayKey ?? getDailyResetDayKey(params.simEpochMs, 6);
+  let nextOps = deduplicateBlockedOperationalTasks(
+    resetOperationsPeriodSpendIfNeeded(params.opsState, params.simEpochMs)
+  );
   let nextAiCore = reconcileAllPools(params.aiCore, params.quotaNowMs);
   let nextClock = params.clock;
-  let nextMoney = params.moneyUsd;
+  let nextMoney = roundUsd(params.moneyUsd);
+  let nextLedger = normalizeFinancialLedger(params.financialLedger, nextMoney);
+  const productMarketingSpendByProductId: Record<string, number> = {};
   const dispatchedTaskIds: string[] = [];
   const notifications: Array<{ tone: 'info' | 'warning' | 'success'; title: string; detail: string }> = [];
 
@@ -985,6 +1291,25 @@ export function dispatchReadyOperationalTasks(params: {
 
   const tasksCopy = [...nextOps.tasks];
   let campaignsCopy = [...nextOps.campaigns];
+
+  const pauseLinkedCampaign = (
+    campaignId: string | null,
+    reasonCode: string,
+    issue: StructuredValidationIssue
+  ) => {
+    if (!campaignId) return;
+    campaignsCopy = campaignsCopy.map((c) =>
+      c.campaignId === campaignId
+        ? {
+            ...c,
+            status: 'paused',
+            pauseReasonCode: reasonCode,
+            pauseIssue: issue,
+            pausedAtSimMs: params.simEpochMs,
+          }
+        : c
+    );
+  };
 
   for (const { i } of orderedIndices) {
     const task = tasksCopy[i];
@@ -1011,50 +1336,89 @@ export function dispatchReadyOperationalTasks(params: {
       continue;
     }
 
-    // Check autonomy permission
     const explicitlyApproved = params.approvedTaskIds?.has(task.taskId) ?? false;
+    const currentBudgetSnapshot = buildOperationsBudgetSnapshotKey(team, nextMoney);
+
+    // Do NOT repeatedly retry already-blocked budget tasks while the budget/cash snapshot is unchanged
+    if (
+      task.status === 'blocked_budget' &&
+      !explicitlyApproved &&
+      task.blockedSnapshotKey === currentBudgetSnapshot
+    ) {
+      continue;
+    }
+
+    // Check autonomy permission
     if (!explicitlyApproved && !canAutoExecuteOperationalTask(team.autonomyMode, task.permissionLevel)) {
+      const approvalCode = `requires_${team.autonomyMode}_approval`;
+      const approvalIssue: StructuredValidationIssue = {
+        code: approvalCode,
+        owningSystem: 'product_operations',
+        resourceCategory: 'system',
+        budgetCategory: 'none',
+        entityId: task.taskId,
+        entityLabel: locale === 'vi' ? task.titleVi : task.titleEn,
+        retryable: true,
+        suggestedAction: 'open_products',
+        severity: 'info',
+      };
       tasksCopy[i] = {
         ...task,
         status: 'waiting_approval',
-        blockerReason: `requires_${team.autonomyMode}_approval`,
+        blockerReason: approvalCode,
+        blockerIssue: approvalIssue,
       };
       notifications.push({
         tone: 'info',
-        title: `Ops Approval Needed: ${product.title}`,
-        detail: `${task.titleEn} (${task.role}) requires player confirmation.`,
+        title:
+          locale === 'vi'
+            ? `Cần duyệt vận hành: ${product.title}`
+            : `Ops Approval Needed: ${product.title}`,
+        detail:
+          locale === 'vi'
+            ? `${task.titleVi} đang chờ bạn phê duyệt trước khi thực thi.`
+            : `${task.titleEn} requires your confirmation before running.`,
       });
       continue;
     }
 
-    // Enforce configured budget limits & emergency reserve
-    const budgetCheck = checkOperationsBudgetAllowance(
+    const taskLabel = locale === 'vi' ? task.titleVi : task.titleEn;
+
+    // Enforce separated budget limits (Marketing vs Operating vs Company Cash Reserve)
+    const budgetEval = evaluateOperationsBudgetValidation(
       team,
       nextMoney,
       task.moneyCostUsd,
-      task.costCategory
+      task.costCategory,
+      {
+        entityId: task.campaignId ?? task.taskId,
+        entityLabel: taskLabel,
+      }
     );
-    if (!budgetCheck.ok) {
-      if (task.status !== 'blocked_budget') {
+    if (!budgetEval.ok) {
+      const formatted = resolvePlayerFacingError(budgetEval.issue, locale);
+      if (task.status !== 'blocked_budget' || task.blockerReason !== budgetEval.reason) {
         notifications.push({
           tone: 'warning',
-          title: `Ops Budget Block: ${product.title}`,
-          detail: `${task.titleEn} paused: ${budgetCheck.reason}.`,
+          title: `${formatted.title}: ${product.title}`,
+          detail: `${taskLabel} — ${formatted.fullMessage}`,
         });
       }
+      pauseLinkedCampaign(task.campaignId, budgetEval.reason, budgetEval.issue);
       tasksCopy[i] = {
         ...task,
         status: 'blocked_budget',
-        blockerReason: budgetCheck.reason,
+        blockerReason: budgetEval.reason,
+        blockerIssue: budgetEval.issue,
+        blockedAtSimMs: params.simEpochMs,
+        blockedSnapshotKey: currentBudgetSnapshot,
       };
       continue;
     }
 
     // Execute real AI request via Provider-centric router (consumes real account quota + tracks ledger)
     const roleMeta = OPERATIONAL_AGENT_ROLES.find((r) => r.role === task.role);
-    const routerActive = Boolean(
-      nextAiCore.router?.unlocked && nextAiCore.router?.enabled && team.useRouterPolicy
-    );
+    const routerActive = isRouterAutomatic(nextAiCore) && !team.manualAccountOverride;
     const reqId = `opsreq_${task.taskId}_${params.simEpochMs}`;
     const routeRes = selectAndExecuteRoute(
       nextAiCore,
@@ -1066,6 +1430,9 @@ export function dispatchReadyOperationalTasks(params: {
         preferredSubscriptionId: team.subscriptionInstanceId,
         strictAccountLock: !routerActive,
         strictProviderLock: !routerActive,
+        allowCrossProviderFallback: Boolean(
+          routerActive && nextAiCore.router?.preferSameProviderFirst === false
+        ),
         taskCategory: roleMeta?.taskCategory ?? 'general',
         requestType: `ops_${task.taskType}`,
         projectId: null,
@@ -1089,55 +1456,244 @@ export function dispatchReadyOperationalTasks(params: {
     );
 
     if (!routeRes.accepted) {
-      if (task.status !== 'blocked_quota') {
+      const rejCode = String(routeRes.rejectionReason ?? 'quota_exhausted');
+      const acct = nextAiCore.accounts[team.accountId];
+      const isCreditIssue =
+        rejCode === 'insufficient_prepaid_credits' ||
+        rejCode === 'budget_limit_exceeded' ||
+        rejCode === 'monthly_spending_cap_reached';
+      const quotaIssue: StructuredValidationIssue = {
+        code: rejCode,
+        owningSystem: 'ai_provider_billing',
+        resourceCategory: isCreditIssue ? 'api_prepaid_credit' : 'model_token_quota',
+        budgetCategory: isCreditIssue ? 'api_prepaid_credit' : 'none',
+        ownerId: team.accountId,
+        ownerLabel: acct?.displayName ?? team.providerId,
+        entityId: task.campaignId ?? task.taskId,
+        entityLabel: taskLabel,
+        retryable: true,
+        suggestedAction: isCreditIssue ? 'open_ai_billing' : 'wait_quota_reset',
+        severity: 'warning',
+      };
+      const formatted = resolvePlayerFacingError(quotaIssue, locale);
+      if (task.status !== 'blocked_quota' || task.blockerReason !== rejCode) {
         notifications.push({
           tone: 'warning',
-          title: `Ops AI Quota/Account Block: ${product.title}`,
-          detail: `${task.titleEn} paused: ${routeRes.rejectionReason ?? 'quota_exhausted'}.`,
+          title: `${formatted.title}: ${product.title}`,
+          detail: `${taskLabel} — ${formatted.fullMessage}`,
         });
       }
+      pauseLinkedCampaign(task.campaignId, rejCode, quotaIssue);
       tasksCopy[i] = {
         ...task,
         status: 'blocked_quota',
-        blockerReason: routeRes.rejectionReason ?? 'quota_exhausted',
+        blockerReason: rejCode,
+        blockerIssue: quotaIssue,
+        blockedAtSimMs: params.simEpochMs,
       };
       continue;
     }
 
     nextAiCore = routeRes.core;
     const tokensUsed = routeRes.record?.usage.totalTokens ?? 0;
-    const aiCostUsd =
-      routeRes.record?.billingModel === 'pay_as_you_go_api'
-        ? routeRes.record.cost ?? 0
-        : 0;
-    const totalSpendNow = Math.round((task.moneyCostUsd + aiCostUsd) * 100) / 100;
+    const isPaygRoute = routeRes.record?.billingModel === 'pay_as_you_go_api';
+    const aiCostUsd = isPaygRoute ? routeRes.record?.cost ?? 0 : 0;
 
-    // Double-check combined AI + money budget for PAYG API plans
-    const combinedBudgetCheck = checkOperationsBudgetAllowance(
-      team,
-      nextMoney,
-      totalSpendNow,
-      aiCostUsd > 0 && task.moneyCostUsd === 0 ? 'ai' : task.costCategory
-    );
-    if (!combinedBudgetCheck.ok) {
+    // Enforce monthly AI operational cap separately from Company Cash (PAYG API credit was already charged on the Provider account)
+    if (
+      aiCostUsd > 0 &&
+      team.aiSpentThisMonthUsd + aiCostUsd > team.spendingLimits.maxAiMonthlyUsd
+    ) {
+      const remainingAi = Math.max(
+        0,
+        Math.round((team.spendingLimits.maxAiMonthlyUsd - team.aiSpentThisMonthUsd) * 100) / 100
+      );
+      const aiCapIssue: StructuredValidationIssue = {
+        code: 'monthly_ai_limit_exceeded',
+        owningSystem: 'product_operations',
+        resourceCategory: 'operating_budget',
+        budgetCategory: 'operating_allocation',
+        ownerId: team.operationsTeamId,
+        ownerLabel: product.title,
+        entityId: task.campaignId ?? task.taskId,
+        entityLabel: taskLabel,
+        requiredAmount: Math.round(aiCostUsd * 100) / 100,
+        availableAmount: remainingAi,
+        shortfall: Math.max(0, Math.round((aiCostUsd - remainingAi) * 100) / 100),
+        unit: 'usd',
+        retryable: true,
+        suggestedAction: 'adjust_operating_budget',
+        severity: 'warning',
+      };
+      const formatted = resolvePlayerFacingError(aiCapIssue, locale);
+      if (task.status !== 'blocked_budget' || task.blockerReason !== 'monthly_ai_limit_exceeded') {
+        notifications.push({
+          tone: 'warning',
+          title: `${formatted.title}: ${product.title}`,
+          detail: `${taskLabel} — ${formatted.fullMessage}`,
+        });
+      }
+      pauseLinkedCampaign(task.campaignId, 'monthly_ai_limit_exceeded', aiCapIssue);
       tasksCopy[i] = {
         ...task,
         status: 'blocked_budget',
-        blockerReason: combinedBudgetCheck.reason,
+        blockerReason: 'monthly_ai_limit_exceeded',
+        blockerIssue: aiCapIssue,
+        blockedAtSimMs: params.simEpochMs,
+        blockedSnapshotKey: currentBudgetSnapshot,
       };
       continue;
     }
 
-    // Deduct spend cleanly and schedule background execution on GameClock
-    nextMoney = Math.round((nextMoney - totalSpendNow) * 100) / 100;
+    // Deduct ONLY direct Company Cash marketing/operational spend through the canonical accounting service
+    // (never double-charge PAYG API prepaid credits, and strictly idempotent via chargedEventKey)
+    const cashSpendNow = roundUsd(task.moneyCostUsd);
+    const totalTrackedOpsUsd = roundUsd(cashSpendNow + aiCostUsd);
+    const routedAcctId = routeRes.decision.selectedAccountId;
+    const routedAcct = routedAcctId ? nextAiCore.accounts[routedAcctId] : undefined;
+    const routedModelId = routeRes.decision.selectedModelId ?? team.modelId;
+
+    const cashEventKey = `ops_cash_${task.taskId}`;
+    let effectiveChargedEventKey = task.chargedEventKey;
+    if (cashSpendNow > 0 && !task.chargedEventKey) {
+      const cashCategory: FinancialTransactionCategory =
+        task.costCategory === 'marketing' || task.costCategory === 'content'
+          ? task.campaignId
+            ? 'marketing_campaign'
+            : 'marketing_ads'
+          : 'operational';
+      const chargeRes = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: cashEventKey,
+        timestampSimMs: params.simEpochMs,
+        dayKey: effectiveDayKey,
+        type: 'expense',
+        category: cashCategory,
+        amountUsd: cashSpendNow,
+        descriptionEn: `[Auto Agent • ${product.title}] ${task.titleEn}`,
+        descriptionVi: `[Agent tự động • ${product.title}] ${task.titleVi}`,
+        productId: product.productId,
+        campaignId: task.campaignId ?? undefined,
+        agentId: task.agentId || task.role,
+        operationsTaskId: task.taskId,
+        accountId: routedAcctId ?? team.accountId,
+        source: 'agent_auto',
+        accountingClass: 'actual',
+        allowOverdraft: false,
+        reserveCashUsd: team.spendingLimits.emergencyReserveUsd,
+      });
+
+      if (!chargeRes.ok) {
+        const cashShortfall = chargeRes.shortfallUsd ?? cashSpendNow;
+        const reserveFloor = Math.max(0, roundUsd(team.spendingLimits.emergencyReserveUsd));
+        const availSpendable = Math.max(0, roundUsd(nextMoney - reserveFloor));
+        const cashIssue: StructuredValidationIssue = {
+          code: reserveFloor > 0 && nextMoney >= cashSpendNow ? 'company_cash_reserve_protected' : 'insufficient_company_cash',
+          owningSystem: 'product_operations',
+          resourceCategory: 'company_cash',
+          budgetCategory: 'company_cash',
+          ownerId: team.operationsTeamId,
+          ownerLabel: product.title,
+          entityId: task.campaignId ?? task.taskId,
+          entityLabel: taskLabel,
+          requiredAmount: cashSpendNow,
+          availableAmount: availSpendable,
+          shortfall: cashShortfall,
+          unit: 'usd',
+          retryable: true,
+          suggestedAction: 'adjust_operating_budget',
+          severity: 'warning',
+        };
+        const formatted = resolvePlayerFacingError(cashIssue, locale);
+        if (task.status !== 'blocked_budget' || task.blockerReason !== cashIssue.code) {
+          notifications.push({
+            tone: 'warning',
+            title: `${formatted.title}: ${product.title}`,
+            detail: `${taskLabel} — ${formatted.fullMessage}`,
+          });
+        }
+        pauseLinkedCampaign(task.campaignId, cashIssue.code, cashIssue);
+        tasksCopy[i] = {
+          ...task,
+          status: 'blocked_budget',
+          blockerReason: cashIssue.code,
+          blockerIssue: cashIssue,
+          blockedAtSimMs: params.simEpochMs,
+          blockedSnapshotKey: currentBudgetSnapshot,
+        };
+        continue;
+      }
+
+      nextMoney = chargeRes.nextMoneyUsd;
+      nextLedger = chargeRes.nextLedger;
+      effectiveChargedEventKey = cashEventKey;
+      if (
+        chargeRes.applied &&
+        (task.costCategory === 'marketing' || task.costCategory === 'content')
+      ) {
+        productMarketingSpendByProductId[product.productId] = roundUsd(
+          (productMarketingSpendByProductId[product.productId] ?? 0) + cashSpendNow
+        );
+      }
+    }
+
+    // Record PAYG prepaid API usage as a non-wallet memo entry so AI operating cost is auditable
+    // per product & agent WITHOUT double-charging wallet cash (which was already paid at credit top-up).
+    if (isPaygRoute && aiCostUsd > 0) {
+      const memoRes = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `ops_ai_memo_${routeRes.record?.requestId ?? reqId}`,
+        timestampSimMs: params.simEpochMs,
+        dayKey: effectiveDayKey,
+        type: 'expense',
+        category: 'ai_api_usage',
+        amountUsd: aiCostUsd,
+        descriptionEn: `[AI Prepaid Usage • ${product.title}] ${task.titleEn} (${routedModelId})`,
+        descriptionVi: `[Tiêu thụ API trả trước • ${product.title}] ${task.titleVi} (${routedModelId})`,
+        productId: product.productId,
+        campaignId: task.campaignId ?? undefined,
+        agentId: task.role,
+        operationsTaskId: task.taskId,
+        accountId: routedAcctId ?? team.accountId,
+        source: 'agent_auto',
+        accountingClass: 'memo_prepaid_usage',
+      });
+      nextLedger = memoRes.nextLedger;
+    }
+
+    if (routeRes.decision.fallbackTriggered && routedAcct && routedAcct.id !== team.accountId) {
+      const fromName =
+        nextAiCore.accounts[routeRes.decision.fallbackFromAccountId ?? team.accountId]
+          ?.displayName ?? team.accountId;
+      const why = formatRoutingRejectionReason(routeRes.decision.fallbackReason, locale);
+      notifications.push({
+        tone: 'info',
+        title:
+          locale === 'vi'
+            ? `Router đã chuyển tài khoản: ${product.title}`
+            : `Router Switched Account: ${product.title}`,
+        detail:
+          locale === 'vi'
+            ? `Chuyển sang ${routedAcct.displayName} vì ${fromName} ${why}.`
+            : `Switched to ${routedAcct.displayName} because ${fromName} ${why}.`,
+      });
+    }
     const updatedTeam: ProductOperationsTeam = {
       ...team,
-      spentTodayUsd: Math.round((team.spentTodayUsd + totalSpendNow) * 100) / 100,
-      spentThisMonthUsd: Math.round((team.spentThisMonthUsd + totalSpendNow) * 100) / 100,
-      aiSpentThisMonthUsd: Math.round((team.aiSpentThisMonthUsd + aiCostUsd) * 100) / 100,
+      providerId: routedAcct ? routedAcct.providerId : team.providerId,
+      accountId: routedAcct ? routedAcct.id : team.accountId,
+      subscriptionInstanceId:
+        routedAcct?.subscriptionInstanceId ?? team.subscriptionInstanceId,
+      modelId: routedModelId,
+      useRouterPolicy: routerActive ? true : team.useRouterPolicy,
+      spentTodayUsd: roundUsd(team.spentTodayUsd + totalTrackedOpsUsd),
+      spentThisMonthUsd: roundUsd(team.spentThisMonthUsd + totalTrackedOpsUsd),
+      aiSpentThisMonthUsd: roundUsd(team.aiSpentThisMonthUsd + aiCostUsd),
       marketingSpentThisMonthUsd:
         task.costCategory === 'marketing' || task.costCategory === 'content'
-          ? Math.round((team.marketingSpentThisMonthUsd + task.moneyCostUsd) * 100) / 100
+          ? roundUsd(team.marketingSpentThisMonthUsd + cashSpendNow)
           : team.marketingSpentThisMonthUsd,
       tokensUsedTotal: team.tokensUsedTotal + tokensUsed,
     };
@@ -1161,7 +1717,16 @@ export function dispatchReadyOperationalTasks(params: {
 
     if (task.campaignId) {
       campaignsCopy = campaignsCopy.map((c) =>
-        c.campaignId === task.campaignId ? { ...c, status: 'running' } : c
+        c.campaignId === task.campaignId
+          ? {
+              ...c,
+              status: 'running',
+              spentUsd: roundUsd((c.spentUsd ?? 0) + cashSpendNow),
+              pauseReasonCode: undefined,
+              pauseIssue: undefined,
+              pausedAtSimMs: undefined,
+            }
+          : c
       );
     }
 
@@ -1170,10 +1735,14 @@ export function dispatchReadyOperationalTasks(params: {
       status: 'running',
       startedAt: params.simEpochMs,
       blockerReason: undefined,
+      blockerIssue: undefined,
+      blockedAtSimMs: undefined,
+      blockedSnapshotKey: undefined,
+      chargedEventKey: effectiveChargedEventKey,
       resourceUsage: {
         tokensUsed,
         aiCostUsd: Math.round(aiCostUsd * 1_000_000) / 1_000_000,
-        moneySpentUsd: task.moneyCostUsd,
+        moneySpentUsd: cashSpendNow,
         requestId: routeRes.record?.requestId ?? reqId,
         accountId: routeRes.decision.selectedAccountId ?? team.accountId,
         modelId: routeRes.decision.selectedModelId ?? team.modelId,
@@ -1192,9 +1761,47 @@ export function dispatchReadyOperationalTasks(params: {
     aiCore: nextAiCore,
     clock: nextClock,
     moneyUsd: nextMoney,
+    financialLedger: nextLedger,
+    productMarketingSpendByProductId,
     dispatchedTaskIds,
     notifications,
   };
+}
+
+/**
+ * Applies immediate automated marketing spend deltas to ProductBusinessMetrics so
+ * dailyMarketingSpent, lifetimeMarketingCost, and dailyNetProfit stay 100% synced
+ * with the canonical Financial Ledger at the moment cash leaves the company wallet.
+ */
+export function applyProductMarketingSpendDeltas(
+  products: ProductRecord[],
+  spendByProductId: Record<string, number>
+): ProductRecord[] {
+  const keys = Object.keys(spendByProductId);
+  if (keys.length === 0) return products;
+  return products.map((prod) => {
+    const delta = roundUsd(spendByProductId[prod.productId] ?? 0);
+    if (delta <= 0 || !prod.businessMetrics) return prod;
+    const bm = prod.businessMetrics;
+    const nextDailyMkt = roundUsd((bm.dailyMarketingSpent ?? 0) + delta);
+    const nextLifetimeMkt = roundUsd((bm.lifetimeMarketingCost ?? 0) + delta);
+    const nextNetLifetime = roundUsd(
+      (bm.lifetimeRevenue ?? 0) -
+        (bm.lifetimeOperatingCost ?? 0) -
+        nextLifetimeMkt -
+        (bm.developmentAiCost ?? 0)
+    );
+    return {
+      ...prod,
+      businessMetrics: {
+        ...bm,
+        dailyMarketingSpent: nextDailyMkt,
+        lifetimeMarketingCost: nextLifetimeMkt,
+        dailyNetProfit: roundUsd((bm.dailyNetProfit ?? 0) - delta),
+        netLifetimeProfit: nextNetLifetime,
+      },
+    };
+  });
 }
 
 export function completeOperationalTask(params: {
@@ -1209,15 +1816,19 @@ export function completeOperationalTask(params: {
   simEpochMs: number;
   quotaNowMs: number;
   locale: 'vi' | 'en';
+  financialLedger?: FinancialLedgerState;
+  dayKey?: string;
 }): {
   opsState: ProductOperationsState;
   products: ProductRecord[];
   aiCore: AiCoreState;
   clock: GameClockState;
   moneyUsd: number;
+  financialLedger: FinancialLedgerState;
   notifications: Array<{ tone: 'info' | 'warning' | 'success'; title: string; detail: string }>;
 } {
   const { opsTaskId, simEpochMs, locale } = params;
+  const fallbackLedger = normalizeFinancialLedger(params.financialLedger, params.moneyUsd);
   const taskIdx = params.opsState.tasks.findIndex((t) => t.taskId === opsTaskId);
   if (taskIdx === -1) {
     return {
@@ -1226,6 +1837,7 @@ export function completeOperationalTask(params: {
       aiCore: params.aiCore,
       clock: params.clock,
       moneyUsd: params.moneyUsd,
+      financialLedger: fallbackLedger,
       notifications: [],
     };
   }
@@ -1240,6 +1852,7 @@ export function completeOperationalTask(params: {
       aiCore: params.aiCore,
       clock: params.clock,
       moneyUsd: params.moneyUsd,
+      financialLedger: fallbackLedger,
       notifications: [],
     };
   }
@@ -1292,7 +1905,10 @@ export function completeOperationalTask(params: {
         awarenessScore: Math.min(100, Math.round((bm.awarenessScore + awGain) * 10) / 10),
         dailyVisitors: bm.dailyVisitors + contentVisitors,
         activeUsers: bm.activeUsers + Math.round(contentVisitors * 0.32),
-        lifetimeMarketingCost: Math.round((bm.lifetimeMarketingCost + task.moneyCostUsd) * 100) / 100,
+        // Avoid double-counting: newly dispatched tasks record marketing spend immediately via chargedEventKey
+        lifetimeMarketingCost: task.chargedEventKey
+          ? bm.lifetimeMarketingCost
+          : Math.round((bm.lifetimeMarketingCost + task.moneyCostUsd) * 100) / 100,
       },
     };
     outputs.push(`content://article-and-infographic/${task.taskId}`);
@@ -1332,7 +1948,10 @@ export function completeOperationalTask(params: {
         activeUsers: bm.activeUsers + conversions,
         leads: bm.leads + Math.round(conversions * 0.6),
         qualifiedLeads: bm.qualifiedLeads + Math.round(conversions * 0.25),
-        lifetimeMarketingCost: Math.round((bm.lifetimeMarketingCost + task.moneyCostUsd) * 100) / 100,
+        // Avoid double-counting: newly dispatched tasks record marketing spend immediately via chargedEventKey
+        lifetimeMarketingCost: task.chargedEventKey
+          ? bm.lifetimeMarketingCost
+          : Math.round((bm.lifetimeMarketingCost + task.moneyCostUsd) * 100) / 100,
       },
     };
 
@@ -1459,14 +2078,23 @@ export function completeOperationalTask(params: {
     moneyUsd: params.moneyUsd,
     simEpochMs,
     quotaNowMs: params.quotaNowMs,
+    locale,
+    financialLedger: fallbackLedger,
+    dayKey: params.dayKey,
   });
+
+  const syncedProducts = applyProductMarketingSpendDeltas(
+    nextProducts,
+    dispatched.productMarketingSpendByProductId
+  );
 
   return {
     opsState: dispatched.opsState,
-    products: nextProducts,
+    products: syncedProducts,
     aiCore: dispatched.aiCore,
     clock: dispatched.clock,
     moneyUsd: dispatched.moneyUsd,
+    financialLedger: dispatched.financialLedger,
     notifications: [
       ...(extraReports.length > 0
         ? [

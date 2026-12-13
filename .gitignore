@@ -8,11 +8,17 @@ release/
 # Raw downloaded asset packs (curated runtime assets live in public/)
 assets_source/
 
-# TypeScript, Vite & test caches
+# TypeScript, Vite, Python & test caches
 *.tsbuildinfo
 .vite/
 .vitest/
 coverage/
+__pycache__/
+*.pyc
+
+# AI Studio & temporary preview artifacts
+.aistudio/
+docs/previews/
 
 # Environment & secrets
 .env

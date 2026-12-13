@@ -1,0 +1,1078 @@
+{
+  "videoId": "vid_glossary_hitl_gate",
+  "lessonId": "glossary_hitl_gate",
+  "slug": "glossary_hitl_gate",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.0,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_strategic_checkpoints",
+      "sceneNumber": 1,
+      "titleEn": "1. Pause Automation at High-Leverage Moments",
+      "titleVi": "1. Tạm dừng tự động tại các mốc quyết định lớn",
+      "startSec": 0.0,
+      "endSec": 9.0,
+      "learningPurposeEn": "PRD & architecture sign-off",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "HITL",
+        "APPROVAL"
+      ]
+    },
+    {
+      "id": "s2_prevent_drift",
+      "sceneNumber": 2,
+      "titleEn": "2. Catch Scope Drift Before Building",
+      "titleVi": "2. Chặn lệch hướng trước khi tốn token build",
+      "startSec": 9.0,
+      "endSec": 18.0,
+      "learningPurposeEn": "Reject flawed assumptions early",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "GOVERNANCE",
+        "SAFETY"
+      ]
+    },
+    {
+      "id": "s3_confident_launch",
+      "sceneNumber": 3,
+      "titleEn": "3. Approve & Release With Confidence",
+      "titleVi": "3. Phê duyệt & Phát hành đầy tự tin",
+      "startSec": 18.0,
+      "endSec": 27.0,
+      "learningPurposeEn": "Clear green signal unlocks next stage",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "LAUNCH",
+        "JUDGMENT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_strategic_checkpoints_seg_1",
+      "sceneId": "s1_strategic_checkpoints",
+      "startSec": 0.2,
+      "endSec": 4.4,
+      "placement": "bottom",
+      "en": {
+        "text": "Human-in-the-Loop gates insert deliberate Founder checkpoints inside autonomous pipelines.",
+        "words": [
+          {
+            "text": "Human-in-the-Loop",
+            "startSec": 0.2,
+            "endSec": 1.065
+          },
+          {
+            "text": "gates",
+            "startSec": 1.075,
+            "endSec": 1.329
+          },
+          {
+            "text": "insert",
+            "startSec": 1.339,
+            "endSec": 1.644
+          },
+          {
+            "text": "deliberate",
+            "startSec": 1.654,
+            "endSec": 2.163
+          },
+          {
+            "text": "Founder",
+            "startSec": 2.173,
+            "endSec": 2.529
+          },
+          {
+            "text": "checkpoints",
+            "startSec": 2.539,
+            "endSec": 3.098
+          },
+          {
+            "text": "inside",
+            "startSec": 3.108,
+            "endSec": 3.414
+          },
+          {
+            "text": "autonomous",
+            "startSec": 3.424,
+            "endSec": 3.932
+          },
+          {
+            "text": "pipelines.",
+            "startSec": 3.942,
+            "endSec": 4.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Chốt Human-in-the-Loop đặt điểm dừng kiểm duyệt của Founder ngay trong dây chuyền tự động.",
+        "words": [
+          {
+            "text": "Chốt",
+            "startSec": 0.2,
+            "endSec": 0.42
+          },
+          {
+            "text": "Human-in-the-Loop",
+            "startSec": 0.43,
+            "endSec": 1.364
+          },
+          {
+            "text": "đặt",
+            "startSec": 1.374,
+            "endSec": 1.538
+          },
+          {
+            "text": "điểm",
+            "startSec": 1.548,
+            "endSec": 1.768
+          },
+          {
+            "text": "dừng",
+            "startSec": 1.778,
+            "endSec": 1.998
+          },
+          {
+            "text": "kiểm",
+            "startSec": 2.008,
+            "endSec": 2.228
+          },
+          {
+            "text": "duyệt",
+            "startSec": 2.238,
+            "endSec": 2.512
+          },
+          {
+            "text": "của",
+            "startSec": 2.522,
+            "endSec": 2.687
+          },
+          {
+            "text": "Founder",
+            "startSec": 2.697,
+            "endSec": 3.082
+          },
+          {
+            "text": "ngay",
+            "startSec": 3.092,
+            "endSec": 3.311
+          },
+          {
+            "text": "trong",
+            "startSec": 3.321,
+            "endSec": 3.596
+          },
+          {
+            "text": "dây",
+            "startSec": 3.606,
+            "endSec": 3.771
+          },
+          {
+            "text": "chuyền",
+            "startSec": 3.781,
+            "endSec": 4.11
+          },
+          {
+            "text": "tự",
+            "startSec": 4.12,
+            "endSec": 4.23
+          },
+          {
+            "text": "động.",
+            "startSec": 4.24,
+            "endSec": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_strategic_checkpoints_seg_2",
+      "sceneId": "s1_strategic_checkpoints",
+      "startSec": 4.6,
+      "endSec": 8.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Instead of rubber-stamping every line, you review high-impact specs, designs, and spend.",
+        "words": [
+          {
+            "text": "Instead",
+            "startSec": 4.6,
+            "endSec": 4.985
+          },
+          {
+            "text": "of",
+            "startSec": 4.995,
+            "endSec": 5.106
+          },
+          {
+            "text": "rubber-stamping",
+            "startSec": 5.116,
+            "endSec": 5.942
+          },
+          {
+            "text": "every",
+            "startSec": 5.952,
+            "endSec": 6.227
+          },
+          {
+            "text": "line,",
+            "startSec": 6.237,
+            "endSec": 6.457
+          },
+          {
+            "text": "you",
+            "startSec": 6.467,
+            "endSec": 6.632
+          },
+          {
+            "text": "review",
+            "startSec": 6.642,
+            "endSec": 6.973
+          },
+          {
+            "text": "high-impact",
+            "startSec": 6.983,
+            "endSec": 7.589
+          },
+          {
+            "text": "specs,",
+            "startSec": 7.599,
+            "endSec": 7.874
+          },
+          {
+            "text": "designs,",
+            "startSec": 7.884,
+            "endSec": 8.269
+          },
+          {
+            "text": "and",
+            "startSec": 8.279,
+            "endSec": 8.445
+          },
+          {
+            "text": "spend.",
+            "startSec": 8.455,
+            "endSec": 8.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Thay vì soi từng dòng code, bạn phê duyệt các mốc trọng yếu như PRD, UI và ngân sách.",
+        "words": [
+          {
+            "text": "Thay",
+            "startSec": 4.6,
+            "endSec": 4.851
+          },
+          {
+            "text": "vì",
+            "startSec": 4.861,
+            "endSec": 4.987
+          },
+          {
+            "text": "soi",
+            "startSec": 4.997,
+            "endSec": 5.185
+          },
+          {
+            "text": "từng",
+            "startSec": 5.195,
+            "endSec": 5.447
+          },
+          {
+            "text": "dòng",
+            "startSec": 5.457,
+            "endSec": 5.708
+          },
+          {
+            "text": "code,",
+            "startSec": 5.718,
+            "endSec": 5.969
+          },
+          {
+            "text": "bạn",
+            "startSec": 5.979,
+            "endSec": 6.167
+          },
+          {
+            "text": "phê",
+            "startSec": 6.177,
+            "endSec": 6.366
+          },
+          {
+            "text": "duyệt",
+            "startSec": 6.376,
+            "endSec": 6.69
+          },
+          {
+            "text": "các",
+            "startSec": 6.7,
+            "endSec": 6.888
+          },
+          {
+            "text": "mốc",
+            "startSec": 6.898,
+            "endSec": 7.087
+          },
+          {
+            "text": "trọng",
+            "startSec": 7.097,
+            "endSec": 7.411
+          },
+          {
+            "text": "yếu",
+            "startSec": 7.421,
+            "endSec": 7.609
+          },
+          {
+            "text": "như",
+            "startSec": 7.619,
+            "endSec": 7.808
+          },
+          {
+            "text": "PRD,",
+            "startSec": 7.818,
+            "endSec": 8.006
+          },
+          {
+            "text": "UI",
+            "startSec": 8.016,
+            "endSec": 8.142
+          },
+          {
+            "text": "và",
+            "startSec": 8.152,
+            "endSec": 8.277
+          },
+          {
+            "text": "ngân",
+            "startSec": 8.287,
+            "endSec": 8.539
+          },
+          {
+            "text": "sách.",
+            "startSec": 8.549,
+            "endSec": 8.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_prevent_drift_seg_1",
+      "sceneId": "s2_prevent_drift",
+      "startSec": 9.2,
+      "endSec": 13.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Catching a wrong product assumption at the spec gate saves millions of wasted build tokens.",
+        "words": [
+          {
+            "text": "Catching",
+            "startSec": 9.2,
+            "endSec": 9.638
+          },
+          {
+            "text": "a",
+            "startSec": 9.648,
+            "endSec": 9.758
+          },
+          {
+            "text": "wrong",
+            "startSec": 9.768,
+            "endSec": 10.042
+          },
+          {
+            "text": "product",
+            "startSec": 10.052,
+            "endSec": 10.436
+          },
+          {
+            "text": "assumption",
+            "startSec": 10.446,
+            "endSec": 10.994
+          },
+          {
+            "text": "at",
+            "startSec": 11.004,
+            "endSec": 11.113
+          },
+          {
+            "text": "the",
+            "startSec": 11.123,
+            "endSec": 11.288
+          },
+          {
+            "text": "spec",
+            "startSec": 11.298,
+            "endSec": 11.517
+          },
+          {
+            "text": "gate",
+            "startSec": 11.527,
+            "endSec": 11.746
+          },
+          {
+            "text": "saves",
+            "startSec": 11.756,
+            "endSec": 12.03
+          },
+          {
+            "text": "millions",
+            "startSec": 12.04,
+            "endSec": 12.479
+          },
+          {
+            "text": "of",
+            "startSec": 12.489,
+            "endSec": 12.598
+          },
+          {
+            "text": "wasted",
+            "startSec": 12.608,
+            "endSec": 12.937
+          },
+          {
+            "text": "build",
+            "startSec": 12.947,
+            "endSec": 13.221
+          },
+          {
+            "text": "tokens.",
+            "startSec": 13.231,
+            "endSec": 13.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Phát hiện giả định sai ngay từ chốt đặc tả giúp tiết kiệm hàng triệu token lập trình.",
+        "words": [
+          {
+            "text": "Phát",
+            "startSec": 9.2,
+            "endSec": 9.452
+          },
+          {
+            "text": "hiện",
+            "startSec": 9.462,
+            "endSec": 9.714
+          },
+          {
+            "text": "giả",
+            "startSec": 9.724,
+            "endSec": 9.913
+          },
+          {
+            "text": "định",
+            "startSec": 9.923,
+            "endSec": 10.175
+          },
+          {
+            "text": "sai",
+            "startSec": 10.185,
+            "endSec": 10.374
+          },
+          {
+            "text": "ngay",
+            "startSec": 10.384,
+            "endSec": 10.636
+          },
+          {
+            "text": "từ",
+            "startSec": 10.646,
+            "endSec": 10.772
+          },
+          {
+            "text": "chốt",
+            "startSec": 10.782,
+            "endSec": 11.034
+          },
+          {
+            "text": "đặc",
+            "startSec": 11.044,
+            "endSec": 11.233
+          },
+          {
+            "text": "tả",
+            "startSec": 11.243,
+            "endSec": 11.369
+          },
+          {
+            "text": "giúp",
+            "startSec": 11.379,
+            "endSec": 11.63
+          },
+          {
+            "text": "tiết",
+            "startSec": 11.64,
+            "endSec": 11.892
+          },
+          {
+            "text": "kiệm",
+            "startSec": 11.902,
+            "endSec": 12.154
+          },
+          {
+            "text": "hàng",
+            "startSec": 12.164,
+            "endSec": 12.416
+          },
+          {
+            "text": "triệu",
+            "startSec": 12.426,
+            "endSec": 12.741
+          },
+          {
+            "text": "token",
+            "startSec": 12.751,
+            "endSec": 13.066
+          },
+          {
+            "text": "lập",
+            "startSec": 13.076,
+            "endSec": 13.265
+          },
+          {
+            "text": "trình.",
+            "startSec": 13.275,
+            "endSec": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_prevent_drift_seg_2",
+      "sceneId": "s2_prevent_drift",
+      "startSec": 13.7,
+      "endSec": 17.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Financial actions like ad campaigns stay strictly idle until explicitly approved by you.",
+        "words": [
+          {
+            "text": "Financial",
+            "startSec": 13.7,
+            "endSec": 14.17
+          },
+          {
+            "text": "actions",
+            "startSec": 14.18,
+            "endSec": 14.546
+          },
+          {
+            "text": "like",
+            "startSec": 14.556,
+            "endSec": 14.765
+          },
+          {
+            "text": "ad",
+            "startSec": 14.775,
+            "endSec": 14.88
+          },
+          {
+            "text": "campaigns",
+            "startSec": 14.89,
+            "endSec": 15.36
+          },
+          {
+            "text": "stay",
+            "startSec": 15.37,
+            "endSec": 15.579
+          },
+          {
+            "text": "strictly",
+            "startSec": 15.589,
+            "endSec": 16.007
+          },
+          {
+            "text": "idle",
+            "startSec": 16.017,
+            "endSec": 16.227
+          },
+          {
+            "text": "until",
+            "startSec": 16.237,
+            "endSec": 16.498
+          },
+          {
+            "text": "explicitly",
+            "startSec": 16.508,
+            "endSec": 17.031
+          },
+          {
+            "text": "approved",
+            "startSec": 17.041,
+            "endSec": 17.459
+          },
+          {
+            "text": "by",
+            "startSec": 17.469,
+            "endSec": 17.573
+          },
+          {
+            "text": "you.",
+            "startSec": 17.583,
+            "endSec": 17.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Các tác vụ tốn ngân sách như quảng cáo luôn đứng yên cho đến khi bạn cho phép rõ ràng.",
+        "words": [
+          {
+            "text": "Các",
+            "startSec": 13.7,
+            "endSec": 13.878
+          },
+          {
+            "text": "tác",
+            "startSec": 13.888,
+            "endSec": 14.066
+          },
+          {
+            "text": "vụ",
+            "startSec": 14.076,
+            "endSec": 14.195
+          },
+          {
+            "text": "tốn",
+            "startSec": 14.205,
+            "endSec": 14.383
+          },
+          {
+            "text": "ngân",
+            "startSec": 14.393,
+            "endSec": 14.631
+          },
+          {
+            "text": "sách",
+            "startSec": 14.641,
+            "endSec": 14.878
+          },
+          {
+            "text": "như",
+            "startSec": 14.888,
+            "endSec": 15.067
+          },
+          {
+            "text": "quảng",
+            "startSec": 15.077,
+            "endSec": 15.374
+          },
+          {
+            "text": "cáo",
+            "startSec": 15.384,
+            "endSec": 15.562
+          },
+          {
+            "text": "luôn",
+            "startSec": 15.572,
+            "endSec": 15.809
+          },
+          {
+            "text": "đứng",
+            "startSec": 15.819,
+            "endSec": 16.057
+          },
+          {
+            "text": "yên",
+            "startSec": 16.067,
+            "endSec": 16.245
+          },
+          {
+            "text": "cho",
+            "startSec": 16.255,
+            "endSec": 16.433
+          },
+          {
+            "text": "đến",
+            "startSec": 16.443,
+            "endSec": 16.622
+          },
+          {
+            "text": "khi",
+            "startSec": 16.632,
+            "endSec": 16.81
+          },
+          {
+            "text": "bạn",
+            "startSec": 16.82,
+            "endSec": 16.998
+          },
+          {
+            "text": "cho",
+            "startSec": 17.008,
+            "endSec": 17.186
+          },
+          {
+            "text": "phép",
+            "startSec": 17.196,
+            "endSec": 17.434
+          },
+          {
+            "text": "rõ",
+            "startSec": 17.444,
+            "endSec": 17.562
+          },
+          {
+            "text": "ràng.",
+            "startSec": 17.572,
+            "endSec": 17.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_confident_launch_seg_1",
+      "sceneId": "s3_confident_launch",
+      "startSec": 18.2,
+      "endSec": 22.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Once verified, one clear approval opens the gate straight onto the production launch pad.",
+        "words": [
+          {
+            "text": "Once",
+            "startSec": 18.2,
+            "endSec": 18.428
+          },
+          {
+            "text": "verified,",
+            "startSec": 18.438,
+            "endSec": 18.894
+          },
+          {
+            "text": "one",
+            "startSec": 18.904,
+            "endSec": 19.075
+          },
+          {
+            "text": "clear",
+            "startSec": 19.085,
+            "endSec": 19.371
+          },
+          {
+            "text": "approval",
+            "startSec": 19.381,
+            "endSec": 19.837
+          },
+          {
+            "text": "opens",
+            "startSec": 19.847,
+            "endSec": 20.132
+          },
+          {
+            "text": "the",
+            "startSec": 20.142,
+            "endSec": 20.313
+          },
+          {
+            "text": "gate",
+            "startSec": 20.323,
+            "endSec": 20.551
+          },
+          {
+            "text": "straight",
+            "startSec": 20.561,
+            "endSec": 21.017
+          },
+          {
+            "text": "onto",
+            "startSec": 21.027,
+            "endSec": 21.255
+          },
+          {
+            "text": "the",
+            "startSec": 21.265,
+            "endSec": 21.436
+          },
+          {
+            "text": "production",
+            "startSec": 21.446,
+            "endSec": 22.017
+          },
+          {
+            "text": "launch",
+            "startSec": 22.027,
+            "endSec": 22.369
+          },
+          {
+            "text": "pad.",
+            "startSec": 22.379,
+            "endSec": 22.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi đã đạt chuẩn, một lệnh phê duyệt mở thẳng cửa cho sản phẩm tiến ra bệ phóng.",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 18.2,
+            "endSec": 18.408
+          },
+          {
+            "text": "đã",
+            "startSec": 18.418,
+            "endSec": 18.556
+          },
+          {
+            "text": "đạt",
+            "startSec": 18.566,
+            "endSec": 18.773
+          },
+          {
+            "text": "chuẩn,",
+            "startSec": 18.783,
+            "endSec": 19.129
+          },
+          {
+            "text": "một",
+            "startSec": 19.139,
+            "endSec": 19.347
+          },
+          {
+            "text": "lệnh",
+            "startSec": 19.357,
+            "endSec": 19.634
+          },
+          {
+            "text": "phê",
+            "startSec": 19.644,
+            "endSec": 19.851
+          },
+          {
+            "text": "duyệt",
+            "startSec": 19.861,
+            "endSec": 20.207
+          },
+          {
+            "text": "mở",
+            "startSec": 20.217,
+            "endSec": 20.355
+          },
+          {
+            "text": "thẳng",
+            "startSec": 20.365,
+            "endSec": 20.711
+          },
+          {
+            "text": "cửa",
+            "startSec": 20.721,
+            "endSec": 20.929
+          },
+          {
+            "text": "cho",
+            "startSec": 20.939,
+            "endSec": 21.146
+          },
+          {
+            "text": "sản",
+            "startSec": 21.156,
+            "endSec": 21.364
+          },
+          {
+            "text": "phẩm",
+            "startSec": 21.374,
+            "endSec": 21.651
+          },
+          {
+            "text": "tiến",
+            "startSec": 21.661,
+            "endSec": 21.937
+          },
+          {
+            "text": "ra",
+            "startSec": 21.947,
+            "endSec": 22.086
+          },
+          {
+            "text": "bệ",
+            "startSec": 22.096,
+            "endSec": 22.234
+          },
+          {
+            "text": "phóng.",
+            "startSec": 22.244,
+            "endSec": 22.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_confident_launch_seg_2",
+      "sceneId": "s3_confident_launch",
+      "startSec": 22.7,
+      "endSec": 26.6,
+      "placement": "bottom",
+      "en": {
+        "text": "Great AI studios pair autonomous execution speed with decisive human accountability.",
+        "words": [
+          {
+            "text": "Great",
+            "startSec": 22.7,
+            "endSec": 22.962
+          },
+          {
+            "text": "AI",
+            "startSec": 22.972,
+            "endSec": 23.076
+          },
+          {
+            "text": "studios",
+            "startSec": 23.086,
+            "endSec": 23.453
+          },
+          {
+            "text": "pair",
+            "startSec": 23.463,
+            "endSec": 23.672
+          },
+          {
+            "text": "autonomous",
+            "startSec": 23.682,
+            "endSec": 24.205
+          },
+          {
+            "text": "execution",
+            "startSec": 24.215,
+            "endSec": 24.686
+          },
+          {
+            "text": "speed",
+            "startSec": 24.696,
+            "endSec": 24.958
+          },
+          {
+            "text": "with",
+            "startSec": 24.968,
+            "endSec": 25.177
+          },
+          {
+            "text": "decisive",
+            "startSec": 25.187,
+            "endSec": 25.606
+          },
+          {
+            "text": "human",
+            "startSec": 25.616,
+            "endSec": 25.877
+          },
+          {
+            "text": "accountability.",
+            "startSec": 25.887,
+            "endSec": 26.6
+          }
+        ]
+      },
+      "vi": {
+        "text": "Studio AI xuất sắc kết hợp tốc độ tự động hóa với quyết đoán và trách nhiệm con người.",
+        "words": [
+          {
+            "text": "Studio",
+            "startSec": 22.7,
+            "endSec": 23.042
+          },
+          {
+            "text": "AI",
+            "startSec": 23.052,
+            "endSec": 23.166
+          },
+          {
+            "text": "xuất",
+            "startSec": 23.176,
+            "endSec": 23.404
+          },
+          {
+            "text": "sắc",
+            "startSec": 23.414,
+            "endSec": 23.585
+          },
+          {
+            "text": "kết",
+            "startSec": 23.595,
+            "endSec": 23.766
+          },
+          {
+            "text": "hợp",
+            "startSec": 23.776,
+            "endSec": 23.947
+          },
+          {
+            "text": "tốc",
+            "startSec": 23.957,
+            "endSec": 24.128
+          },
+          {
+            "text": "độ",
+            "startSec": 24.138,
+            "endSec": 24.252
+          },
+          {
+            "text": "tự",
+            "startSec": 24.262,
+            "endSec": 24.376
+          },
+          {
+            "text": "động",
+            "startSec": 24.386,
+            "endSec": 24.614
+          },
+          {
+            "text": "hóa",
+            "startSec": 24.624,
+            "endSec": 24.796
+          },
+          {
+            "text": "với",
+            "startSec": 24.806,
+            "endSec": 24.977
+          },
+          {
+            "text": "quyết",
+            "startSec": 24.987,
+            "endSec": 25.272
+          },
+          {
+            "text": "đoán",
+            "startSec": 25.282,
+            "endSec": 25.51
+          },
+          {
+            "text": "và",
+            "startSec": 25.52,
+            "endSec": 25.634
+          },
+          {
+            "text": "trách",
+            "startSec": 25.644,
+            "endSec": 25.929
+          },
+          {
+            "text": "nhiệm",
+            "startSec": 25.939,
+            "endSec": 26.224
+          },
+          {
+            "text": "con",
+            "startSec": 26.234,
+            "endSec": 26.405
+          },
+          {
+            "text": "người.",
+            "startSec": 26.415,
+            "endSec": 26.6
+          }
+        ]
+      }
+    }
+  ]
+}

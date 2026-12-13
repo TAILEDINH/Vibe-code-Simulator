@@ -119,8 +119,22 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function safeNum(v: number, fallback: number, min: number, max: number): number {
+  const n = Number.isFinite(v) ? v : fallback;
+  return clamp(n, min, max);
+}
+
 function round2(v: number): number {
   return Math.round(v * 100) / 100;
+}
+
+function formatSignedUsd(v: number): string {
+  const r = Math.round(v);
+  return r < 0 ? `-$${Math.abs(r)}` : `$${r}`;
+}
+
+function formatUsdRange(min: number, max: number): string {
+  return `${formatSignedUsd(min)} → ${formatSignedUsd(max)}`;
 }
 
 /**
@@ -178,24 +192,102 @@ export function buildDefaultBusinessSimInput(
       ? 5.5
       : 3.8;
 
+  const groundedMarketingBudget =
+    bm?.targetMonthlyMarketingBudgetUsd !== undefined
+      ? bm.targetMonthlyMarketingBudgetUsd
+      : clamp(Math.round(defaultPrice * 4 + (bm?.activeUsers ?? product.activeUsers ?? 0) * 0.08), 24, 120);
+
   return {
     monetizationModel: fallbackModel,
     priceUsd: round2(defaultPrice),
     pricingTiersCount: bm?.pricingTiersCount ?? (fallbackModel === 'saas' || fallbackModel === 'subscription' ? 2 : 1),
     freeFeatureRatio: bm?.freeFeatureRatio ?? (fallbackModel === 'freemium' ? 0.55 : 0.25),
     trialDays: bm?.trialDays ?? (fallbackModel === 'subscription' || fallbackModel === 'saas' ? 7 : 0),
-    monthlyMarketingBudgetUsd: bm?.targetMonthlyMarketingBudgetUsd ?? Math.max(45, Math.round(defaultPrice * 12)),
+    monthlyMarketingBudgetUsd: groundedMarketingBudget,
     expectedConversionRatePct: baseConversionPct,
     expectedRetentionRatePct: baseRetentionPct,
     expectedChurnRatePct: 100 - baseRetentionPct,
     customerAcquisitionCostUsd: round2(Math.max(1.2, cac - Math.min(1.5, (skills.business?.level ?? 1) * 0.15))),
     monthlyHostingCostUsd: round2(eco.baseHostingDailyUsd * 30),
     monthlyInfraCostUsd: round2((eco.baseDbDailyUsd + eco.domainAmortizedDailyUsd) * 30),
-    monthlyOtherOpexUsd: bm?.customMonthlyOtherOpexUsd ?? 18,
+    monthlyOtherOpexUsd: bm?.customMonthlyOtherOpexUsd ?? 8,
     adEcpmUsd: eco.adEcpmUsd,
     adFillRatePct: round2(eco.adFillRate * 100),
     refundRatePct: bm?.refundRatePct ?? (fallbackModel === 'one_time' ? 3.5 : 1.0),
     horizonDays: 30,
+  };
+}
+
+/**
+ * Extracts the product's CURRENT LIVE observed state (actual monetization model, live price,
+ * observed conversion ratio, observed monthly marketing/operating run-rate) for quick-filling
+ * the Business Strategy Simulator.
+ */
+export function buildCurrentLiveProductSimInput(
+  product: ProductRecord,
+  skills: Record<SkillId, SkillState>,
+  reputation: number,
+  horizonDays: SimulationHorizonDays = 30
+): BusinessSimulationInput {
+  const baseline = buildDefaultBusinessSimInput(product, skills, reputation);
+  const bm = product.businessMetrics;
+  if (!bm) {
+    return { ...baseline, horizonDays };
+  }
+
+  const eligible = getEligibleMonetizationModelsForCategory(product.category);
+  const liveModel = eligible.includes(bm.monetizationModel)
+    ? bm.monetizationModel
+    : baseline.monetizationModel;
+
+  const livePrice =
+    liveModel === 'none' || liveModel === 'advertising'
+      ? 0
+      : bm.pricingUsd > 0
+      ? round2(bm.pricingUsd)
+      : baseline.priceUsd;
+
+  const daysLive = Math.max(1, bm.daysLive ?? 1);
+  const observedMonthlyMkt =
+    bm.targetMonthlyMarketingBudgetUsd !== undefined
+      ? Math.max(0, Math.round(bm.targetMonthlyMarketingBudgetUsd))
+      : bm.lifetimeMarketingCost > 0
+      ? Math.max(0, Math.round((bm.lifetimeMarketingCost / daysLive) * 30))
+      : 0;
+
+  const activeUsers = bm.activeUsers ?? product.activeUsers ?? 0;
+  const payingCustomers = bm.payingCustomers ?? 0;
+  const observedConvPct =
+    liveModel === 'none'
+      ? 0.2
+      : liveModel === 'advertising'
+      ? baseline.expectedConversionRatePct
+      : activeUsers >= 10 && payingCustomers > 0
+      ? clamp(round2((payingCustomers / activeUsers) * 100), 0.2, 35)
+      : baseline.expectedConversionRatePct;
+
+  const baseFixedOpex = baseline.monthlyHostingCostUsd + baseline.monthlyInfraCostUsd;
+  const observedMonthlyOpex =
+    bm.lifetimeOperatingCost > 0
+      ? Math.round((bm.lifetimeOperatingCost / daysLive) * 30)
+      : Math.round(baseFixedOpex + baseline.monthlyOtherOpexUsd);
+  const liveOtherOpex =
+    bm.customMonthlyOtherOpexUsd !== undefined
+      ? bm.customMonthlyOtherOpexUsd
+      : Math.max(0, Math.round(observedMonthlyOpex - baseFixedOpex));
+
+  return {
+    ...baseline,
+    monetizationModel: liveModel,
+    priceUsd: livePrice,
+    pricingTiersCount: bm.pricingTiersCount ?? baseline.pricingTiersCount,
+    freeFeatureRatio: bm.freeFeatureRatio ?? baseline.freeFeatureRatio,
+    trialDays: bm.trialDays ?? baseline.trialDays,
+    monthlyMarketingBudgetUsd: observedMonthlyMkt,
+    expectedConversionRatePct: observedConvPct,
+    monthlyOtherOpexUsd: liveOtherOpex,
+    refundRatePct: bm.refundRatePct ?? baseline.refundRatePct,
+    horizonDays,
   };
 }
 
@@ -233,9 +325,25 @@ function runSingleSimulationPass(params: {
       ? clamp(0.65 + (product.publicUserRating - 2.5) * 0.28, 0.45, 1.4)
       : 1.0;
 
+  // Sanitize all user-editable inputs so NaN / negative / extreme values never corrupt projections
+  const horizonDays = safeNum(Math.round(input.horizonDays), 30, 7, 365);
+  const effectivePrice = safeNum(input.priceUsd, 0, 0, 5000);
+  const pricingTiersCount = safeNum(Math.round(input.pricingTiersCount), 1, 1, 3);
+  const freeFeatureRatio = safeNum(input.freeFeatureRatio, 0.25, 0, 0.8);
+  const trialDays = safeNum(input.trialDays, 0, 0, 30);
+  const monthlyMktBudget = safeNum(input.monthlyMarketingBudgetUsd, 0, 0, 50_000);
+  const expectedConvPct = safeNum(input.expectedConversionRatePct, 2.5, 0.1, 45);
+  const expectedChurnPct = safeNum(input.expectedChurnRatePct, 20, 2, 70);
+  const cacUsd = safeNum(input.customerAcquisitionCostUsd, 3.5, 0.25, 500);
+  const monthlyHostingUsd = safeNum(input.monthlyHostingCostUsd, 0, 0, 50_000);
+  const monthlyInfraUsd = safeNum(input.monthlyInfraCostUsd, 0, 0, 50_000);
+  const monthlyOtherOpexUsd = safeNum(input.monthlyOtherOpexUsd, 0, 0, 50_000);
+  const adEcpmUsd = safeNum(input.adEcpmUsd, eco.adEcpmUsd, 0.2, 200);
+  const adFillRatePct = safeNum(input.adFillRatePct, eco.adFillRate * 100, 5, 100);
+  const refundRatePct = safeNum(input.refundRatePct, 1.0, 0, 35);
+
   // Price elasticity: higher price lowers conversion, lower price improves conversion
   const refPrice = Math.max(1, REFERENCE_PRICE_BY_MODEL[input.monetizationModel] || 10);
-  const effectivePrice = Math.max(0, input.priceUsd);
   const elasticityMult =
     input.monetizationModel === 'none' || input.monetizationModel === 'advertising'
       ? 1.0
@@ -243,28 +351,28 @@ function runSingleSimulationPass(params: {
 
   const tierBoost =
     input.monetizationModel === 'subscription' || input.monetizationModel === 'saas'
-      ? 1 + clamp(input.pricingTiersCount - 1, 0, 2) * 0.075
+      ? 1 + clamp(pricingTiersCount - 1, 0, 2) * 0.075
       : 1.0;
   const freeGateMult =
     input.monetizationModel === 'freemium'
-      ? clamp(1.18 - input.freeFeatureRatio * 0.55, 0.65, 1.25)
+      ? clamp(1.18 - freeFeatureRatio * 0.55, 0.65, 1.25)
       : 1.0;
   const trialConvBoost =
     input.monetizationModel === 'subscription' || input.monetizationModel === 'saas'
-      ? 1 + clamp(input.trialDays, 0, 30) * 0.005
+      ? 1 + clamp(trialDays, 0, 30) * 0.005
       : 1.0;
 
   const skillMktBoost = 1 + (skills.business?.level ?? 1) * 0.025;
   const skillBizBoost = 1 + (skills.business?.level ?? 1) * 0.015;
 
-  const dailyMktBudget = Math.max(0, input.monthlyMarketingBudgetUsd) / 30;
+  const dailyMktBudget = monthlyMktBudget / 30;
   const dailyPaidVisitors =
-    (dailyMktBudget / Math.max(0.25, input.customerAcquisitionCostUsd)) *
+    (dailyMktBudget / cacUsd) *
     4.6 *
     skillMktBoost *
     bandTrafficMult;
 
-  const monthlyChurnFrac = clamp((input.expectedChurnRatePct / 100) * bandChurnMult, 0.02, 0.68);
+  const monthlyChurnFrac = clamp((expectedChurnPct / 100) * bandChurnMult, 0.02, 0.68);
   // Convert monthly churn probability to daily churn probability
   const dailyChurnFrac = 1 - Math.pow(1 - monthlyChurnFrac, 1 / 30);
   const dailyRetainFactor = clamp(1 - dailyChurnFrac, 0.84, 0.999);
@@ -289,8 +397,10 @@ function runSingleSimulationPass(params: {
   let breakEvenDays: number | null = unrecoveredDevCost <= 0 ? 0 : null;
 
   const timeline: BusinessProjectionPoint[] = [];
+  const trailingWindowDays = Math.min(30, horizonDays);
+  const trailingStartDay = horizonDays - trailingWindowDays + 1;
 
-  for (let day = 1; day <= input.horizonDays; day += 1) {
+  for (let day = 1; day <= horizonDays; day += 1) {
     const organicGrowth =
       activeUsers *
       eco.organicDiscoveryRate *
@@ -306,7 +416,7 @@ function runSingleSimulationPass(params: {
     const retainedActive = activeUsers * dailyRetainFactor;
     const nextActive = Math.max(0, retainedActive + dailyVisitors * visitorActivation);
 
-    const baseConvFrac = clamp(input.expectedConversionRatePct / 100, 0.001, 0.45);
+    const baseConvFrac = clamp(expectedConvPct / 100, 0.001, 0.45);
     const effectiveConv = clamp(
       baseConvFrac * elasticityMult * qualityMult * reviewBoost * freeGateMult * trialConvBoost * bandConvMult,
       0.001,
@@ -330,9 +440,9 @@ function runSingleSimulationPass(params: {
       dailyRevenue = 0;
       nextPaying = 0;
     } else if (input.monetizationModel === 'advertising') {
-      const fillFrac = clamp(input.adFillRatePct / 100, 0.05, 1);
+      const fillFrac = clamp(adFillRatePct / 100, 0.05, 1);
       const imps = (nextActive + dailyVisitors * 0.4) * eco.adPagesPerUser * fillFrac;
-      dailyRevenue = (imps / 1_000) * Math.max(0.2, input.adEcpmUsd) * skillBizBoost;
+      dailyRevenue = (imps / 1_000) * adEcpmUsd * skillBizBoost;
       nextPaying = Math.round(nextActive * fillFrac * 0.25);
     } else if (
       input.monetizationModel === 'subscription' ||
@@ -345,11 +455,11 @@ function runSingleSimulationPass(params: {
           : dailyVisitors + nextActive * 0.09;
       const newPaid = funnelBase * effectiveConv;
       nextPaying = retainedPaying + newPaid;
-      const refundLoss = 1 - clamp(input.refundRatePct / 100, 0, 0.35) * 0.3;
+      const refundLoss = 1 - clamp(refundRatePct / 100, 0, 0.35) * 0.3;
       dailyRevenue = nextPaying * (effectivePrice / 30) * tierBoost * refundLoss * skillBizBoost;
     } else if (input.monetizationModel === 'one_time') {
       const newBuyers = dailyVisitors * effectiveConv;
-      const refundLoss = 1 - clamp(input.refundRatePct / 100, 0, 0.35);
+      const refundLoss = 1 - clamp(refundRatePct / 100, 0, 0.35);
       nextPaying = prevPaying + newBuyers;
       dailyRevenue = newBuyers * effectivePrice * refundLoss * skillBizBoost;
     } else if (input.monetizationModel === 'b2b_service') {
@@ -358,9 +468,10 @@ function runSingleSimulationPass(params: {
       dailyRevenue = newContracts * effectivePrice * skillBizBoost;
     }
 
-    const trafficScaleCost = (nextActive / 120) * 0.42;
+    // Only apply overflow compute scaling cost above the 200-user base tier already covered by fixed hosting
+    const trafficScaleCost = (Math.max(0, nextActive - 200) / 250) * 0.25;
     const baseOpexDay =
-      (input.monthlyHostingCostUsd + input.monthlyInfraCostUsd + input.monthlyOtherOpexUsd) / 30 +
+      (monthlyHostingUsd + monthlyInfraUsd + monthlyOtherOpexUsd) / 30 +
       trafficScaleCost;
     const dailyExpenses = baseOpexDay + dailyMktBudget;
     const dailyNetProfit = dailyRevenue - dailyExpenses;
@@ -368,7 +479,7 @@ function runSingleSimulationPass(params: {
     cumulativeCashFlow += dailyNetProfit;
     totalRev += dailyRevenue;
     totalExp += dailyExpenses;
-    if (day <= 30) {
+    if (day >= trailingStartDay) {
       monthlyWindowRev += dailyRevenue;
       monthlyWindowExp += dailyExpenses;
       renewalsLast30 += renewalsToday;
@@ -394,17 +505,16 @@ function runSingleSimulationPass(params: {
     });
   }
 
-  const windowDiv = Math.min(30, input.horizonDays);
-  const avgMonthlyRev = round2((monthlyWindowRev / windowDiv) * 30);
-  const avgMonthlyExpenses = round2((monthlyWindowExp / windowDiv) * 30);
+  const avgMonthlyRev = round2((monthlyWindowRev / trailingWindowDays) * 30);
+  const avgMonthlyExpenses = round2((monthlyWindowExp / trailingWindowDays) * 30);
 
   return {
     timeline,
     endingCashFlow: round2(cumulativeCashFlow),
     netProfitOverHorizon: round2(totalRev - totalExp),
     breakEvenDays,
-    renewalsPerMonth: Math.round((renewalsLast30 / windowDiv) * 30),
-    churnedPerMonth: Math.round((churnedLast30 / windowDiv) * 30),
+    renewalsPerMonth: Math.round((renewalsLast30 / trailingWindowDays) * 30),
+    churnedPerMonth: Math.round((churnedLast30 / trailingWindowDays) * 30),
     avgMonthlyRev,
     avgMonthlyExpenses,
   };
@@ -622,11 +732,11 @@ export function buildComparativeBusinessScenarios(params: {
   const downsidesVi: string[] = [];
 
   if (best.estimatedMonthlyProfit > 0) {
-    reasonsEn.push(`Strongest projected monthly net profit ($${best.ranges.monthlyProfitMin}–$${best.ranges.monthlyProfitMax}) under current market elasticity.`);
-    reasonsVi.push(`Lợi nhuận ròng tháng dự kiến khả quan nhất ($${best.ranges.monthlyProfitMin}–$${best.ranges.monthlyProfitMax}) theo độ co giãn giá hiện tại.`);
+    reasonsEn.push(`Strongest projected monthly net profit (${formatUsdRange(best.ranges.monthlyProfitMin, best.ranges.monthlyProfitMax)}) under current market elasticity.`);
+    reasonsVi.push(`Lợi nhuận ròng tháng dự kiến khả quan nhất (${formatUsdRange(best.ranges.monthlyProfitMin, best.ranges.monthlyProfitMax)}) theo độ co giãn giá hiện tại.`);
   } else {
-    reasonsEn.push(`Smallest projected monthly deficit while user base ramps up (${best.projectedPayingUsers} paying users).`);
-    reasonsVi.push(`Mức thâm hụt giai đoạn đầu thấp nhất trong khi tích lũy tập người dùng (${best.projectedPayingUsers} khách trả phí).`);
+    reasonsEn.push(`Smallest projected monthly deficit (${formatUsdRange(best.ranges.monthlyProfitMin, best.ranges.monthlyProfitMax)}) while user base ramps up (${best.projectedPayingUsers} paying users).`);
+    reasonsVi.push(`Mức thâm hụt giai đoạn đầu thấp nhất (${formatUsdRange(best.ranges.monthlyProfitMin, best.ranges.monthlyProfitMax)}) trong khi tích lũy tập người dùng (${best.projectedPayingUsers} khách trả phí).`);
   }
 
   if (best.breakEvenDays !== null) {
@@ -668,8 +778,8 @@ export function buildComparativeBusinessScenarios(params: {
         scenarioId: alt.id,
         labelEn: alt.labelEn,
         labelVi: alt.labelVi,
-        summaryEn: `Est. $${alt.ranges.monthlyProfitMin}–$${alt.ranges.monthlyProfitMax}/mo net • ${alt.projectedPayingUsers} paying • ${alt.breakEvenDays !== null ? `BE ~${alt.breakEvenDays}d` : 'BE > horizon'}`,
-        summaryVi: `Ước tính $${alt.ranges.monthlyProfitMin}–$${alt.ranges.monthlyProfitMax}/tháng • ${alt.projectedPayingUsers} khách trả phí • ${alt.breakEvenDays !== null ? `Hòa vốn ~${alt.breakEvenDays} ngày` : 'Chưa hòa vốn trong kỳ'}`,
+        summaryEn: `Est. ${formatUsdRange(alt.ranges.monthlyProfitMin, alt.ranges.monthlyProfitMax)}/mo net • ${alt.projectedPayingUsers} paying • ${alt.breakEvenDays !== null ? `BE ~${alt.breakEvenDays}d` : 'BE > horizon'}`,
+        summaryVi: `Ước tính ${formatUsdRange(alt.ranges.monthlyProfitMin, alt.ranges.monthlyProfitMax)}/tháng • ${alt.projectedPayingUsers} khách trả phí • ${alt.breakEvenDays !== null ? `Hòa vốn ~${alt.breakEvenDays} ngày` : 'Chưa hòa vốn trong kỳ'}`,
       })),
     },
   };

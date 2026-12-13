@@ -347,6 +347,115 @@ export interface AiAccountState {
   maxConcurrency: number;
   activeConcurrency: number;
   budget: SpendingBudgetPolicy;
+  /** Last simulation epoch (ms) when account billing/quota state was reconciled & verified. */
+  lastVerifiedAtSimMs?: number | null;
+}
+
+export type ApiCreditStatus =
+  | 'verified_available'
+  | 'low'
+  | 'exhausted'
+  | 'not_applicable'
+  | 'unverified';
+
+export type AccountBlockingReason =
+  | 'account_not_found'
+  | 'account_removed'
+  | 'account_disabled'
+  | 'subscription_inactive'
+  | 'insufficient_prepaid_credits'
+  | 'monthly_spending_cap_reached'
+  | 'session_quota_exhausted'
+  | 'weekly_quota_exhausted'
+  | 'concurrency_limit_reached'
+  | 'cooldown_active';
+
+/**
+ * Single authoritative account eligibility & billing snapshot consumed by preflight,
+ * diagnostics, paused-project reconciliation, and all UI surfaces.
+ * Explicitly separates: (A) Plan/Usage Quota, (B) API Billing Credit,
+ * (C) Active Usage Reservations, and (D) Billing Restrictions.
+ */
+export interface AccountCanonicalStatus {
+  accountId: string;
+  providerId: string;
+  displayName: string;
+  planId: string;
+  subscriptionInstanceId: string | null;
+  verifiedAtSimMs: number;
+  lastVerifiedAtSimMs: number | null;
+  accountScopeLabel: string;
+
+  /** A. Plan / Usage Quota */
+  quota: {
+    sessionPoolId: string | null;
+    sessionTotalTokens: number;
+    sessionUsedTokens: number;
+    sessionReservedTokens: number;
+    sessionRemainingTokens: number;
+    sessionUtilizationPct: number;
+    sessionResetAt: number | null;
+    sessionActive: boolean;
+    weeklyPoolId: string | null;
+    weeklyTotalTokens: number;
+    weeklyUsedTokens: number;
+    weeklyReservedTokens: number;
+    weeklyRemainingTokens: number;
+    weeklyUtilizationPct: number;
+    weeklyResetAt: number | null;
+    quotaHealthy: boolean;
+  };
+
+  /** B. API Billing Credit */
+  credit: {
+    billingModel: BillingModel;
+    isPaygApi: boolean;
+    currency: 'USD';
+    prepaidCreditBalanceUsd: number | null;
+    availablePrepaidAfterReservationsUsd: number | null;
+    creditStatus: ApiCreditStatus;
+    autoRechargeEnabled: boolean;
+    autoRechargeThresholdUsd: number;
+    autoRechargeAmountUsd: number;
+  };
+
+  /** C. Active Usage Reservations */
+  reservations: {
+    activeReservationCount: number;
+    orphanedReservationCount: number;
+    reservedSessionTokens: number;
+    reservedWeeklyTokens: number;
+    reservedCostUsd: number;
+    activeConcurrency: number;
+    maxConcurrency: number;
+  };
+
+  /** D. Billing & Account Restrictions */
+  restrictions: {
+    accountStatus: AccountStatus;
+    subscriptionStatus: SubscriptionStatus | 'missing';
+    billingEnabled: boolean;
+    routingEnabled: boolean;
+    monthlySpendingCapUsd: number | null;
+    spentThisPeriodUsd: number;
+    projectedSpendWithReservationsUsd: number;
+    remainingMonthlyCapUsd: number | null;
+    spendingCapReached: boolean;
+    cooldownUntilMs: number | null;
+    cooldownActive: boolean;
+  };
+
+  /** Canonical Eligibility Verdict */
+  eligible: boolean;
+  blockingReason: AccountBlockingReason | null;
+  allBlockingReasons: AccountBlockingReason[];
+  severity: 'healthy' | 'warning' | 'blocked';
+  statusBadgeEn: string;
+  statusBadgeVi: string;
+  summaryEn: string;
+  summaryVi: string;
+  actionHintEn: string | null;
+  actionHintVi: string | null;
 }
 
 export interface ReservationRecord {
@@ -405,9 +514,88 @@ export interface RoutingDecisionRecord {
   selectedModelId: string | null;
   fallbackTriggered: boolean;
   fallbackFromAccountId: string | null;
+  fallbackFromAccountName?: string | null;
+  fallbackReason?:
+    | RejectionReason
+    | 'routing_disabled'
+    | 'cooldown_active'
+    | 'missing_vision'
+    | null;
+  selectedAccountName?: string | null;
+  selectedModelName?: string | null;
+  projectId?: string | null;
+  checkedAccountsCount?: number;
   accepted: boolean;
   explanation: string;
   candidates: RoutingCandidateAudit[];
+}
+
+export type RouterRuntimeStatus =
+  | 'active'
+  | 'waiting_eligible_account'
+  | 'all_unavailable'
+  | 'manual_mode'
+  | 'disabled'
+  | 'locked';
+
+export type RouterAccountRole = 'active' | 'standby' | 'skipped' | 'manual_pin';
+
+export interface RouterAccountDiagnostic {
+  accountId: string;
+  displayName: string;
+  providerId: string;
+  priority: number;
+  routingEnabled: boolean;
+  available: boolean;
+  routerRole: RouterAccountRole;
+  statusCode:
+    | 'available'
+    | 'session_quota_exhausted'
+    | 'weekly_quota_exhausted'
+    | 'insufficient_prepaid_credits'
+    | 'monthly_spending_cap_reached'
+    | 'cooldown_active'
+    | 'concurrency_limit_reached'
+    | 'subscription_inactive'
+    | 'account_disabled'
+    | 'routing_disabled';
+  statusLabelEn: string;
+  statusLabelVi: string;
+  fiveHourRemaining: number;
+  fiveHourTotal: number;
+  weeklyRemaining: number;
+  weeklyTotal: number;
+  isPayg: boolean;
+  prepaidCreditUsd: number | null;
+  monthlyCapUsd: number | null;
+  spentThisPeriodUsd: number;
+  nextResetAt: number | null;
+}
+
+export interface RouterDiagnosticsSnapshot {
+  status: RouterRuntimeStatus;
+  unlocked: boolean;
+  enabled: boolean;
+  automatic: boolean;
+  strategy: RoutingStrategy;
+  preferSameProviderFirst: boolean;
+  activeAccountId: string | null;
+  activeAccountName: string | null;
+  eligibleAccountsCount: number;
+  totalAccountsCount: number;
+  lastSwitch: {
+    timestamp: number;
+    fromAccountId: string | null;
+    fromAccountName: string;
+    toAccountId: string;
+    toAccountName: string;
+    reasonCode: string;
+    summaryEn: string;
+    summaryVi: string;
+  } | null;
+  accounts: RouterAccountDiagnostic[];
+  recentHistory: RoutingDecisionRecord[];
+  earliestResetAt: number | null;
 }
 
 export interface RouterState {

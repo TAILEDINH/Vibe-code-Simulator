@@ -1,0 +1,1123 @@
+{
+  "videoId": "vid_glossary_agi_frontier",
+  "lessonId": "glossary_agi_frontier",
+  "slug": "glossary_agi_frontier",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.0,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_narrow_vs_general",
+      "sceneNumber": 1,
+      "titleEn": "1. Narrow Agent Swarms Are Not AGI",
+      "titleVi": "1. Nhiều Agent hẹp không phải là AGI",
+      "startSec": 0.0,
+      "endSec": 9.0,
+      "learningPurposeEn": "Narrow agents excel at bounded tasks",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "NARROW_AI",
+        "AGI"
+      ]
+    },
+    {
+      "id": "s2_general_intelligence",
+      "sceneNumber": 2,
+      "titleEn": "2. Unified Cross-Domain Adaptation",
+      "titleVi": "2. Thích nghi & Suy luận xuyên lĩnh vực",
+      "startSec": 9.0,
+      "endSec": 18.0,
+      "learningPurposeEn": "Learns novel domains with minimal data",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "GENERALIZATION",
+        "REASONING"
+      ]
+    },
+    {
+      "id": "s3_long_horizon_rd",
+      "sceneNumber": 3,
+      "titleEn": "3. Long-Horizon R&D Milestone",
+      "titleVi": "3. Cột mốc Nghiên cứu Dài hạn của Studio",
+      "startSec": 18.0,
+      "endSec": 27.0,
+      "learningPurposeEn": "Build profitable narrow products first",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "R_AND_D",
+        "ALIGNMENT"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_narrow_vs_general_seg_1",
+      "sceneId": "s1_narrow_vs_general",
+      "startSec": 0.2,
+      "endSec": 4.4,
+      "placement": "bottom",
+      "en": {
+        "text": "Orchestrating dozens of specialized coding and design agents is powerful—but it is not AGI.",
+        "words": [
+          {
+            "text": "Orchestrating",
+            "startSec": 0.2,
+            "endSec": 0.896
+          },
+          {
+            "text": "dozens",
+            "startSec": 0.906,
+            "endSec": 1.227
+          },
+          {
+            "text": "of",
+            "startSec": 1.237,
+            "endSec": 1.344
+          },
+          {
+            "text": "specialized",
+            "startSec": 1.354,
+            "endSec": 1.942
+          },
+          {
+            "text": "coding",
+            "startSec": 1.952,
+            "endSec": 2.273
+          },
+          {
+            "text": "and",
+            "startSec": 2.283,
+            "endSec": 2.444
+          },
+          {
+            "text": "design",
+            "startSec": 2.454,
+            "endSec": 2.775
+          },
+          {
+            "text": "agents",
+            "startSec": 2.785,
+            "endSec": 3.106
+          },
+          {
+            "text": "is",
+            "startSec": 3.116,
+            "endSec": 3.223
+          },
+          {
+            "text": "powerful—but",
+            "startSec": 3.233,
+            "endSec": 3.875
+          },
+          {
+            "text": "it",
+            "startSec": 3.885,
+            "endSec": 3.992
+          },
+          {
+            "text": "is",
+            "startSec": 4.002,
+            "endSec": 4.109
+          },
+          {
+            "text": "not",
+            "startSec": 4.119,
+            "endSec": 4.279
+          },
+          {
+            "text": "AGI.",
+            "startSec": 4.289,
+            "endSec": 4.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Điều phối hàng chục agent chuyên biệt rất mạnh mẽ, nhưng đó vẫn chưa phải là AGI.",
+        "words": [
+          {
+            "text": "Điều",
+            "startSec": 0.2,
+            "endSec": 0.462
+          },
+          {
+            "text": "phối",
+            "startSec": 0.472,
+            "endSec": 0.733
+          },
+          {
+            "text": "hàng",
+            "startSec": 0.743,
+            "endSec": 1.005
+          },
+          {
+            "text": "chục",
+            "startSec": 1.015,
+            "endSec": 1.276
+          },
+          {
+            "text": "agent",
+            "startSec": 1.286,
+            "endSec": 1.613
+          },
+          {
+            "text": "chuyên",
+            "startSec": 1.623,
+            "endSec": 2.016
+          },
+          {
+            "text": "biệt",
+            "startSec": 2.026,
+            "endSec": 2.287
+          },
+          {
+            "text": "rất",
+            "startSec": 2.297,
+            "endSec": 2.493
+          },
+          {
+            "text": "mạnh",
+            "startSec": 2.503,
+            "endSec": 2.765
+          },
+          {
+            "text": "mẽ,",
+            "startSec": 2.775,
+            "endSec": 2.906
+          },
+          {
+            "text": "nhưng",
+            "startSec": 2.916,
+            "endSec": 3.243
+          },
+          {
+            "text": "đó",
+            "startSec": 3.253,
+            "endSec": 3.384
+          },
+          {
+            "text": "vẫn",
+            "startSec": 3.394,
+            "endSec": 3.59
+          },
+          {
+            "text": "chưa",
+            "startSec": 3.6,
+            "endSec": 3.861
+          },
+          {
+            "text": "phải",
+            "startSec": 3.871,
+            "endSec": 4.133
+          },
+          {
+            "text": "là",
+            "startSec": 4.143,
+            "endSec": 4.274
+          },
+          {
+            "text": "AGI.",
+            "startSec": 4.284,
+            "endSec": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_narrow_vs_general_seg_2",
+      "sceneId": "s1_narrow_vs_general",
+      "startSec": 4.6,
+      "endSec": 8.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Narrow systems rely on hand-crafted tools and workflows built for familiar problem spaces.",
+        "words": [
+          {
+            "text": "Narrow",
+            "startSec": 4.6,
+            "endSec": 4.913
+          },
+          {
+            "text": "systems",
+            "startSec": 4.923,
+            "endSec": 5.289
+          },
+          {
+            "text": "rely",
+            "startSec": 5.299,
+            "endSec": 5.508
+          },
+          {
+            "text": "on",
+            "startSec": 5.518,
+            "endSec": 5.622
+          },
+          {
+            "text": "hand-crafted",
+            "startSec": 5.632,
+            "endSec": 6.258
+          },
+          {
+            "text": "tools",
+            "startSec": 6.268,
+            "endSec": 6.529
+          },
+          {
+            "text": "and",
+            "startSec": 6.539,
+            "endSec": 6.696
+          },
+          {
+            "text": "workflows",
+            "startSec": 6.706,
+            "endSec": 7.176
+          },
+          {
+            "text": "built",
+            "startSec": 7.186,
+            "endSec": 7.447
+          },
+          {
+            "text": "for",
+            "startSec": 7.457,
+            "endSec": 7.614
+          },
+          {
+            "text": "familiar",
+            "startSec": 7.624,
+            "endSec": 8.041
+          },
+          {
+            "text": "problem",
+            "startSec": 8.051,
+            "endSec": 8.417
+          },
+          {
+            "text": "spaces.",
+            "startSec": 8.427,
+            "endSec": 8.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hệ thống hẹp vẫn dựa vào bộ công cụ và quy trình thiết kế sẵn cho bài toán quen thuộc.",
+        "words": [
+          {
+            "text": "Hệ",
+            "startSec": 4.6,
+            "endSec": 4.722
+          },
+          {
+            "text": "thống",
+            "startSec": 4.732,
+            "endSec": 5.036
+          },
+          {
+            "text": "hẹp",
+            "startSec": 5.046,
+            "endSec": 5.229
+          },
+          {
+            "text": "vẫn",
+            "startSec": 5.239,
+            "endSec": 5.422
+          },
+          {
+            "text": "dựa",
+            "startSec": 5.432,
+            "endSec": 5.615
+          },
+          {
+            "text": "vào",
+            "startSec": 5.625,
+            "endSec": 5.807
+          },
+          {
+            "text": "bộ",
+            "startSec": 5.817,
+            "endSec": 5.939
+          },
+          {
+            "text": "công",
+            "startSec": 5.949,
+            "endSec": 6.193
+          },
+          {
+            "text": "cụ",
+            "startSec": 6.203,
+            "endSec": 6.325
+          },
+          {
+            "text": "và",
+            "startSec": 6.335,
+            "endSec": 6.456
+          },
+          {
+            "text": "quy",
+            "startSec": 6.466,
+            "endSec": 6.649
+          },
+          {
+            "text": "trình",
+            "startSec": 6.659,
+            "endSec": 6.964
+          },
+          {
+            "text": "thiết",
+            "startSec": 6.974,
+            "endSec": 7.278
+          },
+          {
+            "text": "kế",
+            "startSec": 7.288,
+            "endSec": 7.41
+          },
+          {
+            "text": "sẵn",
+            "startSec": 7.42,
+            "endSec": 7.603
+          },
+          {
+            "text": "cho",
+            "startSec": 7.613,
+            "endSec": 7.795
+          },
+          {
+            "text": "bài",
+            "startSec": 7.805,
+            "endSec": 7.988
+          },
+          {
+            "text": "toán",
+            "startSec": 7.998,
+            "endSec": 8.242
+          },
+          {
+            "text": "quen",
+            "startSec": 8.252,
+            "endSec": 8.495
+          },
+          {
+            "text": "thuộc.",
+            "startSec": 8.505,
+            "endSec": 8.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_general_intelligence_seg_1",
+      "sceneId": "s2_general_intelligence",
+      "startSec": 9.2,
+      "endSec": 13.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Artificial General Intelligence targets fluid reasoning, continual learning, and novel transfer.",
+        "words": [
+          {
+            "text": "Artificial",
+            "startSec": 9.2,
+            "endSec": 9.708
+          },
+          {
+            "text": "General",
+            "startSec": 9.718,
+            "endSec": 10.074
+          },
+          {
+            "text": "Intelligence",
+            "startSec": 10.084,
+            "endSec": 10.694
+          },
+          {
+            "text": "targets",
+            "startSec": 10.704,
+            "endSec": 11.06
+          },
+          {
+            "text": "fluid",
+            "startSec": 11.07,
+            "endSec": 11.325
+          },
+          {
+            "text": "reasoning,",
+            "startSec": 11.335,
+            "endSec": 11.792
+          },
+          {
+            "text": "continual",
+            "startSec": 11.802,
+            "endSec": 12.26
+          },
+          {
+            "text": "learning,",
+            "startSec": 12.27,
+            "endSec": 12.677
+          },
+          {
+            "text": "and",
+            "startSec": 12.687,
+            "endSec": 12.839
+          },
+          {
+            "text": "novel",
+            "startSec": 12.849,
+            "endSec": 13.103
+          },
+          {
+            "text": "transfer.",
+            "startSec": 13.113,
+            "endSec": 13.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trí tuệ Nhân tạo Tổng quát hướng tới suy luận linh hoạt, tự học liên tục và chuyển giao tri thức.",
+        "words": [
+          {
+            "text": "Trí",
+            "startSec": 9.2,
+            "endSec": 9.369
+          },
+          {
+            "text": "tuệ",
+            "startSec": 9.379,
+            "endSec": 9.548
+          },
+          {
+            "text": "Nhân",
+            "startSec": 9.558,
+            "endSec": 9.783
+          },
+          {
+            "text": "tạo",
+            "startSec": 9.793,
+            "endSec": 9.961
+          },
+          {
+            "text": "Tổng",
+            "startSec": 9.971,
+            "endSec": 10.197
+          },
+          {
+            "text": "quát",
+            "startSec": 10.207,
+            "endSec": 10.432
+          },
+          {
+            "text": "hướng",
+            "startSec": 10.442,
+            "endSec": 10.723
+          },
+          {
+            "text": "tới",
+            "startSec": 10.733,
+            "endSec": 10.902
+          },
+          {
+            "text": "suy",
+            "startSec": 10.912,
+            "endSec": 11.081
+          },
+          {
+            "text": "luận",
+            "startSec": 11.091,
+            "endSec": 11.316
+          },
+          {
+            "text": "linh",
+            "startSec": 11.326,
+            "endSec": 11.551
+          },
+          {
+            "text": "hoạt,",
+            "startSec": 11.561,
+            "endSec": 11.786
+          },
+          {
+            "text": "tự",
+            "startSec": 11.796,
+            "endSec": 11.908
+          },
+          {
+            "text": "học",
+            "startSec": 11.918,
+            "endSec": 12.087
+          },
+          {
+            "text": "liên",
+            "startSec": 12.097,
+            "endSec": 12.322
+          },
+          {
+            "text": "tục",
+            "startSec": 12.332,
+            "endSec": 12.501
+          },
+          {
+            "text": "và",
+            "startSec": 12.511,
+            "endSec": 12.623
+          },
+          {
+            "text": "chuyển",
+            "startSec": 12.633,
+            "endSec": 12.971
+          },
+          {
+            "text": "giao",
+            "startSec": 12.981,
+            "endSec": 13.206
+          },
+          {
+            "text": "tri",
+            "startSec": 13.216,
+            "endSec": 13.385
+          },
+          {
+            "text": "thức.",
+            "startSec": 13.395,
+            "endSec": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_general_intelligence_seg_2",
+      "sceneId": "s2_general_intelligence",
+      "startSec": 13.7,
+      "endSec": 17.7,
+      "placement": "bottom",
+      "en": {
+        "text": "It demands breakthroughs in world models, memory, safety alignment, and verification.",
+        "words": [
+          {
+            "text": "It",
+            "startSec": 13.7,
+            "endSec": 13.81
+          },
+          {
+            "text": "demands",
+            "startSec": 13.82,
+            "endSec": 14.207
+          },
+          {
+            "text": "breakthroughs",
+            "startSec": 14.217,
+            "endSec": 14.935
+          },
+          {
+            "text": "in",
+            "startSec": 14.945,
+            "endSec": 15.055
+          },
+          {
+            "text": "world",
+            "startSec": 15.065,
+            "endSec": 15.341
+          },
+          {
+            "text": "models,",
+            "startSec": 15.351,
+            "endSec": 15.682
+          },
+          {
+            "text": "memory,",
+            "startSec": 15.692,
+            "endSec": 16.024
+          },
+          {
+            "text": "safety",
+            "startSec": 16.034,
+            "endSec": 16.365
+          },
+          {
+            "text": "alignment,",
+            "startSec": 16.375,
+            "endSec": 16.872
+          },
+          {
+            "text": "and",
+            "startSec": 16.882,
+            "endSec": 17.047
+          },
+          {
+            "text": "verification.",
+            "startSec": 17.057,
+            "endSec": 17.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Điều này đòi hỏi đột phá về mô hình thế giới, trí nhớ dài hạn và an toàn căn chỉnh.",
+        "words": [
+          {
+            "text": "Điều",
+            "startSec": 13.7,
+            "endSec": 13.953
+          },
+          {
+            "text": "này",
+            "startSec": 13.963,
+            "endSec": 14.153
+          },
+          {
+            "text": "đòi",
+            "startSec": 14.163,
+            "endSec": 14.352
+          },
+          {
+            "text": "hỏi",
+            "startSec": 14.362,
+            "endSec": 14.552
+          },
+          {
+            "text": "đột",
+            "startSec": 14.562,
+            "endSec": 14.752
+          },
+          {
+            "text": "phá",
+            "startSec": 14.762,
+            "endSec": 14.951
+          },
+          {
+            "text": "về",
+            "startSec": 14.961,
+            "endSec": 15.088
+          },
+          {
+            "text": "mô",
+            "startSec": 15.098,
+            "endSec": 15.224
+          },
+          {
+            "text": "hình",
+            "startSec": 15.234,
+            "endSec": 15.487
+          },
+          {
+            "text": "thế",
+            "startSec": 15.497,
+            "endSec": 15.687
+          },
+          {
+            "text": "giới,",
+            "startSec": 15.697,
+            "endSec": 15.95
+          },
+          {
+            "text": "trí",
+            "startSec": 15.96,
+            "endSec": 16.149
+          },
+          {
+            "text": "nhớ",
+            "startSec": 16.159,
+            "endSec": 16.349
+          },
+          {
+            "text": "dài",
+            "startSec": 16.359,
+            "endSec": 16.549
+          },
+          {
+            "text": "hạn",
+            "startSec": 16.559,
+            "endSec": 16.748
+          },
+          {
+            "text": "và",
+            "startSec": 16.758,
+            "endSec": 16.885
+          },
+          {
+            "text": "an",
+            "startSec": 16.895,
+            "endSec": 17.021
+          },
+          {
+            "text": "toàn",
+            "startSec": 17.031,
+            "endSec": 17.284
+          },
+          {
+            "text": "căn",
+            "startSec": 17.294,
+            "endSec": 17.484
+          },
+          {
+            "text": "chỉnh.",
+            "startSec": 17.494,
+            "endSec": 17.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_long_horizon_rd_seg_1",
+      "sceneId": "s3_long_horizon_rd",
+      "startSec": 18.2,
+      "endSec": 22.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Real companies fund frontier research by first mastering reliable narrow AI products.",
+        "words": [
+          {
+            "text": "Real",
+            "startSec": 18.2,
+            "endSec": 18.431
+          },
+          {
+            "text": "companies",
+            "startSec": 18.441,
+            "endSec": 18.962
+          },
+          {
+            "text": "fund",
+            "startSec": 18.972,
+            "endSec": 19.203
+          },
+          {
+            "text": "frontier",
+            "startSec": 19.213,
+            "endSec": 19.675
+          },
+          {
+            "text": "research",
+            "startSec": 19.685,
+            "endSec": 20.148
+          },
+          {
+            "text": "by",
+            "startSec": 20.158,
+            "endSec": 20.273
+          },
+          {
+            "text": "first",
+            "startSec": 20.283,
+            "endSec": 20.572
+          },
+          {
+            "text": "mastering",
+            "startSec": 20.582,
+            "endSec": 21.103
+          },
+          {
+            "text": "reliable",
+            "startSec": 21.113,
+            "endSec": 21.575
+          },
+          {
+            "text": "narrow",
+            "startSec": 21.585,
+            "endSec": 21.932
+          },
+          {
+            "text": "AI",
+            "startSec": 21.942,
+            "endSec": 22.058
+          },
+          {
+            "text": "products.",
+            "startSec": 22.068,
+            "endSec": 22.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Các công ty thực tế tài trợ nghiên cứu biên giới bằng doanh thu từ sản phẩm AI ứng dụng.",
+        "words": [
+          {
+            "text": "Các",
+            "startSec": 18.2,
+            "endSec": 18.386
+          },
+          {
+            "text": "công",
+            "startSec": 18.396,
+            "endSec": 18.644
+          },
+          {
+            "text": "ty",
+            "startSec": 18.654,
+            "endSec": 18.779
+          },
+          {
+            "text": "thực",
+            "startSec": 18.789,
+            "endSec": 19.037
+          },
+          {
+            "text": "tế",
+            "startSec": 19.047,
+            "endSec": 19.171
+          },
+          {
+            "text": "tài",
+            "startSec": 19.181,
+            "endSec": 19.367
+          },
+          {
+            "text": "trợ",
+            "startSec": 19.377,
+            "endSec": 19.563
+          },
+          {
+            "text": "nghiên",
+            "startSec": 19.573,
+            "endSec": 19.946
+          },
+          {
+            "text": "cứu",
+            "startSec": 19.956,
+            "endSec": 20.142
+          },
+          {
+            "text": "biên",
+            "startSec": 20.152,
+            "endSec": 20.4
+          },
+          {
+            "text": "giới",
+            "startSec": 20.41,
+            "endSec": 20.658
+          },
+          {
+            "text": "bằng",
+            "startSec": 20.668,
+            "endSec": 20.916
+          },
+          {
+            "text": "doanh",
+            "startSec": 20.926,
+            "endSec": 21.237
+          },
+          {
+            "text": "thu",
+            "startSec": 21.247,
+            "endSec": 21.433
+          },
+          {
+            "text": "từ",
+            "startSec": 21.443,
+            "endSec": 21.567
+          },
+          {
+            "text": "sản",
+            "startSec": 21.577,
+            "endSec": 21.763
+          },
+          {
+            "text": "phẩm",
+            "startSec": 21.773,
+            "endSec": 22.021
+          },
+          {
+            "text": "AI",
+            "startSec": 22.031,
+            "endSec": 22.156
+          },
+          {
+            "text": "ứng",
+            "startSec": 22.166,
+            "endSec": 22.352
+          },
+          {
+            "text": "dụng.",
+            "startSec": 22.362,
+            "endSec": 22.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_long_horizon_rd_seg_2",
+      "sceneId": "s3_long_horizon_rd",
+      "startSec": 22.7,
+      "endSec": 26.6,
+      "placement": "bottom",
+      "en": {
+        "text": "Treat AGI as a disciplined scientific horizon—grounded in engineering rigor and safety.",
+        "words": [
+          {
+            "text": "Treat",
+            "startSec": 22.7,
+            "endSec": 22.951
+          },
+          {
+            "text": "AGI",
+            "startSec": 22.961,
+            "endSec": 23.112
+          },
+          {
+            "text": "as",
+            "startSec": 23.122,
+            "endSec": 23.223
+          },
+          {
+            "text": "a",
+            "startSec": 23.233,
+            "endSec": 23.333
+          },
+          {
+            "text": "disciplined",
+            "startSec": 23.343,
+            "endSec": 23.896
+          },
+          {
+            "text": "scientific",
+            "startSec": 23.906,
+            "endSec": 24.409
+          },
+          {
+            "text": "horizon—grounded",
+            "startSec": 24.419,
+            "endSec": 25.223
+          },
+          {
+            "text": "in",
+            "startSec": 25.233,
+            "endSec": 25.333
+          },
+          {
+            "text": "engineering",
+            "startSec": 25.343,
+            "endSec": 25.896
+          },
+          {
+            "text": "rigor",
+            "startSec": 25.906,
+            "endSec": 26.158
+          },
+          {
+            "text": "and",
+            "startSec": 26.168,
+            "endSec": 26.318
+          },
+          {
+            "text": "safety.",
+            "startSec": 26.328,
+            "endSec": 26.6
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hãy xem AGI là chân trời khoa học dài hạn, đặt trên nền tảng kỹ thuật chặt chẽ và an toàn.",
+        "words": [
+          {
+            "text": "Hãy",
+            "startSec": 22.7,
+            "endSec": 22.869
+          },
+          {
+            "text": "xem",
+            "startSec": 22.879,
+            "endSec": 23.047
+          },
+          {
+            "text": "AGI",
+            "startSec": 23.057,
+            "endSec": 23.226
+          },
+          {
+            "text": "là",
+            "startSec": 23.236,
+            "endSec": 23.348
+          },
+          {
+            "text": "chân",
+            "startSec": 23.358,
+            "endSec": 23.583
+          },
+          {
+            "text": "trời",
+            "startSec": 23.593,
+            "endSec": 23.817
+          },
+          {
+            "text": "khoa",
+            "startSec": 23.827,
+            "endSec": 24.052
+          },
+          {
+            "text": "học",
+            "startSec": 24.062,
+            "endSec": 24.231
+          },
+          {
+            "text": "dài",
+            "startSec": 24.241,
+            "endSec": 24.409
+          },
+          {
+            "text": "hạn,",
+            "startSec": 24.419,
+            "endSec": 24.588
+          },
+          {
+            "text": "đặt",
+            "startSec": 24.598,
+            "endSec": 24.766
+          },
+          {
+            "text": "trên",
+            "startSec": 24.776,
+            "endSec": 25.001
+          },
+          {
+            "text": "nền",
+            "startSec": 25.011,
+            "endSec": 25.179
+          },
+          {
+            "text": "tảng",
+            "startSec": 25.189,
+            "endSec": 25.414
+          },
+          {
+            "text": "kỹ",
+            "startSec": 25.424,
+            "endSec": 25.536
+          },
+          {
+            "text": "thuật",
+            "startSec": 25.546,
+            "endSec": 25.827
+          },
+          {
+            "text": "chặt",
+            "startSec": 25.837,
+            "endSec": 26.062
+          },
+          {
+            "text": "chẽ",
+            "startSec": 26.072,
+            "endSec": 26.241
+          },
+          {
+            "text": "và",
+            "startSec": 26.251,
+            "endSec": 26.363
+          },
+          {
+            "text": "an",
+            "startSec": 26.373,
+            "endSec": 26.485
+          },
+          {
+            "text": "toàn.",
+            "startSec": 26.495,
+            "endSec": 26.6
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,1123 @@
+{
+  "videoId": "vid_glossary_accounts_quota",
+  "lessonId": "glossary_accounts_quota",
+  "slug": "glossary_accounts_quota",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.0,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_dual_quota_pools",
+      "sceneNumber": 1,
+      "titleEn": "1. Separate 5-Hour & Weekly Token Pools",
+      "titleVi": "1. Hai hồ Quota 5 giờ và Tuần độc lập",
+      "startSec": 0.0,
+      "endSec": 9.0,
+      "learningPurposeEn": "5h Session Pool: Short burst throttle",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "QUOTA",
+        "5H_POOL"
+      ]
+    },
+    {
+      "id": "s2_prepaid_and_cap",
+      "sceneNumber": 2,
+      "titleEn": "2. API Credit Balance vs. Monthly Cap",
+      "titleVi": "2. Số dư Credit API vs. Trần chi tiêu Tháng",
+      "startSec": 9.0,
+      "endSec": 18.0,
+      "learningPurposeEn": "Prepaid Credit: Available USD funds",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "API_CREDIT",
+        "SPENDING_CAP"
+      ]
+    },
+    {
+      "id": "s3_reconcile_recover",
+      "sceneNumber": 3,
+      "titleEn": "3. Verify Status & Recover Without Drift",
+      "titleVi": "3. Xác minh trạng thái & Khôi phục chính xác",
+      "startSec": 18.0,
+      "endSec": 27.0,
+      "learningPurposeEn": "Refresh reconciles orphaned holds",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "RECOVERY",
+        "BILLING"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_dual_quota_pools_seg_1",
+      "sceneId": "s1_dual_quota_pools",
+      "startSec": 0.2,
+      "endSec": 4.4,
+      "placement": "bottom",
+      "en": {
+        "text": "Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool.",
+        "words": [
+          {
+            "text": "Every",
+            "startSec": 0.2,
+            "endSec": 0.471
+          },
+          {
+            "text": "AI",
+            "startSec": 0.481,
+            "endSec": 0.589
+          },
+          {
+            "text": "account",
+            "startSec": 0.599,
+            "endSec": 0.979
+          },
+          {
+            "text": "tracks",
+            "startSec": 0.989,
+            "endSec": 1.314
+          },
+          {
+            "text": "two",
+            "startSec": 1.324,
+            "endSec": 1.487
+          },
+          {
+            "text": "independent",
+            "startSec": 1.497,
+            "endSec": 2.093
+          },
+          {
+            "text": "token",
+            "startSec": 2.103,
+            "endSec": 2.374
+          },
+          {
+            "text": "reservoirs:",
+            "startSec": 2.384,
+            "endSec": 2.926
+          },
+          {
+            "text": "a",
+            "startSec": 2.936,
+            "endSec": 3.045
+          },
+          {
+            "text": "5-hour",
+            "startSec": 3.055,
+            "endSec": 3.38
+          },
+          {
+            "text": "pool",
+            "startSec": 3.39,
+            "endSec": 3.607
+          },
+          {
+            "text": "and",
+            "startSec": 3.617,
+            "endSec": 3.779
+          },
+          {
+            "text": "a",
+            "startSec": 3.789,
+            "endSec": 3.898
+          },
+          {
+            "text": "weekly",
+            "startSec": 3.908,
+            "endSec": 4.233
+          },
+          {
+            "text": "pool.",
+            "startSec": 4.243,
+            "endSec": 4.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Mỗi tài khoản AI theo dõi hai hồ token độc lập: cửa sổ 5 giờ và hạn mức tuần.",
+        "words": [
+          {
+            "text": "Mỗi",
+            "startSec": 0.2,
+            "endSec": 0.413
+          },
+          {
+            "text": "tài",
+            "startSec": 0.423,
+            "endSec": 0.636
+          },
+          {
+            "text": "khoản",
+            "startSec": 0.646,
+            "endSec": 1.001
+          },
+          {
+            "text": "AI",
+            "startSec": 1.011,
+            "endSec": 1.153
+          },
+          {
+            "text": "theo",
+            "startSec": 1.163,
+            "endSec": 1.448
+          },
+          {
+            "text": "dõi",
+            "startSec": 1.458,
+            "endSec": 1.671
+          },
+          {
+            "text": "hai",
+            "startSec": 1.681,
+            "endSec": 1.894
+          },
+          {
+            "text": "hồ",
+            "startSec": 1.904,
+            "endSec": 2.046
+          },
+          {
+            "text": "token",
+            "startSec": 2.056,
+            "endSec": 2.411
+          },
+          {
+            "text": "độc",
+            "startSec": 2.421,
+            "endSec": 2.634
+          },
+          {
+            "text": "lập:",
+            "startSec": 2.644,
+            "endSec": 2.857
+          },
+          {
+            "text": "cửa",
+            "startSec": 2.867,
+            "endSec": 3.08
+          },
+          {
+            "text": "sổ",
+            "startSec": 3.09,
+            "endSec": 3.232
+          },
+          {
+            "text": "5",
+            "startSec": 3.242,
+            "endSec": 3.384
+          },
+          {
+            "text": "giờ",
+            "startSec": 3.394,
+            "endSec": 3.608
+          },
+          {
+            "text": "và",
+            "startSec": 3.618,
+            "endSec": 3.76
+          },
+          {
+            "text": "hạn",
+            "startSec": 3.77,
+            "endSec": 3.983
+          },
+          {
+            "text": "mức",
+            "startSec": 3.993,
+            "endSec": 4.206
+          },
+          {
+            "text": "tuần.",
+            "startSec": 4.216,
+            "endSec": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_dual_quota_pools_seg_2",
+      "sceneId": "s1_dual_quota_pools",
+      "startSec": 4.6,
+      "endSec": 8.7,
+      "placement": "bottom",
+      "en": {
+        "text": "If either pool empties, calls pause cleanly until the reset timer replenishes capacity.",
+        "words": [
+          {
+            "text": "If",
+            "startSec": 4.6,
+            "endSec": 4.71
+          },
+          {
+            "text": "either",
+            "startSec": 4.72,
+            "endSec": 5.051
+          },
+          {
+            "text": "pool",
+            "startSec": 5.061,
+            "endSec": 5.281
+          },
+          {
+            "text": "empties,",
+            "startSec": 5.291,
+            "endSec": 5.676
+          },
+          {
+            "text": "calls",
+            "startSec": 5.686,
+            "endSec": 5.962
+          },
+          {
+            "text": "pause",
+            "startSec": 5.972,
+            "endSec": 6.247
+          },
+          {
+            "text": "cleanly",
+            "startSec": 6.257,
+            "endSec": 6.642
+          },
+          {
+            "text": "until",
+            "startSec": 6.652,
+            "endSec": 6.928
+          },
+          {
+            "text": "the",
+            "startSec": 6.938,
+            "endSec": 7.103
+          },
+          {
+            "text": "reset",
+            "startSec": 7.113,
+            "endSec": 7.388
+          },
+          {
+            "text": "timer",
+            "startSec": 7.398,
+            "endSec": 7.674
+          },
+          {
+            "text": "replenishes",
+            "startSec": 7.684,
+            "endSec": 8.289
+          },
+          {
+            "text": "capacity.",
+            "startSec": 8.299,
+            "endSec": 8.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Khi một trong hai hồ cạn, tác vụ tạm dừng an toàn cho đến mốc reset quota.",
+        "words": [
+          {
+            "text": "Khi",
+            "startSec": 4.6,
+            "endSec": 4.815
+          },
+          {
+            "text": "một",
+            "startSec": 4.825,
+            "endSec": 5.041
+          },
+          {
+            "text": "trong",
+            "startSec": 5.051,
+            "endSec": 5.41
+          },
+          {
+            "text": "hai",
+            "startSec": 5.42,
+            "endSec": 5.635
+          },
+          {
+            "text": "hồ",
+            "startSec": 5.645,
+            "endSec": 5.789
+          },
+          {
+            "text": "cạn,",
+            "startSec": 5.799,
+            "endSec": 6.014
+          },
+          {
+            "text": "tác",
+            "startSec": 6.024,
+            "endSec": 6.239
+          },
+          {
+            "text": "vụ",
+            "startSec": 6.249,
+            "endSec": 6.393
+          },
+          {
+            "text": "tạm",
+            "startSec": 6.403,
+            "endSec": 6.618
+          },
+          {
+            "text": "dừng",
+            "startSec": 6.628,
+            "endSec": 6.915
+          },
+          {
+            "text": "an",
+            "startSec": 6.925,
+            "endSec": 7.069
+          },
+          {
+            "text": "toàn",
+            "startSec": 7.079,
+            "endSec": 7.366
+          },
+          {
+            "text": "cho",
+            "startSec": 7.376,
+            "endSec": 7.591
+          },
+          {
+            "text": "đến",
+            "startSec": 7.601,
+            "endSec": 7.817
+          },
+          {
+            "text": "mốc",
+            "startSec": 7.827,
+            "endSec": 8.042
+          },
+          {
+            "text": "reset",
+            "startSec": 8.052,
+            "endSec": 8.411
+          },
+          {
+            "text": "quota.",
+            "startSec": 8.421,
+            "endSec": 8.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_prepaid_and_cap_seg_1",
+      "sceneId": "s2_prepaid_and_cap",
+      "startSec": 9.2,
+      "endSec": 13.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap.",
+        "words": [
+          {
+            "text": "Pay-As-You-Go",
+            "startSec": 9.2,
+            "endSec": 9.869
+          },
+          {
+            "text": "APIs",
+            "startSec": 9.879,
+            "endSec": 10.085
+          },
+          {
+            "text": "also",
+            "startSec": 10.095,
+            "endSec": 10.301
+          },
+          {
+            "text": "check",
+            "startSec": 10.311,
+            "endSec": 10.568
+          },
+          {
+            "text": "two",
+            "startSec": 10.578,
+            "endSec": 10.732
+          },
+          {
+            "text": "billing",
+            "startSec": 10.742,
+            "endSec": 11.103
+          },
+          {
+            "text": "gates:",
+            "startSec": 11.113,
+            "endSec": 11.37
+          },
+          {
+            "text": "prepaid",
+            "startSec": 11.38,
+            "endSec": 11.74
+          },
+          {
+            "text": "credit",
+            "startSec": 11.75,
+            "endSec": 12.059
+          },
+          {
+            "text": "balance",
+            "startSec": 12.069,
+            "endSec": 12.429
+          },
+          {
+            "text": "and",
+            "startSec": 12.439,
+            "endSec": 12.594
+          },
+          {
+            "text": "monthly",
+            "startSec": 12.604,
+            "endSec": 12.964
+          },
+          {
+            "text": "spending",
+            "startSec": 12.974,
+            "endSec": 13.386
+          },
+          {
+            "text": "cap.",
+            "startSec": 13.396,
+            "endSec": 13.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "API trả theo lượng còn kiểm tra hai lớp: số dư credit nạp trước và trần chi tiêu tháng.",
+        "words": [
+          {
+            "text": "API",
+            "startSec": 9.2,
+            "endSec": 9.389
+          },
+          {
+            "text": "trả",
+            "startSec": 9.399,
+            "endSec": 9.588
+          },
+          {
+            "text": "theo",
+            "startSec": 9.598,
+            "endSec": 9.85
+          },
+          {
+            "text": "lượng",
+            "startSec": 9.86,
+            "endSec": 10.175
+          },
+          {
+            "text": "còn",
+            "startSec": 10.185,
+            "endSec": 10.374
+          },
+          {
+            "text": "kiểm",
+            "startSec": 10.384,
+            "endSec": 10.636
+          },
+          {
+            "text": "tra",
+            "startSec": 10.646,
+            "endSec": 10.835
+          },
+          {
+            "text": "hai",
+            "startSec": 10.845,
+            "endSec": 11.034
+          },
+          {
+            "text": "lớp:",
+            "startSec": 11.044,
+            "endSec": 11.233
+          },
+          {
+            "text": "số",
+            "startSec": 11.243,
+            "endSec": 11.369
+          },
+          {
+            "text": "dư",
+            "startSec": 11.379,
+            "endSec": 11.504
+          },
+          {
+            "text": "credit",
+            "startSec": 11.514,
+            "endSec": 11.892
+          },
+          {
+            "text": "nạp",
+            "startSec": 11.902,
+            "endSec": 12.091
+          },
+          {
+            "text": "trước",
+            "startSec": 12.101,
+            "endSec": 12.416
+          },
+          {
+            "text": "và",
+            "startSec": 12.426,
+            "endSec": 12.552
+          },
+          {
+            "text": "trần",
+            "startSec": 12.562,
+            "endSec": 12.814
+          },
+          {
+            "text": "chi",
+            "startSec": 12.824,
+            "endSec": 13.013
+          },
+          {
+            "text": "tiêu",
+            "startSec": 13.023,
+            "endSec": 13.275
+          },
+          {
+            "text": "tháng.",
+            "startSec": 13.285,
+            "endSec": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_prepaid_and_cap_seg_2",
+      "sceneId": "s2_prepaid_and_cap",
+      "startSec": 13.7,
+      "endSec": 17.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised.",
+        "words": [
+          {
+            "text": "Even",
+            "startSec": 13.7,
+            "endSec": 13.906
+          },
+          {
+            "text": "with",
+            "startSec": 13.916,
+            "endSec": 14.123
+          },
+          {
+            "text": "100%",
+            "startSec": 14.133,
+            "endSec": 14.339
+          },
+          {
+            "text": "quota",
+            "startSec": 14.349,
+            "endSec": 14.607
+          },
+          {
+            "text": "and",
+            "startSec": 14.617,
+            "endSec": 14.772
+          },
+          {
+            "text": "fresh",
+            "startSec": 14.782,
+            "endSec": 15.039
+          },
+          {
+            "text": "credit,",
+            "startSec": 15.049,
+            "endSec": 15.359
+          },
+          {
+            "text": "exceeding",
+            "startSec": 15.369,
+            "endSec": 15.833
+          },
+          {
+            "text": "your",
+            "startSec": 15.843,
+            "endSec": 16.049
+          },
+          {
+            "text": "monthly",
+            "startSec": 16.059,
+            "endSec": 16.421
+          },
+          {
+            "text": "cap",
+            "startSec": 16.431,
+            "endSec": 16.585
+          },
+          {
+            "text": "blocks",
+            "startSec": 16.595,
+            "endSec": 16.905
+          },
+          {
+            "text": "calls",
+            "startSec": 16.915,
+            "endSec": 17.173
+          },
+          {
+            "text": "until",
+            "startSec": 17.183,
+            "endSec": 17.441
+          },
+          {
+            "text": "raised.",
+            "startSec": 17.451,
+            "endSec": 17.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Dù quota 100% và đã nạp thêm tiền, vượt trần tháng vẫn chặn gọi API cho tới khi nâng hạn mức.",
+        "words": [
+          {
+            "text": "Dù",
+            "startSec": 13.7,
+            "endSec": 13.81
+          },
+          {
+            "text": "quota",
+            "startSec": 13.82,
+            "endSec": 14.096
+          },
+          {
+            "text": "100%",
+            "startSec": 14.106,
+            "endSec": 14.327
+          },
+          {
+            "text": "và",
+            "startSec": 14.337,
+            "endSec": 14.448
+          },
+          {
+            "text": "đã",
+            "startSec": 14.458,
+            "endSec": 14.568
+          },
+          {
+            "text": "nạp",
+            "startSec": 14.578,
+            "endSec": 14.744
+          },
+          {
+            "text": "thêm",
+            "startSec": 14.754,
+            "endSec": 14.975
+          },
+          {
+            "text": "tiền,",
+            "startSec": 14.985,
+            "endSec": 15.205
+          },
+          {
+            "text": "vượt",
+            "startSec": 15.215,
+            "endSec": 15.436
+          },
+          {
+            "text": "trần",
+            "startSec": 15.446,
+            "endSec": 15.667
+          },
+          {
+            "text": "tháng",
+            "startSec": 15.677,
+            "endSec": 15.953
+          },
+          {
+            "text": "vẫn",
+            "startSec": 15.963,
+            "endSec": 16.129
+          },
+          {
+            "text": "chặn",
+            "startSec": 16.139,
+            "endSec": 16.36
+          },
+          {
+            "text": "gọi",
+            "startSec": 16.37,
+            "endSec": 16.535
+          },
+          {
+            "text": "API",
+            "startSec": 16.545,
+            "endSec": 16.711
+          },
+          {
+            "text": "cho",
+            "startSec": 16.721,
+            "endSec": 16.887
+          },
+          {
+            "text": "tới",
+            "startSec": 16.897,
+            "endSec": 17.062
+          },
+          {
+            "text": "khi",
+            "startSec": 17.072,
+            "endSec": 17.238
+          },
+          {
+            "text": "nâng",
+            "startSec": 17.248,
+            "endSec": 17.469
+          },
+          {
+            "text": "hạn",
+            "startSec": 17.479,
+            "endSec": 17.644
+          },
+          {
+            "text": "mức.",
+            "startSec": 17.654,
+            "endSec": 17.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_reconcile_recover_seg_1",
+      "sceneId": "s3_reconcile_recover",
+      "startSec": 18.2,
+      "endSec": 22.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Always inspect quota, prepaid balance, active reservations, and spending cap separately.",
+        "words": [
+          {
+            "text": "Always",
+            "startSec": 18.2,
+            "endSec": 18.542
+          },
+          {
+            "text": "inspect",
+            "startSec": 18.552,
+            "endSec": 18.951
+          },
+          {
+            "text": "quota,",
+            "startSec": 18.961,
+            "endSec": 19.246
+          },
+          {
+            "text": "prepaid",
+            "startSec": 19.256,
+            "endSec": 19.656
+          },
+          {
+            "text": "balance,",
+            "startSec": 19.666,
+            "endSec": 20.065
+          },
+          {
+            "text": "active",
+            "startSec": 20.075,
+            "endSec": 20.417
+          },
+          {
+            "text": "reservations,",
+            "startSec": 20.427,
+            "endSec": 21.111
+          },
+          {
+            "text": "and",
+            "startSec": 21.121,
+            "endSec": 21.292
+          },
+          {
+            "text": "spending",
+            "startSec": 21.302,
+            "endSec": 21.759
+          },
+          {
+            "text": "cap",
+            "startSec": 21.769,
+            "endSec": 21.94
+          },
+          {
+            "text": "separately.",
+            "startSec": 21.95,
+            "endSec": 22.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Hãy kiểm tra tách biệt quota, số dư nạp trước, phần đang giữ chỗ và trần chi tiêu tháng.",
+        "words": [
+          {
+            "text": "Hãy",
+            "startSec": 18.2,
+            "endSec": 18.389
+          },
+          {
+            "text": "kiểm",
+            "startSec": 18.399,
+            "endSec": 18.651
+          },
+          {
+            "text": "tra",
+            "startSec": 18.661,
+            "endSec": 18.85
+          },
+          {
+            "text": "tách",
+            "startSec": 18.86,
+            "endSec": 19.112
+          },
+          {
+            "text": "biệt",
+            "startSec": 19.122,
+            "endSec": 19.374
+          },
+          {
+            "text": "quota,",
+            "startSec": 19.384,
+            "endSec": 19.699
+          },
+          {
+            "text": "số",
+            "startSec": 19.709,
+            "endSec": 19.835
+          },
+          {
+            "text": "dư",
+            "startSec": 19.845,
+            "endSec": 19.971
+          },
+          {
+            "text": "nạp",
+            "startSec": 19.981,
+            "endSec": 20.17
+          },
+          {
+            "text": "trước,",
+            "startSec": 20.18,
+            "endSec": 20.494
+          },
+          {
+            "text": "phần",
+            "startSec": 20.504,
+            "endSec": 20.756
+          },
+          {
+            "text": "đang",
+            "startSec": 20.766,
+            "endSec": 21.018
+          },
+          {
+            "text": "giữ",
+            "startSec": 21.028,
+            "endSec": 21.217
+          },
+          {
+            "text": "chỗ",
+            "startSec": 21.227,
+            "endSec": 21.416
+          },
+          {
+            "text": "và",
+            "startSec": 21.426,
+            "endSec": 21.552
+          },
+          {
+            "text": "trần",
+            "startSec": 21.562,
+            "endSec": 21.814
+          },
+          {
+            "text": "chi",
+            "startSec": 21.824,
+            "endSec": 22.013
+          },
+          {
+            "text": "tiêu",
+            "startSec": 22.023,
+            "endSec": 22.275
+          },
+          {
+            "text": "tháng.",
+            "startSec": 22.285,
+            "endSec": 22.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_reconcile_recover_seg_2",
+      "sceneId": "s3_reconcile_recover",
+      "startSec": 22.7,
+      "endSec": 26.6,
+      "placement": "bottom",
+      "en": {
+        "text": "Once the real blocker is cleared, agents resume from their exact checkpoint automatically.",
+        "words": [
+          {
+            "text": "Once",
+            "startSec": 22.7,
+            "endSec": 22.901
+          },
+          {
+            "text": "the",
+            "startSec": 22.911,
+            "endSec": 23.062
+          },
+          {
+            "text": "real",
+            "startSec": 23.072,
+            "endSec": 23.273
+          },
+          {
+            "text": "blocker",
+            "startSec": 23.283,
+            "endSec": 23.635
+          },
+          {
+            "text": "is",
+            "startSec": 23.645,
+            "endSec": 23.745
+          },
+          {
+            "text": "cleared,",
+            "startSec": 23.755,
+            "endSec": 24.107
+          },
+          {
+            "text": "agents",
+            "startSec": 24.117,
+            "endSec": 24.419
+          },
+          {
+            "text": "resume",
+            "startSec": 24.429,
+            "endSec": 24.73
+          },
+          {
+            "text": "from",
+            "startSec": 24.74,
+            "endSec": 24.941
+          },
+          {
+            "text": "their",
+            "startSec": 24.951,
+            "endSec": 25.203
+          },
+          {
+            "text": "exact",
+            "startSec": 25.213,
+            "endSec": 25.464
+          },
+          {
+            "text": "checkpoint",
+            "startSec": 25.474,
+            "endSec": 25.977
+          },
+          {
+            "text": "automatically.",
+            "startSec": 25.987,
+            "endSec": 26.6
+          }
+        ]
+      },
+      "vi": {
+        "text": "Ngay khi gỡ đúng điểm nghẽn, agent tự động tiếp tục từ đúng checkpoint đã lưu.",
+        "words": [
+          {
+            "text": "Ngay",
+            "startSec": 22.7,
+            "endSec": 22.95
+          },
+          {
+            "text": "khi",
+            "startSec": 22.96,
+            "endSec": 23.148
+          },
+          {
+            "text": "gỡ",
+            "startSec": 23.158,
+            "endSec": 23.284
+          },
+          {
+            "text": "đúng",
+            "startSec": 23.294,
+            "endSec": 23.544
+          },
+          {
+            "text": "điểm",
+            "startSec": 23.554,
+            "endSec": 23.805
+          },
+          {
+            "text": "nghẽn,",
+            "startSec": 23.815,
+            "endSec": 24.128
+          },
+          {
+            "text": "agent",
+            "startSec": 24.138,
+            "endSec": 24.451
+          },
+          {
+            "text": "tự",
+            "startSec": 24.461,
+            "endSec": 24.586
+          },
+          {
+            "text": "động",
+            "startSec": 24.596,
+            "endSec": 24.847
+          },
+          {
+            "text": "tiếp",
+            "startSec": 24.857,
+            "endSec": 25.107
+          },
+          {
+            "text": "tục",
+            "startSec": 25.117,
+            "endSec": 25.305
+          },
+          {
+            "text": "từ",
+            "startSec": 25.315,
+            "endSec": 25.44
+          },
+          {
+            "text": "đúng",
+            "startSec": 25.45,
+            "endSec": 25.701
+          },
+          {
+            "text": "checkpoint",
+            "startSec": 25.711,
+            "endSec": 26.337
+          },
+          {
+            "text": "đã",
+            "startSec": 26.347,
+            "endSec": 26.472
+          },
+          {
+            "text": "lưu.",
+            "startSec": 26.482,
+            "endSec": 26.6
+          }
+        ]
+      }
+    }
+  ]
+}

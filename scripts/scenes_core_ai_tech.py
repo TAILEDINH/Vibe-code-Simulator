@@ -1102,7 +1102,7 @@ def _build_what_is_file() -> VideoStoryboardSpec:
         pill(draw, 145, 226, "FOLDER: coffee-shop-web/", bg=C_AMBER, fg=INK_DARK)
 
         items = [
-            ("ğŸ“ src/", "Source Folder", C_BLUE, True, 0.05),
+            ("í ½í³ src/", "Source Folder", C_BLUE, True, 0.05),
             ("   ğŸ“„ App.tsx", "CODE (Logic & UI)", C_BLUE, False, 0.14),
             ("ğŸ“ assets/", "Media Folder", C_VIOLET, True, 0.24),
             ("   ğŸ–¼ coffee-cup.png", "ASSET (Image/Audio)", C_VIOLET, False, 0.34),

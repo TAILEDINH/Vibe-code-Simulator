@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Target } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, HelpCircle, Target } from 'lucide-react';
+import type { GuideTopicId } from '../core/guide/types';
 import { getCurrentObjective } from '../engine/objectives';
 import { getDict } from '../i18n';
 import { formatHoursShort } from '../i18n/format';
@@ -8,16 +9,41 @@ import { DevView, GameState, WindowId } from '../types/game';
 interface ObjectiveTrackerProps {
   state: GameState;
   onNavigate: (win: WindowId, devView?: DevView) => void;
+  onOpenGuide?: (topicId?: GuideTopicId) => void;
 }
 
-export const ObjectiveTracker = memo(function ObjectiveTracker({ state, onNavigate }: ObjectiveTrackerProps) {
+function mapWindowToGuideTopic(win: WindowId): GuideTopicId {
+  switch (win) {
+    case 'work':
+      return 'jobs_daily_life';
+    case 'development':
+      return 'product_development';
+    case 'products':
+      return 'product_business';
+    case 'ai_agents':
+      return 'providers_models';
+    case 'studio':
+      return 'workshops_upgrades';
+    case 'academy':
+      return 'academy';
+    default:
+      return 'getting_started';
+  }
+}
+
+export const ObjectiveTracker = memo(function ObjectiveTracker({
+  state,
+  onNavigate,
+  onOpenGuide,
+}: ObjectiveTrackerProps) {
   const [collapsed, setCollapsed] = useState(false);
   const d = getDict(state.locale);
+  const isVi = state.locale === 'vi';
   const objective = getCurrentObjective(state);
 
   if (collapsed) {
     return (
-      <aside className="hud-objectives collapsed hud-glass">
+      <aside className="hud-objectives collapsed hud-glass" data-testid="hud-objective-tracker">
         <button
           type="button"
           className="btn btn-ghost btn-sm"
@@ -25,58 +51,114 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({ state, onNaviga
           onClick={() => setCollapsed(false)}
           aria-label={d.hud.expandTracker}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
-            <Target size={13} color="var(--teal-dark)" />
-            <span>
-              {d.hud.stepLabel} {objective.stepIndex}/{objective.totalSteps}:{' '}
-              {d.objectives[objective.titleKey]}
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 12,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <Target size={13} color="#4ADE80" style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {objective.stepIndex}/{objective.totalSteps} · {d.objectives[objective.titleKey]}
             </span>
           </span>
-          <ChevronDown size={14} />
+          <ChevronDown size={14} style={{ flexShrink: 0 }} />
         </button>
       </aside>
     );
   }
 
   return (
-    <aside className="hud-objectives hud-glass" aria-label={d.hud.activeObjective}>
+    <aside
+      className="hud-objectives hud-glass"
+      data-testid="hud-objective-tracker"
+      aria-label={d.hud.activeObjective}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-        <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
-          <Target size={11} />
-          {d.hud.activeObjective} • {objective.stepIndex}/{objective.totalSteps}
-        </span>
-        <button
-          type="button"
-          className="btn-icon"
-          style={{ width: 24, height: 24, borderRadius: 7 }}
-          onClick={() => setCollapsed(true)}
-          aria-label={d.hud.collapseTracker}
-          title={d.hud.collapseTracker}
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            fontSize: 11,
+            fontWeight: 700,
+            color: 'var(--status-success-fg)',
+          }}
         >
-          <ChevronUp size={13} />
-        </button>
+          <Target size={12} />
+          <span>
+            {isVi ? 'Mục tiêu' : 'Objective'} {objective.stepIndex}/{objective.totalSteps}
+          </span>
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          {onOpenGuide && (
+            <button
+              type="button"
+              className="btn-icon"
+              style={{ width: 24, height: 24, borderRadius: 7 }}
+              onClick={() => onOpenGuide(mapWindowToGuideTopic(objective.targetWindow))}
+              aria-label={isVi ? 'Xem hướng dẫn mục tiêu' : 'Open objective guide'}
+              title={d.objectives[objective.detailKey]}
+            >
+              <HelpCircle size={12} color="var(--status-info)" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-icon"
+            style={{ width: 24, height: 24, borderRadius: 7 }}
+            onClick={() => setCollapsed(true)}
+            aria-label={d.hud.collapseTracker}
+            title={d.hud.collapseTracker}
+          >
+            <ChevronUp size={13} />
+          </button>
+        </div>
       </div>
 
-      <div>
-        <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--graphite)', lineHeight: 1.3 }}>
-          {d.objectives[objective.titleKey]}
-        </div>
-        <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3, lineHeight: 1.4 }}>
-          {d.objectives[objective.detailKey]}
-        </div>
+      <div
+        style={{
+          fontSize: 13,
+          fontWeight: 800,
+          color: 'var(--text-primary)',
+          lineHeight: 1.3,
+        }}
+        title={d.objectives[objective.detailKey]}
+      >
+        {d.objectives[objective.titleKey]}
       </div>
 
       {state.activeProject && (
         <div
           className="inset-panel"
-          style={{ padding: '6px 9px', fontSize: 11.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
+          style={{
+            padding: '5px 8px',
+            fontSize: 11,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6,
+          }}
         >
-          <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span
+            style={{
+              fontWeight: 700,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {d.catalogs.ideas[
               state.activeProject.idea.id as keyof typeof d.catalogs.ideas
             ]?.title ?? state.activeProject.idea.title}
           </span>
-          <span className="mono" style={{ flexShrink: 0, color: 'var(--teal-dark)', fontWeight: 800 }}>
+          <span className="mono" style={{ flexShrink: 0, color: 'var(--status-success-fg)', fontWeight: 800 }}>
             {state.activeProject.stageHoursDone.toFixed(0)}/
             {formatHoursShort(state.activeProject.stageHoursRequired, state.locale)}
           </span>
@@ -86,9 +168,23 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({ state, onNaviga
       {state.activeCourse && (
         <div
           className="inset-panel"
-          style={{ padding: '6px 9px', fontSize: 11.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}
+          style={{
+            padding: '5px 8px',
+            fontSize: 11,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 6,
+          }}
         >
-          <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span
+            style={{
+              fontWeight: 700,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {d.catalogs.courses[
               state.activeCourse.courseId as keyof typeof d.catalogs.courses
             ]?.title}
@@ -96,12 +192,6 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({ state, onNaviga
           <span className="mono" style={{ flexShrink: 0 }}>
             {state.activeCourse.modulesCompleted}/{state.activeCourse.modulesTotal}
           </span>
-        </div>
-      )}
-
-      {state.totalJobsCompleted === 0 && state.activityLog.length === 0 && (
-        <div style={{ fontSize: 11, color: 'var(--ink-muted)', lineHeight: 1.35 }}>
-          {d.overview.welcomeBody}
         </div>
       )}
 

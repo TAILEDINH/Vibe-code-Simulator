@@ -40,29 +40,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/desk_SE.png",
         "w": 116,
         "h": 122,
-        "ax": 58,
-        "ay": 96
+        "ax": 57.5,
+        "ay": 83
       },
       "90": {
         "path": "furniture/desk_SW.png",
         "w": 117,
         "h": 121,
-        "ax": 58.5,
-        "ay": 95
+        "ax": 58,
+        "ay": 82.5
       },
       "180": {
         "path": "furniture/desk_NE.png",
         "w": 116,
         "h": 122,
-        "ax": 58,
-        "ay": 96
+        "ax": 57,
+        "ay": 82.5
       },
       "270": {
         "path": "furniture/desk_NW.png",
         "w": 117,
         "h": 122,
-        "ax": 58.5,
-        "ay": 96
+        "ax": 58,
+        "ay": 83
       }
     },
     "scale": 0.52,
@@ -76,7 +76,9 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 21
+    "supportSurfaceHeightPx": 22,
+    "shadowRxFactor": 0.28,
+    "shadowOffsetY": 0
   },
   "desk_compact": {
     "dirs": {
@@ -84,32 +86,32 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/sideTableDrawers_SE.png",
         "w": 78,
         "h": 95,
-        "ax": 39,
-        "ay": 78
+        "ax": 38.5,
+        "ay": 69.5
       },
       "90": {
         "path": "furniture/sideTableDrawers_SW.png",
         "w": 78,
         "h": 95,
-        "ax": 39,
-        "ay": 78
+        "ax": 38.5,
+        "ay": 69.5
       },
       "180": {
         "path": "furniture/sideTableDrawers_NE.png",
         "w": 78,
         "h": 94,
-        "ax": 39,
-        "ay": 77
+        "ax": 38.5,
+        "ay": 69
       },
       "270": {
         "path": "furniture/sideTableDrawers_NW.png",
         "w": 78,
         "h": 95,
-        "ax": 39,
-        "ay": 78
+        "ax": 38.5,
+        "ay": 69.5
       }
     },
-    "scale": 0.54,
+    "scale": 0.52,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -120,7 +122,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 22
+    "supportSurfaceHeightPx": 23,
+    "shadowRxFactor": 0.3
   },
   "desk_executive": {
     "dirs": {
@@ -128,29 +131,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/table_SW.png",
         "w": 134,
         "h": 130,
-        "ax": 67,
-        "ay": 101
+        "ax": 66.5,
+        "ay": 84.5
       },
       "90": {
         "path": "furniture/table_SE.png",
         "w": 133,
         "h": 129,
-        "ax": 66.5,
-        "ay": 100
+        "ax": 66,
+        "ay": 84.5
       },
       "180": {
         "path": "furniture/table_NW.png",
         "w": 134,
         "h": 129,
-        "ax": 67,
-        "ay": 100
+        "ax": 66.5,
+        "ay": 83.5
       },
       "270": {
         "path": "furniture/table_NE.png",
         "w": 133,
         "h": 130,
-        "ax": 66.5,
-        "ay": 101
+        "ax": 65.5,
+        "ay": 84.5
       }
     },
     "scale": 0.64,
@@ -164,7 +167,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 22
+    "supportSurfaceHeightPx": 25,
+    "shadowRxFactor": 0.3
   },
   "desk_corner": {
     "dirs": {
@@ -217,28 +221,28 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "w": 135,
         "h": 129,
         "ax": 67.5,
-        "ay": 99
+        "ay": 84.5
       },
       "90": {
         "path": "furniture/tableCross_SE.png",
         "w": 134,
         "h": 128,
         "ax": 67,
-        "ay": 99
+        "ay": 84.5
       },
       "180": {
         "path": "furniture/tableCross_NW.png",
         "w": 135,
         "h": 128,
         "ax": 67.5,
-        "ay": 98
+        "ay": 84.5
       },
       "270": {
         "path": "furniture/tableCross_NE.png",
         "w": 134,
         "h": 129,
         "ax": 67,
-        "ay": 100
+        "ay": 84.5
       }
     },
     "scale": 0.62,
@@ -252,7 +256,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 21
+    "supportSurfaceHeightPx": 24,
+    "shadowRxFactor": 0.3
   },
   "table_meeting": {
     "dirs": {
@@ -261,28 +266,28 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "w": 134,
         "h": 128,
         "ax": 67,
-        "ay": 99
+        "ay": 84.5
       },
       "90": {
         "path": "furniture/tableCross_SW.png",
         "w": 135,
         "h": 129,
         "ax": 67.5,
-        "ay": 99
+        "ay": 84.5
       },
       "180": {
         "path": "furniture/tableCross_NE.png",
         "w": 134,
         "h": 129,
         "ax": 67,
-        "ay": 100
+        "ay": 84.5
       },
       "270": {
         "path": "furniture/tableCross_NW.png",
         "w": 135,
         "h": 128,
         "ax": 67.5,
-        "ay": 98
+        "ay": 84.5
       }
     },
     "scale": 0.7,
@@ -296,7 +301,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 22
+    "supportSurfaceHeightPx": 27,
+    "shadowRxFactor": 0.3
   },
   "table_collab": {
     "dirs": {
@@ -304,29 +310,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/table_SE.png",
         "w": 133,
         "h": 129,
-        "ax": 66.5,
-        "ay": 100
+        "ax": 66,
+        "ay": 84.5
       },
       "90": {
         "path": "furniture/table_SW.png",
         "w": 134,
         "h": 130,
-        "ax": 67,
-        "ay": 101
+        "ax": 66.5,
+        "ay": 84.5
       },
       "180": {
         "path": "furniture/table_NE.png",
         "w": 133,
         "h": 130,
-        "ax": 66.5,
-        "ay": 101
+        "ax": 65.5,
+        "ay": 84.5
       },
       "270": {
         "path": "furniture/table_NW.png",
         "w": 134,
         "h": 129,
-        "ax": 67,
-        "ay": 100
+        "ax": 66.5,
+        "ay": 83.5
       }
     },
     "scale": 0.6,
@@ -340,7 +346,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 20
+    "supportSurfaceHeightPx": 24,
+    "shadowRxFactor": 0.3
   },
   "desk_reception": {
     "dirs": {
@@ -348,29 +355,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/desk_SE.png",
         "w": 116,
         "h": 122,
-        "ax": 58,
-        "ay": 96
+        "ax": 57.5,
+        "ay": 83
       },
       "90": {
         "path": "furniture/desk_SW.png",
         "w": 117,
         "h": 121,
-        "ax": 58.5,
-        "ay": 95
+        "ax": 58,
+        "ay": 82.5
       },
       "180": {
         "path": "furniture/desk_NE.png",
         "w": 116,
         "h": 122,
-        "ax": 58,
-        "ay": 96
+        "ax": 57,
+        "ay": 82.5
       },
       "270": {
         "path": "furniture/desk_NW.png",
         "w": 117,
         "h": 122,
-        "ax": 58.5,
-        "ay": 96
+        "ax": 58,
+        "ay": 83
       }
     },
     "scale": 0.58,
@@ -384,7 +391,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 21
+    "supportSurfaceHeightPx": 25,
+    "shadowRxFactor": 0.3
   },
   "chair_basic": {
     "dirs": {
@@ -473,7 +481,7 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "shadowRxFactor": 0.44,
+    "shadowRxFactor": 0.36,
     "shadowOffsetY": 1
   },
   "chair_executive": {
@@ -617,29 +625,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/loungeDesignChair_SE.png",
         "w": 116,
         "h": 114,
-        "ax": 58,
-        "ay": 88
+        "ax": 57,
+        "ay": 73.5
       },
       "90": {
         "path": "furniture/loungeDesignChair_SW.png",
         "w": 116,
         "h": 113,
-        "ax": 58,
-        "ay": 87
+        "ax": 57,
+        "ay": 73
       },
       "180": {
         "path": "furniture/loungeDesignChair_NE.png",
         "w": 117,
         "h": 114,
-        "ax": 58.5,
-        "ay": 88
+        "ax": 58,
+        "ay": 73.5
       },
       "270": {
         "path": "furniture/loungeDesignChair_NW.png",
         "w": 116,
         "h": 113,
-        "ax": 58,
-        "ay": 87
+        "ax": 57.5,
+        "ay": 73
       }
     },
     "scale": 0.54,
@@ -1048,32 +1056,78 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
   "bookshelf_oak": {
     "dirs": {
       "0": {
-        "path": "furniture/bookcaseClosedWide_SE.png",
-        "w": 109,
-        "h": 160,
-        "ax": 54.5,
-        "ay": 136
+        "path": "furniture/bookcaseClosed_SE.png",
+        "w": 67,
+        "h": 137,
+        "ax": 33,
+        "ay": 115.5
       },
       "90": {
-        "path": "furniture/bookcaseClosedWide_SW.png",
-        "w": 109,
-        "h": 160,
-        "ax": 54.5,
-        "ay": 136
+        "path": "furniture/bookcaseClosed_SW.png",
+        "w": 67,
+        "h": 137,
+        "ax": 33,
+        "ay": 115.5
       },
       "180": {
-        "path": "furniture/bookcaseClosedWide_NE.png",
-        "w": 109,
-        "h": 160,
-        "ax": 54.5,
-        "ay": 136
+        "path": "furniture/bookcaseClosed_NE.png",
+        "w": 68,
+        "h": 137,
+        "ax": 33.5,
+        "ay": 114.5
       },
       "270": {
-        "path": "furniture/bookcaseClosedWide_NW.png",
-        "w": 109,
-        "h": 160,
-        "ax": 54.5,
-        "ay": 136
+        "path": "furniture/bookcaseClosed_NW.png",
+        "w": 67,
+        "h": 137,
+        "ax": 32.5,
+        "ay": 115.5
+      }
+    },
+    "scale": 0.5,
+    "deskOffsetY": 0,
+    "layer": "floor",
+    "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
+    "license": "CC0 1.0",
+    "supportedRotations": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "supportSurfaceHeightPx": 46,
+    "shadowRxFactor": 0.32,
+    "shadowOffsetY": 0
+  },
+  "file_cabinet": {
+    "dirs": {
+      "0": {
+        "path": "furniture/sideTable_SE.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
+      },
+      "90": {
+        "path": "furniture/sideTable_SW.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
+      },
+      "180": {
+        "path": "furniture/sideTable_NE.png",
+        "w": 78,
+        "h": 94,
+        "ax": 38.5,
+        "ay": 69
+      },
+      "270": {
+        "path": "furniture/sideTable_NW.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
       }
     },
     "scale": 0.52,
@@ -1087,51 +1141,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 27
-  },
-  "file_cabinet": {
-    "dirs": {
-      "0": {
-        "path": "furniture/sideTable_SE.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      },
-      "90": {
-        "path": "furniture/sideTable_SW.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      },
-      "180": {
-        "path": "furniture/sideTable_NE.png",
-        "w": 78,
-        "h": 94,
-        "ax": 39,
-        "ay": 77
-      },
-      "270": {
-        "path": "furniture/sideTable_NW.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      }
-    },
-    "scale": 0.54,
-    "deskOffsetY": 0,
-    "layer": "floor",
-    "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
-    "license": "CC0 1.0",
-    "supportedRotations": [
-      0,
-      90,
-      180,
-      270
-    ],
-    "supportSurfaceHeightPx": 21
+    "supportSurfaceHeightPx": 23,
+    "shadowRxFactor": 0.3
   },
   "storage_credenza": {
     "dirs": {
@@ -1139,29 +1150,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bookcaseOpenLow_SE.png",
         "w": 67,
         "h": 90,
-        "ax": 33.5,
-        "ay": 75
+        "ax": 33,
+        "ay": 68.5
       },
       "90": {
         "path": "furniture/bookcaseOpenLow_SW.png",
         "w": 67,
         "h": 90,
-        "ax": 33.5,
-        "ay": 75
+        "ax": 33,
+        "ay": 68.5
       },
       "180": {
         "path": "furniture/bookcaseOpenLow_NE.png",
         "w": 68,
         "h": 90,
-        "ax": 34,
-        "ay": 75
+        "ax": 33.5,
+        "ay": 67.5
       },
       "270": {
         "path": "furniture/bookcaseOpenLow_NW.png",
         "w": 67,
         "h": 90,
-        "ax": 33.5,
-        "ay": 75
+        "ax": 32.5,
+        "ay": 68.5
       }
     },
     "scale": 0.55,
@@ -1175,7 +1186,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 30
+    "supportSurfaceHeightPx": 26,
+    "shadowRxFactor": 0.32
   },
   "team_lockers": {
     "dirs": {
@@ -1183,29 +1195,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bookcaseClosedDoors_SE.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "90": {
         "path": "furniture/bookcaseClosedDoors_SW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "180": {
         "path": "furniture/bookcaseClosedDoors_NE.png",
         "w": 68,
         "h": 137,
-        "ax": 34,
-        "ay": 122
+        "ax": 33.5,
+        "ay": 114.5
       },
       "270": {
         "path": "furniture/bookcaseClosedDoors_NW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 32.5,
+        "ay": 115.5
       }
     },
     "scale": 0.52,
@@ -1218,7 +1230,9 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       90,
       180,
       270
-    ]
+    ],
+    "supportSurfaceHeightPx": 48,
+    "shadowRxFactor": 0.32
   },
   "equipment_cabinet": {
     "dirs": {
@@ -1226,29 +1240,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bookcaseClosed_SE.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "90": {
         "path": "furniture/bookcaseClosed_SW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "180": {
         "path": "furniture/bookcaseClosed_NE.png",
         "w": 68,
         "h": 137,
-        "ax": 34,
-        "ay": 122
+        "ax": 33.5,
+        "ay": 114.5
       },
       "270": {
         "path": "furniture/bookcaseClosed_NW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 32.5,
+        "ay": 115.5
       }
     },
     "scale": 0.52,
@@ -1261,7 +1275,9 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       90,
       180,
       270
-    ]
+    ],
+    "supportSurfaceHeightPx": 48,
+    "shadowRxFactor": 0.32
   },
   "whiteboard_sprint": {
     "dirs": {
@@ -1398,32 +1414,32 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/loungeSofa_SE.png",
         "w": 141,
         "h": 141,
-        "ax": 70.5,
-        "ay": 110
+        "ax": 69.5,
+        "ay": 93.5
       },
       "90": {
         "path": "furniture/loungeSofa_SW.png",
         "w": 142,
         "h": 142,
-        "ax": 71,
-        "ay": 111
+        "ax": 70.5,
+        "ay": 94.5
       },
       "180": {
         "path": "furniture/loungeSofa_NE.png",
         "w": 143,
         "h": 137,
-        "ax": 71.5,
-        "ay": 106
+        "ax": 70.5,
+        "ay": 88.5
       },
       "270": {
         "path": "furniture/loungeSofa_NW.png",
         "w": 142,
         "h": 137,
-        "ax": 71,
-        "ay": 106
+        "ax": 70,
+        "ay": 89
       }
     },
-    "scale": 0.58,
+    "scale": 0.6,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -1433,7 +1449,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       90,
       180,
       270
-    ]
+    ],
+    "shadowRxFactor": 0.3
   },
   "coffee_table": {
     "dirs": {
@@ -1441,29 +1458,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/tableCoffeeGlass_SE.png",
         "w": 110,
         "h": 102,
-        "ax": 55,
-        "ay": 78
+        "ax": 54.5,
+        "ay": 65.5
       },
       "90": {
         "path": "furniture/tableCoffeeGlass_SW.png",
         "w": 110,
         "h": 102,
-        "ax": 55,
-        "ay": 78
+        "ax": 54.5,
+        "ay": 65.5
       },
       "180": {
         "path": "furniture/tableCoffeeGlass_NE.png",
         "w": 110,
         "h": 103,
-        "ax": 55,
-        "ay": 79
+        "ax": 54.5,
+        "ay": 66
       },
       "270": {
         "path": "furniture/tableCoffeeGlass_NW.png",
         "w": 110,
         "h": 103,
-        "ax": 55,
-        "ay": 79
+        "ax": 54,
+        "ay": 66
       }
     },
     "scale": 0.56,
@@ -1477,7 +1494,8 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 12
+    "supportSurfaceHeightPx": 17,
+    "shadowRxFactor": 0.3
   },
   "plant_small": {
     "dirs": {
@@ -1510,7 +1528,7 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "ay": 16
       }
     },
-    "scale": 0.72,
+    "scale": 1.18,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -1521,7 +1539,7 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "shadowRxFactor": 0.52,
+    "shadowRxFactor": 0.44,
     "shadowOffsetY": 1
   },
   "plant_monstera": {
@@ -1925,29 +1943,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/kitchenFridgeSmall_SE.png",
         "w": 72,
         "h": 112,
-        "ax": 36,
-        "ay": 96
+        "ax": 35.5,
+        "ay": 89
       },
       "90": {
         "path": "furniture/kitchenFridgeSmall_SW.png",
         "w": 72,
         "h": 113,
-        "ax": 36,
-        "ay": 97
+        "ax": 35.5,
+        "ay": 89.5
       },
       "180": {
         "path": "furniture/kitchenFridgeSmall_NE.png",
         "w": 72,
         "h": 114,
-        "ax": 36,
-        "ay": 98
+        "ax": 35.5,
+        "ay": 91
       },
       "270": {
         "path": "furniture/kitchenFridgeSmall_NW.png",
         "w": 72,
         "h": 114,
-        "ax": 36,
-        "ay": 98
+        "ax": 35,
+        "ay": 90.5
       }
     },
     "scale": 0.54,
@@ -1968,29 +1986,29 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/kitchenFridgeSmall_SE.png",
         "w": 72,
         "h": 112,
-        "ax": 36,
-        "ay": 96
+        "ax": 35.5,
+        "ay": 89
       },
       "90": {
         "path": "furniture/kitchenFridgeSmall_SW.png",
         "w": 72,
         "h": 113,
-        "ax": 36,
-        "ay": 97
+        "ax": 35.5,
+        "ay": 89.5
       },
       "180": {
         "path": "furniture/kitchenFridgeSmall_NE.png",
         "w": 72,
         "h": 114,
-        "ax": 36,
-        "ay": 98
+        "ax": 35.5,
+        "ay": 91
       },
       "270": {
         "path": "furniture/kitchenFridgeSmall_NW.png",
         "w": 72,
         "h": 114,
-        "ax": 36,
-        "ay": 98
+        "ax": 35,
+        "ay": 90.5
       }
     },
     "scale": 0.56,
@@ -2358,32 +2376,32 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bedSingle_SE.png",
         "w": 175,
         "h": 162,
-        "ax": 87.5,
-        "ay": 126
+        "ax": 87,
+        "ay": 102.5
       },
       "90": {
         "path": "furniture/bedSingle_SW.png",
         "w": 176,
         "h": 162,
-        "ax": 88,
-        "ay": 126
+        "ax": 87,
+        "ay": 102
       },
       "180": {
         "path": "furniture/bedSingle_NE.png",
         "w": 176,
         "h": 146,
-        "ax": 88,
-        "ay": 110
+        "ax": 87.5,
+        "ay": 86
       },
       "270": {
         "path": "furniture/bedSingle_NW.png",
         "w": 176,
         "h": 146,
-        "ax": 88,
-        "ay": 110
+        "ax": 87.5,
+        "ay": 86
       }
     },
-    "scale": 0.54,
+    "scale": 0.56,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -2393,7 +2411,9 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       90,
       180,
       270
-    ]
+    ],
+    "shadowRxFactor": 0.26,
+    "shadowOffsetY": 2
   },
   "phys_bed_double": {
     "dirs": {
@@ -2401,32 +2421,32 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bedDouble_SE.png",
         "w": 215,
         "h": 190,
-        "ax": 107.5,
-        "ay": 154
+        "ax": 107,
+        "ay": 116.5
       },
       "90": {
         "path": "furniture/bedDouble_SW.png",
         "w": 216,
         "h": 190,
-        "ax": 108,
-        "ay": 154
+        "ax": 107.5,
+        "ay": 116
       },
       "180": {
         "path": "furniture/bedDouble_NE.png",
         "w": 216,
         "h": 174,
-        "ax": 108,
-        "ay": 138
+        "ax": 107.5,
+        "ay": 100
       },
       "270": {
         "path": "furniture/bedDouble_NW.png",
         "w": 216,
         "h": 174,
-        "ax": 108,
-        "ay": 138
+        "ax": 107.5,
+        "ay": 100
       }
     },
-    "scale": 0.54,
+    "scale": 0.58,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -2436,7 +2456,9 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       90,
       180,
       270
-    ]
+    ],
+    "shadowRxFactor": 0.26,
+    "shadowOffsetY": 2
   },
   "phys_box_closed": {
     "dirs": {
@@ -2598,7 +2620,7 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "ay": 49
       }
     },
-    "scale": 0.5,
+    "scale": 0.64,
     "deskOffsetY": 0,
     "layer": "rug",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -2788,75 +2810,32 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
         "path": "furniture/bookcaseClosedDoors_SE.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "90": {
         "path": "furniture/bookcaseClosedDoors_SW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 33,
+        "ay": 115.5
       },
       "180": {
         "path": "furniture/bookcaseClosedDoors_NE.png",
         "w": 68,
         "h": 137,
-        "ax": 34,
-        "ay": 122
+        "ax": 33.5,
+        "ay": 114.5
       },
       "270": {
         "path": "furniture/bookcaseClosedDoors_NW.png",
         "w": 67,
         "h": 137,
-        "ax": 33.5,
-        "ay": 122
+        "ax": 32.5,
+        "ay": 115.5
       }
     },
-    "scale": 0.54,
-    "deskOffsetY": 0,
-    "layer": "floor",
-    "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
-    "license": "CC0 1.0",
-    "supportedRotations": [
-      0,
-      90,
-      180,
-      270
-    ]
-  },
-  "phys_nightstand": {
-    "dirs": {
-      "0": {
-        "path": "furniture/sideTableDrawers_SE.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      },
-      "90": {
-        "path": "furniture/sideTableDrawers_SW.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      },
-      "180": {
-        "path": "furniture/sideTableDrawers_NE.png",
-        "w": 78,
-        "h": 94,
-        "ax": 39,
-        "ay": 77
-      },
-      "270": {
-        "path": "furniture/sideTableDrawers_NW.png",
-        "w": 78,
-        "h": 95,
-        "ax": 39,
-        "ay": 78
-      }
-    },
-    "scale": 0.44,
+    "scale": 0.52,
     "deskOffsetY": 0,
     "layer": "floor",
     "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
@@ -2867,7 +2846,52 @@ export const OFFICE_SPRITE_MANIFEST: Record<string, OfficeSpriteManifestEntry> =
       180,
       270
     ],
-    "supportSurfaceHeightPx": 18
+    "shadowRxFactor": 0.32
+  },
+  "phys_nightstand": {
+    "dirs": {
+      "0": {
+        "path": "furniture/sideTableDrawers_SE.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
+      },
+      "90": {
+        "path": "furniture/sideTableDrawers_SW.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
+      },
+      "180": {
+        "path": "furniture/sideTableDrawers_NE.png",
+        "w": 78,
+        "h": 94,
+        "ax": 38.5,
+        "ay": 69
+      },
+      "270": {
+        "path": "furniture/sideTableDrawers_NW.png",
+        "w": 78,
+        "h": 95,
+        "ax": 38.5,
+        "ay": 69.5
+      }
+    },
+    "scale": 0.48,
+    "deskOffsetY": 0,
+    "layer": "floor",
+    "sourcePack": "Kenney Furniture Kit v2.0 (CC0)",
+    "license": "CC0 1.0",
+    "supportedRotations": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "supportSurfaceHeightPx": 21,
+    "shadowRxFactor": 0.3
   },
   "desk_books": {
     "dirs": {
@@ -3033,3 +3057,97 @@ export function getSupportSurfaceHeightPx(itemId?: string | null): number {
   const entry = OFFICE_SPRITE_MANIFEST[itemId];
   return entry?.supportSurfaceHeightPx ?? 20;
 }
+
+export interface NormalizedSpriteMetadata {
+  assetId: string;
+  pivotX: number;
+  pivotY: number;
+  groundAnchorX: number;
+  groundAnchorY: number;
+  footprintWidth: number;
+  footprintHeight: number;
+  elevation: number;
+  depthSortingReference: 'footprint_front' | 'surface_top' | 'floor_rug' | 'wall_plane';
+  shadowAnchor: { offsetX: number; offsetY: number; rxFactor: number };
+  collisionGeometry: { solid: boolean; layer: string };
+  supportSurfaceMetadata: { isSupportSurface: boolean; heightPx: number };
+}
+
+export function getNormalizedSpriteMetadata(
+  itemId: string,
+  rotationDeg = 0,
+  footprintW = 1,
+  footprintH = 1
+): NormalizedSpriteMetadata | null {
+  const info = getDirectionalSpriteInfo(itemId, rotationDeg);
+  if (!info) return null;
+  const { entry, dir } = info;
+  const depthRef =
+    entry.layer === 'rug'
+      ? 'floor_rug'
+      : entry.layer === 'desk_top'
+      ? 'surface_top'
+      : entry.layer === 'wall'
+      ? 'wall_plane'
+      : 'footprint_front';
+  return {
+    assetId: itemId,
+    pivotX: dir.w > 0 ? dir.ax / dir.w : 0.5,
+    pivotY: dir.h > 0 ? dir.ay / dir.h : 0.9,
+    groundAnchorX: dir.ax,
+    groundAnchorY: dir.ay,
+    footprintWidth: footprintW,
+    footprintHeight: footprintH,
+    elevation: entry.layer === 'desk_top' ? Math.abs(entry.deskOffsetY || 20) : 0,
+    depthSortingReference: depthRef,
+    shadowAnchor: {
+      offsetX: 3,
+      offsetY: entry.shadowOffsetY ?? 1,
+      rxFactor: entry.shadowRxFactor ?? 0.65,
+    },
+    collisionGeometry: {
+      solid: entry.layer === 'floor',
+      layer: entry.layer,
+    },
+    supportSurfaceMetadata: {
+      isSupportSurface: typeof entry.supportSurfaceHeightPx === 'number' && entry.supportSurfaceHeightPx > 0,
+      heightPx: entry.supportSurfaceHeightPx ?? 0,
+    },
+  };
+}
+
+/**
+ * Resolves a real isometric sprite thumbnail URL and dimensions
+ * for Build Studio catalog cards and inspectors directly from OFFICE_SPRITE_MANIFEST.
+ * Uses a relative `./assets/...` path so it works in both Vite web builds and packaged Electron (`file://`) builds.
+ */
+export function getSpriteThumbnailMeta(
+  itemId: string,
+  rotationDeg: 0 | 90 | 180 | 270 = 0
+): { url: string; relativePath: string; width: number; height: number } | null {
+  const entry = OFFICE_SPRITE_MANIFEST[itemId];
+  if (!entry) return null;
+  const dirKey = String(((rotationDeg % 360) + 360) % 360) as '0' | '90' | '180' | '270';
+  const dirInfo =
+    entry.dirs[dirKey] ??
+    entry.dirs['0'] ??
+    entry.dirs['90'] ??
+    entry.dirs['180'] ??
+    entry.dirs['270'];
+  if (!dirInfo?.path) return null;
+  return {
+    url: `./assets/office25d/sprites/${dirInfo.path}`,
+    relativePath: dirInfo.path,
+    width: dirInfo.w,
+    height: dirInfo.h,
+  };
+}
+
+export function getSpriteThumbnailUrl(
+  itemId: string,
+  rotationDeg: 0 | 90 | 180 | 270 = 0
+): string | null {
+  return getSpriteThumbnailMeta(itemId, rotationDeg)?.url ?? null;
+}
+
+

@@ -16,7 +16,8 @@ export type StudioZoneKey =
   | 'academy'
   | 'ai_agents'
   | 'server_rack'
-  | 'products';
+  | 'products'
+  | 'bed';
 
 export interface StudioSceneState {
   locale?: 'en' | 'vi';
@@ -37,6 +38,7 @@ export interface StudioSceneState {
   publishedCount: number;
   celebrationNonce: number;
   simSpeed: SimSpeed;
+  isPaused?: boolean;
   activeStudioProjectsCount?: number;
   activeAgentRoles?: string[];
   hasPendingHitlGate?: boolean;
@@ -44,4 +46,14 @@ export interface StudioSceneState {
   routerUnlocked?: boolean;
   routerEnabled?: boolean;
   ownedAccountsCount?: number;
+  /** Authoritative GameClock epoch ms used by 24h traffic/pedestrian population schedule */
+  simEpochMs?: number;
+  /** Active timed player work shift for real outdoor Café walking & Delivery scooter visualization */
+  activeWorkShift?: {
+    activityId: string;
+    jobId: string;
+    locationMode: 'home' | 'cafe' | 'delivery';
+    title: string;
+    progress: number;
+  } | null;
 }

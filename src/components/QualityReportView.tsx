@@ -48,7 +48,7 @@ export function QualityReportView({
               pct >= 74 ? '#347d83' : pct >= 54 ? '#a66926' : '#c44536';
             return (
               <svg width="72" height="72" viewBox="0 0 72 72" style={{ flexShrink: 0 }}>
-                <circle cx="36" cy="36" r={r} fill="#fcfaf5" stroke="#dad1c2" strokeWidth="6" />
+                <circle cx="36" cy="36" r={r} fill="#1E2C39" stroke="#3B5166" strokeWidth="6" />
                 <circle
                   cx="36"
                   cy="36"
@@ -61,10 +61,10 @@ export function QualityReportView({
                   strokeDashoffset={circ - (pct / 100) * circ}
                   transform="rotate(-90 36 36)"
                 />
-                <text x="36" y="37" textAnchor="middle" fontSize="16" fontWeight="800" fill="#333d4b">
+                <text x="36" y="37" textAnchor="middle" fontSize="16" fontWeight="800" fill="#F8FAFC">
                   {report.grade}
                 </text>
-                <text x="36" y="50" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#768291">
+                <text x="36" y="50" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#94A3B8">
                   {pct}/100
                 </text>
               </svg>

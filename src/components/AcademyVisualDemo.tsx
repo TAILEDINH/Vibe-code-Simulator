@@ -385,7 +385,7 @@ export function AcademyVisualDemo({
               {isVi ? `Cached Input Subset: ${cachedPrefixOn ? 'BẬT' : 'TẮT'}` : `Cached Input Subset: ${cachedPrefixOn ? 'ON' : 'OFF'}`}
             </button>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 10, borderRadius: 8, background: '#fff', border: '1px solid var(--border-soft)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: 10, borderRadius: 8, background: 'var(--surface-secondary)', border: '1px solid var(--border-soft)' }}>
             {sample.chunks.map((chunk, i) => (
               <span
                 key={`${chunk}_${i}`}
@@ -396,7 +396,8 @@ export function AcademyVisualDemo({
                   fontSize: 12,
                   fontWeight: 700,
                   background: chipPalette[i % chipPalette.length],
-                  border: cachedPrefixOn && i < 3 ? '2px dashed #0d9488' : '1px solid rgba(0,0,0,0.08)',
+                  color: '#0F172A',
+                  border: cachedPrefixOn && i < 3 ? '2px dashed #22C55E' : '1px solid rgba(0,0,0,0.12)',
                 }}
               >
                 {chunk.replace(/ /g, '␣')}
@@ -549,8 +550,8 @@ export function AcademyVisualDemo({
               margin: '0 auto',
               padding: 8,
               borderRadius: 8,
-              background: '#fff',
-              border: '2px solid #cbd5e1',
+              background: 'var(--surface-secondary)',
+              border: '1.5px solid var(--border-soft)',
               transition: 'width 180ms ease',
             }}
           >
@@ -564,15 +565,16 @@ export function AcademyVisualDemo({
                     borderRadius: 6,
                     fontSize: 11,
                     fontWeight: 700,
-                    background: idx === 0 ? '#dbeafe' : '#f1f5f9',
-                    color: '#0f172a',
+                    background: idx === 0 ? 'var(--action-primary-soft)' : 'var(--surface-elevated)',
+                    border: idx === 0 ? '1px solid var(--action-primary-border)' : '1px solid var(--border-soft)',
+                    color: 'var(--text-primary)',
                   }}
                 >
                   {a}
                 </span>
               ))}
             </div>
-            <div style={{ marginTop: 6, padding: 6, borderRadius: 6, background: '#f8fafc', fontSize: 11 }}>
+            <div style={{ marginTop: 6, padding: 6, borderRadius: 6, background: 'var(--surface-panel)', color: 'var(--text-secondary)', fontSize: 11 }}>
               {mobileViewport
                 ? isVi
                   ? '390px: Thẻ chi tiết xếp full chiều rộng dễ đọc, chip giữ nguyên 1 hàng cuộn ngang!'
@@ -863,17 +865,18 @@ export function AcademyVisualDemo({
       {showCaptions && (
         <div
           style={{
-            padding: '7px 10px',
-            borderRadius: 7,
-            background: '#fff',
+            padding: '8px 11px',
+            borderRadius: 8,
+            background: 'var(--surface-secondary)',
             border: '1px solid var(--border-soft)',
+            color: 'var(--text-primary)',
             fontSize: 12,
             lineHeight: 1.45,
           }}
         >
           <strong>{isVi ? currentStep.titleVi : currentStep.titleEn}:</strong>{' '}
           {isVi ? currentStep.captionVi : currentStep.captionEn}
-          <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 2 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
             {isVi ? captionVi : captionEn}
           </div>
         </div>
@@ -883,15 +886,16 @@ export function AcademyVisualDemo({
       {showTranscript && (
         <div
           style={{
-            padding: '8px 10px',
-            borderRadius: 7,
-            background: '#f1f5f9',
+            padding: '8px 11px',
+            borderRadius: 8,
+            background: 'var(--surface-input)',
+            border: '1px solid var(--border-soft)',
             fontSize: 11.5,
             lineHeight: 1.5,
-            color: '#1e293b',
+            color: 'var(--text-secondary)',
           }}
         >
-          <strong>{isVi ? 'Giải thích bằng văn bản (Offline):' : 'Offline Text Transcript:'}</strong>{' '}
+          <strong style={{ color: 'var(--text-primary)' }}>{isVi ? 'Giải thích bằng văn bản (Offline):' : 'Offline Text Transcript:'}</strong>{' '}
           {isVi ? transcriptVi : transcriptEn}
         </div>
       )}

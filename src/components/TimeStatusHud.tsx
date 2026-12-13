@@ -104,7 +104,7 @@ export const TimeStatusHud = memo(function TimeStatusHud({
       </div>
 
       {/* Time, Speed & Day Control Cluster */}
-      <div className="hud-time-cluster hud-glass">
+      <div className="hud-time-cluster hud-glass" data-testid="hud-time-cluster">
         <div
           className="speed-group"
           role="group"
@@ -121,21 +121,11 @@ export const TimeStatusHud = memo(function TimeStatusHud({
           </button>
           <button
             type="button"
-            className={`speed-btn ${simSpeed === 0.25 ? 'active' : ''}`}
-            onClick={() => onChangeSpeed(0.25)}
-            title={isVi ? '0.25x Siêu chậm+' : '0.25x Very Slow+'}
-            aria-label="0.25x Very Slow+"
-            style={{ fontSize: 10, fontWeight: 800, padding: '0 4px' }}
-          >
-            0.25x
-          </button>
-          <button
-            type="button"
-            className={`speed-btn ${simSpeed === 0.5 ? 'active' : ''}`}
+            className={`speed-btn ${simSpeed === 0.5 || simSpeed === 0.25 ? 'active' : ''}`}
             onClick={() => onChangeSpeed(0.5)}
-            title={isVi ? '0.5x Rất chậm' : '0.5x Very Slow'}
-            aria-label="0.5x Very Slow"
-            style={{ fontSize: 10, fontWeight: 800, padding: '0 4px' }}
+            title={isVi ? '0.5x Chậm' : '0.5x Slow'}
+            aria-label="0.5x Slow"
+            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 5px' }}
           >
             0.5x
           </button>
@@ -143,9 +133,9 @@ export const TimeStatusHud = memo(function TimeStatusHud({
             type="button"
             className={`speed-btn ${simSpeed === 1 ? 'active' : ''}`}
             onClick={() => onChangeSpeed(1)}
-            title={isVi ? '1x Chậm (Mặc định)' : '1x Slow (Default)'}
-            aria-label="1x Slow"
-            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 4px' }}
+            title={isVi ? '1x Chuẩn' : '1x Standard'}
+            aria-label="1x Standard"
+            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 5px' }}
           >
             <Play size={10} /> 1x
           </button>
@@ -153,9 +143,9 @@ export const TimeStatusHud = memo(function TimeStatusHud({
             type="button"
             className={`speed-btn ${simSpeed === 2 ? 'active' : ''}`}
             onClick={() => onChangeSpeed(2)}
-            title={isVi ? '2x Bình thường' : '2x Normal'}
-            aria-label="2x Normal"
-            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 4px' }}
+            title={isVi ? '2x Nhanh' : '2x Fast'}
+            aria-label="2x Fast"
+            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 5px' }}
           >
             2x
           </button>
@@ -163,9 +153,9 @@ export const TimeStatusHud = memo(function TimeStatusHud({
             type="button"
             className={`speed-btn ${simSpeed === 4 ? 'active' : ''}`}
             onClick={() => onChangeSpeed(4)}
-            title={isVi ? '4x Nhanh' : '4x Fast'}
-            aria-label="4x Fast"
-            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 4px' }}
+            title={isVi ? '4x Rất nhanh' : '4x Ultra'}
+            aria-label="4x Ultra"
+            style={{ fontSize: 10.5, fontWeight: 800, padding: '0 5px' }}
           >
             <FastForward size={10} /> 4x
           </button>
@@ -231,13 +221,18 @@ export const TimeStatusHud = memo(function TimeStatusHud({
 
         <button
           type="button"
+          data-testid="hud-sleep-btn"
           className="btn btn-secondary btn-sm"
           onClick={onEndDay}
-          title={d.hud.endDayTooltip}
+          title={
+            isVi
+              ? 'Đi ngủ để sang 08:00 sáng hôm sau, hồi đầy năng lượng và chốt doanh thu qua đêm'
+              : 'Go to sleep to advance to 08:00 AM tomorrow, restore energy, and settle overnight revenue'
+          }
           style={{ whiteSpace: 'nowrap' }}
         >
           <Moon size={13} />
-          <span>{d.hud.endDay}</span>
+          <span>{isVi ? 'Đi ngủ' : 'Go to Sleep'}</span>
         </button>
       </div>
     </div>

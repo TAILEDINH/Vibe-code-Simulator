@@ -15,9 +15,14 @@ import {
   makeWallEdgeKey,
 } from '../core/office/officeTypes';
 import { getCachedRoomAudit } from '../core/office/semanticRoomEngine';
-import { gridToScreen, pathIsoDiamond, screenToGridTile } from './isoMath';
+import { ISO_TILE_H, ISO_TILE_W, gridToScreen, pathIsoDiamond, screenToGridTile } from './isoMath';
 import { StudioSceneState, StudioZoneKey } from './physicalTypes';
-import { drawRoomDebugOverlay } from './roomDebugOverlay';
+import {
+  PhysicalOutdoorDebugMode,
+  drawPhysicalGroundingCollisionDebugOverlay,
+  drawPhysicalSpatialZonesDebugOverlay,
+  drawRoomDebugOverlay,
+} from './roomDebugOverlay';
 import {
   DepthSortableObject,
   computeObjectRenderSort,
@@ -27,12 +32,38 @@ import {
   drawIsoWallEdge,
   findSupportingFloorItem,
 } from './spriteAtlas';
+import { gameClockScheduler } from '../core/clock';
+import {
+  getAmbientPopulationForDensity,
+  getAppSettings,
+} from '../core/settings/appSettings';
+import {
+  type CharacterFacing4,
+  type FounderAnimMode,
+  velocityToFacing4,
+} from './characterRenderer';
+import {
+  PHYSICAL_BAY_NOOK_START_Y,
+  drawPhysicalApartmentCutawayMap,
+  drawPhysicalApartmentForegroundCutaway,
+  drawPhysicalElevatedSkyContext,
+  drawPhysicalInteriorArchitecturalDetails,
+  drawPhysicalNeighborhoodForeground,
+  drawWindowDaylightBeams,
+} from './physicalApartmentMap';
+import { getPhysicalNeighborhoodLayout } from './physicalNeighborhoodLayout';
+import {
+  computeOutdoorWorkVisualState,
+  getOrCreatePhysicalAmbientSim,
+} from './physicalAmbientSim';
+import { audioManager } from '../core/audio/audioManager';
 
 export interface PhysicalSpaceCanvas25DProps {
   sceneState: StudioSceneState;
   locale: 'en' | 'vi';
   modalOpen: boolean;
   debugOverlay?: boolean;
+  outdoorDebugMode?: PhysicalOutdoorDebugMode;
   onHoverZone: (zone: StudioZoneKey | null) => void;
   onSelectZone: (zone: StudioZoneKey) => void;
 }
@@ -77,7 +108,7 @@ export function buildPhysicalStageLayout(
   if (stageIdx === 0) {
     const props: PhysicalProp[] = [
       // Center area rug uniting desk, shelf, and sleeping zones
-      { itemId: 'phys_rug_round', gx: 2, gy: 1, w: 2, h: 2, rot: 0, layer: 'rug' },
+      { itemId: 'phys_rug_round', gx: 2, gy: 2, w: 2, h: 2, rot: 0, layer: 'rug' },
       // 1. Work Zone (NW under window H(1,0)): desk faces SW (+Y), PC + KB/Mouse face SW, chair faces NE (270)
       { itemId: 'desk_simple', gx: 1, gy: 0, w: 1, h: 1, rot: 90, layer: 'floor', zone: 'computer' },
       {
@@ -99,7 +130,7 @@ export function buildPhysicalStageLayout(
       // 3. Sleeping Zone (NE corner): bedside nightstand + warm lamp + single bed headboard flush on North wall
       { itemId: 'phys_nightstand', gx: 4, gy: 0, w: 1, h: 1, rot: 90, layer: 'floor' },
       { itemId: 'desk_lamp_kit', gx: 4, gy: 0, w: 1, h: 1, rot: 90, layer: 'desk_top' },
-      { itemId: 'phys_bed_single', gx: 5, gy: 0, w: 1, h: 2, rot: 90, layer: 'floor' },
+      { itemId: 'phys_bed_single', gx: 5, gy: 0, w: 1, h: 2, rot: 90, layer: 'floor', zone: 'bed' },
       // 4. Intentional corner plant accent in NW corner beside desk & wardrobe (clear of walkways/door)
       { itemId: 'plant_small', gx: 0, gy: 0, w: 1, h: 1, rot: 0, layer: 'floor' },
     ];
@@ -114,7 +145,7 @@ export function buildPhysicalStageLayout(
       wallStyle: 'warm_plaster',
       accentHex: '#758a85',
       founderVariant: 'founder_casual',
-      founderIdleTile: { x: 2, y: 2 },
+      founderIdleTile: { x: 2, y: 3 },
       founderDeskTile: { x: 1, y: 1 },
       founderStudyTile: { x: 1, y: 2 },
       props,
@@ -151,7 +182,7 @@ export function buildPhysicalStageLayout(
       // Sleeping Zone (NE corner: nightstand + lamp + double bed headboard on North wall)
       { itemId: 'phys_nightstand', gx: 5, gy: 0, w: 1, h: 1, rot: 90, layer: 'floor' },
       { itemId: 'desk_lamp_kit', gx: 5, gy: 0, w: 1, h: 1, rot: 90, layer: 'desk_top' },
-      { itemId: 'phys_bed_double', gx: 6, gy: 0, w: 2, h: 2, rot: 90, layer: 'floor' },
+      { itemId: 'phys_bed_double', gx: 6, gy: 0, w: 2, h: 2, rot: 90, layer: 'floor', zone: 'bed' },
       // Lounge Relaxation Zone (SW: sofa against West wall facing East toward coffee table!)
       { itemId: 'sofa_studio', gx: 0, gy: 3, w: 1, h: 2, rot: 0, layer: 'floor', zone: 'products' },
       { itemId: 'coffee_table', gx: 1, gy: 3, w: 1, h: 1, rot: 0, layer: 'floor', zone: 'products' },
@@ -296,6 +327,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   locale,
   modalOpen,
   debugOverlay = false,
+  outdoorDebugMode = 'off',
   onHoverZone,
   onSelectZone,
 }) => {
@@ -303,8 +335,26 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [camera, setCamera] = useState({ panX: 0, panY: 0, zoom: 1.05 });
+  const [camera, setCamera] = useState({ panX: 0, panY: 0, zoom: 0.98 });
   const [hoverZoneLocal, setHoverZoneLocal] = useState<StudioZoneKey | null>(null);
+
+  // QA camera control hook active strictly under ?roomAudit=1
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search.includes('roomAudit=1')) {
+      return;
+    }
+    const handler = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ panX?: number; panY?: number; zoom?: number }>).detail;
+      if (!detail) return;
+      setCamera((prev) => ({
+        panX: typeof detail.panX === 'number' ? detail.panX : prev.panX,
+        panY: typeof detail.panY === 'number' ? detail.panY : prev.panY,
+        zoom: typeof detail.zoom === 'number' ? Math.min(2.1, Math.max(0.42, detail.zoom)) : prev.zoom,
+      }));
+    };
+    window.addEventListener('physical-space-set-camera', handler);
+    return () => window.removeEventListener('physical-space-set-camera', handler);
+  }, []);
 
   const dragPanRef = useRef({
     active: false,
@@ -314,6 +364,57 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     basePanY: 0,
     moved: false,
   });
+
+  // Smooth Founder animation & in-room walking state (zero teleporting, strictly obeys GameClock pause)
+  const founderAnimRef = useRef<{
+    gx: number;
+    gy: number;
+    facing: CharacterFacing4;
+    walkPhase: number;
+    lastCelebrationNonce: number;
+    celebrateTimerSec: number;
+    idleWanderTimerSec: number;
+    wanderTarget: { x: number; y: number } | null;
+    overrideMode: FounderAnimMode | null;
+    overrideFacing: CharacterFacing4 | null;
+    stageIdx: number;
+  }>({
+    gx: 2,
+    gy: 3,
+    facing: 'SE',
+    walkPhase: 0,
+    lastCelebrationNonce: sceneState.celebrationNonce,
+    celebrateTimerSec: 0,
+    idleWanderTimerSec: 5.5,
+    wanderTarget: null,
+    overrideMode: null,
+    overrideFacing: null,
+    stageIdx: -1,
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.search.includes('roomAudit=1')) {
+      return;
+    }
+    const handler = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          mode?: FounderAnimMode | null;
+          facing?: CharacterFacing4 | null;
+          gx?: number;
+          gy?: number;
+        }>
+      ).detail;
+      if (!detail) return;
+      const fa = founderAnimRef.current;
+      if (detail.mode !== undefined) fa.overrideMode = detail.mode;
+      if (detail.facing !== undefined) fa.overrideFacing = detail.facing;
+      if (typeof detail.gx === 'number') fa.gx = detail.gx;
+      if (typeof detail.gy === 'number') fa.gy = detail.gy;
+    };
+    window.addEventListener('physical-space-founder-pose', handler);
+    return () => window.removeEventListener('physical-space-founder-pose', handler);
+  }, []);
 
   const maxSpec = getWorldStageSpec(sceneState.worldStage);
   const viewSpec = sceneState.viewingPhysicalStage
@@ -326,24 +427,65 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     [effSpec.index, sceneState]
   );
 
-  const latestRef = useRef({ layout, sceneState, camera, hoverZoneLocal, isVi, debugOverlay, effIndex: effSpec.index });
-  latestRef.current = { layout, sceneState, camera, hoverZoneLocal, isVi, debugOverlay, effIndex: effSpec.index };
+  const latestRef = useRef({
+    layout,
+    sceneState,
+    camera,
+    hoverZoneLocal,
+    isVi,
+    debugOverlay,
+    outdoorDebugMode,
+    effIndex: effSpec.index,
+  });
+  latestRef.current = {
+    layout,
+    sceneState,
+    camera,
+    hoverZoneLocal,
+    isVi,
+    debugOverlay,
+    outdoorDebugMode,
+    effIndex: effSpec.index,
+  };
 
   const computeOrigin = useCallback(
     (w: number, h: number, cam: { panX: number; panY: number; zoom: number }, lyt: PhysicalStageLayout) => {
-      // Center room vertically & horizontally
-      const cxOffset = (lyt.roomW - lyt.roomH) * 0.5;
-      const originX = w * 0.5 - cxOffset * 34 * cam.zoom + cam.panX;
-      const originY = h * 0.5 - (lyt.roomW + lyt.roomH) * 0.5 * 17 * cam.zoom + 30 + cam.panY;
+      // Center articulated Floor 3/4 apartment silhouette (bay nook + main room + kitchenette + hallway)
+      const cxOffset = (lyt.roomW + 0.45 - lyt.roomH) * 0.5;
+      const originX = w * 0.5 - cxOffset * (ISO_TILE_W * 0.5) * cam.zoom + cam.panX;
+      const originY = h * 0.5 - (lyt.roomW + lyt.roomH + 0.6) * 0.5 * (ISO_TILE_H * 0.5) * cam.zoom - 14 * cam.zoom + cam.panY;
       return { originX, originY };
     },
     []
   );
 
+  // Subscribe once to the single authoritative GameClock 1-second scheduler for macro ambient spawn/despawn ticks
+  // Keep updating even when modals (like SleepConfirmModal) open so sleep/day-rollover morning recovery runs immediately
+  useEffect(() => {
+    return gameClockScheduler.subscribe(() => {
+      if (document.hidden) return;
+      const { layout: curLyt, sceneState: st, effIndex: curStageIdx } = latestRef.current;
+      const isHighRiseStage = curStageIdx >= 3;
+      const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
+      const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
+      ambientSim.onClockTick(st.simSpeed, Boolean(st.isPaused), st.simEpochMs);
+    });
+  }, []);
+
   useEffect(() => {
     let rafId = 0;
+    let lastFrameMs = 0;
+    let lastRenderMs = 0;
     const render = (now: number) => {
       rafId = requestAnimationFrame(render);
+      const settings = getAppSettings();
+      if (settings.fpsLimit > 0 && lastRenderMs > 0) {
+        const minInterval = 1000 / settings.fpsLimit - 1.5;
+        if (now - lastRenderMs < minInterval) return;
+      }
+      lastRenderMs = now;
+      const frameDtSec = lastFrameMs > 0 ? Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000)) : 0;
+      lastFrameMs = now;
       if (document.hidden || modalOpen) return;
 
       const canvas = canvasRef.current;
@@ -352,7 +494,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const rect = container.getBoundingClientRect();
       if (rect.width < 10 || rect.height < 10) return;
 
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const maxDpr = settings.qualityPreset === 'low' ? 1.0 : settings.qualityPreset === 'medium' ? 1.25 : 1.5;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       const tw = Math.round(rect.width * dpr);
       const th = Math.round(rect.height * dpr);
       if (canvas.width !== tw || canvas.height !== th) {
@@ -362,6 +505,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = settings.antiAliasing;
 
       const {
         layout: curLyt,
@@ -369,6 +513,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         camera: cam,
         hoverZoneLocal: hz,
         debugOverlay: curDebug,
+        outdoorDebugMode: curOutdoorDebug,
         effIndex: curStageIdx,
         isVi: curVi,
       } = latestRef.current;
@@ -378,42 +523,83 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const tSec = now / 1000;
       const { originX, originY } = computeOrigin(w, h, cam, curLyt);
 
-      // Cozy studio background matching cream-sage palette
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#dde4da');
-      grad.addColorStop(0.55, '#d2dbcf');
-      grad.addColorStop(1, '#c5d0c2');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      // Step centralized ambient traffic & pedestrian simulation (respects density setting & pause)
+      const isHighRiseStage = curStageIdx >= 3;
+      const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
+      const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
+      const targetPop = getAmbientPopulationForDensity(settings.ambientDensity);
+      ambientSim.config.maxVehicles = targetPop.maxVehicles;
+      ambientSim.config.maxPedestrians = targetPop.maxPedestrians;
+      ambientSim.advanceFrame(frameDtSec, st.simSpeed, Boolean(st.isPaused));
+      const ambientSnapshot = ambientSim.getRenderSnapshot();
 
-      // Subtle exterior floor slab rim under the home room
-      ctx.save();
-      pathIsoDiamond(ctx, -0.25, -0.25, curLyt.roomW + 0.5, curLyt.roomH + 0.5, originX, originY, z);
-      ctx.fillStyle = '#bfb4a2';
-      ctx.fill();
-      ctx.restore();
+      // LAYER 1: Elevated Daylight Sky, Grounded Neighborhood Streets/Buildings & Back-Sorted Ambient Traffic/Pedestrians
+      drawPhysicalElevatedSkyContext({
+        ctx,
+        viewportW: w,
+        viewportH: h,
+        roomW: curLyt.roomW,
+        roomH: curLyt.roomH,
+        originX,
+        originY,
+        zoom: z,
+        isHighRiseStage,
+        ambientSnapshot,
+      });
 
-      // Floor tiles
+      // LAYER 2-5: Complete Architectural Cutaway Map Base (Lower 2-Story Cutaway + North Balcony + South Hallway/Stairwell + Thick Structural Walls)
+      drawPhysicalApartmentCutawayMap({
+        ctx,
+        roomW: curLyt.roomW,
+        roomH: curLyt.roomH,
+        doorSouthX: curLyt.doorSouthX,
+        windowsNorth: curLyt.windowsNorth,
+        windowsWest: curLyt.windowsWest,
+        originX,
+        originY,
+        zoom: z,
+        stageIdx: curStageIdx,
+      });
+
+      // LAYER 6: Main Floor Surface Tiles (exact 6x5 / 8x6 / 10x8 room grid)
       for (let gy = 0; gy < curLyt.roomH; gy++) {
         for (let gx = 0; gx < curLyt.roomW; gx++) {
           drawIsoFloorTile(ctx, curLyt.floorStyle, gx, gy, originX, originY, z, curLyt.accentHex);
         }
       }
 
-      // Door threshold indicator on South doorway tile so entrance & circulation read clearly
+      // LAYER 6b: Soft Morning Daylight Cast from North/West Windows onto Floor (obeys Effects quality)
+      if (settings.effectsQuality !== 'minimal') {
+        drawWindowDaylightBeams({
+          ctx,
+          windowsNorth: curLyt.windowsNorth,
+          windowsWest: curLyt.windowsWest,
+          originX,
+          originY,
+          zoom: z,
+        });
+      }
+
+      // LAYER 6c: Interior Wall Baseboard Ambient Occlusion, Oak Molding & Slatted Bedroom Divider Accent
+      drawPhysicalInteriorArchitecturalDetails({
+        ctx,
+        roomW: curLyt.roomW,
+        roomH: curLyt.roomH,
+        originX,
+        originY,
+        zoom: z,
+        isHighRiseStage,
+      });
+
+      // Architectural warm-oak doorway threshold sill flush at the South entrance opening
       {
-        const entPt = gridToScreen(curLyt.doorSouthX + 0.5, curLyt.roomH - 0.15, originX, originY, z);
         ctx.save();
-        pathIsoDiamond(ctx, curLyt.doorSouthX, curLyt.roomH - 1, 1, 1, originX, originY, z);
-        ctx.fillStyle = 'rgba(15, 118, 110, 0.12)';
+        pathIsoDiamond(ctx, curLyt.doorSouthX + 0.04, curLyt.roomH - 0.16, 0.92, 0.16, originX, originY, z);
+        ctx.fillStyle = isHighRiseStage ? '#94a3b8' : '#a87443';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(15, 118, 110, 0.42)';
-        ctx.lineWidth = 1.1 * z;
+        ctx.strokeStyle = isHighRiseStage ? '#475569' : '#6f4824';
+        ctx.lineWidth = Math.max(0.75, 1.0 * z);
         ctx.stroke();
-        ctx.fillStyle = '#0f766e';
-        ctx.font = `bold ${Math.max(7, Math.round(8 * z))}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText('DOOR', entPt.sx, entPt.sy + 4 * z);
         ctx.restore();
       }
 
@@ -463,6 +649,10 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         });
       }
       for (let y = 0; y < curLyt.roomH; y++) {
+        // Open West interior wall cleanly into the articulated West Bay-Window Nook on residential stages (y >= 3)
+        if (!isHighRiseStage && y >= PHYSICAL_BAY_NOOK_START_Y) {
+          continue;
+        }
         const isWin = curLyt.windowsWest.includes(y);
         ops.push({
           depth: y + 0.4,
@@ -559,43 +749,366 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         }
       }
 
-      // Founder animated 2.5D character: stands on center rug when idle, works cleanly at workstation when active
-      const founderTarget = st.isTraining
+      // Founder redesigned animated 2.5D character: smoothly walks across floor, sits to type,
+      // studies/interacts with tablet, celebrates milestones, and obeys GameClock pause strictly.
+      const fa = founderAnimRef.current;
+      if (fa.stageIdx !== curStageIdx) {
+        fa.stageIdx = curStageIdx;
+        fa.gx = curLyt.founderIdleTile.x;
+        fa.gy = curLyt.founderIdleTile.y;
+        fa.wanderTarget = null;
+      }
+      if (st.celebrationNonce !== fa.lastCelebrationNonce) {
+        fa.lastCelebrationNonce = st.celebrationNonce;
+        fa.celebrateTimerSec = 2.6;
+      }
+
+      const simActive = !st.isPaused && st.simSpeed > 0;
+      const speedScale = Math.min(2.2, Math.max(0.4, st.simSpeed || 1));
+      const stepDt = simActive ? frameDtSec * speedScale : 0;
+
+      if (fa.celebrateTimerSec > 0 && simActive) {
+        fa.celebrateTimerSec = Math.max(0, fa.celebrateTimerSec - frameDtSec);
+      }
+
+      let desiredTile = st.isTraining
         ? curLyt.founderStudyTile
         : st.isBuilding
         ? curLyt.founderDeskTile
         : curLyt.founderIdleTile;
-      const founderMode = st.isBuilding || st.isTraining ? 'working' : 'idle';
-      ops.push({
-        depth: founderTarget.x + 0.5 + (founderTarget.y + 0.5) + 0.04,
-        tie: 5,
-        draw: () => {
-          const pt = gridToScreen(
-            founderTarget.x + 0.5,
-            founderTarget.y + 0.5,
-            originX,
-            originY,
-            z
-          );
-          drawIsoFounder(ctx, {
-            variant: curLyt.founderVariant,
-            mode: founderMode,
-            cx: pt.sx,
-            cy: pt.sy,
-            zoom: z,
-            tSec,
-          });
-        },
-      });
+
+      // Subtle natural idle room circulation between clear floor tiles when unpaused & idle
+      if (!st.isTraining && !st.isBuilding && !fa.overrideMode && simActive) {
+        fa.idleWanderTimerSec -= frameDtSec;
+        if (fa.idleWanderTimerSec <= 0) {
+          fa.idleWanderTimerSec = 6.5 + ((Math.floor(now / 997) % 5) * 0.9);
+          const safeSpots = [
+            curLyt.founderIdleTile,
+            { x: curLyt.founderIdleTile.x + 1, y: curLyt.founderIdleTile.y },
+            { x: curLyt.founderIdleTile.x, y: Math.max(1, curLyt.founderIdleTile.y - 1) },
+            curLyt.founderStudyTile,
+          ].filter((pt) => pt.x >= 1 && pt.x < curLyt.roomW - 1 && pt.y >= 1 && pt.y < curLyt.roomH - 1);
+          const pick = safeSpots[Math.floor((now / 131) % safeSpots.length)] ?? curLyt.founderIdleTile;
+          fa.wanderTarget = pick;
+        }
+        if (fa.wanderTarget) desiredTile = fa.wanderTarget;
+      } else if (st.isTraining || st.isBuilding) {
+        fa.wanderTarget = null;
+      }
+
+      const dx = desiredTile.x - fa.gx;
+      const dy = desiredTile.y - fa.gy;
+      const dist = Math.hypot(dx, dy);
+      let isWalking = false;
+
+      if (dist > 0.04 && stepDt > 0 && !fa.overrideMode) {
+        isWalking = true;
+        const walkSpeedTiles = 2.15;
+        const move = Math.min(dist, walkSpeedTiles * stepDt);
+        const mx = (dx / dist) * move;
+        const my = (dy / dist) * move;
+        fa.gx += mx;
+        fa.gy += my;
+        fa.facing = velocityToFacing4(mx, my, fa.facing);
+        fa.walkPhase = (fa.walkPhase + move * 7.8) % (Math.PI * 2);
+      } else if (dist <= 0.04 && !fa.overrideMode) {
+        fa.gx = desiredTile.x;
+        fa.gy = desiredTile.y;
+        if (st.isBuilding) {
+          fa.facing = 'NW'; // Face desk monitor cleanly
+        } else if (st.isTraining) {
+          fa.facing = 'NW'; // Face bookshelf/study zone
+        } else if (fa.celebrateTimerSec > 0) {
+          fa.facing = 'SE'; // Face camera joyfully on milestone
+        } else {
+          fa.facing = 'SE';
+        }
+      }
+
+      const roundedGx = Math.round(fa.gx);
+      const roundedGy = Math.round(fa.gy);
+      const isFounderSeated =
+        !isWalking &&
+        fa.celebrateTimerSec <= 0 &&
+        (fa.overrideMode ? fa.overrideMode === 'working' || fa.overrideMode === 'sitting' : true) &&
+        curLyt.props.some((p) => {
+          if (p.layer !== 'floor') return false;
+          const spec = OFFICE_ITEMS_BY_ID[p.itemId];
+          if (spec?.isChair && p.gx === roundedGx && p.gy === roundedGy) {
+            return true;
+          }
+          if (spec?.isCompleteWorkstation) {
+            const f = getItemFrontOffset(p.itemId, p.rot);
+            return p.gx + f.dx === roundedGx && p.gy + f.dy === roundedGy;
+          }
+          return false;
+        });
+
+      const outdoorWorkMode =
+        st.activeWorkShift?.locationMode === 'cafe' ||
+        st.activeWorkShift?.locationMode === 'delivery'
+          ? st.activeWorkShift.locationMode
+          : null;
+      const isHomeWorkShift = st.activeWorkShift?.locationMode === 'home';
+
+      const founderMode: FounderAnimMode = fa.overrideMode
+        ? fa.overrideMode
+        : fa.celebrateTimerSec > 0
+        ? 'celebrating'
+        : isWalking
+        ? 'walking'
+        : st.isTraining
+        ? 'interacting'
+        : st.isBuilding || isHomeWorkShift
+        ? 'working'
+        : isFounderSeated
+        ? 'sitting'
+        : 'idle';
+      const founderFacing: CharacterFacing4 = fa.overrideFacing ?? fa.facing;
+
+      if (!outdoorWorkMode) {
+        ops.push({
+          depth: fa.gx + 0.5 + (fa.gy + 0.5) + 0.05,
+          tie: 5,
+          draw: () => {
+            const pt = gridToScreen(fa.gx + 0.5, fa.gy + 0.5, originX, originY, z);
+            drawIsoFounder(ctx, {
+              variant: curLyt.founderVariant,
+              mode: founderMode,
+              facing: founderFacing,
+              cx: pt.sx,
+              cy: pt.sy,
+              zoom: z,
+              tSec: simActive ? tSec : 0,
+              walkPhase: fa.walkPhase,
+              seated: isFounderSeated,
+            });
+          },
+        });
+      }
 
       ops.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
       for (const op of ops) op.draw();
+
+      // LAYER 10: Foreground Architectural Cutaway Wall Rims & Doorway Jambs (frames South/East without obstructing interior)
+      drawPhysicalApartmentForegroundCutaway({
+        ctx,
+        roomW: curLyt.roomW,
+        roomH: curLyt.roomH,
+        doorSouthX: curLyt.doorSouthX,
+        originX,
+        originY,
+        zoom: z,
+        isHighRiseStage,
+      });
+
+      // LAYER 11: Foreground Grounded Residential Neighborhood Buildings (2-story max, strictly below Floor 4), Street Trees & Ambient Traffic/Pedestrians
+      drawPhysicalNeighborhoodForeground({
+        ctx,
+        roomW: curLyt.roomW,
+        roomH: curLyt.roomH,
+        originX,
+        originY,
+        zoom: z,
+        isHighRiseStage,
+        ambientSnapshot,
+      });
+
+      // LAYER 11B: Real Location-Based Outdoor Work Shift (Corner Café walk/barista & Neighborhood Scooter Delivery)
+      if (outdoorWorkMode && st.activeWorkShift) {
+        const ow = computeOutdoorWorkVisualState(
+          ambientSim,
+          outdoorWorkMode,
+          st.activeWorkShift.progress,
+          simActive ? tSec : 0
+        );
+        const owPt = gridToScreen(ow.x, ow.y, originX, originY, z);
+
+        if (ow.mode === 'cafe') {
+          drawIsoFounder(ctx, {
+            variant: curLyt.founderVariant,
+            mode: ow.phase === 'working' ? 'interacting' : 'walking',
+            facing: ow.facingDir,
+            cx: owPt.sx,
+            cy: owPt.sy,
+            zoom: z * 0.92,
+            tSec: simActive ? tSec : 0,
+            walkPhase: ow.walkPhase,
+            seated: false,
+          });
+        } else {
+          // Isometric Delivery Scooter with emerald/mint chassis, delivery cargo box, and seated Founder rider
+          const vx = Math.cos(ow.headingRad);
+          const vy = Math.sin(ow.headingRad);
+          const sdx = (vx - vy) * 0.5;
+          const sdy = (vx + vy) * 0.25;
+          const len = Math.hypot(sdx, sdy) || 1;
+          const ux = sdx / len;
+          const uy = sdy / len;
+          const px = -uy;
+
+          ctx.save();
+          ctx.translate(owPt.sx, owPt.sy);
+          // Ground contact shadow
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+          ctx.beginPath();
+          ctx.ellipse(0, 2 * z, 11 * z, 5.2 * z, Math.atan2(uy, ux), 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rear & front tires
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(-ux * 6 * z, -uy * 6 * z + 1 * z, 2.7 * z, 0, Math.PI * 2);
+          ctx.arc(ux * 6.5 * z, uy * 6.5 * z + 1 * z, 2.5 * z, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Scooter chassis (emerald delivery livery)
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 4.2 * z;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-ux * 6 * z, -uy * 6 * z - 1.5 * z);
+          ctx.lineTo(ux * 5.8 * z, uy * 5.8 * z - 2.5 * z);
+          ctx.stroke();
+
+          // Front shield & warm headlight
+          ctx.strokeStyle = '#ecfdf5';
+          ctx.lineWidth = 2.1 * z;
+          ctx.beginPath();
+          ctx.moveTo(ux * 5.2 * z, uy * 5.2 * z - 2.2 * z);
+          ctx.lineTo(ux * 4.2 * z + px * 0.5 * z, uy * 4.2 * z - 8.5 * z);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+          ctx.beginPath();
+          ctx.arc(ux * 7.2 * z, uy * 7.2 * z - 4.5 * z, 2.2 * z, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Rear insulated thermal delivery box
+          const bx = -ux * 6.5 * z;
+          const by = -uy * 6.5 * z - 7.5 * z;
+          ctx.fillStyle = '#16a34a';
+          ctx.strokeStyle = '#064e3b';
+          ctx.lineWidth = Math.max(1, 0.9 * z);
+          ctx.beginPath();
+          ctx.roundRect(bx - 4.8 * z, by - 4.2 * z, 9.6 * z, 7.6 * z, 1.8 * z);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#dcfce7';
+          ctx.fillRect(bx - 3.1 * z, by - 1.2 * z, 6.2 * z, 1.6 * z);
+
+          // Seated Founder rider torso & helmet
+          ctx.fillStyle = '#1d4ed8';
+          ctx.beginPath();
+          ctx.roundRect(-2.8 * z, -12.5 * z, 5.6 * z, 7.2 * z, 2 * z);
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.beginPath();
+          ctx.arc(ux * 0.8 * z, -15.5 * z, 3.6 * z, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f766e';
+          ctx.lineWidth = 1.1 * z;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Crisp floating status badge above outdoor Founder
+        const badgeText =
+          st.locale === 'en' ? ow.destinationLabelEn : ow.destinationLabelVi;
+        ctx.save();
+        ctx.font = `700 ${Math.max(9.5, 10.5 * Math.min(1.2, z))}px system-ui, -apple-system, sans-serif`;
+        const twText = ctx.measureText(badgeText).width;
+        const padX = 7;
+        const bh = 18;
+        const bx = owPt.sx - (twText + padX * 2) * 0.5;
+        const by = owPt.sy - (ow.mode === 'delivery' ? 36 : 44) * z;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.strokeStyle = ow.mode === 'delivery' ? '#22c55e' : '#f59e0b';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, twText + padX * 2, bh, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, owPt.sx, by + bh * 0.5 + 0.5);
+        ctx.restore();
+      }
+
+      // Live spatial audio sync strictly driven by moving vehicles, walking pedestrians & Founder animation
+      if (!st.isPaused) {
+        const fPt = gridToScreen(fa.gx + 0.5, fa.gy + 0.5, originX, originY, z);
+        audioManager.updatePhysicalWorldAudio({
+          nowMs: Date.now(),
+          paused: Boolean(st.isPaused),
+          cameraCenterX: w * 0.5,
+          cameraCenterY: h * 0.5,
+          viewportWidth: w,
+          viewportHeight: h,
+          zoom: z,
+          founder: {
+            screenX: fPt.sx,
+            screenY: fPt.sy,
+            isWalking,
+            isWorking: founderMode === 'working',
+            isSeated: isFounderSeated,
+          },
+          vehicles: ambientSnapshot.vehicles.map((v) => {
+            const vp = gridToScreen(v.x, v.y, originX, originY, z);
+            return {
+              id: v.id,
+              kind:
+                v.style.archetype === 'compact_hatch'
+                  ? 'hatchback'
+                  : v.style.archetype === 'small_suv'
+                  ? 'suv'
+                  : v.style.archetype,
+              screenX: vp.sx,
+              screenY: vp.sy,
+              speed: v.speed,
+            };
+          }),
+          pedestrians: ambientSnapshot.pedestrians.map((p) => {
+            const pp = gridToScreen(p.x, p.y, originX, originY, z);
+            return {
+              id: p.id,
+              screenX: pp.sx,
+              screenY: pp.sy,
+              isWalking: p.moveSpeed > 0.15 && (p.state === 'walking' || p.state === 'crossing'),
+            };
+          }),
+        });
+      }
 
       // Optional QA Visual Room Audit Debug Overlay (never drawn in normal gameplay)
       if (curDebug) {
         const physModel = buildPhysicalStageAsVirtualOffice(curStageIdx, st);
         const audit = getCachedRoomAudit(physModel.office, physModel.room, physModel.roomFunction);
         drawRoomDebugOverlay(ctx, audit, originX, originY, z, curVi);
+      }
+
+      // Optional QA Outdoor Spatial & Grounding Debug Overlays (strictly OFF by default in normal gameplay)
+      if (curOutdoorDebug === 'spatial_zones') {
+        drawPhysicalSpatialZonesDebugOverlay({
+          ctx,
+          viewportW: w,
+          viewportH: h,
+          roomW: curLyt.roomW,
+          roomH: curLyt.roomH,
+          isHighRiseStage,
+        });
+      } else if (curOutdoorDebug === 'grounding_collision') {
+        drawPhysicalGroundingCollisionDebugOverlay({
+          ctx,
+          viewportW: w,
+          viewportH: h,
+          roomW: curLyt.roomW,
+          roomH: curLyt.roomH,
+          originX,
+          originY,
+          zoom: z,
+          isHighRiseStage,
+        });
       }
     };
 
@@ -637,8 +1150,9 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           if (!c) return;
           const rect = c.getBoundingClientRect();
           if (dragPanRef.current.active) {
-            const dx = e.clientX - dragPanRef.current.startX;
-            const dy = e.clientY - dragPanRef.current.startY;
+            const sens = getAppSettings().cameraSensitivity || 1.0;
+            const dx = (e.clientX - dragPanRef.current.startX) * sens;
+            const dy = (e.clientY - dragPanRef.current.startY) * sens;
             if (Math.hypot(dx, dy) > 4) dragPanRef.current.moved = true;
             setCamera((cam) => ({
               ...cam,
@@ -688,7 +1202,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           const delta = e.deltaY < 0 ? 0.08 : -0.08;
           setCamera((cam) => ({
             ...cam,
-            zoom: Math.min(1.9, Math.max(0.6, Number((cam.zoom + delta).toFixed(2)))),
+            zoom: Math.min(1.9, Math.max(0.48, Number((cam.zoom + delta).toFixed(2)))),
           }));
         }}
         onMouseLeave={() => {
@@ -707,7 +1221,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           onClick={() =>
             setCamera((cam) => ({
               ...cam,
-              zoom: Math.max(0.6, Number((cam.zoom - 0.14).toFixed(2))),
+              zoom: Math.max(0.48, Number((cam.zoom - 0.14).toFixed(2))),
             }))
           }
           className="office-action-btn"
@@ -718,7 +1232,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         </button>
         <button
           type="button"
-          onClick={() => setCamera({ panX: 0, panY: 0, zoom: 1.05 })}
+          onClick={() => setCamera({ panX: 0, panY: 0, zoom: 0.98 })}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Đặt lại góc nhìn' : 'Reset Camera'}

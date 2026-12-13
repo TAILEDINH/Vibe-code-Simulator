@@ -246,9 +246,10 @@ export function UpgradesModal({
 interface ToastStackProps {
   toasts: ToastMessage[];
   onDismiss: (id: string) => void;
+  onAction?: (action: NonNullable<ToastMessage['suggestedAction']>) => void;
 }
 
-export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
+export function ToastStack({ toasts, onDismiss, onAction }: ToastStackProps) {
   if (toasts.length === 0) return null;
   return (
     <div className="toast-stack" aria-live="polite">
@@ -258,12 +259,33 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           className={`toast-item ${t.tone}`}
           onClick={() => onDismiss(t.id)}
           role="status"
-          style={{ cursor: 'pointer' }}
+          style={{ cursor: 'pointer', maxWidth: 400 }}
         >
           <div style={{ fontWeight: 800, fontSize: 13.5 }}>{t.title}</div>
           {t.detail && (
-            <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+            <div style={{ fontSize: 12.2, color: 'var(--ink-secondary)', marginTop: 3, lineHeight: 1.4 }}>
               {t.detail}
+            </div>
+          )}
+          {t.resolution && (
+            <div style={{ fontSize: 11.5, color: 'var(--ink-muted)', marginTop: 4, lineHeight: 1.35 }}>
+              {t.resolution}
+            </div>
+          )}
+          {t.actionLabel && t.suggestedAction && t.suggestedAction !== 'none' && onAction && (
+            <div style={{ marginTop: 7 }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                style={{ fontSize: 11, padding: '3px 9px' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAction(t.suggestedAction!);
+                  onDismiss(t.id);
+                }}
+              >
+                {t.actionLabel}
+              </button>
             </div>
           )}
         </div>

@@ -22,6 +22,7 @@ import {
   resolveComplexityTier,
 } from '../core/projects';
 import { Locale } from '../i18n/types';
+import { sanitizeErrorForPlayer } from '../core/errors';
 import { AgentRoleAvatar } from './visuals';
 
 interface ProjectDevWorkspaceProps {
@@ -387,12 +388,12 @@ export function ProjectCompletionHero({
     : isVi ? 'Đang thực thi tích cực' : 'Actively Executing';
 
   const barColor = isCompleted
-    ? 'var(--teal)'
+    ? 'var(--primary)'
     : isBlocked
-    ? 'var(--danger, #c2410c)'
+    ? 'var(--status-danger-text)'
     : isWaitingApproval
-    ? 'var(--amber-dark)'
-    : 'var(--teal-dark)';
+    ? 'var(--status-warning-text)'
+    : 'var(--primary)';
 
   return (
     <div
@@ -400,17 +401,18 @@ export function ProjectCompletionHero({
         padding: '12px 14px',
         borderRadius: 12,
         background: isWaitingApproval
-          ? 'linear-gradient(135deg, #fffaf0, #fff4df)'
+          ? 'var(--status-warning-bg)'
           : isBlocked
-          ? 'linear-gradient(135deg, #fff5f5, #ffeaea)'
-          : 'linear-gradient(135deg, #f3faf9, #e8f5f3)',
+          ? 'var(--status-danger-bg)'
+          : 'var(--status-success-bg)',
         border: `1.5px solid ${
           isBlocked
-            ? 'rgba(185, 28, 28, 0.35)'
+            ? 'var(--status-danger-border)'
             : isWaitingApproval
-            ? 'var(--amber-dark)'
-            : 'rgba(42, 122, 123, 0.35)'
+            ? 'var(--status-warning-border)'
+            : 'var(--status-success-border)'
         }`,
+        color: 'var(--text-primary)',
         display: 'flex',
         flexDirection: 'column',
         gap: 8,
@@ -433,7 +435,7 @@ export function ProjectCompletionHero({
                 fontWeight: 800,
                 textTransform: 'uppercase',
                 letterSpacing: 0.5,
-                color: 'var(--ink-secondary)',
+                color: 'var(--text-secondary)',
               }}
             >
               {isVi ? 'Tiến độ Tổng thể Dự án' : 'Overall Project Completion'}
@@ -447,14 +449,14 @@ export function ProjectCompletionHero({
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 12.5 }}>
             <span>
               {isVi ? 'Giai đoạn hiện tại:' : 'Current Stage:'}{' '}
-              <strong style={{ color: 'var(--ink-primary)' }}>{stageLabel}</strong>
+              <strong style={{ color: 'var(--text-primary)' }}>{stageLabel}</strong>
             </span>
             <span>•</span>
             <span style={{ fontWeight: 700, color: barColor }}>{statusText}</span>
             {etaHours !== null && !isWaitingApproval && (
               <>
                 <span>•</span>
-                <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                <span className="mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
                   {isVi
                     ? `Ước tính còn: ~${etaHours}g trong game`
                     : `Est. Remaining: ~${etaHours}h in-game`}
@@ -487,7 +489,8 @@ export function ProjectCompletionHero({
         style={{
           height: 11,
           borderRadius: 999,
-          background: 'rgba(30, 41, 59, 0.1)',
+          background: 'rgba(15, 23, 42, 0.1)',
+          border: '1px solid var(--border-subtle)',
           overflow: 'hidden',
         }}
       >
@@ -519,12 +522,12 @@ export function TenStagePipelineStepper({
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(98px, 1fr))',
         gap: 6,
-        padding: '8px 10px',
+        padding: '9px 10px',
         borderRadius: 10,
-        background: 'rgba(255, 255, 255, 0.85)',
-        border: '1px solid var(--border-soft)',
+        background: 'var(--surface-recessed)',
+        border: '1px solid var(--border-subtle)',
       }}
     >
       {nodes.map((node) => {
@@ -550,38 +553,38 @@ export function TenStagePipelineStepper({
 
         const bg =
           node.status === 'completed'
-            ? '#edf7f2'
+            ? 'var(--status-success-bg)'
             : node.status === 'in_progress'
-            ? '#e3f5f5'
+            ? '#DCFCE7'
             : node.status === 'waiting_approval'
-            ? '#fff5e0'
+            ? 'var(--status-warning-bg)'
             : node.status === 'blocked' || node.status === 'failed'
-            ? '#fdecec'
+            ? 'var(--status-danger-bg)'
             : node.status === 'skipped'
-            ? '#f4f4f2'
-            : '#fafaf7';
+            ? 'var(--surface-secondary)'
+            : 'var(--surface-panel)';
 
         const borderColor =
           node.status === 'completed'
-            ? 'rgba(42, 130, 96, 0.35)'
+            ? 'var(--status-success-border)'
             : node.status === 'in_progress'
-            ? 'var(--teal-dark)'
+            ? 'var(--primary-accent)'
             : node.status === 'waiting_approval'
-            ? 'var(--amber-dark)'
+            ? 'var(--status-warning-border)'
             : node.status === 'blocked' || node.status === 'failed'
-            ? '#c2410c'
-            : 'var(--border-soft)';
+            ? 'var(--status-danger-border)'
+            : 'var(--border-subtle)';
 
         const textColor =
           node.status === 'completed'
-            ? '#1f6f50'
+            ? 'var(--status-success-text)'
             : node.status === 'in_progress'
-            ? 'var(--teal-dark)'
+            ? 'var(--primary)'
             : node.status === 'waiting_approval'
-            ? '#9a5400'
+            ? 'var(--status-warning-text)'
             : node.status === 'blocked' || node.status === 'failed'
-            ? '#b91c1c'
-            : 'var(--ink-muted)';
+            ? 'var(--status-danger-text)'
+            : 'var(--text-muted)';
 
         return (
           <div
@@ -776,6 +779,8 @@ export function groupProjectAgentActivities(
 
     const blocker = isBlocked
       ? project.pauseInfo?.message
+        ? sanitizeErrorForPlayer(project.pauseInfo.message, locale).fullMessage
+        : undefined
       : hasError
       ? roleEvents.find((e) => e.eventType === 'error')?.summary
       : undefined;
@@ -783,7 +788,7 @@ export function groupProjectAgentActivities(
     return {
       agentKey: role,
       agentRole: role,
-      displayName: AGENT_ROLE_DISPLAY[role][isVi ? 'vi' : 'en'],
+      displayName: AGENT_ROLE_DISPLAY[role]?.[isVi ? 'vi' : 'en'] ?? String(role),
       status,
       currentTask,
       latestTimestamp,
@@ -876,9 +881,16 @@ export function ProjectDevWorkspace({
         <div
           className="inset-panel"
           style={{
-            background: project.state === 'failed' || project.qaStatus === 'failed' ? '#fef2f2' : '#fff7ed',
-            border: `1px solid ${project.state === 'failed' || project.qaStatus === 'failed' ? 'rgba(185,28,28,0.4)' : 'rgba(194,65,12,0.4)'}`,
-            fontSize: 11.5,
+            background:
+              project.state === 'failed' || project.qaStatus === 'failed'
+                ? 'var(--status-danger-bg)'
+                : 'var(--status-warning-bg)',
+            border: `1px solid ${
+              project.state === 'failed' || project.qaStatus === 'failed'
+                ? 'var(--status-danger-border)'
+                : 'var(--status-warning-border)'
+            }`,
+            fontSize: 12,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -886,7 +898,18 @@ export function ProjectDevWorkspace({
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#9a3412', fontWeight: 700 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              color:
+                project.state === 'failed' || project.qaStatus === 'failed'
+                  ? 'var(--status-danger-text)'
+                  : 'var(--status-warning-text)',
+              fontWeight: 700,
+            }}
+          >
             <AlertTriangle size={14} />
             <span>
               {project.activeGate
@@ -894,7 +917,7 @@ export function ProjectDevWorkspace({
                   ? `Cần phê duyệt người chơi: ${project.activeGate.title}`
                   : `Approval Required: ${project.activeGate.title}`
                 : project.state === 'waiting_for_resources' && project.pauseInfo
-                ? project.pauseInfo.message
+                ? sanitizeErrorForPlayer(project.pauseInfo.message, locale).fullMessage
                 : project.qaStatus === 'failed' || criticalDefects.length > 0
                 ? isVi
                   ? `QA Cảnh báo: ${criticalDefects.length} lỗi nghiêm trọng cần xử lý trước khi bàn giao`
@@ -916,9 +939,10 @@ export function ProjectDevWorkspace({
       <div
         style={{
           borderRadius: 10,
-          border: '1px solid var(--border-soft)',
-          background: 'rgba(255, 255, 255, 0.92)',
-          padding: '8px 10px',
+          border: '1px solid var(--border-subtle)',
+          background: 'var(--surface-secondary)',
+          color: 'var(--text-primary)',
+          padding: '9px 10px',
           display: 'flex',
           flexDirection: 'column',
           gap: 6,
@@ -926,20 +950,20 @@ export function ProjectDevWorkspace({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Bot size={13} color="var(--teal-dark)" />
-            <strong style={{ fontSize: 12 }}>
+            <Bot size={14} color="var(--primary)" />
+            <strong style={{ fontSize: 12.5, color: 'var(--text-primary)' }}>
               {isVi ? 'Hoạt động từng Agent' : 'Agent Activity'}
             </strong>
             <span className="pill mono" style={{ fontSize: 10 }}>
               {agentGroups.filter((g) => g.status === 'working').length} {isVi ? 'đang chạy' : 'working'}
             </span>
           </div>
-          <span style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+          <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
             {isVi ? 'Nhấn vào Agent để mở/đóng chi tiết' : 'Click an Agent row to expand details'}
           </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
           {agentGroups.map((grp) => {
             const isOpen = expandedAgentKey === grp.agentKey;
             const timeStr = grp.latestTimestamp ? formatSimClockHhMm(grp.latestTimestamp) : '--:--';
@@ -960,9 +984,9 @@ export function ProjectDevWorkspace({
               <div
                 key={grp.agentKey}
                 style={{
-                  border: '1px solid var(--border-soft)',
+                  border: `1px solid ${grp.status === 'working' ? 'var(--status-success-border)' : 'var(--border-subtle)'}`,
                   borderRadius: 8,
-                  background: '#fff',
+                  background: 'var(--surface-panel)',
                   overflow: 'hidden',
                 }}
               >
@@ -975,25 +999,26 @@ export function ProjectDevWorkspace({
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 8,
-                    padding: '6px 9px',
+                    padding: '7px 10px',
                     border: 'none',
                     background: 'transparent',
+                    color: 'var(--text-primary)',
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0, flex: 1 }}>
-                    {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                    {isOpen ? <ChevronDown size={13} color="var(--text-secondary)" /> : <ChevronRight size={13} color="var(--text-secondary)" />}
                     <AgentRoleAvatar
                       role={grp.agentRole}
                       size={20}
                       status={grp.status === 'working' ? 'working' : 'idle'}
                     />
-                    <strong style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>{grp.displayName}</strong>
+                    <strong style={{ fontSize: 11.5, whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>{grp.displayName}</strong>
                     <span
                       style={{
                         fontSize: 11,
-                        color: 'var(--ink-secondary)',
+                        color: 'var(--text-secondary)',
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
@@ -1015,7 +1040,7 @@ export function ProjectDevWorkspace({
                     >
                       {statusText}
                     </span>
-                    <span className="mono" style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
+                    <span className="mono" style={{ fontSize: 10, color: 'var(--text-muted)' }}>
                       {timeStr}
                     </span>
                   </div>
@@ -1024,26 +1049,28 @@ export function ProjectDevWorkspace({
                 {isOpen && (
                   <div
                     style={{
-                      padding: '7px 10px',
-                      borderTop: '1px solid var(--border-soft)',
-                      background: '#fafbfa',
+                      padding: '8px 11px',
+                      borderTop: '1px solid var(--border-subtle)',
+                      background: 'var(--surface-recessed)',
+                      color: 'var(--text-primary)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 5,
-                      fontSize: 11,
+                      fontSize: 11.5,
                     }}
                   >
                     <div>
-                      <strong>{isVi ? 'Nhiệm vụ hiện tại:' : 'Current Task:'}</strong> {grp.currentTask}
+                      <strong style={{ color: 'var(--text-primary)' }}>{isVi ? 'Nhiệm vụ hiện tại:' : 'Current Task:'}</strong>{' '}
+                      {grp.currentTask}
                     </div>
                     {grp.stages.length > 0 && (
-                      <div className="mono" style={{ fontSize: 10, color: 'var(--ink-secondary)' }}>
+                      <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                         {isVi ? 'Giai đoạn:' : 'Stages:'} {grp.stages.join(' → ')}
                         {grp.dependencies.length > 0 && ` • Deps: ${grp.dependencies.join(', ')}`}
                       </div>
                     )}
                     {grp.blocker && (
-                      <div style={{ color: '#9a3412', fontWeight: 700 }}>
+                      <div style={{ color: 'var(--status-warning-text)', fontWeight: 700 }}>
                         ⚠ {isVi ? 'Điểm nghẽn:' : 'Blocker:'} {grp.blocker}
                       </div>
                     )}
@@ -1068,7 +1095,7 @@ export function ProjectDevWorkspace({
                         <strong>{isVi ? 'Sự kiện gần đây:' : 'Recent Events:'}</strong>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 2 }}>
                           {grp.events.slice(0, 4).map((ev) => (
-                            <div key={ev.id} style={{ color: 'var(--ink-secondary)' }}>
+                            <div key={ev.id} style={{ color: 'var(--text-secondary)' }}>
                               <span className="mono" style={{ fontSize: 10 }}>[{formatSimClockHhMm(ev.timestamp)}]</span>{' '}
                               {ev.summary}
                             </div>
@@ -1088,8 +1115,9 @@ export function ProjectDevWorkspace({
       <div
         style={{
           borderRadius: 10,
-          border: `1px solid ${execSummary.errorCount > 0 ? 'rgba(194,65,12,0.4)' : 'var(--border-soft)'}`,
-          background: 'rgba(255, 255, 255, 0.92)',
+          border: `1px solid ${execSummary.errorCount > 0 ? 'var(--status-warning-border)' : 'var(--border-subtle)'}`,
+          background: 'var(--surface-secondary)',
+          color: 'var(--text-primary)',
           overflow: 'hidden',
         }}
       >
@@ -1105,14 +1133,15 @@ export function ProjectDevWorkspace({
             padding: '8px 10px',
             border: 'none',
             background: 'transparent',
+            color: 'var(--text-primary)',
             cursor: 'pointer',
             textAlign: 'left',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flex: 1, flexWrap: 'wrap' }}>
-            {isExecOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            <Activity size={13} color="var(--teal-dark)" />
-            <strong style={{ fontSize: 12 }}>
+            {isExecOpen ? <ChevronDown size={14} color="var(--text-secondary)" /> : <ChevronRight size={14} color="var(--text-secondary)" />}
+            <Activity size={13} color="var(--status-info-text)" />
+            <strong style={{ fontSize: 12, color: 'var(--text-primary)' }}>
               {isVi ? 'Hoạt động Thực thi & Mã nguồn' : 'Execution Activity'}
             </strong>
             <span className="pill mono" style={{ fontSize: 10 }}>
@@ -1133,7 +1162,7 @@ export function ProjectDevWorkspace({
             <span
               style={{
                 fontSize: 11,
-                color: 'var(--ink-secondary)',
+                color: 'var(--text-secondary)',
                 maxWidth: '40%',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
@@ -1149,7 +1178,7 @@ export function ProjectDevWorkspace({
           <div
             style={{
               padding: '8px 10px 10px',
-              borderTop: '1px solid var(--border-soft)',
+              borderTop: '1px solid var(--border-subtle)',
               display: 'flex',
               flexDirection: 'column',
               gap: 8,
@@ -1157,7 +1186,7 @@ export function ProjectDevWorkspace({
           >
             {onToggleArtifacts && (
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11 }}>
-                <span className="mono" style={{ color: 'var(--ink-secondary)' }}>
+                <span className="mono" style={{ color: 'var(--text-secondary)' }}>
                   {isVi ? 'Số lần chỉnh sửa/thử lại:' : 'Retries/Revisions:'} {execSummary.retryCount}
                 </span>
                 <button
@@ -1174,40 +1203,41 @@ export function ProjectDevWorkspace({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 8 }}>
               <div
                 style={{
-                  background: '#fafaf7',
-                  border: '1px solid var(--border-soft)',
+                  background: 'var(--surface-panel)',
+                  border: '1px solid var(--border-subtle)',
                   borderRadius: 8,
-                  padding: '7px 9px',
+                  padding: '8px 10px',
                   maxHeight: 200,
                   overflowY: 'auto',
+                  color: 'var(--text-primary)',
                 }}
               >
-                <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, marginBottom: 5, color: 'var(--text-primary)' }}>
                   {isVi ? 'Dòng Thời gian Sự kiện Thực thi' : 'Chronological Execution Events'} ({feed.length})
                 </div>
                 {feed.length === 0 ? (
-                  <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                     {isVi ? 'Đang khởi tạo...' : 'Initializing execution log...'}
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {feed.slice(0, 18).map((ev) => (
                       <div key={ev.id} style={{ fontSize: 11, display: 'flex', gap: 6, alignItems: 'flex-start' }}>
-                        <span className="mono" style={{ color: 'var(--ink-muted)', fontSize: 10 }}>
+                        <span className="mono" style={{ color: 'var(--text-muted)', fontSize: 10 }}>
                           {formatSimClockHhMm(ev.timestamp)}
                         </span>
                         <span style={{ flexShrink: 0, marginTop: 1 }}>
                           {ev.eventType === 'error' || ev.eventType === 'paused' ? (
-                            <AlertTriangle size={11} color="#c2410c" />
+                            <AlertTriangle size={11} color="var(--status-danger-text)" />
                           ) : ev.eventType === 'fixing' ? (
-                            <Wrench size={11} color="var(--amber-dark)" />
+                            <Wrench size={11} color="var(--status-warning-text)" />
                           ) : ev.eventType === 'completed' || ev.eventType === 'test_result' ? (
-                            <CheckCircle2 size={11} color="var(--teal-dark)" />
+                            <CheckCircle2 size={11} color="var(--status-success-text)" />
                           ) : (
-                            <Bot size={11} color="var(--teal)" />
+                            <Bot size={11} color="var(--status-info-text)" />
                           )}
                         </span>
-                        <span style={{ color: ev.eventType === 'error' ? '#9a3412' : 'var(--ink-primary)' }}>
+                        <span style={{ color: ev.eventType === 'error' ? 'var(--status-danger-text)' : 'var(--text-primary)' }}>
                           {ev.summary}
                         </span>
                       </div>
@@ -1218,27 +1248,28 @@ export function ProjectDevWorkspace({
 
               <div
                 style={{
-                  background: '#181e24',
-                  color: '#d8e3ec',
+                  background: 'var(--surface-recessed)',
+                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--text-primary)',
                   borderRadius: 8,
                   padding: '7px 9px',
                   maxHeight: 200,
                   overflowY: 'auto',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800, color: '#9cd6d0', marginBottom: 5 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 800, color: 'var(--accent-teal)', marginBottom: 5 }}>
                   <Terminal size={12} />
                   <span>{isVi ? 'Terminal, Build & Kết quả Kiểm thử' : 'Terminal, Build & Test Output'}</span>
                 </div>
                 {terminals.length === 0 ? (
-                  <div className="mono" style={{ fontSize: 10.5, color: '#8ea0b2' }}>
+                  <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
                     &gt; {isVi ? 'Chờ lệnh thực thi...' : 'Waiting for build/test output...'}
                   </div>
                 ) : (
                   <div className="mono" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 10.5 }}>
                     {terminals.slice(0, 8).map((term) => (
                       <div key={term.id}>
-                        <div style={{ color: '#78909c', fontSize: 9.5 }}>
+                        <div style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
                           [{formatSimClockHhMm(term.timestamp)}] {term.command}
                         </div>
                         {term.lines.map((line, i) => (
@@ -1247,10 +1278,10 @@ export function ProjectDevWorkspace({
                             style={{
                               color:
                                 term.outcome === 'error' && i > 0
-                                  ? '#ff9d8c'
+                                  ? 'var(--status-danger-text)'
                                   : line.startsWith('PASS') || line.includes('passed') || line.includes('succeeded')
-                                  ? '#8de5b5'
-                                  : '#dbe7f3',
+                                  ? 'var(--status-success-text)'
+                                  : 'var(--text-primary)',
                             }}
                           >
                             {line}
@@ -1281,13 +1312,14 @@ export function ProjectDevWorkspace({
                           padding: '2px 7px',
                           borderRadius: 6,
                           cursor: 'pointer',
-                          border: `1px solid ${selected ? 'var(--teal)' : 'var(--border-soft)'}`,
-                          background: selected ? 'var(--teal-soft)' : 'var(--bg-tint)',
+                          border: `1px solid ${selected ? 'var(--primary-accent)' : 'var(--border-subtle)'}`,
+                          background: selected ? 'var(--status-success-bg)' : 'var(--surface-panel)',
+                          color: 'var(--text-primary)',
                         }}
                       >
                         <FileCode2 size={10} />
                         <span className="mono">{f.path}</span>
-                        <span style={{ fontSize: 9, textTransform: 'uppercase', color: f.operation === 'fixed' ? 'var(--amber-dark)' : 'var(--teal-dark)' }}>
+                        <span style={{ fontSize: 9, textTransform: 'uppercase', color: f.operation === 'fixed' ? 'var(--status-warning-text)' : 'var(--status-success-text)' }}>
                           {f.operation}
                         </span>
                       </button>
@@ -1301,8 +1333,9 @@ export function ProjectDevWorkspace({
                       margin: 0,
                       padding: '8px 10px',
                       borderRadius: 8,
-                      background: '#1e252d',
-                      color: '#e5edf4',
+                      background: 'var(--surface-recessed)',
+                      border: '1px solid var(--border-subtle)',
+                      color: 'var(--text-primary)',
                       fontSize: 10.5,
                       lineHeight: 1.45,
                       overflow: 'auto',

@@ -9,16 +9,26 @@ import {
   migrateVirtualOfficeToV2,
   normalizeAiFactoryHierarchy,
 } from '../core/office';
-import { createInitialProductOperationsState } from '../core/operations';
+import {
+  createInitialProductOperationsState,
+  deduplicateBlockedOperationalTasks,
+} from '../core/operations';
 import { normalizeCompanyChatState } from '../core/chat';
-import { backfillProductsFromCompletedProjects } from '../core/products';
+import { normalizeFinancialLedger } from '../core/finance';
+import {
+  backfillProductsFromCompletedProjects,
+  ensureSubscriptionCohorts,
+  getActiveMonetizationModels,
+} from '../core/products';
 import {
   SUBSCRIPTION_PLAN_REGISTRY,
   createDefaultAiCoreState,
   createDefaultRouterState,
+  getEffectiveQuotaClockMs,
   migrateAndDeduplicateAiCore,
   syncAccountWithPlan,
 } from '../core/ai';
+import { reconcileAndRecoverPausedProjects } from '../core/projects';
 import {
   createInitialGameClock,
   getDailyResetDayKey,
@@ -66,54 +76,96 @@ declare global {
   }
 }
 
+export const SAVE_BACKUP_KEY = 'ivcs_life_sim_save_v2_bak';
+
 let pendingSaveTimer: number | null = null;
 let pendingSaveState: GameState | null = null;
 let lastSavedStateRef: GameState | null = null;
 let asyncSaveInFlight = false;
+let syncSaveWriteLock = false;
+
+/**
+ * Validates a serialized GameState JSON string before committing to storage.
+ * Guarantees we NEVER overwrite a valid save with empty, truncated, or structurally invalid data.
+ */
+export function validateSerializedGameState(serialized: string): boolean {
+  if (!serialized || serialized.length < 32) return false;
+  try {
+    const parsed = JSON.parse(serialized) as Partial<GameState>;
+    if (!parsed || typeof parsed !== 'object') return false;
+    if (typeof parsed.version !== 'number' || !Number.isFinite(parsed.version)) return false;
+    if (typeof parsed.money !== 'number' || !Number.isFinite(parsed.money)) return false;
+    if (!parsed.calendar || typeof parsed.calendar !== 'object') return false;
+    if (!parsed.skills || typeof parsed.skills !== 'object') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function persistSerializedSaveSync(
   serialized: string,
   mirrorLocalStorage = true
-): void {
+): boolean {
+  if (!validateSerializedGameState(serialized)) {
+    return false;
+  }
+  if (syncSaveWriteLock) return false;
+  syncSaveWriteLock = true;
   let wroteDesktop = false;
+  let wroteLocal = false;
   try {
-    if (window.desktopStorage) {
-      wroteDesktop = Boolean(window.desktopStorage.writeSave(serialized));
+    try {
+      if (window.desktopStorage) {
+        wroteDesktop = Boolean(window.desktopStorage.writeSave(serialized));
+      }
+    } catch {
+      // Fall through cleanly to localStorage fallback
     }
-  } catch {
-    // Fall through cleanly to localStorage fallback
-  }
-  if (wroteDesktop && !mirrorLocalStorage) return;
-  try {
-    if (window.localStorage) {
-      window.localStorage.setItem(SAVE_STORAGE_KEY, serialized);
+    if (!wroteDesktop || mirrorLocalStorage) {
+      try {
+        if (window.localStorage) {
+          const prev = window.localStorage.getItem(SAVE_STORAGE_KEY);
+          if (prev && validateSerializedGameState(prev)) {
+            window.localStorage.setItem(SAVE_BACKUP_KEY, prev);
+          }
+          window.localStorage.setItem(SAVE_STORAGE_KEY, serialized);
+          wroteLocal = window.localStorage.getItem(SAVE_STORAGE_KEY) === serialized;
+        }
+      } catch {
+        // Ignore storage quota or private-mode errors
+      }
     }
-  } catch {
-    // Ignore storage quota or private-mode errors
+  } finally {
+    syncSaveWriteLock = false;
   }
+  return wroteDesktop || wroteLocal;
 }
 
-export function saveGameState(state: GameState, now = Date.now()): void {
-  if (typeof window === 'undefined') return;
+export function saveGameState(state: GameState, now = Date.now()): boolean {
+  if (typeof window === 'undefined') return false;
   if (pendingSaveTimer !== null) {
     window.clearTimeout(pendingSaveTimer);
     pendingSaveTimer = null;
   }
   pendingSaveState = null;
-  lastSavedStateRef = state;
   const payload: GameState = {
     ...state,
     lastSavedAt: now,
   };
   const serialized = JSON.stringify(payload);
-  persistSerializedSaveSync(serialized);
+  const ok = persistSerializedSaveSync(serialized);
+  if (ok) {
+    lastSavedStateRef = state;
+  }
+  return ok;
 }
 
 /**
  * Schedules a non-blocking debounced background save outside React's state updater.
  * Uses Electron's async IPC write queue when available so large saves never freeze UI.
  */
-export function scheduleSaveGameState(state: GameState, delayMs = 5000): void {
+export function scheduleSaveGameState(state: GameState, delayMs = 3000): void {
   if (typeof window === 'undefined') return;
   if (state === lastSavedStateRef && pendingSaveTimer === null) return;
   pendingSaveState = state;
@@ -124,29 +176,30 @@ export function scheduleSaveGameState(state: GameState, delayMs = 5000): void {
     const target = pendingSaveState;
     pendingSaveState = null;
     if (!target || target === lastSavedStateRef) return;
-    if (asyncSaveInFlight) {
-      scheduleSaveGameState(target, 1000);
+    if (asyncSaveInFlight || syncSaveWriteLock) {
+      scheduleSaveGameState(target, 800);
       return;
     }
-    lastSavedStateRef = target;
     const payload: GameState = {
       ...target,
       lastSavedAt: Date.now(),
     };
     const serialized = JSON.stringify(payload);
+    if (!validateSerializedGameState(serialized)) return;
+    lastSavedStateRef = target;
     if (window.desktopStorage?.writeSaveAsync) {
       asyncSaveInFlight = true;
       window.desktopStorage
         .writeSaveAsync(serialized)
         .catch(() => {
-          persistSerializedSaveSync(serialized, false);
+          persistSerializedSaveSync(serialized, true);
         })
         .finally(() => {
           asyncSaveInFlight = false;
         });
       return;
     }
-    persistSerializedSaveSync(serialized, false);
+    persistSerializedSaveSync(serialized, true);
   }, delayMs);
 }
 
@@ -455,7 +508,7 @@ export function parseAndApplyOffline(
         }
       : createInitialAgentFactoryState();
 
-    const hydratedStudioProjects = Array.isArray(parsed.studioProjects)
+    const rawHydratedStudioProjects = Array.isArray(parsed.studioProjects)
       ? parsed.studioProjects.map((proj) => {
           const isGateWait = proj.activeGate !== null;
           const isQuotaWait =
@@ -483,6 +536,21 @@ export function parseAndApplyOffline(
           };
         })
       : [];
+
+    // Reconcile orphaned reservations & stale pauseInfo numbers/blockers on load without silently switching accounts
+    const loadQuotaNowMs = getEffectiveQuotaClockMs(
+      hydratedAiCore,
+      hydratedClock.simEpochMs
+    );
+    const loadReconciled = reconcileAndRecoverPausedProjects({
+      projects: rawHydratedStudioProjects,
+      aiCore: hydratedAiCore,
+      clock: hydratedClock,
+      quotaNowMs: loadQuotaNowMs,
+      autoResumeEligible: false,
+    });
+    hydratedAiCore = loadReconciled.nextAiCore;
+    const hydratedStudioProjects = loadReconciled.nextProjects;
     const rawProductRegistry = Array.isArray(parsed.productRegistry)
       ? parsed.productRegistry
       : [];
@@ -490,15 +558,37 @@ export function parseAndApplyOffline(
       rawProductRegistry,
       hydratedStudioProjects,
       hydratedAiCore.ledger
-    );
+    ).map((prod) => {
+      if (!prod.businessMetrics) return prod;
+      const models = getActiveMonetizationModels(prod.businessMetrics);
+      const cohorts = ensureSubscriptionCohorts(
+        prod.businessMetrics,
+        Math.max(1, prod.businessMetrics.daysLive || 1)
+      );
+      return {
+        ...prod,
+        businessMetrics: {
+          ...prod.businessMetrics,
+          monetizationModels: models,
+          subscriptionCohorts: cohorts,
+        },
+      };
+    });
+    const rawDrafts = { ...(parsed.academy?.lessonDrafts ?? {}) };
+    const rawProgress = parsed.academy?.lessonProgress ?? {};
+    for (const [lid, prog] of Object.entries(rawProgress)) {
+      if (prog && prog.completedAtSimMs != null) {
+        delete rawDrafts[lid];
+      }
+    }
     const baseAcademy = createInitialAcademyState();
     const rawAcademy = parsed.academy
       ? {
           ...baseAcademy,
           ...parsed.academy,
           conceptMastery: parsed.academy.conceptMastery ?? {},
-          lessonProgress: parsed.academy.lessonProgress ?? {},
-          lessonDrafts: parsed.academy.lessonDrafts ?? {},
+          lessonProgress: rawProgress,
+          lessonDrafts: rawDrafts,
           recommendations: Array.isArray(parsed.academy.recommendations)
             ? parsed.academy.recommendations
             : [],
@@ -553,7 +643,13 @@ export function parseAndApplyOffline(
       version: GAME_VERSION,
       money: hydratedMoney,
       locale,
-      studioName: getDict(locale).app.studioName,
+      studioName:
+        typeof parsed.studioName === 'string' &&
+        parsed.studioName.trim().length > 0 &&
+        parsed.studioName !== getDict('vi').app.studioName &&
+        parsed.studioName !== getDict('en').app.studioName
+          ? parsed.studioName.trim()
+          : getDict(locale).app.studioName,
       worldStage: hydratedWorldStage,
       activeSpace: parsed.activeSpace === 'virtual' ? 'virtual' : 'physical',
       virtualStudioStage: hydratedVirtualStudioStage,
@@ -571,7 +667,7 @@ export function parseAndApplyOffline(
         ? parsed.marketingCampaigns
         : [],
       productOperations: parsed.productOperations
-        ? {
+        ? deduplicateBlockedOperationalTasks({
             ...createInitialProductOperationsState(),
             ...parsed.productOperations,
             teams: Array.isArray(parsed.productOperations.teams)
@@ -593,9 +689,11 @@ export function parseAndApplyOffline(
               typeof parsed.productOperations.nextSeq === 'number'
                 ? parsed.productOperations.nextSeq
                 : 1,
-          }
+          })
         : createInitialProductOperationsState(),
       companyChat: normalizeCompanyChatState(parsed.companyChat),
+      financialLedger: normalizeFinancialLedger(parsed.financialLedger, hydratedMoney),
+      pendingDailySummary: parsed.pendingDailySummary ?? null,
       academy: hydratedAcademy,
       calendar: {
         ...base.calendar,
@@ -627,7 +725,22 @@ export function parseAndApplyOffline(
         ? parsed.completedCourseIds
         : [],
       activityLog: Array.isArray(parsed.activityLog)
-        ? parsed.activityLog
+        ? (() => {
+            const seen = new Set<string>();
+            return parsed.activityLog.map((entry, idx) => {
+              const baseId =
+                typeof entry?.id === 'string' && entry.id.length > 0
+                  ? entry.id
+                  : `log_${entry?.timestamp ?? now}_${idx}`;
+              let uniqueId = baseId;
+              let suffix = 1;
+              while (seen.has(uniqueId)) {
+                uniqueId = `${baseId}_${suffix++}`;
+              }
+              seen.add(uniqueId);
+              return uniqueId === entry.id ? entry : { ...entry, id: uniqueId };
+            });
+          })()
         : base.activityLog,
       soundEnabled:
         typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
@@ -664,14 +777,14 @@ export function loadGameState(now = Date.now()): {
     // 1. Prefer durable Windows AppData file storage when running inside Electron Desktop
     if (window.desktopStorage) {
       const desktopRaw = window.desktopStorage.readSave();
-      if (desktopRaw) {
+      if (desktopRaw && validateSerializedGameState(desktopRaw)) {
         return parseAndApplyOffline(desktopRaw, now);
       }
     }
 
     if (window.localStorage) {
       const rawV2 = window.localStorage.getItem(SAVE_STORAGE_KEY);
-      if (rawV2) {
+      if (rawV2 && validateSerializedGameState(rawV2)) {
         const res = parseAndApplyOffline(rawV2, now);
         // Migrate existing localStorage save cleanly into durable AppData storage
         if (window.desktopStorage) {
@@ -679,6 +792,23 @@ export function loadGameState(now = Date.now()): {
         }
         return res;
       }
+
+      // Automatic backup recovery if primary save was missing or corrupted
+      const rawBak = window.localStorage.getItem(SAVE_BACKUP_KEY);
+      if (rawBak && validateSerializedGameState(rawBak)) {
+        const res = parseAndApplyOffline(rawBak, now);
+        // Heal primary storage atomically with validated backup
+        try {
+          window.localStorage.setItem(SAVE_STORAGE_KEY, rawBak);
+        } catch {
+          // Ignore quota error
+        }
+        if (window.desktopStorage) {
+          saveGameState(res.state, now);
+        }
+        return res;
+      }
+
       const rawV1 = window.localStorage.getItem(LEGACY_SAVE_KEY);
       if (rawV1) {
         const migrated = migrateLegacyV1Save(rawV1, now);

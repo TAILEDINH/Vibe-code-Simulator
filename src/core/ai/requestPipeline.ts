@@ -207,19 +207,39 @@ export function validatePreflight(
     return 'weekly_quota_exhausted';
   }
 
-  // 11. API Prepaid Credits & Monthly Spending Budget Cap (explicit for PayG API)
+  // 11. API Prepaid Credits & Monthly Spending Budget Cap (explicit for PayG API, reservation-aware)
+  const streamByRequestId = new Map<string, ActiveTokenStream>();
+  for (const st of Object.values(core.activeStreams ?? {})) {
+    if (st.accountId === account.id) {
+      streamByRequestId.set(st.requestId, st);
+    }
+  }
+  let reservedCostUsd = 0;
+  for (const res of Object.values(core.activeReservations ?? {})) {
+    if (res.accountId !== account.id) continue;
+    const st = streamByRequestId.get(res.requestId);
+    if (st) {
+      // Only count unconsumed portion of active stream cost (consumed portion is already deducted/spent)
+      reservedCostUsd += Math.max(0, st.plannedTurnCostUsd - st.consumedCostInTurn);
+    } else {
+      reservedCostUsd += Math.max(0, res.estimatedCostUsd ?? 0);
+    }
+  }
+  const reqCostUsd = Math.max(0, cost.totalCost ?? 0);
+
   const isPayg =
     account.budget.billingModel === 'pay_as_you_go_api' ||
     typeof account.budget.prepaidCreditBalanceUsd === 'number';
   if (isPayg) {
     const prepaid = account.budget.prepaidCreditBalanceUsd ?? 0;
-    if (prepaid + 1e-9 < (cost.totalCost ?? 0)) {
+    const availablePrepaid = Math.max(0, prepaid - reservedCostUsd);
+    if (availablePrepaid + 1e-9 < reqCostUsd) {
       return 'insufficient_prepaid_credits';
     }
   }
   if (account.budget.monthlyBudgetUsd !== null) {
     const projectedSpend =
-      account.budget.spentThisPeriodUsd + (cost.totalCost ?? 0);
+      account.budget.spentThisPeriodUsd + reservedCostUsd + reqCostUsd;
     if (projectedSpend > account.budget.monthlyBudgetUsd + 1e-9) {
       return 'budget_limit_exceeded';
     }

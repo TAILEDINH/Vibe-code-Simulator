@@ -15,6 +15,7 @@ import type {
   ChatMessageType,
   CompanyChatIssueItem,
 } from '../core/chat';
+import { formatCurrency } from '../i18n/format';
 import type { GameState } from '../types/game';
 
 export interface CompanyChatDrawerProps {
@@ -39,14 +40,54 @@ const MSG_TYPE_META: Record<
   ChatMessageType,
   { border: string; bg: string; labelEn: string; labelVi: string }
 > = {
-  progress_update: { border: '#0284c7', bg: '#f8fafc', labelEn: 'Update', labelVi: 'Tiến độ' },
-  task_handoff: { border: '#4f46e5', bg: '#eef2ff', labelEn: 'Handoff', labelVi: 'Bàn giao' },
-  problem_report: { border: '#dc2626', bg: '#fef2f2', labelEn: 'Issue', labelVi: 'Vấn đề' },
-  question: { border: '#d97706', bg: '#fffbeb', labelEn: 'Question', labelVi: 'Làm rõ' },
-  recommendation: { border: '#0f766e', bg: '#f0fdfa', labelEn: 'Proposal', labelVi: 'Đề xuất' },
-  completion_report: { border: '#059669', bg: '#ecfdf5', labelEn: 'Completed', labelVi: 'Hoàn tất' },
-  boss_instruction: { border: '#1e293b', bg: '#0f766e', labelEn: 'Boss Directive', labelVi: 'Chỉ thị Boss' },
-  approval_request: { border: '#b45309', bg: '#fef3c7', labelEn: 'Approval', labelVi: 'Cần duyệt' },
+  progress_update: {
+    border: 'var(--accent-blue)',
+    bg: 'var(--surface-elevated)',
+    labelEn: 'Update',
+    labelVi: 'Tiến độ',
+  },
+  task_handoff: {
+    border: 'var(--accent-purple)',
+    bg: 'var(--surface-secondary)',
+    labelEn: 'Handoff',
+    labelVi: 'Bàn giao',
+  },
+  problem_report: {
+    border: 'var(--status-error-fg)',
+    bg: 'var(--status-error-bg)',
+    labelEn: 'Issue',
+    labelVi: 'Vấn đề',
+  },
+  question: {
+    border: 'var(--status-warning-fg)',
+    bg: 'var(--status-warning-bg)',
+    labelEn: 'Question',
+    labelVi: 'Làm rõ',
+  },
+  recommendation: {
+    border: 'var(--action-primary)',
+    bg: 'var(--status-success-bg)',
+    labelEn: 'Proposal',
+    labelVi: 'Đề xuất',
+  },
+  completion_report: {
+    border: 'var(--accent-teal)',
+    bg: 'var(--status-info-bg)',
+    labelEn: 'Completed',
+    labelVi: 'Hoàn tất',
+  },
+  boss_instruction: {
+    border: 'var(--action-primary-border)',
+    bg: 'var(--action-primary)',
+    labelEn: 'Boss Directive',
+    labelVi: 'Chỉ thị Boss',
+  },
+  approval_request: {
+    border: 'var(--accent-amber-deep)',
+    bg: 'var(--status-warning-bg)',
+    labelEn: 'Approval',
+    labelVi: 'Cần duyệt',
+  },
 };
 
 function formatSimTime(simMs: number): string {
@@ -157,10 +198,11 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
         width: sidebarOpen ? 'min(940px, 94vw)' : 'min(560px, 92vw)',
         height: 'min(76vh, 660px)',
         zIndex: 32,
-        background: '#ffffff',
-        border: '1px solid #cbd5e1',
+        background: 'var(--surface-modal)',
+        border: '1px solid var(--border-default)',
         borderRadius: 14,
-        boxShadow: '0 18px 46px rgba(15, 23, 42, 0.22)',
+        boxShadow: 'var(--shadow-modal)',
+        color: 'var(--text-primary)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
@@ -175,8 +217,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
           justifyContent: 'space-between',
           gap: 10,
           padding: '10px 14px',
-          background: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          background: 'var(--surface-app)',
+          borderBottom: '1px solid var(--border-soft)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
@@ -186,7 +228,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               style={{
                 fontWeight: 700,
                 fontSize: 13.5,
-                color: '#0f172a',
+                color: 'var(--text-primary)',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -201,8 +243,9 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   title={isVi ? `${m.name} — ${m.roleVi}` : `${m.name} — ${m.roleEn}`}
                   style={{
                     fontSize: 10.5,
-                    color: '#334155',
-                    background: '#e2e8f0',
+                    color: 'var(--text-secondary)',
+                    background: 'var(--surface-panel)',
+                    border: '1px solid var(--border-soft)',
                     padding: '1px 6px',
                     borderRadius: 99,
                   }}
@@ -221,12 +264,12 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               alignItems: 'center',
               gap: 4,
               fontSize: 11,
-              color: '#475569',
+              color: 'var(--text-secondary)',
               cursor: 'pointer',
               padding: '3px 7px',
               borderRadius: 6,
-              background: '#ffffff',
-              border: '1px solid #e2e8f0',
+              background: 'var(--surface-panel)',
+              border: '1px solid var(--border-soft)',
             }}
           >
             <input
@@ -269,7 +312,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             display: 'flex',
             flexDirection: 'column',
             minWidth: 0,
-            borderRight: sidebarOpen ? '1px solid #e2e8f0' : 'none',
+            borderRight: sidebarOpen ? '1px solid var(--border-soft)' : 'none',
           }}
         >
           {/* Away Summary */}
@@ -279,8 +322,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             awaySummary.approvalCount > 0) && (
             <div
               style={{
-                background: '#f0fdfa',
-                borderBottom: '1px solid #ccfbf1',
+                background: 'var(--status-success-bg)',
+                borderBottom: '1px solid var(--status-success-border)',
                 padding: '6px 12px',
                 fontSize: 11.5,
               }}
@@ -292,7 +335,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   alignItems: 'center',
                   cursor: 'pointer',
                   fontWeight: 700,
-                  color: '#0f766e',
+                  color: 'var(--status-success-text)',
                 }}
                 onClick={() => setAwayOpen((v) => !v)}
               >
@@ -306,9 +349,9 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                 <span>{awayOpen ? '▾' : '▸'}</span>
               </div>
               {awayOpen && awaySummary.topProposalTitle && (
-                <div style={{ marginTop: 3, color: '#334155', fontSize: 11 }}>
+                <div style={{ marginTop: 3, color: 'var(--text-secondary)', fontSize: 11 }}>
                   {isVi ? 'Đề xuất ưu tiên:' : 'Top Agent recommendation:'}{' '}
-                  <strong>{awaySummary.topProposalTitle}</strong>
+                  <strong style={{ color: 'var(--text-primary)' }}>{awaySummary.topProposalTitle}</strong>
                 </div>
               )}
             </div>
@@ -324,7 +367,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: 9,
-              background: '#fcfcfd',
+              background: 'var(--surface-secondary)',
             }}
           >
             {allMessages.length > visibleMessages.length && (
@@ -350,15 +393,15 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   style={{
                     alignSelf: isBoss ? 'flex-end' : 'flex-start',
                     maxWidth: '88%',
-                    background: isBoss ? '#0f766e' : meta.bg,
-                    color: isBoss ? '#ffffff' : '#0f172a',
+                    background: isBoss ? 'var(--action-primary)' : meta.bg,
+                    color: isBoss ? 'var(--action-primary-text)' : 'var(--text-primary)',
                     borderRadius: 10,
                     borderLeft: isBoss ? 'none' : `3.5px solid ${meta.border}`,
-                    border: isBoss ? 'none' : '1px solid #e2e8f0',
-                    borderLeftWidth: isBoss ? 0 : 3.5,
-                    borderLeftColor: isBoss ? undefined : meta.border,
+                    border: isBoss ? '1px solid var(--action-primary-border)' : '1px solid var(--border-subtle)',
+                    borderLeftWidth: isBoss ? 1 : 3.5,
+                    borderLeftColor: isBoss ? 'var(--action-primary-border)' : meta.border,
                     padding: '8px 11px',
-                    boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+                    boxShadow: 'var(--shadow-card)',
                   }}
                 >
                   <div
@@ -381,7 +424,11 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                       {isVi ? meta.labelVi : meta.labelEn} · {formatSimTime(msg.createdAt)}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>
+                  <div
+                    className="allow-select"
+                    data-selectable="true"
+                    style={{ fontSize: 12.5, lineHeight: 1.45, whiteSpace: 'pre-wrap', cursor: 'text' }}
+                  >
                     {msg.content}
                   </div>
                   {(msg.relatedProjectId || msg.relatedTaskId) && (
@@ -440,9 +487,9 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                             fontSize: 11,
                             padding: '4px 8px',
                             borderRadius: 6,
-                            border: '1px solid #d97706',
-                            background: '#ffffff',
-                            color: '#92400e',
+                            border: '1px solid var(--status-warning-border)',
+                            background: 'var(--surface-panel)',
+                            color: 'var(--status-warning-text)',
                             cursor: 'pointer',
                             fontWeight: 600,
                           }}
@@ -463,8 +510,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             <div
               data-testid="boss-confirm-bar"
               style={{
-                background: '#fffbeb',
-                borderTop: '1px solid #fcd34d',
+                background: 'var(--status-warning-bg)',
+                borderTop: '1px solid var(--status-warning-border)',
                 padding: '8px 12px',
                 fontSize: 11.5,
                 display: 'flex',
@@ -475,16 +522,16 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               }}
             >
               <div>
-                <div style={{ fontWeight: 700, color: '#92400e' }}>
+                <div style={{ fontWeight: 700, color: 'var(--status-warning-text)' }}>
                   {isVi ? 'Xác nhận Chi phí & Tài nguyên AI' : 'Confirm Estimated Execution Resources'}
                 </div>
-                <div style={{ color: '#78350f', fontSize: 11 }}>
+                <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
                   ~{Math.round(pendingConfirmation.estimatedResources.estimatedTokens / 1000)}k tokens ·{' '}
                   ~{pendingConfirmation.estimatedResources.estimatedDurationMin}m ·{' '}
                   {pendingConfirmation.estimatedResources.modelId} (
                   {pendingConfirmation.estimatedResources.accountLabel}) ·{' '}
                   {pendingConfirmation.estimatedResources.estimatedCostUsd > 0
-                    ? `$${pendingConfirmation.estimatedResources.estimatedCostUsd.toFixed(2)}`
+                    ? formatCurrency(pendingConfirmation.estimatedResources.estimatedCostUsd, state.locale)
                     : isVi ? 'Trong gói' : 'Included'}
                 </div>
               </div>
@@ -517,8 +564,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
           <div
             style={{
               padding: '10px 12px',
-              borderTop: '1px solid #e2e8f0',
-              background: '#ffffff',
+              borderTop: '1px solid var(--border-soft)',
+              background: 'var(--surface-app)',
               display: 'flex',
               flexDirection: 'column',
               gap: 6,
@@ -528,7 +575,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               <div
                 style={{
                   fontSize: 11,
-                  color: '#0f766e',
+                  color: 'var(--status-success-text)',
+                  fontWeight: 600,
                   display: 'flex',
                   justifyContent: 'space-between',
                 }}
@@ -544,7 +592,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                     setDraftText('');
                     setLinkedProposalId(null);
                   }}
-                  style={{ border: 'none', background: 'transparent', color: '#64748b', cursor: 'pointer' }}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer' }}
                 >
                   {isVi ? 'Xóa nháp' : 'Clear'}
                 </button>
@@ -571,7 +619,9 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   flex: 1,
                   resize: 'none',
                   borderRadius: 8,
-                  border: '1px solid #cbd5e1',
+                  border: '1px solid var(--border-soft)',
+                  background: 'var(--surface-input)',
+                  color: 'var(--text-primary)',
                   padding: '7px 10px',
                   fontSize: 12.5,
                   fontFamily: 'inherit',
@@ -600,7 +650,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               flex: 0.95,
               overflowY: 'auto',
               padding: '10px 12px',
-              background: '#f8fafc',
+              background: 'var(--surface-app)',
               display: 'flex',
               flexDirection: 'column',
               gap: 10,
@@ -610,8 +660,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             <div
               data-testid="chat-sidebar-business"
               style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface-panel)',
+                border: '1px solid var(--border-soft)',
                 borderRadius: 10,
                 padding: '9px 11px',
               }}
@@ -625,7 +675,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 12.5,
-                  color: '#0f172a',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <span>📈 {isVi ? 'Báo cáo Kinh doanh' : 'Business Report'}</span>
@@ -634,7 +684,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               {expandedSections.business && (
                 <div style={{ marginTop: 8, fontSize: 11.5 }}>
                   {!businessReport.hasLiveData ? (
-                    <div style={{ color: '#64748b' }}>
+                    <div style={{ color: 'var(--text-secondary)' }}>
                       {isVi
                         ? 'Sản phẩm chưa ra mắt — chưa ghi nhận doanh thu hay truy cập thực tế.'
                         : 'Pre-launch studio — live revenue and traffic begin after delivery.'}
@@ -643,46 +693,46 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                     <>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                         <div>
-                          <div style={{ color: '#64748b', fontSize: 10.5 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5 }}>
                             {isVi ? 'Doanh thu/ngày' : 'Daily Revenue'}
                           </div>
-                          <strong style={{ color: '#0f172a' }}>
+                          <strong style={{ color: 'var(--text-primary)' }}>
                             ${businessReport.dailyRevenue.toFixed(2)}
                             {businessReport.revenueDeltaPct !== null && (
-                              <span style={{ fontSize: 10, marginLeft: 4, color: businessReport.revenueDeltaPct >= 0 ? '#059669' : '#dc2626' }}>
+                              <span style={{ fontSize: 10, marginLeft: 4, color: businessReport.revenueDeltaPct >= 0 ? 'var(--status-success-text)' : 'var(--status-danger-text)' }}>
                                 ({businessReport.revenueDeltaPct >= 0 ? '+' : ''}{businessReport.revenueDeltaPct}%)
                               </span>
                             )}
                           </strong>
                         </div>
                         <div>
-                          <div style={{ color: '#64748b', fontSize: 10.5 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5 }}>
                             {isVi ? 'Chi phí / Lãi ròng' : 'Expenses / Net'}
                           </div>
-                          <strong style={{ color: businessReport.dailyNetProfit >= 0 ? '#059669' : '#dc2626' }}>
+                          <strong style={{ color: businessReport.dailyNetProfit >= 0 ? 'var(--status-success-text)' : 'var(--status-danger-text)' }}>
                             ${businessReport.dailyExpenses.toFixed(2)} ·{' '}
                             {businessReport.dailyNetProfit >= 0 ? '+' : '-'}${Math.abs(businessReport.dailyNetProfit).toFixed(2)}
                           </strong>
                         </div>
                         <div>
-                          <div style={{ color: '#64748b', fontSize: 10.5 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5 }}>
                             {isVi ? 'Truy cập / Hoạt động' : 'Visitors / Active'}
                           </div>
-                          <strong>
+                          <strong style={{ color: 'var(--text-primary)' }}>
                             {businessReport.dailyVisitors.toLocaleString()} /{' '}
                             {businessReport.activeUsers.toLocaleString()}
                           </strong>
                         </div>
                         <div>
-                          <div style={{ color: '#64748b', fontSize: 10.5 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5 }}>
                             {isVi ? 'Khách trả phí / Chuyển đổi' : 'Customers / Conv.'}
                           </div>
-                          <strong>
+                          <strong style={{ color: 'var(--text-primary)' }}>
                             {businessReport.payingCustomers} ({businessReport.conversionRatePct}%)
                           </strong>
                         </div>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, color: '#475569', fontSize: 11 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, color: 'var(--text-secondary)', fontSize: 11 }}>
                         <span>
                           Marketing: ${businessReport.dailyMarketingSpend.toFixed(2)}/d
                         </span>
@@ -695,11 +745,11 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                       <button
                         type="button"
                         data-testid="chat-open-analytics-btn"
-                        onClick={() => onOpenProductAnalytics(productId)}
+                        onClick={() => onOpenProductAnalytics(group?.productId || productId)}
                         className="btn btn-sm btn-outline"
                         style={{ marginTop: 7, width: '100%', fontSize: 11 }}
                       >
-                        {isVi ? 'Mở Phân tích Chi tiết →' : 'Open Detailed Analytics →'}
+                        {isVi ? 'Mở Báo cáo Kinh doanh →' : 'Open Business Report →'}
                       </button>
                     </>
                   )}
@@ -711,8 +761,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             <div
               data-testid="chat-sidebar-overview"
               style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface-panel)',
+                border: '1px solid var(--border-soft)',
                 borderRadius: 10,
                 padding: '9px 11px',
               }}
@@ -726,7 +776,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 12.5,
-                  color: '#0f172a',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <span>📦 {isVi ? 'Tổng quan Sản phẩm' : 'Product Overview'}</span>
@@ -735,17 +785,17 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               {expandedSections.overview && (
                 <div style={{ marginTop: 7, fontSize: 11.5 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <strong>{productOverview.title}</strong>
+                    <strong style={{ color: 'var(--text-primary)' }}>{productOverview.title}</strong>
                     <span className="office-pill">{productOverview.version}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 5, fontSize: 11, color: '#334155' }}>
+                  <div style={{ display: 'flex', gap: 10, marginTop: 5, fontSize: 11, color: 'var(--text-secondary)' }}>
                     <span>
                       {isVi ? 'Kỹ thuật:' : 'Tech Quality:'}{' '}
-                      <strong>{productOverview.technicalQualityScore}/100</strong>
+                      <strong style={{ color: 'var(--text-primary)' }}>{productOverview.technicalQualityScore}/100</strong>
                     </span>
                     <span>
                       {isVi ? 'Người dùng:' : 'User Rating:'}{' '}
-                      <strong>
+                      <strong style={{ color: 'var(--text-primary)' }}>
                         {productOverview.publicUserRating !== null
                           ? `${productOverview.publicUserRating.toFixed(1)}★ (${productOverview.totalReviewCount})`
                           : 'N/A'}
@@ -753,7 +803,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                     </span>
                   </div>
                   {productOverview.activeUpgradeTitle && (
-                    <div style={{ marginTop: 4, fontSize: 11, color: '#4f46e5' }}>
+                    <div style={{ marginTop: 4, fontSize: 11, color: 'var(--status-info-text)', fontWeight: 600 }}>
                       🚀 {productOverview.activeUpgradeTitle} ({productOverview.activeUpgradeProgressPct ?? 0}%)
                     </div>
                   )}
@@ -764,8 +814,9 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                           key={idx}
                           style={{
                             fontSize: 10,
-                            background: '#f1f5f9',
-                            color: '#334155',
+                            background: 'var(--surface-secondary)',
+                            color: 'var(--text-secondary)',
+                            border: '1px solid var(--border-soft)',
                             padding: '2px 6px',
                             borderRadius: 5,
                           }}
@@ -779,11 +830,11 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                     <button
                       type="button"
                       data-testid="chat-open-registry-btn"
-                      onClick={() => onOpenProductRegistry(productOverview.productId)}
+                      onClick={() => onOpenProductRegistry(group?.productId || productOverview.productId)}
                       className="btn btn-sm btn-outline"
                       style={{ marginTop: 7, width: '100%', fontSize: 11 }}
                     >
-                      {isVi ? 'Mở Hồ sơ Sản phẩm →' : 'Open Product Registry →'}
+                      {isVi ? 'Mở Tổng quan Sản phẩm →' : 'Open Product Overview →'}
                     </button>
                   )}
                 </div>
@@ -794,8 +845,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             <div
               data-testid="chat-sidebar-issues"
               style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface-panel)',
+                border: '1px solid var(--border-soft)',
                 borderRadius: 10,
                 padding: '9px 11px',
               }}
@@ -809,7 +860,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 12.5,
-                  color: '#0f172a',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <span>
@@ -820,7 +871,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               {expandedSections.issues && (
                 <div style={{ marginTop: 7, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {issues.length === 0 ? (
-                    <div style={{ fontSize: 11, color: '#059669' }}>
+                    <div style={{ fontSize: 11, color: 'var(--status-success-text)', fontWeight: 600 }}>
                       {isVi
                         ? 'Không còn lỗi hay điểm nghẽn mở nào.'
                         : 'No unresolved issues or active blockers.'}
@@ -833,8 +884,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                           key={issue.issueId}
                           data-testid={`chat-issue-${issue.issueId}`}
                           style={{
-                            border: '1px solid #fecaca',
-                            background: '#fef2f2',
+                            border: '1px solid var(--status-danger-border)',
+                            background: 'var(--status-danger-bg)',
                             borderRadius: 7,
                             padding: '6px 8px',
                             fontSize: 11,
@@ -845,17 +896,17 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                           }
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                            <strong style={{ color: '#991b1b' }}>{issue.title}</strong>
-                            <span style={{ fontSize: 9.5, textTransform: 'uppercase', fontWeight: 700, color: '#b91c1c' }}>
+                            <strong style={{ color: 'var(--status-danger-text)' }}>{issue.title}</strong>
+                            <span style={{ fontSize: 9.5, textTransform: 'uppercase', fontWeight: 700, color: 'var(--status-danger-text)' }}>
                               {issue.severity}
                             </span>
                           </div>
-                          <div style={{ color: '#7f1d1d', fontSize: 10.5, marginTop: 2 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5, marginTop: 2 }}>
                             {issue.assignedAgentName} · {issue.productArea} · {issue.status}
                           </div>
                           {isExp && (
                             <div style={{ marginTop: 5 }}>
-                              <div style={{ color: '#450a0a', marginBottom: 5 }}>{issue.detail}</div>
+                              <div style={{ color: 'var(--text-primary)', marginBottom: 5 }}>{issue.detail}</div>
                               <button
                                 type="button"
                                 data-testid="issue-send-draft-btn"
@@ -882,8 +933,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
             <div
               data-testid="chat-sidebar-proposals"
               style={{
-                background: '#ffffff',
-                border: '1px solid #e2e8f0',
+                background: 'var(--surface-panel)',
+                border: '1px solid var(--border-soft)',
                 borderRadius: 10,
                 padding: '9px 11px',
               }}
@@ -897,7 +948,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                   cursor: 'pointer',
                   fontWeight: 700,
                   fontSize: 12.5,
-                  color: '#0f172a',
+                  color: 'var(--text-primary)',
                 }}
               >
                 <span>
@@ -908,7 +959,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
               {expandedSections.proposals && (
                 <div style={{ marginTop: 7, display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {proposals.length === 0 ? (
-                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
                       {isVi
                         ? 'Các Agent chưa có đề xuất mới cho trạng thái hiện tại.'
                         : 'Agents have no additional proposals for current product metrics.'}
@@ -921,8 +972,8 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                           key={prop.proposalId}
                           data-testid={`chat-proposal-${prop.proposalId}`}
                           style={{
-                            border: '1px solid #99f6e4',
-                            background: prop.status === 'sent' ? '#f1f5f9' : '#f0fdfa',
+                            border: '1px solid var(--status-success-border)',
+                            background: prop.status === 'sent' ? 'var(--surface-secondary)' : 'var(--status-success-bg)',
                             borderRadius: 7,
                             padding: '6px 8px',
                             fontSize: 11,
@@ -933,21 +984,21 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                           }
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                            <strong style={{ color: '#0f766e' }}>{prop.title}</strong>
-                            <span style={{ fontSize: 9.5, textTransform: 'uppercase', fontWeight: 700, color: '#115e59' }}>
+                            <strong style={{ color: 'var(--status-success-text)' }}>{prop.title}</strong>
+                            <span style={{ fontSize: 9.5, textTransform: 'uppercase', fontWeight: 700, color: 'var(--status-success-text)' }}>
                               {prop.status === 'sent' ? (isVi ? 'Đã gửi' : 'SENT') : prop.priority}
                             </span>
                           </div>
-                          <div style={{ color: '#334155', fontSize: 10.5, marginTop: 2 }}>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 10.5, marginTop: 2 }}>
                             {prop.sourceAgentName} ({prop.sourceRoleLabel})
                           </div>
                           {isExp && (
-                            <div style={{ marginTop: 5, color: '#0f172a' }}>
+                            <div style={{ marginTop: 5, color: 'var(--text-primary)' }}>
                               <div>{prop.reason}</div>
-                              <div style={{ color: '#475569', marginTop: 3 }}>
+                              <div style={{ color: 'var(--text-secondary)', marginTop: 3 }}>
                                 {isVi ? 'Dự kiến:' : 'Expected:'} {prop.expectedResult}
                               </div>
-                              <div style={{ color: '#475569', marginTop: 2, fontSize: 10 }}>
+                              <div style={{ color: 'var(--text-muted)', marginTop: 2, fontSize: 10 }}>
                                 {isVi ? 'Nhóm:' : 'Team:'} {prop.requiredAgents.join(', ')} · ~
                                 {Math.round(prop.estimatedResources.estimatedTokens / 1000)}k tok ·{' '}
                                 {prop.estimatedResources.modelId}

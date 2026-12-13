@@ -1,13 +1,14 @@
 import { JobDef } from '../types/game';
 
 export const JOBS: JobDef[] = [
-  // Part-Time Survival Shifts (predictable money, no prerequisites)
+  // Part-Time Physical Outdoor Shifts (connected directly to real locations on the Physical Space map)
   {
     id: 'job_cafe',
     category: 'part_time',
+    locationMode: 'cafe',
     title: 'Neighborhood Café Barista Shift',
     description:
-      'Pull espresso shots and chat with indie makers. Reliable cash to cover rent and save for your first AI plan.',
+      'Walk to the Corner Café on Elm & Maple, pull espresso shots, and chat with indie makers for reliable cash.',
     hoursCost: 4,
     energyCost: 22,
     basePay: 68,
@@ -15,33 +16,23 @@ export const JOBS: JobDef[] = [
     reputationGain: 0,
   },
   {
-    id: 'job_office',
-    category: 'part_time',
-    title: 'Co-Working Space Admin Shift',
-    description:
-      'Handle front-desk check-ins and meeting room bookings at a local tech hub.',
-    hoursCost: 5,
-    energyCost: 24,
-    basePay: 88,
-    xpGrants: { product: 4, business: 4 },
-    reputationGain: 1,
-  },
-  {
     id: 'job_courier',
     category: 'part_time',
-    title: 'Short Evening Delivery Run',
-    description: 'Quick 3-hour local delivery block when you are short on time.',
+    locationMode: 'delivery',
+    title: 'Neighborhood Scooter Delivery Run',
+    description: 'Ride your delivery scooter along neighborhood streets from pickup to customer dropoff.',
     hoursCost: 3,
     energyCost: 18,
-    basePay: 52,
-    xpGrants: {},
+    basePay: 56,
+    xpGrants: { business: 2 },
     reputationGain: 0,
   },
 
-  // Online Gigs (light skill requirements, moderate pay)
+  // Home-Based Online Gigs (light skill requirements, moderate pay)
   {
     id: 'gig_data_entry',
     category: 'online_gig',
+    locationMode: 'home',
     title: 'Spreadsheet Cleanup & Data Entry',
     description:
       'Normalize messy product catalogs and customer CSV exports for small merchants.',
@@ -54,6 +45,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'gig_site_maint',
     category: 'online_gig',
+    locationMode: 'home',
     title: 'Basic Website Maintenance',
     description:
       'Update broken links, swap seasonal banners, and verify contact forms.',
@@ -67,6 +59,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'gig_ui_graphics',
     category: 'online_gig',
+    locationMode: 'home',
     title: 'Simple UI & Social Banner Pack',
     description:
       'Clean up visual hierarchy and export crisp hero cards for an indie newsletter.',
@@ -80,6 +73,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'gig_tech_support',
     category: 'online_gig',
+    locationMode: 'home',
     title: 'Remote Tech Support Desk',
     description:
       'Triage customer bug reports and reproduce layout or login quirks.',
@@ -91,10 +85,11 @@ export const JOBS: JobDef[] = [
     reputationGain: 1,
   },
 
-  // Freelancing Bridge (unlocked via skills & reputation)
+  // Home-Based Freelancing Bridge (unlocked via skills & reputation)
   {
     id: 'fl_landing_page',
     category: 'freelance',
+    locationMode: 'home',
     title: 'Freelance: Local Brand Landing Page',
     description:
       'Design and ship a responsive promotional landing page with clear signup flow.',
@@ -109,6 +104,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'fl_bug_rescue',
     category: 'freelance',
+    locationMode: 'home',
     title: 'Freelance: Bug Fix & Stability Rescue',
     description:
       'Untangle broken state bugs and add regression safeguards to a client web app.',
@@ -123,6 +119,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'fl_automation',
     category: 'freelance',
+    locationMode: 'home',
     title: 'Freelance: Small Workflow Automation',
     description:
       'Build an invoice & order notification helper connecting store forms and sheets.',
@@ -137,6 +134,7 @@ export const JOBS: JobDef[] = [
   {
     id: 'fl_browser_game',
     category: 'freelance',
+    locationMode: 'home',
     title: 'Freelance: Branded Mini Browser Game',
     description:
       'Deliver an interactive playable promotion game for a seasonal launch campaign.',

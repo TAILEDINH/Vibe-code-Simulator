@@ -8,10 +8,15 @@ import {
 } from '../core/office/officeTypes';
 import { ISO_TILE_H, ISO_TILE_W, gridToScreen } from './isoMath';
 import {
-  CHARACTER_SPRITE_MANIFEST,
   getDirectionalSpriteInfo,
   getSupportSurfaceHeightPx,
 } from './assetManifest';
+import {
+  type CharacterFacing4,
+  type FounderAnimMode,
+  drawRedesignedFounder,
+  drawRedesignedRobot,
+} from './characterRenderer';
 import { getCachedSpriteImage } from './spriteLoader';
 
 // ---------------------------------------------------------------------------
@@ -45,11 +50,11 @@ function getFloorTileSprite(
   ctx.closePath();
 
   if (style === 'warm_oak') {
-    ctx.fillStyle = '#dcb98e';
+    ctx.fillStyle = '#C89B6E';
     ctx.fill();
     ctx.save();
     ctx.clip();
-    ctx.strokeStyle = 'rgba(130, 86, 42, 0.25)';
+    ctx.strokeStyle = 'rgba(92, 58, 28, 0.22)';
     ctx.lineWidth = 1;
     for (let i = -2; i <= 4; i++) {
       ctx.beginPath();
@@ -152,7 +157,8 @@ export function drawIsoWallEdge(
   originX: number,
   originY: number,
   zoom: number,
-  highlighted?: 'valid' | 'invalid' | 'demolish' | null
+  highlighted?: 'valid' | 'invalid' | 'demolish' | null,
+  cutaway = false
 ): void {
   if (kind === 'open' && !highlighted) return;
 
@@ -162,7 +168,8 @@ export function drawIsoWallEdge(
       ? gridToScreen(gx + 1, gy, originX, originY, zoom)
       : gridToScreen(gx, gy + 1, originX, originY, zoom);
 
-  const wallH = 38 * zoom;
+  const isLowCutaway = cutaway && kind !== 'door' && !highlighted;
+  const wallH = (isLowCutaway ? 12 : 38) * zoom;
 
   let fillColor = '#efe8db';
   let topColor = '#d8cec0';
@@ -241,18 +248,46 @@ export function drawIsoWallEdge(
   ctx.lineWidth = Math.max(1, 1.4 * zoom);
   ctx.stroke();
 
-  if (kind === 'window') {
-    const wy1 = wallH * 0.25;
-    const wy2 = wallH * 0.82;
+  if (kind === 'window' && !isLowCutaway) {
+    const wy1 = wallH * 0.24;
+    const wy2 = wallH * 0.84;
+    const inset = 0.1;
+    const wp1x = p1.sx + (p2.sx - p1.sx) * inset;
+    const wp1y = p1.sy + (p2.sy - p1.sy) * inset;
+    const wp2x = p1.sx + (p2.sx - p1.sx) * (1 - inset);
+    const wp2y = p1.sy + (p2.sy - p1.sy) * (1 - inset);
+    const wmx = (wp1x + wp2x) * 0.5;
+    const wmy = (wp1y + wp2y) * 0.5;
+
     ctx.beginPath();
-    ctx.moveTo(p1.sx, p1.sy - wy1);
-    ctx.lineTo(p1.sx, p1.sy - wy2);
-    ctx.lineTo(p2.sx, p2.sy - wy2);
-    ctx.lineTo(p2.sx, p2.sy - wy1);
+    ctx.moveTo(wp1x, wp1y - wy1);
+    ctx.lineTo(wp1x, wp1y - wy2);
+    ctx.lineTo(wp2x, wp2y - wy2);
+    ctx.lineTo(wp2x, wp2y - wy1);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+    const winGrad = ctx.createLinearGradient(wp1x, wp1y - wy2, wp2x, wp2y - wy1);
+    winGrad.addColorStop(0, 'rgba(186, 230, 253, 0.82)');
+    winGrad.addColorStop(0.5, 'rgba(224, 242, 254, 0.72)');
+    winGrad.addColorStop(1, 'rgba(125, 211, 252, 0.78)');
+    ctx.fillStyle = winGrad;
     ctx.fill();
-    ctx.strokeStyle = '#1e293b';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = Math.max(1, 1.3 * zoom);
+    ctx.stroke();
+
+    // Window center mullion + sill highlight
+    ctx.beginPath();
+    ctx.moveTo(wmx, wmy - wy1);
+    ctx.lineTo(wmx, wmy - wy2);
+    ctx.strokeStyle = 'rgba(51, 65, 85, 0.65)';
+    ctx.lineWidth = Math.max(0.8, 1 * zoom);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(wp1x, wp1y - wy1);
+    ctx.lineTo(wp2x, wp2y - wy1);
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+    ctx.lineWidth = Math.max(1, 1.6 * zoom);
     ctx.stroke();
   }
 
@@ -270,6 +305,10 @@ export function drawIsoWallEdge(
 // 3. VERIFIED KENNEY CC0 2.5D SPRITE RENDERER (GROUND-ANCHORED, ZERO CUBOIDS)
 // ---------------------------------------------------------------------------
 
+/**
+ * Centered soft isometric contact ambient occlusion strictly beneath object footprint.
+ * Avoids offset floating shadows that detach onto adjacent walkways.
+ */
 function drawGroundShadow(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -278,9 +317,16 @@ function drawGroundShadow(
   ry: number
 ): void {
   ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+  // Soft outer ambient penumbra centered directly under object base
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.09)';
   ctx.beginPath();
-  ctx.ellipse(cx, cy + ry * 0.15, rx, ry, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, rx * 0.86, ry * 0.76, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tighter contact AO directly beneath legs/base
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.13)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx * 0.56, ry * 0.48, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -401,25 +447,34 @@ export function computeObjectRenderSort(
 ): { depth: number; orderTie: number; surfaceLiftPx?: number } {
   const centerGX = obj.gridX + obj.width * 0.5;
   const centerGY = obj.gridY + obj.height * 0.5;
-  const ownDepth = centerGX + centerGY;
+  // Apply front-edge bias ONLY for multi-tile footprints (>1x1) so 1x1 chairs, desks & agents share exact tile center depth
+  const multiTileBias = Math.max(0, obj.width - 1 + (obj.height - 1)) * 0.175;
+  const ownDepth = centerGX + centerGY + multiTileBias;
 
   if (obj.placementLayer === 'rug') {
-    return { depth: ownDepth, orderTie: 0 };
+    return { depth: ownDepth - 0.5, orderTie: 0 };
+  }
+  if (obj.placementLayer === 'wall') {
+    // Render cleanly on the interior face of North/West back walls (depth ~ x+y+0.40..0.45) and behind floor objects (x+y+1.0+)
+    return { depth: obj.gridX + obj.gridY + 0.48, orderTie: 2 };
   }
   if (obj.placementLayer === 'desk_top') {
     const supDepth = supportObj
-      ? supportObj.gridX + supportObj.width * 0.5 + (supportObj.gridY + supportObj.height * 0.5) + 0.02
+      ? supportObj.gridX +
+        supportObj.width * 0.5 +
+        (supportObj.gridY + supportObj.height * 0.5) +
+        Math.max(0, supportObj.width - 1 + (supportObj.height - 1)) * 0.175
       : ownDepth;
     return {
-      depth: Math.max(ownDepth + 0.06, supDepth + 0.05),
-      orderTie: 4,
+      depth: Math.max(ownDepth + 0.08, supDepth + 0.08),
+      orderTie: 5,
       surfaceLiftPx: supportObj ? getSupportSurfaceHeightPx(supportObj.itemId) : undefined,
     };
   }
   if (obj.itemId.startsWith('chair_')) {
     return { depth: ownDepth, orderTie: 2 };
   }
-  return { depth: ownDepth + 0.02, orderTie: 3 };
+  return { depth: ownDepth + 0.03, orderTie: 3 };
 }
 
 export function drawIsoOfficeObject(
@@ -442,11 +497,13 @@ export function drawIsoOfficeObject(
   const normRot = (((rotDeg % 360) + 360) % 360) as 0 | 90 | 180 | 270;
   const oppRot = (((normRot + 180) % 360) as 0 | 90 | 180 | 270);
 
+  const isoAspect = ISO_TILE_H / ISO_TILE_W;
+
   // Cohesive multi-part Kenney compositions for compound office stations (directional in 0/90/180/270)
   if (itemId === 'espresso_bar') {
-    drawGroundShadow(ctx, cx, cy, 20 * z, 10 * z);
+    drawGroundShadow(ctx, cx, cy, 18 * z, 18 * isoAspect * z);
     drawManifestSprite(ctx, 'phys_nightstand', cx, cy, z, normRot);
-    drawManifestSprite(ctx, 'espresso_bar', cx, cy - 18 * z, z, normRot);
+    drawManifestSprite(ctx, 'espresso_bar', cx, cy - 21 * z, z, normRot);
     ctx.restore();
     return;
   }
@@ -456,14 +513,14 @@ export function drawIsoOfficeObject(
     itemId === 'workstation_creative_bundle'
   ) {
     const monRot = getItemFacingRotation(itemId, normRot);
-    drawGroundShadow(ctx, cx, cy, 26 * z, 13 * z);
+    drawGroundShadow(ctx, cx, cy, 26 * z, 26 * isoAspect * z);
     drawManifestSprite(ctx, 'desk_executive', cx, cy, z, normRot);
-    drawManifestSprite(ctx, 'pc_desktop', cx - 6 * z, cy - 18 * z, z, monRot);
-    drawDeskPeripherals(ctx, cx - 6 * z, cy - 18 * z, z, monRot);
+    drawManifestSprite(ctx, 'pc_desktop', cx - 6 * z, cy - 25 * z, z, monRot);
+    drawDeskPeripherals(ctx, cx - 6 * z, cy - 25 * z, z, monRot);
     if (itemId === 'workstation_creative_bundle') {
-      drawManifestSprite(ctx, 'laptop_station', cx + 10 * z, cy - 15 * z, z, monRot);
+      drawManifestSprite(ctx, 'laptop_station', cx + 10 * z, cy - 22 * z, z, monRot);
     } else {
-      drawManifestSprite(ctx, 'pc_desktop', cx + 8 * z, cy - 14 * z, z, monRot);
+      drawManifestSprite(ctx, 'pc_desktop', cx + 8 * z, cy - 21 * z, z, monRot);
     }
     ctx.restore();
     return;
@@ -471,33 +528,33 @@ export function drawIsoOfficeObject(
 
   if (itemId === 'qa_test_bench') {
     const monRot = getItemFacingRotation(itemId, normRot);
-    drawGroundShadow(ctx, cx, cy, 26 * z, 13 * z);
+    drawGroundShadow(ctx, cx, cy, 26 * z, 26 * isoAspect * z);
     drawManifestSprite(ctx, 'table_shared_bench', cx, cy, z, normRot);
-    drawManifestSprite(ctx, 'pc_desktop', cx - 7 * z, cy - 18 * z, z, monRot);
-    drawManifestSprite(ctx, 'laptop_station', cx + 8 * z, cy - 14 * z, z, monRot);
+    drawManifestSprite(ctx, 'pc_desktop', cx - 7 * z, cy - 24 * z, z, monRot);
+    drawManifestSprite(ctx, 'laptop_station', cx + 8 * z, cy - 20 * z, z, monRot);
     ctx.restore();
     return;
   }
 
   if (itemId === 'qa_mobile_rack') {
-    drawGroundShadow(ctx, cx, cy, 18 * z, 9 * z);
+    drawGroundShadow(ctx, cx, cy, 17 * z, 17 * isoAspect * z);
     drawManifestSprite(ctx, 'phys_nightstand', cx, cy, z, normRot);
-    drawManifestSprite(ctx, 'laptop_station', cx, cy - 18 * z, z, normRot);
+    drawManifestSprite(ctx, 'laptop_station', cx, cy - 21 * z, z, normRot);
     ctx.restore();
     return;
   }
 
   if (itemId === 'design_pen_station' || itemId === 'ops_telemetry_wall') {
     const monRot = getItemFacingRotation(itemId, normRot);
-    drawGroundShadow(ctx, cx, cy, 26 * z, 13 * z);
+    drawGroundShadow(ctx, cx, cy, 26 * z, 26 * isoAspect * z);
     drawManifestSprite(ctx, 'desk_executive', cx, cy, z, normRot);
-    drawManifestSprite(ctx, 'pc_desktop', cx - 5 * z, cy - 18 * z, z, monRot);
-    drawDeskPeripherals(ctx, cx - 5 * z, cy - 18 * z, z, monRot);
+    drawManifestSprite(ctx, 'pc_desktop', cx - 5 * z, cy - 25 * z, z, monRot);
+    drawDeskPeripherals(ctx, cx - 5 * z, cy - 25 * z, z, monRot);
     drawManifestSprite(
       ctx,
       itemId === 'design_pen_station' ? 'desk_lamp_kit' : 'pc_desktop',
       cx + 10 * z,
-      cy - 14 * z,
+      cy - 21 * z,
       z,
       monRot
     );
@@ -506,7 +563,7 @@ export function drawIsoOfficeObject(
   }
 
   if (itemId === 'server_rack_compute' || itemId === 'network_switch_rack') {
-    drawGroundShadow(ctx, cx, cy, 18 * z, 9 * z);
+    drawGroundShadow(ctx, cx, cy, 16 * z, 16 * isoAspect * z);
     drawManifestSprite(ctx, 'phys_wardrobe', cx, cy, z, normRot);
     // Clean modern charcoal server rack bay lines + subtle status LEDs
     ctx.fillStyle = itemId === 'server_rack_compute' ? 'rgba(15, 23, 42, 0.72)' : 'rgba(30, 41, 59, 0.65)';
@@ -704,10 +761,10 @@ export function drawIsoOfficeObject(
 
     // Grounded soft contact shadow strictly underneath floor-resting objects
     if (!isRug && !isDeskTop && !isWall) {
-      const rxFactor = entry.shadowRxFactor ?? 0.34;
-      const shadowRx = Math.min(30, Math.max(8, dir.w * entry.scale * rxFactor)) * z;
+      const rxFactor = entry.shadowRxFactor ?? 0.32;
+      const shadowRx = Math.min(34, Math.max(8, dir.w * entry.scale * rxFactor)) * z;
       const shadowCy = cy + (entry.shadowOffsetY ?? 0) * z;
-      drawGroundShadow(ctx, cx, shadowCy, shadowRx, shadowRx * 0.5);
+      drawGroundShadow(ctx, cx, shadowCy, shadowRx, shadowRx * isoAspect);
     }
 
     const isMonitorSetup =
@@ -792,19 +849,8 @@ export function drawIsoOfficeObject(
 }
 
 // ---------------------------------------------------------------------------
-// 4. COHESIVE KENNEY MINI-CHARACTERS 8-ARCHETYPE ROBOTS & FOUNDER SPRITES
+// 4. REDESIGNED STYLIZED 2.5D AI AGENT ROBOTS & FOUNDER PROTAGONIST
 // ---------------------------------------------------------------------------
-
-const ARCHETYPE_COLORS: Record<AgentArchetypeOrAny, string> = {
-  planner: '#0284c7',
-  researcher: '#7c3aed',
-  designer: '#db2777',
-  coder: '#2563eb',
-  qa: '#059669',
-  marketing: '#d97706',
-  operations: '#4f46e5',
-  manager: '#0f766e',
-};
 
 export function drawIsoRobot(
   ctx: CanvasRenderingContext2D,
@@ -819,137 +865,27 @@ export function drawIsoRobot(
     zoom: number;
     tSec: number;
     selected?: boolean;
+    seated?: boolean;
+    facingRot?: 0 | 90 | 180 | 270;
   }
 ): void {
-  const { archetype, animState, status, isManager, cx, cy, zoom: z, tSec, selected } = params;
-  const accent = ARCHETYPE_COLORS[archetype] ?? '#0f766e';
-
-  const isWalking = animState === 'walking';
-  const isWorking =
-    animState === 'typing' ||
-    animState === 'working_desk' ||
-    animState === 'testing_device' ||
-    animState === 'inspecting_screen' ||
-    animState === 'reviewing_board' ||
-    animState === 'presenting' ||
-    animState === 'meeting';
-
-  const bob = isWalking
-    ? Math.abs(Math.sin(tSec * 9)) * 3.2 * z
-    : isWorking
-    ? Math.sin(tSec * 6) * 1.1 * z
-    : Math.sin(tSec * 2.2) * 0.6 * z;
-
-  const tilt = isWalking ? Math.sin(tSec * 9) * 0.045 : 0;
-
-  ctx.save();
-
-  // Ground contact shadow directly underneath robot feet
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.20)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 1 * z, 11 * z, 5.5 * z, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (selected) {
-    ctx.strokeStyle = '#f59e0b';
-    ctx.lineWidth = 2 * z;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 1 * z, 15 * z, 7.5 * z, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  const charMeta =
-    CHARACTER_SPRITE_MANIFEST[archetype] ?? CHARACTER_SPRITE_MANIFEST['coder'];
-  const img = charMeta ? getCachedSpriteImage(charMeta.path) : null;
-
-  ctx.save();
-  ctx.translate(cx, cy - bob);
-  if (tilt !== 0) ctx.rotate(tilt);
-
-  if (img && charMeta) {
-    const s = charMeta.scale * z;
-    const dw = charMeta.w * s;
-    const dh = charMeta.h * s;
-    ctx.drawImage(img, -charMeta.ax * s, -charMeta.ay * s, dw, dh);
-  } else {
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(0, -14 * z, 8 * z, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-
-  const headTopY = cy - bob - 40 * z;
-
-  if (isWorking) {
-    const pulse = 0.55 + 0.45 * Math.sin(tSec * 7);
-    ctx.fillStyle = `rgba(56, 189, 248, ${pulse})`;
-    ctx.beginPath();
-    ctx.arc(cx, headTopY - 2 * z, 2.4 * z, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  if (isManager) {
-    // Golden floating Department Manager crown ring
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 1.8 * z;
-    ctx.beginPath();
-    ctx.ellipse(cx, headTopY - 4 * z, 7 * z, 2.8 * z, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  if (status === 'unassigned') {
-    ctx.fillStyle = '#dc2626';
-    ctx.beginPath();
-    ctx.arc(cx + 11 * z, headTopY + 4 * z, 5 * z, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold ${Math.max(8, Math.round(7.5 * z))}px sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('!', cx + 11 * z, headTopY + 4.5 * z);
-  }
-
-  ctx.restore();
+  drawRedesignedRobot(ctx, params);
 }
 
 export function drawIsoFounder(
   ctx: CanvasRenderingContext2D,
   params: {
     variant: 'founder_casual' | 'founder_suit';
-    mode: 'idle' | 'working' | 'walking';
+    mode: FounderAnimMode;
+    facing?: CharacterFacing4;
     cx: number;
     cy: number;
     zoom: number;
     tSec: number;
+    walkPhase?: number;
+    seated?: boolean;
+    scaleBoost?: number;
   }
 ): void {
-  const { variant, mode, cx, cy, zoom: z, tSec } = params;
-  const bob =
-    mode === 'walking'
-      ? Math.abs(Math.sin(tSec * 8)) * 3 * z
-      : mode === 'working'
-      ? Math.sin(tSec * 5) * 1.1 * z
-      : Math.sin(tSec * 2) * 0.6 * z;
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 1 * z, 12 * z, 6 * z, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const meta =
-    CHARACTER_SPRITE_MANIFEST[variant] ?? CHARACTER_SPRITE_MANIFEST['founder_casual'];
-  const img = meta ? getCachedSpriteImage(meta.path) : null;
-  if (img && meta) {
-    const s = meta.scale * z;
-    ctx.drawImage(
-      img,
-      cx - meta.ax * s,
-      cy - bob - meta.ay * s,
-      meta.w * s,
-      meta.h * s
-    );
-  }
-  ctx.restore();
+  drawRedesignedFounder(ctx, params);
 }

@@ -118,31 +118,31 @@ export function InteractiveAiLabs({ locale }: InteractiveAiLabsProps) {
             </div>
           </div>
 
-          <svg width="100%" viewBox="0 0 460 110" style={{ background: 'var(--bg-tint)', borderRadius: 12, border: '1px solid var(--border-soft)' }} fill="none">
-            <rect x="16" y="28" width="104" height="54" rx="10" fill="#fbf0e1" stroke="#a66926" strokeWidth="1.8" />
-            <text x="68" y="51" textAnchor="middle" fontSize="11" fontWeight="700" fill="#a66926">Input Prompt</text>
-            <text x="68" y="68" textAnchor="middle" fontSize="11" fontWeight="800" fill="#333d4b">{tokenStats.input.toLocaleString()} tok</text>
+          <svg width="100%" viewBox="0 0 460 110" style={{ background: 'var(--surface-secondary)', borderRadius: 12, border: '1px solid var(--border-soft)' }} fill="none">
+            <rect x="16" y="28" width="104" height="54" rx="10" fill="#1E2C39" stroke="#F59E0B" strokeWidth="1.8" />
+            <text x="68" y="51" textAnchor="middle" fontSize="11" fontWeight="700" fill="#FBBF24">Input Prompt</text>
+            <text x="68" y="68" textAnchor="middle" fontSize="11" fontWeight="800" fill="#F8FAFC">{tokenStats.input.toLocaleString()} tok</text>
 
             {/* Animated flowing line in */}
-            <line x1="120" y1="55" x2="184" y2="55" stroke="#e7a45b" strokeWidth="3" strokeDasharray="6 4" className="flow-dash-anim" />
+            <line x1="120" y1="55" x2="184" y2="55" stroke="#F59E0B" strokeWidth="3" strokeDasharray="6 4" className="flow-dash-anim" />
             {Array.from({ length: Math.min(5, Math.ceil(tokenStats.units / 2)) }).map((_, i) => (
-              <rect key={`in_${i}`} x={126 + i * 11} y="49" width="7" height="12" rx="2" fill="#e7a45b" />
+              <rect key={`in_${i}`} x={126 + i * 11} y="49" width="7" height="12" rx="2" fill="#FBBF24" />
             ))}
 
             {/* Model Core */}
-            <polygon points="230,18 266,38 266,72 230,92 194,72 194,38" fill="#e2f2f4" stroke="#347d83" strokeWidth="2.2" />
-            <circle cx="230" cy="55" r="12" fill="#333d4b" />
-            <circle cx="230" cy="55" r="4.5" fill="#72cad1" />
+            <polygon points="230,18 266,38 266,72 230,92 194,72 194,38" fill="#1E3A4C" stroke="#38BDF8" strokeWidth="2.2" />
+            <circle cx="230" cy="55" r="12" fill="#0F172A" stroke="#38BDF8" strokeWidth="1.2" />
+            <circle cx="230" cy="55" r="4.5" fill="#4ADE80" />
 
             {/* Flowing line out */}
-            <line x1="274" y1="55" x2="340" y2="55" stroke="#347d83" strokeWidth="3" strokeDasharray="6 4" className="flow-dash-anim" />
+            <line x1="274" y1="55" x2="340" y2="55" stroke="#22C55E" strokeWidth="3" strokeDasharray="6 4" className="flow-dash-anim" />
             {Array.from({ length: Math.min(5, Math.ceil(tokenStats.units / 2)) }).map((_, i) => (
-              <rect key={`out_${i}`} x={280 + i * 11} y="49" width="7" height="12" rx="2" fill="#347d83" />
+              <rect key={`out_${i}`} x={280 + i * 11} y="49" width="7" height="12" rx="2" fill="#4ADE80" />
             ))}
 
-            <rect x="340" y="28" width="104" height="54" rx="10" fill="#e2f2f4" stroke="#347d83" strokeWidth="1.8" />
-            <text x="392" y="51" textAnchor="middle" fontSize="11" fontWeight="700" fill="#347d83">Output Code</text>
-            <text x="392" y="68" textAnchor="middle" fontSize="11" fontWeight="800" fill="#333d4b">{tokenStats.output.toLocaleString()} tok</text>
+            <rect x="340" y="28" width="104" height="54" rx="10" fill="#1B322C" stroke="#22C55E" strokeWidth="1.8" />
+            <text x="392" y="51" textAnchor="middle" fontSize="11" fontWeight="700" fill="#4ADE80">Output Code</text>
+            <text x="392" y="68" textAnchor="middle" fontSize="11" fontWeight="800" fill="#F8FAFC">{tokenStats.output.toLocaleString()} tok</text>
           </svg>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)', flexWrap: 'wrap', gap: 6 }}>

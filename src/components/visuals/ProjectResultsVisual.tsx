@@ -40,7 +40,7 @@ export function ProjectResultsVisual({
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         {/* Radial SVG Score Gauge */}
         <svg width="86" height="86" viewBox="0 0 86 86" style={{ flexShrink: 0 }}>
-          <circle cx="43" cy="43" r={r} fill="#fcfaf5" stroke="#dad1c2" strokeWidth="7" />
+          <circle cx="43" cy="43" r={r} fill="#1E2C39" stroke="#3B5166" strokeWidth="7" />
           <circle
             cx="43"
             cy="43"
@@ -53,10 +53,10 @@ export function ProjectResultsVisual({
             strokeDashoffset={dashOffset}
             transform="rotate(-90 43 43)"
           />
-          <text x="43" y="42" textAnchor="middle" fontSize="18" fontWeight="800" fill="#333d4b">
+          <text x="43" y="42" textAnchor="middle" fontSize="18" fontWeight="800" fill="#F8FAFC">
             {score}
           </text>
-          <text x="43" y="56" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#768291">
+          <text x="43" y="56" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#94A3B8">
             / 100
           </text>
         </svg>

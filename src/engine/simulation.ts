@@ -1,5 +1,6 @@
 import { BALANCE } from '../config/balance';
 import {
+  ACADEMY_LESSONS,
   completeAcademyLesson,
   computeAcademyGameplayModifiers,
   createInitialAcademyState,
@@ -12,6 +13,12 @@ import type {
   LearningRecommendation,
   QuizSubmissionEvaluation,
 } from '../core/academy/types';
+import {
+  type PlayerFacingErrorMessage,
+  type StructuredValidationIssue,
+  resolvePlayerFacingError,
+  sanitizeErrorForPlayer,
+} from '../core/errors';
 import {
   createInitialAgentFactoryState,
   processCompletedDelegationActivity,
@@ -64,6 +71,7 @@ import {
   type ProductOperationsState,
   type ProductOperationsTeam,
   activateProductOperationsTeam,
+  applyProductMarketingSpendDeltas,
   completeOperationalTask,
   createInitialProductOperationsState,
   dispatchReadyOperationalTasks,
@@ -72,6 +80,12 @@ import {
   setOperationalAgentEnabled,
   updateProductOperationsConfig,
 } from '../core/operations';
+import {
+  normalizeFinancialLedger,
+  recordCanonicalFinancialEvent,
+  roundUsd,
+  summarizeDayTransactions,
+} from '../core/finance';
 import {
   type BossInstruction,
   appendMessagesToChatGroup,
@@ -95,6 +109,7 @@ import {
   registerDeliveredProductFromProject,
   rollbackProductVersionInRegistry,
   simulateProductBusinessDay,
+  validateMonetizationCombination,
 } from '../core/products';
 import type {
   ProductBusinessStrategyPatch,
@@ -110,15 +125,18 @@ import {
   computeExtraAccountsWeeklyCost,
   createDefaultAiCoreState,
   deactivateAndRemoveAccount,
+  getAccountCanonicalStatus,
   getActiveSubscriptions,
   getEarliestUpcomingQuotaResetMs,
   getEarliestUpcomingSubscriptionBillingMs,
   getEffectiveQuotaClockMs,
   getSelectableModelsForSubscription,
+  isRouterAutomatic,
   processApiAutoRecharges,
   processDueSubscriptionRenewals,
   purchaseProviderSubscription,
   reconcileAllPools,
+  refreshAndReconcileAccountState,
   renameAiAccount,
   renewOrUpgradeSubscription,
   selectAndExecuteRoute,
@@ -145,11 +163,16 @@ import type {
   TaskCategory,
 } from '../core/ai/types';
 import {
+  type ProjectPreflightResult,
+  type RouterSwitchEvent,
   ProjectSetupConfig,
+  computeUpgradeEstimatePreview,
   createAndStartStudioProject,
+  evaluateProjectPreflight,
   interruptActiveStreamsForProject,
   processCompletedProjectActivity,
   progressActiveProjectTokenStreams,
+  reconcileAndRecoverPausedProjects,
   resumeWaitingProjectsOnQuotaReset,
   setProjectWaitForQuotaReset,
   submitHumanGateDecisionOnProject,
@@ -229,14 +252,47 @@ import {
   simulateProductDay,
 } from './formulas';
 
-export const GAME_VERSION = 13;
+export const GAME_VERSION = 14;
 
 export interface ActionResult {
   state: GameState;
   toast?: ToastMessage;
   error?: string;
+  errorCode?: string;
+  validationIssue?: StructuredValidationIssue;
+  validationIssues?: StructuredValidationIssue[];
+  errorDetails?: PlayerFacingErrorMessage;
   needsModelSelection?: boolean;
   compatibleModels?: CoreModelSpec[];
+}
+
+function failAction(
+  state: GameState,
+  input: string | StructuredValidationIssue | StructuredValidationIssue[],
+  extra?: Partial<Omit<ActionResult, 'state'>>
+): ActionResult {
+  const issues = Array.isArray(input)
+    ? input
+    : typeof input === 'string'
+    ? undefined
+    : [input];
+  const primary: string | StructuredValidationIssue | undefined =
+    typeof input === 'string' ? input : issues?.[0];
+  const details =
+    typeof primary === 'string'
+      ? sanitizeErrorForPlayer(primary, state.locale)
+      : primary
+      ? resolvePlayerFacingError(primary, state.locale)
+      : sanitizeErrorForPlayer('unknown_error', state.locale);
+  return {
+    state,
+    error: details.fullMessage,
+    errorCode: details.code,
+    validationIssue: issues?.[0] ?? details.issue,
+    validationIssues: issues,
+    errorDetails: details,
+    ...extra,
+  };
 }
 
 function runGameAiRequest(
@@ -407,14 +463,23 @@ export function createInitialState(
   };
 }
 
+let activityLogSeq = 0;
+
 function appendLog(
   state: GameState,
   text: string,
   tone: 'info' | 'success' | 'warning' = 'info',
   now = Date.now()
 ): GameState['activityLog'] {
+  activityLogSeq += 1;
+  const existingIds = new Set(state.activityLog.map((e) => e.id));
+  let id = `log_${now}_${state.nextIdCounter}_${activityLogSeq}`;
+  while (existingIds.has(id)) {
+    activityLogSeq += 1;
+    id = `log_${now}_${state.nextIdCounter}_${activityLogSeq}`;
+  }
   const entry = {
-    id: `log_${now}_${state.nextIdCounter}`,
+    id,
     timestamp: now,
     text,
     tone,
@@ -602,6 +667,35 @@ export function restShort(state: GameState, now = Date.now()): ActionResult {
 }
 
 /**
+ * Authoritative working-hours check driven strictly by GameClock (`simEpochMs`).
+ * New jobs can be accepted from 06:00 through 21:59; starting at 22:00 (10:00 PM) and later,
+ * new shifts are blocked until morning. Active shifts started before 22:00 continue normally.
+ */
+export function isWorkAcceptanceOpenAt(simEpochMs: number): {
+  open: boolean;
+  hour: number;
+  minute: number;
+  cutoffHour: number;
+  openHour: number;
+  reasonVi: string;
+  reasonEn: string;
+} {
+  const cal = simClockToCalendarView(simEpochMs);
+  const open = cal.hourOfDay >= 6 && cal.hourOfDay < 22;
+  return {
+    open,
+    hour: cal.hourOfDay,
+    minute: cal.minuteOfHour,
+    cutoffHour: 22,
+    openHour: 6,
+    reasonVi:
+      'Đã quá 22:00 — không thể nhận công việc mới sau 22:00. Hãy đi ngủ để hồi phục năng lượng và làm việc từ 06:00 sáng mai.',
+    reasonEn:
+      'After 22:00 — new jobs cannot be accepted at or after 22:00. Sleep to recover and resume accepting shifts from 06:00 AM.',
+  };
+}
+
+/**
  * Starts a timed work shift on the authoritative GameClock.
  * Hours & energy are reserved immediately; wages/XP settle chronologically when the shift completes.
  */
@@ -613,6 +707,14 @@ export function startWorkShiftAction(
   const d = getDict(state.locale);
   const job = JOBS_BY_ID[jobId];
   if (!job) return { state, error: d.errors.jobNotFound };
+
+  const workHours = isWorkAcceptanceOpenAt(state.gameClock.simEpochMs);
+  if (!workHours.open) {
+    return {
+      state,
+      error: state.locale === 'vi' ? workHours.reasonVi : workHours.reasonEn,
+    };
+  }
 
   if (hasActivePlayerActivity(state.gameClock)) {
     return {
@@ -650,15 +752,16 @@ export function startWorkShiftAction(
 
   const jobTitle =
     d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs]?.title ?? job.title;
+  const locationMode = job.locationMode ?? 'home';
   const sched = scheduleActivity(state.gameClock, {
     type: 'work_shift',
     lane: 'player',
     title: jobTitle,
     durationSimMinutes: Math.max(30, Math.round(job.hoursCost * 60)),
-    payload: { jobId },
+    payload: { jobId, locationMode },
   });
   if (!sched.ok) {
-    return { state, error: sched.reason };
+    return failAction(state, sched.reason);
   }
 
   const nextState: GameState = {
@@ -707,9 +810,24 @@ function completeWorkShiftActivity(
   );
   const lvNote = levelUps.length > 0 ? ` (${levelUps.join(', ')})` : '';
   const payFmt = formatCurrency(pay, state.locale);
+  const workCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: `work_${activity.id}`,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'income',
+    category: 'work_income',
+    amountUsd: pay,
+    descriptionEn: `Completed job: ${job.title}`,
+    descriptionVi: `Hoàn thành công việc: ${jobTitle}`,
+    source: 'manual',
+    accountingClass: 'actual',
+  });
   const nextBase: GameState = {
     ...state,
-    money: Math.round((state.money + pay) * 100) / 100,
+    money: workCharge.nextMoneyUsd,
+    financialLedger: workCharge.nextLedger,
     reputation: state.reputation + job.reputationGain,
     skills: nextSkills,
     totalJobsCompleted: state.totalJobsCompleted + 1,
@@ -767,7 +885,7 @@ export function startRestAction(state: GameState, now = Date.now()): ActionResul
     durationSimMinutes: Math.max(30, Math.round(BALANCE.restHours * 60)),
     payload: { energyGain: BALANCE.restEnergyGain },
   });
-  if (!sched.ok) return { state, error: sched.reason };
+  if (!sched.ok) return failAction(state, sched.reason);
 
   return {
     state: {
@@ -954,6 +1072,35 @@ export function buyExtraQuota(state: GameState, now = Date.now()): ActionResult 
   };
 }
 
+function getSimDayKey(simEpochMs: number): string {
+  const dt = new Date(simEpochMs);
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    dt.getUTCDate()
+  ).padStart(2, '0')}`;
+}
+
+export function appendFinancialTransaction(
+  ledger: GameState['financialLedger'],
+  tx: Omit<import('../types/game').FinancialTransaction, 'id'>,
+  idSeq: number
+): NonNullable<GameState['financialLedger']> {
+  const existing = normalizeFinancialLedger(ledger, 0);
+  if (!Number.isFinite(tx.amountUsd) || tx.amountUsd <= 0.005) {
+    return existing;
+  }
+  const entry: import('../types/game').FinancialTransaction = {
+    ...tx,
+    id: `tx_${tx.dayKey}_${idSeq}_${existing.transactions.length + 1}`,
+    amountUsd: roundUsd(tx.amountUsd),
+    accountingClass: tx.accountingClass ?? 'actual',
+    status: tx.status ?? 'completed',
+  };
+  return {
+    ...existing,
+    transactions: [entry, ...existing.transactions].slice(0, 1200),
+  };
+}
+
 function settleSingleDayRollover(
   state: GameState,
   now: number,
@@ -963,9 +1110,18 @@ function settleSingleDayRollover(
   forceCrossedWeek?: boolean
 ): { nextState: GameState; toast: ToastMessage } {
   const d = getDict(state.locale);
-  let nextMoney = state.money;
+  const rolloverDayKey = getSimDayKey(state.gameClock.simEpochMs);
+  const openingBalanceUsd = roundUsd(state.money);
+  let nextMoney = openingBalanceUsd;
   let totalDailyNet = 0;
   let totalDailyGross = 0;
+  let totalCashCollectedToday = 0;
+  let totalMrrUsd = 0;
+  let totalDailyRecognizedRevUsd = 0;
+  let totalActiveUsers = 0;
+  let nextLedger = normalizeFinancialLedger(state.financialLedger, openingBalanceUsd);
+  let txCounter = state.nextIdCounter;
+  const dailyEvents: import('../types/game').DailyFinancialSummaryEvent[] = [];
 
   const nextProducts: PublishedProduct[] = state.publishedProducts.map((product) => {
     const sim = simulateProductDay(
@@ -974,8 +1130,50 @@ function settleSingleDayRollover(
       state.ownedUpgrades,
       state.studioTier
     );
+    const prodOpCost = Math.max(0, roundUsd(sim.dailyRevenue - sim.dailyNet));
     totalDailyGross += sim.dailyRevenue;
     totalDailyNet += sim.dailyNet;
+    totalCashCollectedToday += sim.dailyRevenue;
+    totalActiveUsers += sim.nextProduct.activeUsers;
+    if (sim.dailyRevenue > 0.005) {
+      const revEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `rollover_pub_rev_${rolloverDayKey}_${product.id}`,
+        timestampSimMs: state.gameClock.simEpochMs,
+        dayKey: rolloverDayKey,
+        type: 'income',
+        category: 'product_revenue',
+        amountUsd: sim.dailyRevenue,
+        descriptionEn: `${product.name} daily revenue`,
+        descriptionVi: `Doanh thu ngày từ ${product.name}`,
+        productId: product.id,
+        source: 'system_billing',
+      });
+      nextMoney = revEv.nextMoneyUsd;
+      nextLedger = revEv.nextLedger;
+      ++txCounter;
+    }
+    if (prodOpCost > 0.005) {
+      const opEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `rollover_pub_op_${rolloverDayKey}_${product.id}`,
+        timestampSimMs: state.gameClock.simEpochMs,
+        dayKey: rolloverDayKey,
+        type: 'expense',
+        category: 'hosting_infra',
+        amountUsd: prodOpCost,
+        descriptionEn: `${product.name} daily hosting & maintenance`,
+        descriptionVi: `Chi phí máy chủ & bảo trì ${product.name}`,
+        productId: product.id,
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      nextMoney = opEv.nextMoneyUsd;
+      nextLedger = opEv.nextLedger;
+      ++txCounter;
+    }
     return sim.nextProduct;
   });
 
@@ -985,7 +1183,7 @@ function settleSingleDayRollover(
     worldBonuses.stageSpec.hostingCostMultiplier *
     (state.ownedUpgrades.includes('multi_region_mesh') ? 0.82 : 1);
   const ownsAutoscaler = state.ownedUpgrades.includes('cloud_autoscaler');
-  const nextRegistry: ProductRecord[] = (state.productRegistry ?? []).map((prod, idx) => {
+  let nextRegistry: ProductRecord[] = (state.productRegistry ?? []).map((prod, idx) => {
     if (prod.currentStatus === 'archived') return prod;
     const baseMetrics =
       prod.businessMetrics ??
@@ -1019,65 +1217,181 @@ function settleSingleDayRollover(
           dailyHistory: [],
         };
       })();
+
+    const unresolvedBugs = prod.knownIssues.filter((i) => !i.resolved).length;
     const sim = simulateProductBusinessDay({
       metrics: baseMetrics,
       qualityScore: prod.qualityScore,
-      knownIssuesCount: prod.knownIssues.filter((i) => !i.resolved).length,
+      knownIssuesCount: unresolvedBugs,
       skills: state.skills,
       reputation: state.reputation,
       ownedAutoscaler: ownsAutoscaler,
       seed: state.nextIdCounter + idx * 31 + (targetTotalDaysElapsed ?? 1),
       publicUserRating: prod.publicUserRating ?? null,
       reviewCount: prod.totalReviewCount ?? prod.reviews?.length ?? 0,
+      productStrategy: prod.productStrategy,
+      nonRecurringRevenueScale: stageRevenueScale,
     });
+
+    // Progressive Bug Impact: unresolved bugs steadily erode rating, retention & active users overnight
+    let nextPublicRating = prod.publicUserRating ?? 4.2;
+    let bugAdjustedActiveUsers = sim.nextMetrics.activeUsers;
+    let bugAdjustedRetention = sim.nextMetrics.retentionRate;
+    if (unresolvedBugs > 0) {
+      const severitySteps = Math.min(5, unresolvedBugs);
+      nextPublicRating = Math.max(
+        1.5,
+        Math.round((nextPublicRating - 0.06 * severitySteps) * 100) / 100
+      );
+      bugAdjustedRetention = Math.max(
+        0.25,
+        Math.round((bugAdjustedRetention - 0.025 * severitySteps) * 1000) / 1000
+      );
+      bugAdjustedActiveUsers = Math.max(
+        0,
+        Math.round(bugAdjustedActiveUsers * (1 - 0.02 * severitySteps))
+      );
+      dailyEvents.push({
+        titleEn: `${prod.title}: ${unresolvedBugs} unresolved bug(s) hurt user rating (${nextPublicRating.toFixed(2)}★) & retention overnight.`,
+        titleVi: `${prod.title}: ${unresolvedBugs} lỗi chưa sửa làm giảm đánh giá (${nextPublicRating.toFixed(2)}★) & tỷ lệ giữ chân qua đêm.`,
+        tone: 'warning',
+      });
+    }
+
+    // State-driven dynamic business events grounded in actual telemetry
+    if (sim.nextMetrics.dailyVisitors >= 150 && unresolvedBugs === 0) {
+      dailyEvents.push({
+        titleEn: `${prod.title} gained strong organic momentum (+${sim.nextMetrics.dailyVisitors} visitors).`,
+        titleVi: `${prod.title} tăng trưởng tự nhiên mạnh mẽ (+${sim.nextMetrics.dailyVisitors} lượt truy cập).`,
+        tone: 'success',
+      });
+    }
+    if (bugAdjustedActiveUsers >= 500 && !ownsAutoscaler) {
+      dailyEvents.push({
+        titleEn: `${prod.title} hit high server load (${bugAdjustedActiveUsers} active users) — consider Cloud Autoscaler.`,
+        titleVi: `${prod.title} đạt tải máy chủ cao (${bugAdjustedActiveUsers} người dùng) — nên nâng cấp Cloud Autoscaler.`,
+        tone: 'warning',
+      });
+    }
+
+    // Subscription cash & MRR are preserved at exact cohort prices (no silent post-hoc scaling!)
     const baseHosting = sim.nextMetrics.dailyHostingCost;
-    const adjustedRevenue =
-      stageRevenueScale !== 1
-        ? Math.round(sim.dailyRevenue * stageRevenueScale * 100) / 100
-        : sim.dailyRevenue;
     const adjustedHosting =
       stageHostingScale !== 1
-        ? Math.round(baseHosting * stageHostingScale * 100) / 100
+        ? roundUsd(baseHosting * stageHostingScale)
         : baseHosting;
-    const netDelta =
-      (adjustedRevenue - sim.dailyRevenue) + (baseHosting - adjustedHosting);
-    const adjustedNetProfit = Math.round((sim.dailyNetProfit + netDelta) * 100) / 100;
-    const adjustedMetrics =
-      netDelta !== 0
-        ? {
-            ...sim.nextMetrics,
-            dailyRevenue: adjustedRevenue,
-            dailyHostingCost: adjustedHosting,
-            dailyNetProfit: adjustedNetProfit,
-            lifetimeRevenue:
-              Math.round(
-                (sim.nextMetrics.lifetimeRevenue + (adjustedRevenue - sim.dailyRevenue)) * 100
-              ) / 100,
-            netLifetimeProfit:
-              Math.round((sim.nextMetrics.netLifetimeProfit + netDelta) * 100) / 100,
-          }
-        : sim.nextMetrics;
+    const hostingSavings = roundUsd(baseHosting - adjustedHosting);
+    const adjustedRevenue = roundUsd(sim.dailyRevenue);
+    const adjustedOpCost = roundUsd(
+      adjustedHosting + sim.nextMetrics.dailyInfraCost + sim.nextMetrics.dailyMaintenanceCost
+    );
+    const adjustedNetProfit = roundUsd(adjustedRevenue - adjustedOpCost);
+
+    const updatedHistory =
+      hostingSavings !== 0 && sim.nextMetrics.dailyHistory.length > 0
+        ? sim.nextMetrics.dailyHistory.map((pt, hIdx, arr) =>
+            hIdx === arr.length - 1
+              ? { ...pt, operatingCost: adjustedOpCost, netProfit: adjustedNetProfit }
+              : pt
+          )
+        : sim.nextMetrics.dailyHistory;
+
+    const adjustedMetrics = {
+      ...sim.nextMetrics,
+      activeUsers: bugAdjustedActiveUsers,
+      retentionRate: bugAdjustedRetention,
+      churnRate: Math.round((1 - bugAdjustedRetention) * 1000) / 1000,
+      dailyRevenue: adjustedRevenue,
+      cashCollectedTodayUsd: adjustedRevenue,
+      dailyHostingCost: adjustedHosting,
+      dailyNetProfit: adjustedNetProfit,
+      lifetimeOperatingCost:
+        hostingSavings !== 0
+          ? Math.max(0, roundUsd(sim.nextMetrics.lifetimeOperatingCost - hostingSavings))
+          : sim.nextMetrics.lifetimeOperatingCost,
+      netLifetimeProfit:
+        hostingSavings !== 0
+          ? roundUsd(sim.nextMetrics.netLifetimeProfit + hostingSavings)
+          : sim.nextMetrics.netLifetimeProfit,
+      dailyHistory: updatedHistory,
+    };
+
     totalDailyGross += adjustedRevenue;
+    totalCashCollectedToday += adjustedRevenue;
     totalDailyNet += adjustedNetProfit;
+    totalMrrUsd += adjustedMetrics.mrrUsd ?? 0;
+    totalDailyRecognizedRevUsd += adjustedMetrics.dailyRecognizedRevenueUsd ?? 0;
+    totalActiveUsers += bugAdjustedActiveUsers;
+
+    if (adjustedRevenue > 0.005) {
+      const isSub = (adjustedMetrics.monetizationModels ?? [adjustedMetrics.monetizationModel]).includes('subscription');
+      const revEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `rollover_rev_${rolloverDayKey}_${prod.productId}`,
+        timestampSimMs: state.gameClock.simEpochMs,
+        dayKey: rolloverDayKey,
+        type: 'income',
+        category: isSub ? 'subscription_cash' : 'product_revenue',
+        amountUsd: adjustedRevenue,
+        descriptionEn: `${prod.title} cash collected (${isSub ? 'subscription billing' : 'product sales'})`,
+        descriptionVi: `Thu tiền thực từ ${prod.title} (${isSub ? 'chu kỳ gói định kỳ' : 'doanh thu sản phẩm'})`,
+        productId: prod.productId,
+        source: 'system_billing',
+      });
+      nextMoney = revEv.nextMoneyUsd;
+      nextLedger = revEv.nextLedger;
+      ++txCounter;
+    }
+    if (adjustedOpCost > 0.005) {
+      const opEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `rollover_op_${rolloverDayKey}_${prod.productId}`,
+        timestampSimMs: state.gameClock.simEpochMs,
+        dayKey: rolloverDayKey,
+        type: 'expense',
+        category: 'hosting_infra',
+        amountUsd: adjustedOpCost,
+        descriptionEn: `${prod.title} daily hosting & infra`,
+        descriptionVi: `Chi phí máy chủ & vận hành ${prod.title}`,
+        productId: prod.productId,
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      nextMoney = opEv.nextMoneyUsd;
+      nextLedger = opEv.nextLedger;
+      ++txCounter;
+    }
+
     const withUpdatedMetrics: ProductRecord = {
       ...prod,
-      activeUsers: adjustedMetrics.activeUsers,
+      activeUsers: bugAdjustedActiveUsers,
+      publicUserRating: unresolvedBugs > 0 ? nextPublicRating : prod.publicUserRating,
       businessMetrics: adjustedMetrics,
     };
-    return sim.nextMetrics.dailyVisitors >= 8
-      ? applyUserCohortReviewsToProduct({
-          product: withUpdatedMetrics,
-          cohortSize: Math.min(20, Math.round(sim.nextMetrics.dailyVisitors * 0.25)),
-          acquisitionSource: 'organic',
-          simEpochMs: state.gameClock.simEpochMs,
-          seed: state.nextIdCounter + idx * 41 + (targetTotalDaysElapsed ?? 1),
-          locale: state.locale,
-          maxToGenerate: 2,
-        })
-      : withUpdatedMetrics;
+    const afterReviews =
+      sim.nextMetrics.dailyVisitors >= 8
+        ? applyUserCohortReviewsToProduct({
+            product: withUpdatedMetrics,
+            cohortSize: Math.min(20, Math.round(sim.nextMetrics.dailyVisitors * 0.25)),
+            acquisitionSource: 'organic',
+            simEpochMs: state.gameClock.simEpochMs,
+            seed: state.nextIdCounter + idx * 41 + (targetTotalDaysElapsed ?? 1),
+            locale: state.locale,
+            maxToGenerate: 2,
+          })
+        : withUpdatedMetrics;
+    return unresolvedBugs > 0
+      ? {
+          ...afterReviews,
+          publicUserRating: Math.min(
+            afterReviews.publicUserRating ?? nextPublicRating,
+            nextPublicRating
+          ),
+        }
+      : afterReviews;
   });
-
-  nextMoney = Math.round((nextMoney + totalDailyNet) * 100) / 100;
 
   let week = targetWeek ?? state.calendar.week;
   let dayOfWeek = targetDayOfWeek ?? state.calendar.dayOfWeek + 1;
@@ -1100,10 +1414,26 @@ function settleSingleDayRollover(
   if (crossedWeek) {
     const bills = computeWeeklyLivingExpenses(aiPlanId, nextProducts, state.worldStage);
     const extraAccountsCost = computeExtraAccountsWeeklyCost(nextAiCore, DEFAULT_ACCOUNT_ID);
-    const totalWeeklyBills = Math.round((bills.total + extraAccountsCost) * 100) / 100;
+    const totalWeeklyBills = roundUsd(bills.total + extraAccountsCost);
 
     if (nextMoney >= totalWeeklyBills) {
-      nextMoney = Math.round((nextMoney - totalWeeklyBills) * 100) / 100;
+      const billEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `weekly_bills_w${week}_${rolloverDayKey}`,
+        timestampSimMs: state.gameClock.simEpochMs,
+        dayKey: rolloverDayKey,
+        type: 'expense',
+        category: 'living_expenses',
+        amountUsd: totalWeeklyBills,
+        descriptionEn: `Week ${week} living expenses & AI plans`,
+        descriptionVi: `Chi phí sinh hoạt & gói AI Tuần ${week}`,
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      nextMoney = billEv.nextMoneyUsd;
+      nextLedger = billEv.nextLedger;
+      ++txCounter;
       lastWeeklyExpensesPaid = totalWeeklyBills;
       weeklyQuotaRemaining = weeklyQuotaMax;
       weekSummaryText =
@@ -1111,9 +1441,28 @@ function settleSingleDayRollover(
           ? `Bắt đầu Tuần ${week}! Đã thanh toán ${formatCurrency(totalWeeklyBills, state.locale)} chi phí tuần.`
           : `Week ${week} started! Paid ${formatCurrency(totalWeeklyBills, state.locale)} weekly bills.`;
     } else {
-      const coreBills = bills.rent + bills.food + bills.internet + bills.equipment;
-      nextMoney = Math.max(0, Math.round((nextMoney - coreBills) * 100) / 100);
-      lastWeeklyExpensesPaid = coreBills;
+      const coreBills = roundUsd(bills.rent + bills.food + bills.internet + bills.equipment);
+      const payableCore = Math.min(Math.max(0, nextMoney), coreBills);
+      if (payableCore > 0.005) {
+        const coreEv = recordCanonicalFinancialEvent({
+          moneyUsd: nextMoney,
+          ledger: nextLedger,
+          eventKey: `weekly_core_bills_w${week}_${rolloverDayKey}`,
+          timestampSimMs: state.gameClock.simEpochMs,
+          dayKey: rolloverDayKey,
+          type: 'expense',
+          category: 'living_expenses',
+          amountUsd: payableCore,
+          descriptionEn: `Week ${week} core living expenses`,
+          descriptionVi: `Sinh hoạt phí cơ bản Tuần ${week}`,
+          source: 'system_billing',
+          allowOverdraft: true,
+        });
+        nextMoney = coreEv.nextMoneyUsd;
+        nextLedger = coreEv.nextLedger;
+        ++txCounter;
+      }
+      lastWeeklyExpensesPaid = payableCore;
       if (bills.aiPlan > 0) {
         aiPlanId = 'none';
         weeklyQuotaMax = 0;
@@ -1125,15 +1474,20 @@ function settleSingleDayRollover(
         );
         weekSummaryText =
           state.locale === 'vi'
-            ? `Tuần ${week}: Số dư hạn hẹp nên gói AI tạm dừng sau khi trả ${formatCurrency(coreBills, state.locale)} sinh hoạt phí.`
-            : `Week ${week}: Low funds paused your AI subscription after ${formatCurrency(coreBills, state.locale)} core bills.`;
+            ? `Tuần ${week}: Số dư hạn hẹp nên gói AI tạm dừng sau khi trả ${formatCurrency(payableCore, state.locale)} sinh hoạt phí.`
+            : `Week ${week}: Low funds paused your AI subscription after ${formatCurrency(payableCore, state.locale)} core bills.`;
       } else {
         weekSummaryText =
           state.locale === 'vi'
-            ? `Tuần ${week}: Đã trả ${formatCurrency(coreBills, state.locale)} chi phí sinh hoạt.`
-            : `Week ${week}: Paid ${formatCurrency(coreBills, state.locale)} living expenses.`;
+            ? `Tuần ${week}: Đã trả ${formatCurrency(payableCore, state.locale)} chi phí sinh hoạt.`
+            : `Week ${week}: Paid ${formatCurrency(payableCore, state.locale)} living expenses.`;
       }
     }
+    dailyEvents.push({
+      titleEn: `Week ${week} billing cycle settled.`,
+      titleVi: `Đã chốt hóa đơn tuần mới (Tuần ${week}).`,
+      tone: 'info',
+    });
   }
 
   // Daily Product Operations settlement: reset budget windows & trigger periodic/event cycles
@@ -1143,7 +1497,7 @@ function settleSingleDayRollover(
   );
   let opsClock = state.gameClock;
   let opsAiCore = nextAiCore;
-  let opsMoney = Math.max(0, nextMoney);
+  let opsMoney = Math.max(0, roundUsd(nextMoney));
   const currentOpsDay = Math.floor(state.gameClock.simEpochMs / 86_400_000);
   for (const team of nextProductOps.teams) {
     if (team.status !== 'active') continue;
@@ -1169,16 +1523,57 @@ function settleSingleDayRollover(
       moneyUsd: opsMoney,
       simEpochMs: state.gameClock.simEpochMs,
       quotaNowMs: getEffectiveQuotaClockMs(opsAiCore, state.gameClock.simEpochMs, now),
+      locale: state.locale,
+      financialLedger: nextLedger,
+      dayKey: rolloverDayKey,
     });
     nextProductOps = dispatched.opsState;
     opsAiCore = dispatched.aiCore;
     opsClock = dispatched.clock;
     opsMoney = dispatched.moneyUsd;
+    nextLedger = dispatched.financialLedger;
+    nextRegistry = applyProductMarketingSpendDeltas(
+      nextRegistry,
+      dispatched.productMarketingSpendByProductId
+    );
+  }
+
+  // Strictly deduplicated DailyFinancialSummary derived from the canonical ledger (includes ALL manual + automated spend!)
+  const dayNumber = targetTotalDaysElapsed ?? state.calendar.totalDaysElapsed + 1;
+  const alreadyHasSummary = nextLedger.dailySummaries.some(
+    (s) => s.dayKey === rolloverDayKey
+  );
+  let pendingSummary = state.pendingDailySummary ?? null;
+  if (!alreadyHasSummary) {
+    const dayTotals = summarizeDayTransactions(nextLedger, rolloverDayKey);
+    const summary: import('../types/game').DailyFinancialSummary = {
+      dayKey: rolloverDayKey,
+      dayNumber,
+      totalIncomeUsd: dayTotals.totalIncomeUsd,
+      totalExpenseUsd: dayTotals.totalExpenseUsd,
+      netProfitUsd: roundUsd(dayTotals.totalIncomeUsd - dayTotals.totalExpenseUsd),
+      cashCollectedUsd: roundUsd(totalCashCollectedToday),
+      mrrUsd: roundUsd(totalMrrUsd),
+      dailyRecognizedRevenueUsd: roundUsd(totalDailyRecognizedRevUsd),
+      activeUsersTotal: totalActiveUsers,
+      openingBalanceUsd,
+      closingBalanceUsd: Math.max(0, roundUsd(opsMoney)),
+      manualMarketingSpentUsd: dayTotals.manualMarketingSpentUsd,
+      automatedMarketingSpentUsd: dayTotals.automatedMarketingSpentUsd,
+      aiOperatingCostUsd: dayTotals.aiOperatingCostUsd,
+      aiMemoPrepaidUsageUsd: dayTotals.aiMemoPrepaidUsageUsd,
+      events: dailyEvents.slice(0, 4),
+    };
+    nextLedger = {
+      ...nextLedger,
+      dailySummaries: [...nextLedger.dailySummaries, summary].slice(-90),
+    };
+    pendingSummary = summary;
   }
 
   const nextStateBase: GameState = {
     ...state,
-    money: Math.max(0, opsMoney),
+    money: Math.max(0, roundUsd(opsMoney)),
     aiPlanId,
     weeklyQuotaMax,
     weeklyQuotaRemaining,
@@ -1188,16 +1583,17 @@ function settleSingleDayRollover(
     publishedProducts: nextProducts,
     productRegistry: nextRegistry,
     productOperations: nextProductOps,
+    financialLedger: nextLedger,
+    pendingDailySummary: pendingSummary,
     totalPassiveEarned:
-      Math.round((state.totalPassiveEarned + Math.max(0, totalDailyGross)) * 100) /
-      100,
+      roundUsd(state.totalPassiveEarned + Math.max(0, totalDailyGross)),
     calendar: {
       ...state.calendar,
       week,
       dayOfWeek,
-      totalDaysElapsed: targetTotalDaysElapsed ?? state.calendar.totalDaysElapsed + 1,
+      totalDaysElapsed: dayNumber,
     },
-    nextIdCounter: state.nextIdCounter + 1,
+    nextIdCounter: txCounter + 1,
   };
 
   const studioTier = computeStudioTier(nextStateBase);
@@ -1305,6 +1701,33 @@ export function advanceDay(state: GameState, now = Date.now()): ActionResult {
   return {
     state: ff.state,
     toast: ff.toast,
+  };
+}
+
+/**
+ * Intentional Sleep-based day advancement triggered via Bed or Sleep Confirm Modal.
+ * Advances clock cleanly to 08:00 next morning, settles overnight revenue/bugs, and restores full Energy.
+ */
+export function sleepAndAdvanceDayAction(state: GameState, now = Date.now()): ActionResult {
+  const res = advanceDay(state, now);
+  return {
+    ...res,
+    state: {
+      ...res.state,
+      calendar: {
+        ...res.state.calendar,
+        energy: BALANCE.maxEnergy,
+        hoursRemaining: Math.max(res.state.calendar.hoursRemaining, BALANCE.hoursPerDay),
+      },
+    },
+  };
+}
+
+export function dismissDailySummaryAction(state: GameState): GameState {
+  if (!state.pendingDailySummary) return state;
+  return {
+    ...state,
+    pendingDailySummary: null,
   };
 }
 
@@ -2656,7 +3079,8 @@ export function setProductMonetizationAction(
   productId: string,
   monetizationModel: ProductMonetizationModel,
   customPricingUsd?: number,
-  now = Date.now()
+  now = Date.now(),
+  monetizationModels?: ProductMonetizationModel[]
 ): ActionResult {
   const existing = (state.productRegistry ?? []).find((p) => p.productId === productId);
   if (!existing) {
@@ -2665,7 +3089,22 @@ export function setProductMonetizationAction(
       error: state.locale === 'vi' ? 'Không tìm thấy sản phẩm Studio.' : 'Product not found.',
     };
   }
-  const def = getDefaultMonetizationForCategory(existing.category, monetizationModel);
+  const requestedModels =
+    monetizationModels && monetizationModels.length > 0
+      ? monetizationModels
+      : [monetizationModel];
+  const validation = validateMonetizationCombination(requestedModels);
+  if (!validation.valid) {
+    return {
+      state,
+      error:
+        state.locale === 'vi'
+          ? validation.conflictsVi[0]
+          : validation.conflictsEn[0],
+    };
+  }
+  const primaryModel = validation.models[0] ?? monetizationModel;
+  const def = getDefaultMonetizationForCategory(existing.category, primaryModel);
   const pricingUsd =
     typeof customPricingUsd === 'number' && customPricingUsd >= 0
       ? Math.round(customPricingUsd * 100) / 100
@@ -2675,6 +3114,7 @@ export function setProductMonetizationAction(
     existing.businessMetrics ??
     (() => ({
       monetizationModel: def.model,
+      monetizationModels: validation.models,
       pricingUsd,
       awarenessScore: 0,
       dailyVisitors: 0,
@@ -2707,7 +3147,8 @@ export function setProductMonetizationAction(
           ...p,
           businessMetrics: {
             ...baseMetrics,
-            monetizationModel,
+            monetizationModel: primaryModel,
+            monetizationModels: validation.models,
             pricingUsd,
           },
         }
@@ -2716,8 +3157,8 @@ export function setProductMonetizationAction(
 
   const msg =
     state.locale === 'vi'
-      ? `Cập nhật mô hình doanh thu "${existing.title}": ${monetizationModel} ($${pricingUsd}).`
-      : `Updated monetization for "${existing.title}": ${monetizationModel} ($${pricingUsd}).`;
+      ? `Cập nhật mô hình doanh thu "${existing.title}": ${validation.models.join(' + ')} (${formatCurrency(pricingUsd, state.locale)}).`
+      : `Updated monetization for "${existing.title}": ${validation.models.join(' + ')} (${formatCurrency(pricingUsd, state.locale)}).`;
 
   return {
     state: {
@@ -2747,8 +3188,10 @@ export function applyBusinessStrategyAction(
     productId,
     patch.monetizationModel,
     patch.pricingUsd,
-    now
+    now,
+    patch.monetizationModels
   );
+  if (baseRes.error) return baseRes;
   const nextRegistry = (baseRes.state.productRegistry ?? []).map((p) =>
     p.productId === productId && p.businessMetrics
       ? {
@@ -2767,8 +3210,8 @@ export function applyBusinessStrategyAction(
   );
   const msg =
     state.locale === 'vi'
-      ? `Đã áp dụng Chiến lược Kinh doanh mới cho "${existing.title}": ${patch.monetizationModel} ($${patch.pricingUsd}).`
-      : `Applied Business Strategy to "${existing.title}": ${patch.monetizationModel} ($${patch.pricingUsd}).`;
+      ? `Đã áp dụng Chiến lược Kinh doanh mới cho "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)}).`
+      : `Applied Business Strategy to "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)}).`;
 
   return {
     state: {
@@ -2822,7 +3265,8 @@ export function startMarketingActivityAction(
   productId: string,
   campaignId: string,
   aiAssisted = false,
-  now = Date.now()
+  now = Date.now(),
+  customOptions?: { budgetUsd?: number; durationSimMinutes?: number }
 ): ActionResult & { campaignRecord?: MarketingCampaignRecord } {
   const d = getDict(state.locale);
   const studioProduct = (state.productRegistry ?? []).find(
@@ -2830,44 +3274,85 @@ export function startMarketingActivityAction(
   );
   const legacyProduct = state.publishedProducts.find((p) => p.id === productId);
   if (!studioProduct && !legacyProduct) {
-    return { state, error: d.errors.productNotFound };
+    return failAction(state, 'product_not_found');
   }
   const campaign = MARKETING_CAMPAIGNS_BY_ID[campaignId];
-  if (!campaign) return { state, error: d.errors.campaignNotFound };
+  if (!campaign) {
+    return failAction(state, {
+      code: 'campaign_not_found',
+      owningSystem: 'marketing',
+      resourceCategory: 'system',
+      budgetCategory: 'none',
+      entityId: campaignId,
+      retryable: false,
+      suggestedAction: 'open_marketing_management',
+      severity: 'error',
+    });
+  }
+
+  const campTitle =
+    d.catalogs.marketing[campaign.id as keyof typeof d.catalogs.marketing]?.title ??
+    campaign.title;
+  const targetTitle = studioProduct?.title ?? legacyProduct?.name ?? 'Product';
 
   const cap = getMarketingCapacitySummary(state);
   if (cap.availableSlots <= 0) {
-    return {
-      state,
-      error:
-        state.locale === 'vi'
-          ? `Đã đạt giới hạn chiến dịch song song (${cap.runningCount}/${cap.maxConcurrent}). Mở thêm gói AI hoặc chờ chiến dịch hiện tại xong.`
-          : `Parallel marketing capacity reached (${cap.runningCount}/${cap.maxConcurrent} running). Add AI plans/staff capacity or wait for a running campaign.`,
-    };
+    return failAction(state, {
+      code: 'marketing_capacity_reached',
+      owningSystem: 'marketing',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      requiredAmount: cap.runningCount + 1,
+      availableAmount: cap.maxConcurrent,
+      shortfall: 1,
+      unit: 'slots',
+      retryable: true,
+      suggestedAction: 'open_marketing_management',
+      severity: 'warning',
+    });
   }
 
   const alreadyRunningSame = (state.marketingCampaigns ?? []).some(
     (c) => c.productId === productId && c.defId === campaignId && c.status === 'running'
   );
   if (alreadyRunningSame) {
-    return {
-      state,
-      error:
-        state.locale === 'vi'
-          ? 'Chiến dịch này đang chạy trên sản phẩm rồi.'
-          : 'This campaign type is already running for this product.',
-    };
+    return failAction(state, {
+      code: 'campaign_already_running',
+      owningSystem: 'marketing',
+      resourceCategory: 'schedule',
+      budgetCategory: 'none',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      retryable: true,
+      suggestedAction: 'open_marketing_management',
+      severity: 'info',
+    });
   }
 
   if (state.reputation < campaign.minReputation) {
-    return {
-      state,
-      error: interpolate(d.errors.needRep, {
-        rep: campaign.minReputation,
-        cur: state.reputation,
-      }),
-    };
+    return failAction(state, {
+      code: 'insufficient_reputation',
+      owningSystem: 'marketing',
+      resourceCategory: 'system',
+      budgetCategory: 'none',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      requiredAmount: campaign.minReputation,
+      availableAmount: state.reputation,
+      shortfall: Math.max(0, campaign.minReputation - state.reputation),
+      unit: 'reputation',
+      retryable: true,
+      suggestedAction: 'open_products',
+      severity: 'warning',
+    });
   }
+
+  const effectiveBudgetUsd =
+    typeof customOptions?.budgetUsd === 'number' && customOptions.budgetUsd > 0
+      ? Math.round(customOptions.budgetUsd * 100) / 100
+      : campaign.moneyCost;
 
   const hoursNeeded = aiAssisted
     ? Math.max(0.5, Math.round(campaign.hoursCost * 50) / 100)
@@ -2877,37 +3362,65 @@ export function startMarketingActivityAction(
     : campaign.energyCost;
 
   if (!aiAssisted && state.calendar.hoursRemaining < hoursNeeded) {
-    return {
-      state,
-      error: interpolate(d.errors.needHours, { h: hoursNeeded }),
-    };
+    return failAction(state, {
+      code: 'insufficient_hours',
+      owningSystem: 'marketing',
+      resourceCategory: 'schedule',
+      budgetCategory: 'none',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      requiredAmount: hoursNeeded,
+      availableAmount: Math.max(0, state.calendar.hoursRemaining),
+      shortfall: Math.max(0, Math.round((hoursNeeded - state.calendar.hoursRemaining) * 100) / 100),
+      unit: 'hours',
+      retryable: true,
+      suggestedAction: 'none',
+      severity: 'warning',
+    });
   }
   if (state.calendar.energy < energyNeeded) {
-    return {
-      state,
-      error: interpolate(d.errors.needEnergy, {
-        cur: state.calendar.energy,
-        need: energyNeeded,
-      }),
-    };
+    return failAction(state, {
+      code: 'insufficient_energy',
+      owningSystem: 'marketing',
+      resourceCategory: 'schedule',
+      budgetCategory: 'none',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      requiredAmount: energyNeeded,
+      availableAmount: Math.max(0, state.calendar.energy),
+      shortfall: Math.max(0, energyNeeded - state.calendar.energy),
+      unit: 'energy',
+      retryable: true,
+      suggestedAction: 'none',
+      severity: 'warning',
+    });
   }
-  if (state.money < campaign.moneyCost) {
-    return {
-      state,
-      error: interpolate(d.errors.needMoneyCampaign, {
-        cost: formatCurrency(campaign.moneyCost, state.locale),
-      }),
-    };
+  if (state.money < effectiveBudgetUsd) {
+    const availCash = Math.max(0, Math.round(state.money * 100) / 100);
+    return failAction(state, {
+      code: 'not_enough_budget_for_marketing',
+      owningSystem: 'marketing',
+      resourceCategory: 'company_cash',
+      budgetCategory: 'company_cash',
+      entityId: campaign.id,
+      entityLabel: campTitle,
+      requiredAmount: effectiveBudgetUsd,
+      availableAmount: availCash,
+      shortfall: Math.max(0, Math.round((effectiveBudgetUsd - availCash) * 100) / 100),
+      unit: 'usd',
+      retryable: true,
+      suggestedAction: 'adjust_marketing_budget',
+      severity: 'error',
+    });
   }
-
-  const campTitle =
-    d.catalogs.marketing[campaign.id as keyof typeof d.catalogs.marketing]?.title ??
-    campaign.title;
-  const targetTitle = studioProduct?.title ?? legacyProduct?.name ?? 'Product';
-  const durationSimMin = Math.max(
-    45,
-    Math.min(BALANCE.marketingDurationSimMinutes, Math.round(hoursNeeded * 60))
-  );
+  const durationSimMin =
+    typeof customOptions?.durationSimMinutes === 'number' &&
+    customOptions.durationSimMinutes >= 15
+      ? Math.round(customOptions.durationSimMinutes)
+      : Math.max(
+          45,
+          Math.min(BALANCE.marketingDurationSimMinutes, Math.round(hoursNeeded * 60))
+        );
   const recordId = `cmp_${campaign.id}_${state.gameClock.simEpochMs}_${state.nextIdCounter}`;
 
   const sched = scheduleActivity(state.gameClock, {
@@ -2916,9 +3429,15 @@ export function startMarketingActivityAction(
     lane: 'background',
     title: `${campTitle} — ${targetTitle}`,
     durationSimMinutes: durationSimMin,
-    payload: { productId, campaignId, campaignRecordId: recordId, aiAssisted },
+    payload: {
+      productId,
+      campaignId,
+      campaignRecordId: recordId,
+      aiAssisted,
+      customBudgetUsd: effectiveBudgetUsd,
+    },
   });
-  if (!sched.ok) return { state, error: sched.reason };
+  if (!sched.ok) return failAction(state, sched.reason);
 
   const newRecord: MarketingCampaignRecord = {
     campaignId: recordId,
@@ -2929,9 +3448,9 @@ export function startMarketingActivityAction(
     title: campTitle,
     targetAudience: studioProduct?.category ?? legacyProduct?.categoryLabel ?? 'General',
     campaignGoal: campaign.recommendedFor,
-    assignedAgentLabel: aiAssisted ? 'AI Growth Agent' : 'Founder',
+    assignedAgentLabel: aiAssisted ? `AI ${campTitle} Agent` : 'Founder',
     aiAssisted,
-    budget: campaign.moneyCost,
+    budget: effectiveBudgetUsd,
     energyCost: energyNeeded,
     estimatedDurationMinutes: durationSimMin,
     actualDurationMinutes: durationSimMin,
@@ -2948,16 +3467,60 @@ export function startMarketingActivityAction(
       qualifiedLeads: 0,
       engagementRate: 0,
       conversions: 0,
-      acquisitionCostUsd: campaign.moneyCost,
+      acquisitionCostUsd: effectiveBudgetUsd,
       roiPct: 0,
     },
   };
+
+  const mktCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: `mkt_manual_${recordId}`,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'marketing_campaign',
+    amountUsd: effectiveBudgetUsd,
+    descriptionEn: `[Manual Campaign • ${targetTitle}] ${campTitle}`,
+    descriptionVi: `[Chiến dịch thủ công • ${targetTitle}] ${campTitle}`,
+    productId,
+    campaignId: recordId,
+    source: 'manual',
+    accountingClass: 'actual',
+    allowOverdraft: false,
+  });
+  if (!mktCharge.ok) {
+    return failAction(state, {
+      code: 'insufficient_company_cash',
+      owningSystem: 'marketing',
+      resourceCategory: 'company_cash',
+      budgetCategory: 'company_cash',
+      entityId: productId,
+      entityLabel: campTitle,
+      requiredAmount: effectiveBudgetUsd,
+      availableAmount: state.money,
+      shortfall: mktCharge.shortfallUsd ?? Math.max(0, roundUsd(effectiveBudgetUsd - state.money)),
+      unit: 'usd',
+      retryable: true,
+      suggestedAction: 'adjust_marketing_budget',
+      severity: 'warning',
+    });
+  }
+
+  const nextProductRegistry =
+    studioProduct && effectiveBudgetUsd > 0
+      ? applyProductMarketingSpendDeltas(state.productRegistry ?? [], {
+          [productId]: effectiveBudgetUsd,
+        })
+      : state.productRegistry ?? [];
 
   return {
     campaignRecord: newRecord,
     state: {
       ...state,
-      money: Math.round((state.money - campaign.moneyCost) * 100) / 100,
+      money: mktCharge.nextMoneyUsd,
+      financialLedger: mktCharge.nextLedger,
+      productRegistry: nextProductRegistry,
       gameClock: sched.clock,
       marketingCampaigns: [newRecord, ...(state.marketingCampaigns ?? [])].slice(0, 40),
       calendar: {
@@ -2974,8 +3537,8 @@ export function startMarketingActivityAction(
       activityLog: appendLog(
         state,
         state.locale === 'vi'
-          ? `Triển khai chiến dịch song song "${campTitle}" cho "${targetTitle}" (-${formatCurrency(campaign.moneyCost, state.locale)}).`
-          : `Launched background marketing "${campTitle}" for "${targetTitle}" (-${formatCurrency(campaign.moneyCost, state.locale)}).`,
+          ? `Triển khai chiến dịch song song "${campTitle}" cho "${targetTitle}" (-${formatCurrency(effectiveBudgetUsd, state.locale)}, ${Math.round((durationSimMin / 60) * 10) / 10}g).`
+          : `Launched background marketing "${campTitle}" for "${targetTitle}" (-${formatCurrency(effectiveBudgetUsd, state.locale)}, ${Math.round((durationSimMin / 60) * 10) / 10}h).`,
         'info',
         now
       ),
@@ -3041,6 +3604,10 @@ function completeMarketingActivity(
         daysLive: 0,
         dailyHistory: [],
       });
+    const customBudgetUsd =
+      typeof activity.payload.customBudgetUsd === 'number' && activity.payload.customBudgetUsd > 0
+        ? activity.payload.customBudgetUsd
+        : undefined;
     const mkt = applyMarketingCampaignToProduct({
       metrics: curMetrics,
       campaign,
@@ -3050,6 +3617,9 @@ function completeMarketingActivity(
       reputation: state.reputation,
       seed: state.nextIdCounter + state.calendar.totalDaysElapsed * 17 + Math.round(activity.startedAtSimMs / 60_000),
       aiAssisted,
+      customBudgetUsd,
+      productStrategy: studioProd.productStrategy,
+      alreadyAccountedSpend: true,
     });
 
     const impressions = Math.max(
@@ -3641,7 +4211,7 @@ export function studyCourseModule(
   });
 
   if (!sched.ok) {
-    return { state, error: sched.reason };
+    return failAction(state, sched.reason);
   }
 
   return {
@@ -3749,15 +4319,31 @@ export function buyUpgrade(
     upgradeId === 'micro_studio' && curStageSpec.index < 3
       ? ('stage_3_startup_studio' as WorldStageId)
       : state.worldStage ?? 'stage_0_rented_room';
+  const locUpg = d.catalogs.upgrades[upgradeId];
+  const upgCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: `upgrade_${upgradeId}`,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'upgrade_purchase',
+    amountUsd: upgrade.cost,
+    descriptionEn: `Studio upgrade: ${upgrade.name}`,
+    descriptionVi: `Nâng cấp Studio: ${locUpg.name}`,
+    source: 'manual',
+    accountingClass: 'actual',
+    allowOverdraft: false,
+  });
   const nextBase: GameState = {
     ...state,
-    money: Math.round((state.money - upgrade.cost) * 100) / 100,
+    money: upgCharge.nextMoneyUsd,
+    financialLedger: upgCharge.nextLedger,
     ownedUpgrades,
     worldStage: nextWorldStage,
     nextIdCounter: state.nextIdCounter + 1,
   };
   const studioTier = computeStudioTier(nextBase);
-  const locUpg = d.catalogs.upgrades[upgradeId];
 
   return {
     state: {
@@ -3852,6 +4438,21 @@ export function switchActiveSpaceAction(
   state: GameState,
   activeSpace: ActiveSpaceMode
 ): GameState {
+  if (activeSpace === 'virtual') {
+    const prevFactory = state.aiFactory;
+    return {
+      ...state,
+      activeSpace: 'virtual',
+      aiFactory: prevFactory
+        ? {
+            ...prevFactory,
+            activeView: 'root',
+            activeIndustryId: null,
+            activeProductId: null,
+          }
+        : prevFactory,
+    };
+  }
   return {
     ...state,
     activeSpace,
@@ -4037,7 +4638,7 @@ export function fastForwardGameSimulation(
     });
     const streamedStep = progressActiveProjectTokenStreams({
       projects: resumedOnReset.nextProjects,
-      aiCore: billingRes.nextCore,
+      aiCore: resumedOnReset.nextAiCore,
       clock: resumedOnReset.nextClock,
       quotaNowMs: stepQuotaNow,
       skills: cur.skills,
@@ -4065,12 +4666,52 @@ export function fastForwardGameSimulation(
       };
     });
 
+    let stepMoney = roundUsd(cur.money);
+    let stepLedger = cur.financialLedger;
+    const stepDayKey = getSimDayKey(step.nextClock.simEpochMs);
+    const renewalDeltaUsd = roundUsd(cur.money - billingRes.nextMoney);
+    if (renewalDeltaUsd > 0.005) {
+      const renewEv = recordCanonicalFinancialEvent({
+        moneyUsd: stepMoney,
+        ledger: stepLedger,
+        eventKey: `ai_sub_renew_${stepDayKey}_${Math.floor(stepQuotaNow / 60_000)}`,
+        timestampSimMs: step.nextClock.simEpochMs,
+        dayKey: stepDayKey,
+        type: 'expense',
+        category: 'ai_subscription',
+        amountUsd: renewalDeltaUsd,
+        descriptionEn: 'AI provider monthly subscription renewal',
+        descriptionVi: 'Gia hạn gói đăng ký nhà cung cấp AI hàng tháng',
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      stepMoney = renewEv.nextMoneyUsd;
+      stepLedger = renewEv.nextLedger;
+    }
+    const paygDeltaUsd = roundUsd(streamedStep.paygCostDeltaUsd);
+    if (paygDeltaUsd > 0.005) {
+      const paygEv = recordCanonicalFinancialEvent({
+        moneyUsd: stepMoney,
+        ledger: stepLedger,
+        eventKey: `ai_payg_stream_${stepDayKey}_${Math.floor(stepQuotaNow / 1000)}`,
+        timestampSimMs: step.nextClock.simEpochMs,
+        dayKey: stepDayKey,
+        type: 'expense',
+        category: 'ai_api_usage',
+        amountUsd: paygDeltaUsd,
+        descriptionEn: 'AI pay-as-you-go API usage charge',
+        descriptionVi: 'Phí sử dụng API AI theo thực tế',
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      stepMoney = paygEv.nextMoneyUsd;
+      stepLedger = paygEv.nextLedger;
+    }
+
     cur = {
       ...cur,
-      money: Math.max(
-        0,
-        Math.round((billingRes.nextMoney - streamedStep.paygCostDeltaUsd) * 100) / 100
-      ),
+      money: Math.max(0, stepMoney),
+      financialLedger: stepLedger,
       gameClock: streamedStep.nextClock,
       studioProjects: syncedLiveProjects,
       marketingCampaigns: updatedCampaigns,
@@ -4082,6 +4723,29 @@ export function fastForwardGameSimulation(
         totalDaysElapsed: nextView.totalDaysElapsed,
       },
     };
+    const stepRouterSwitches: RouterSwitchEvent[] = [
+      ...resumedOnReset.routerSwitchEvents,
+      ...streamedStep.routerSwitchEvents,
+    ];
+    for (const sw of stepRouterSwitches) {
+      const msg = cur.locale === 'vi' ? sw.messageVi : sw.messageEn;
+      cur = {
+        ...cur,
+        nextIdCounter: cur.nextIdCounter + 1,
+        activityLog: appendLog(cur, msg, 'info', realNowMs),
+      };
+      if (!lastToast) {
+        lastToast = {
+          id: `toast_router_switch_${realNowMs}_${cur.nextIdCounter}`,
+          title:
+            cur.locale === 'vi'
+              ? 'Router đã tự động chuyển tài khoản'
+              : 'Router Switched Account',
+          detail: msg,
+          tone: 'info',
+        };
+      }
+    }
     for (const ev of billingRes.events) {
       const msg =
         ev.outcome === 'renewed'
@@ -4197,10 +4861,13 @@ export function fastForwardGameSimulation(
           simEpochMs: act.completesAtSimMs,
           quotaNowMs: stepQuotaNow,
           locale: cur.locale,
+          financialLedger: cur.financialLedger,
+          dayKey: getSimDayKey(act.completesAtSimMs),
         });
         cur = {
           ...cur,
           money: opsDone.moneyUsd,
+          financialLedger: opsDone.financialLedger,
           productOperations: opsDone.opsState,
           productRegistry: opsDone.products,
           aiCore: opsDone.aiCore,
@@ -4251,15 +4918,69 @@ export function fastForwardGameSimulation(
             }
           }
           const autoRecharged = processApiAutoRecharges(projStep.nextAiCore, cur.money);
+          let nextProjectsAfterRecharge = projStep.nextProjects;
+          let nextAiCoreAfterRecharge = autoRecharged.nextCore;
+          let nextClockAfterRecharge = projStep.nextClock;
+          let rechargeMoney = cur.money;
+          let rechargeLedger = cur.financialLedger;
+          const autoRechargeSpent = roundUsd(cur.money - autoRecharged.nextMoney);
+          if (autoRechargeSpent > 0.005) {
+            const rcEv = recordCanonicalFinancialEvent({
+              moneyUsd: cur.money,
+              ledger: cur.financialLedger,
+              eventKey: `api_autorecharge_${act.id}_${Math.floor(stepQuotaNow / 1000)}`,
+              timestampSimMs: projStep.nextClock.simEpochMs,
+              dayKey: getSimDayKey(projStep.nextClock.simEpochMs),
+              type: 'expense',
+              category: 'ai_prepaid_credit',
+              amountUsd: autoRechargeSpent,
+              descriptionEn: 'Automatic API prepaid credit recharge',
+              descriptionVi: 'Tự động nạp tín dụng API trả trước',
+              source: 'system_billing',
+              allowOverdraft: true,
+            });
+            rechargeMoney = rcEv.nextMoneyUsd;
+            rechargeLedger = rcEv.nextLedger;
+            const recovered = reconcileAndRecoverPausedProjects({
+              projects: nextProjectsAfterRecharge,
+              aiCore: nextAiCoreAfterRecharge,
+              clock: nextClockAfterRecharge,
+              quotaNowMs: stepQuotaNow,
+              autoResumeEligible: true,
+            });
+            nextProjectsAfterRecharge = recovered.nextProjects;
+            nextAiCoreAfterRecharge = recovered.nextAiCore;
+            nextClockAfterRecharge = recovered.nextClock;
+          }
 
           cur = {
             ...cur,
-            money: autoRecharged.nextMoney,
-            studioProjects: projStep.nextProjects,
-            aiCore: autoRecharged.nextCore,
-            gameClock: projStep.nextClock,
+            money: rechargeMoney,
+            financialLedger: rechargeLedger,
+            studioProjects: nextProjectsAfterRecharge,
+            aiCore: nextAiCoreAfterRecharge,
+            gameClock: nextClockAfterRecharge,
             academy: nextAcademy,
           };
+          for (const sw of projStep.routerSwitchEvents ?? []) {
+            const msg = cur.locale === 'vi' ? sw.messageVi : sw.messageEn;
+            cur = {
+              ...cur,
+              nextIdCounter: cur.nextIdCounter + 1,
+              activityLog: appendLog(cur, msg, 'info', realNowMs),
+            };
+            if (!lastToast) {
+              lastToast = {
+                id: `toast_router_switch_${realNowMs}_${cur.nextIdCounter}`,
+                title:
+                  cur.locale === 'vi'
+                    ? 'Router đã tự động chuyển tài khoản'
+                    : 'Router Switched Account',
+                detail: msg,
+                tone: 'info',
+              };
+            }
+          }
           if (projStep.gateTriggeredProject) {
             const gProj = projStep.gateTriggeredProject;
             lastToast = {
@@ -4289,14 +5010,27 @@ export function fastForwardGameSimulation(
           };
           if (del.completedRunReward) {
             const rew = del.completedRunReward;
-            const nextMoney = Math.round((cur.money + rew.rewardMoney) * 100) / 100;
+            const rewEv = recordCanonicalFinancialEvent({
+              moneyUsd: cur.money,
+              ledger: cur.financialLedger,
+              eventKey: `contract_reward_${act.id}`,
+              timestampSimMs: cur.gameClock.simEpochMs,
+              dayKey: getSimDayKey(cur.gameClock.simEpochMs),
+              type: 'income',
+              category: 'work_income',
+              amountUsd: rew.rewardMoney,
+              descriptionEn: `AI Contract delivered: ${rew.title}`,
+              descriptionVi: `Hoàn tất hợp đồng AI: ${rew.title}`,
+              source: 'agent_auto',
+            });
             const summaryMsg =
               cur.locale === 'vi'
                 ? `Hợp đồng AI "${rew.title}" hoàn tất! Doanh thu +${formatCurrency(rew.rewardMoney, cur.locale)}`
                 : `AI Contract "${rew.title}" completed! Revenue +${formatCurrency(rew.rewardMoney, cur.locale)}`;
             cur = {
               ...cur,
-              money: nextMoney,
+              money: rewEv.nextMoneyUsd,
+              financialLedger: rewEv.nextLedger,
               reputation: cur.reputation + 2,
               nextIdCounter: cur.nextIdCounter + 1,
               activityLog: appendLog(cur, summaryMsg, 'success', realNowMs),
@@ -4355,7 +5089,13 @@ export function tickGameSimulation(
           clock: state.gameClock,
           quotaNowMs,
         })
-      : { nextProjects: projects, nextClock: state.gameClock, resumedProjectIds: [] as string[] };
+      : {
+          nextProjects: projects,
+          nextAiCore: billing.nextCore,
+          nextClock: state.gameClock,
+          resumedProjectIds: [] as string[],
+          routerSwitchEvents: [] as RouterSwitchEvent[],
+        };
 
     const hasInProgress = resumed.nextClock.scheduledActivities.some(
       (a) => a.status === 'in_progress'
@@ -4365,20 +5105,70 @@ export function tickGameSimulation(
         ? syncLiveProjectWorkspaceActivity(resumed.nextProjects, resumed.nextClock)
         : resumed.nextProjects;
 
+    const unchanged =
+      resumed.nextAiCore === state.aiCore &&
+      billing.nextMoney === state.money &&
+      resumed.resumedProjectIds.length === 0 &&
+      resumed.routerSwitchEvents.length === 0 &&
+      synced === projects;
+
+    if (unchanged) {
+      return { state };
+    }
+
+    let tickMoney = billing.nextMoney;
+    let tickLedger = state.financialLedger;
+    const tickRenewDelta = roundUsd(state.money - billing.nextMoney);
+    if (tickRenewDelta > 0.005) {
+      const tickDayKey = getSimDayKey(resumed.nextClock.simEpochMs);
+      const tickRenewEv = recordCanonicalFinancialEvent({
+        moneyUsd: state.money,
+        ledger: state.financialLedger,
+        eventKey: `ai_sub_tick_renew_${tickDayKey}_${Math.floor(quotaNowMs / 60_000)}`,
+        timestampSimMs: resumed.nextClock.simEpochMs,
+        dayKey: tickDayKey,
+        type: 'expense',
+        category: 'ai_subscription',
+        amountUsd: tickRenewDelta,
+        descriptionEn: 'AI provider monthly subscription renewal',
+        descriptionVi: 'Gia hạn gói đăng ký nhà cung cấp AI hàng tháng',
+        source: 'system_billing',
+        allowOverdraft: true,
+      });
+      tickMoney = tickRenewEv.nextMoneyUsd;
+      tickLedger = tickRenewEv.nextLedger;
+    }
+
+    let nextState: GameState = {
+      ...state,
+      money: tickMoney,
+      financialLedger: tickLedger,
+      aiCore: resumed.nextAiCore,
+      studioProjects: synced,
+      gameClock: { ...resumed.nextClock, lastRealTickMs: realNowMs },
+    };
+    let switchToast: ToastMessage | undefined;
+    for (const sw of resumed.routerSwitchEvents) {
+      const msg = nextState.locale === 'vi' ? sw.messageVi : sw.messageEn;
+      nextState = {
+        ...nextState,
+        nextIdCounter: nextState.nextIdCounter + 1,
+        activityLog: appendLog(nextState, msg, 'info', realNowMs),
+      };
+      switchToast = {
+        id: `toast_router_switch_${realNowMs}_${nextState.nextIdCounter}`,
+        title:
+          nextState.locale === 'vi'
+            ? 'Router đã tự động chuyển tài khoản'
+            : 'Router Switched Account',
+        detail: msg,
+        tone: 'info',
+      };
+    }
+
     return {
-      state:
-        billing.nextCore === state.aiCore &&
-        billing.nextMoney === state.money &&
-        resumed.resumedProjectIds.length === 0 &&
-        synced === projects
-          ? state
-          : {
-              ...state,
-              money: billing.nextMoney,
-              aiCore: billing.nextCore,
-              studioProjects: synced,
-              gameClock: { ...resumed.nextClock, lastRealTickMs: realNowMs },
-            },
+      state: nextState,
+      toast: switchToast,
     };
   }
   return fastForwardGameSimulation(state, deltaMin, realNowMs);
@@ -4529,6 +5319,260 @@ export function setAccountPriorityAction(
   };
 }
 
+export interface AccountDependencyReport {
+  accountId: string;
+  hasDependencies: boolean;
+  activeProjects: Array<{ id: string; title: string; state: string }>;
+  opsTeams: Array<{ teamId: string; productId: string; productName: string }>;
+  runningActivities: Array<{ id: string; title: string; type: string }>;
+  hasActiveSubscription: boolean;
+  eligibleTargetAccounts: Array<{
+    accountId: string;
+    displayName: string;
+    providerId: string;
+    subscriptionId: string;
+    defaultModelId: string;
+  }>;
+}
+
+export type AccountDeletionResolution =
+  | { mode: 'transfer'; targetAccountId: string; targetModelId?: string }
+  | { mode: 'pause_and_delete' };
+
+/**
+ * Inspects every live project, operations team, and active scheduled task depending on
+ * an AI account so deletion NEVER silently orphans or corrupts running workloads.
+ */
+export function inspectAccountDependencies(
+  state: GameState,
+  accountId: string
+): AccountDependencyReport {
+  const acct = state.aiCore.accounts[accountId];
+  const subId = acct?.subscriptionInstanceId ?? null;
+  const activeProjects = (state.studioProjects ?? [])
+    .filter(
+      (p) =>
+        (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
+        p.state !== 'completed' &&
+        p.state !== 'cancelled' &&
+        p.state !== 'failed'
+    )
+    .map((p) => ({ id: p.id, title: p.title, state: p.state }));
+
+  const opsTeams = (state.productOperations?.teams ?? [])
+    .filter(
+      (t) =>
+        t.status === 'active' &&
+        (t.accountId === accountId || (subId && t.subscriptionInstanceId === subId))
+    )
+    .map((t) => {
+      const prod = state.productRegistry.find((p) => p.productId === t.productId);
+      return {
+        teamId: t.operationsTeamId,
+        productId: t.productId,
+        productName: prod?.title ?? t.productId,
+      };
+    });
+
+  const runningActivities = (state.gameClock?.scheduledActivities ?? [])
+    .filter(
+      (a) =>
+        a.status === 'in_progress' &&
+        (String(a.payload?.accountId ?? '') === accountId ||
+          (subId && String(a.payload?.subscriptionInstanceId ?? '') === subId))
+    )
+    .map((a) => ({ id: a.id, title: a.title, type: a.type }));
+
+  const activeSubs = getActiveSubscriptions(state.aiCore);
+  const eligibleTargetAccounts = activeSubs
+    .filter((s) => s.accountId !== accountId)
+    .map((s) => {
+      const targetAcct = state.aiCore.accounts[s.accountId];
+      const models = getSelectableModelsForSubscription(state.aiCore, s.id);
+      return {
+        accountId: s.accountId,
+        displayName: targetAcct?.displayName ?? s.accountId,
+        providerId: s.providerId,
+        subscriptionId: s.id,
+        defaultModelId: s.selectedModelId ?? models[0]?.id ?? '',
+      };
+    })
+    .filter((t) => Boolean(t.defaultModelId));
+
+  const subRecord = subId ? state.aiCore.subscriptions?.[subId] : undefined;
+  const hasActiveSubscription = Boolean(
+    subRecord && (subRecord.status === 'active' || subRecord.subscriptionStatus === 'active')
+  );
+
+  return {
+    accountId,
+    hasDependencies:
+      activeProjects.length > 0 ||
+      opsTeams.length > 0 ||
+      runningActivities.length > 0,
+    activeProjects,
+    opsTeams,
+    runningActivities,
+    hasActiveSubscription,
+    eligibleTargetAccounts,
+  };
+}
+
+/**
+ * Safely deletes an AI account by either transferring all active projects & operations teams
+ * to an eligible active account OR gracefully pausing dependent workloads first.
+ * Historical `aiCore.ledger` token/cost usage records are strictly preserved!
+ */
+export function deleteAiAccountWithReassignmentAction(
+  state: GameState,
+  accountId: string,
+  resolution: AccountDeletionResolution,
+  now = Date.now()
+): ActionResult {
+  const isVi = state.locale === 'vi';
+  const acct = state.aiCore.accounts[accountId];
+  if (!acct || acct.removedAt) {
+    return {
+      state,
+      error: isVi ? 'Tài khoản không tồn tại hoặc đã được gỡ.' : 'Account not found or already removed.',
+    };
+  }
+  if (accountId === DEFAULT_ACCOUNT_ID) {
+    return {
+      state,
+      error: isVi
+        ? 'Không thể xóa tài khoản gốc mặc định (chỉ có thể tắt định tuyến).'
+        : 'Cannot delete primary studio account (disable routing instead).',
+    };
+  }
+
+  const subId = acct.subscriptionInstanceId ?? null;
+  let nextStudioProjects = state.studioProjects;
+  let nextProductOperations = state.productOperations;
+
+  if (resolution.mode === 'transfer') {
+    const targetAcct = state.aiCore.accounts[resolution.targetAccountId];
+    const targetSub = targetAcct?.subscriptionInstanceId
+      ? state.aiCore.subscriptions?.[targetAcct.subscriptionInstanceId]
+      : undefined;
+    if (
+      !targetAcct ||
+      targetAcct.removedAt ||
+      !targetAcct.subscriptionActive ||
+      !targetSub ||
+      targetSub.status !== 'active'
+    ) {
+      return {
+        state,
+        error: isVi
+          ? 'Tài khoản đích không hợp lệ hoặc đã ngừng hoạt động.'
+          : 'Selected replacement account is not active.',
+      };
+    }
+    const targetModels = getSelectableModelsForSubscription(state.aiCore, targetSub.id);
+    const resolvedModelId =
+      resolution.targetModelId &&
+      targetModels.some((m) => m.id === resolution.targetModelId)
+        ? resolution.targetModelId
+        : targetSub.selectedModelId ?? targetModels[0]?.id ?? '';
+
+    if (!resolvedModelId) {
+      return {
+        state,
+        error: isVi
+          ? 'Tài khoản đích chưa có mô hình AI khả dụng.'
+          : 'Replacement account has no selectable AI model.',
+      };
+    }
+
+    nextStudioProjects = state.studioProjects.map((p) => {
+      const isMatch =
+        (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
+        p.state !== 'completed' &&
+        p.state !== 'cancelled' &&
+        p.state !== 'failed';
+      if (!isMatch) return p;
+      return {
+        ...p,
+        providerId: targetSub.providerId,
+        accountId: targetAcct.id,
+        subscriptionInstanceId: targetSub.id,
+        mainModelId: resolvedModelId,
+        pauseInfo:
+          p.pauseInfo && p.pauseInfo.accountId === accountId ? null : p.pauseInfo,
+      };
+    });
+
+    if (state.productOperations) {
+      nextProductOperations = {
+        ...state.productOperations,
+        teams: state.productOperations.teams.map((t) => {
+          const isMatch =
+            t.accountId === accountId || (subId && t.subscriptionInstanceId === subId);
+          if (!isMatch) return t;
+          return {
+            ...t,
+            providerId: targetSub.providerId,
+            accountId: targetAcct.id,
+            subscriptionInstanceId: targetSub.id,
+            modelId: resolvedModelId,
+          };
+        }),
+      };
+    }
+  } else {
+    // Graceful pause_and_delete: pause dependent workloads without destroying progress
+    nextStudioProjects = state.studioProjects.map((p) => {
+      const isMatch =
+        (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
+        p.state !== 'completed' &&
+        p.state !== 'cancelled' &&
+        p.state !== 'failed';
+      if (!isMatch) return p;
+      return {
+        ...p,
+        state: 'paused',
+        waitingReason: 'manual_account_selection',
+      };
+    });
+
+    if (state.productOperations) {
+      nextProductOperations = {
+        ...state.productOperations,
+        teams: state.productOperations.teams.map((t) => {
+          const isMatch =
+            t.accountId === accountId || (subId && t.subscriptionInstanceId === subId);
+          if (!isMatch) return t;
+          return {
+            ...t,
+            status: 'paused',
+          };
+        }),
+      };
+    }
+  }
+
+  const nextCore = deactivateAndRemoveAccount(state.aiCore, accountId, now);
+  const summaryMsg =
+    resolution.mode === 'transfer'
+      ? isVi
+        ? `Đã chuyển toàn bộ dự án & đội vận hành sang ${state.aiCore.accounts[resolution.targetAccountId]?.displayName ?? resolution.targetAccountId} và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
+        : `Transferred all dependent projects & ops teams to ${state.aiCore.accounts[resolution.targetAccountId]?.displayName ?? resolution.targetAccountId} and removed ${acct.displayName}. Historical usage ledger preserved.`
+      : isVi
+      ? `Đã tạm dừng an toàn các dự án/vận hành phụ thuộc và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
+      : `Safely paused dependent workloads and removed ${acct.displayName}. Historical usage ledger preserved.`;
+
+  return {
+    state: {
+      ...state,
+      aiCore: nextCore,
+      studioProjects: nextStudioProjects,
+      productOperations: nextProductOperations,
+      activityLog: appendLog(state, summaryMsg, 'info', now),
+    },
+  };
+}
+
 export function removeAiAccountAction(
   state: GameState,
   accountId: string,
@@ -4543,6 +5587,16 @@ export function removeAiAccountAction(
           : 'Cannot delete primary studio account (disable routing instead).',
     };
   }
+  const deps = inspectAccountDependencies(state, accountId);
+  if (deps.hasDependencies) {
+    return {
+      state,
+      error:
+        state.locale === 'vi'
+          ? `Tài khoản đang gắn với ${deps.activeProjects.length} dự án & ${deps.opsTeams.length} đội vận hành. Hãy chuyển tài khoản thay thế hoặc tạm dừng an toàn trước khi xóa.`
+          : `Account has ${deps.activeProjects.length} active project(s) & ${deps.opsTeams.length} ops team(s). Reassign or pause workloads before deleting.`,
+    };
+  }
   return {
     state: {
       ...state,
@@ -4554,12 +5608,11 @@ export function removeAiAccountAction(
 export function setAiRouterStrategyAction(
   state: GameState,
   strategy: RoutingStrategy,
-  options?: { manualAccountId?: string | null; manualModelId?: string | null }
+  options?: { manualAccountId?: string | null; manualModelId?: string | null },
+  now = Date.now()
 ): GameState {
-  return {
-    ...state,
-    aiCore: setRoutingStrategy(state.aiCore, strategy, options),
-  };
+  const nextAiCore = setRoutingStrategy(state.aiCore, strategy, options);
+  return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
 
 export function launchClientContract(
@@ -4632,6 +5685,27 @@ export function buyProviderSubscriptionAction(
           : `Need ${formatCurrency(res.cost, state.locale)} to purchase ${res.subscription.planId}.`,
     };
   }
+  const isPaygInitialCredit =
+    res.account.budget?.billingModel === 'pay_as_you_go_api';
+  const subCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: `buy_sub_${res.subscription.id}_${state.nextIdCounter}`,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: isPaygInitialCredit ? 'ai_prepaid_credit' : 'ai_subscription',
+    amountUsd: res.cost,
+    descriptionEn: isPaygInitialCredit
+      ? `API Prepaid Credit initial deposit: ${res.account.displayName}`
+      : `AI Subscription activated: ${res.account.displayName}`,
+    descriptionVi: isPaygInitialCredit
+      ? `Nạp tín dụng API trả trước ban đầu: ${res.account.displayName}`
+      : `Đăng ký gói AI: ${res.account.displayName}`,
+    accountId: res.account.id,
+    source: 'manual',
+    allowOverdraft: false,
+  });
   const msg =
     state.locale === 'vi'
       ? `Đã kích hoạt gói "${res.account.displayName}" (-${formatCurrency(res.cost, state.locale)}).`
@@ -4639,7 +5713,8 @@ export function buyProviderSubscriptionAction(
   return {
     state: {
       ...state,
-      money: Math.round((state.money - res.cost) * 100) / 100,
+      money: subCharge.nextMoneyUsd,
+      financialLedger: subCharge.nextLedger,
       aiCore: res.nextCore,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(state, msg, 'success', now),
@@ -4660,10 +5735,7 @@ export function selectSubscriptionModelAction(
 ): ActionResult {
   const res = selectModelForSubscription(state.aiCore, subscriptionId, modelId);
   if (!res.ok) {
-    return {
-      state,
-      error: res.reason,
-    };
+    return failAction(state, res.reason);
   }
   return {
     state: {
@@ -4696,13 +5768,23 @@ export function launchStudioProjectAction(
     (p) => p.state !== 'completed' && p.state !== 'cancelled' && p.state !== 'failed'
   ).length;
   if (activeCount >= worldBonuses.maxConcurrentProjects) {
-    return {
-      state,
-      error:
+    return failAction(state, {
+      code: 'max_concurrent_projects_reached',
+      owningSystem: 'studio_capacity',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityLabel:
         state.locale === 'vi'
-          ? `Không gian hiện tại (${worldBonuses.stageSpec.nameVi}) tối đa ${worldBonuses.maxConcurrentProjects} dự án song song. Hãy nâng cấp phòng/bàn làm việc để mở thêm sức chứa!`
-          : `Current space (${worldBonuses.stageSpec.nameEn}) allows up to ${worldBonuses.maxConcurrentProjects} concurrent projects. Expand your workspace to increase capacity!`,
-    };
+          ? worldBonuses.stageSpec.nameVi
+          : worldBonuses.stageSpec.nameEn,
+      requiredAmount: activeCount + 1,
+      availableAmount: worldBonuses.maxConcurrentProjects,
+      shortfall: 1,
+      unit: 'slots',
+      retryable: true,
+      suggestedAction: 'open_development',
+      severity: 'warning',
+    });
   }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
@@ -4722,10 +5804,10 @@ export function launchStudioProjectAction(
   });
 
   if (!res.ok) {
-    return {
+    return failAction(
       state,
-      error: res.blockers.join(', '),
-    };
+      res.issues.length > 0 ? res.issues : res.blockers[0] ?? 'unknown_error'
+    );
   }
 
   const msg =
@@ -4766,10 +5848,11 @@ export function submitProjectHumanGateAction(
   });
 
   if (!res.ok) {
-    return { state, error: res.error };
+    return failAction(state, res.error ?? 'unknown_error');
   }
 
   let nextMoney = state.money;
+  let nextLedger = state.financialLedger;
   let nextRep = state.reputation;
   let nextRegistry = state.productRegistry ?? [];
   let nextAcademy = state.academy ?? createInitialAcademyState();
@@ -4788,10 +5871,7 @@ export function submitProjectHumanGateAction(
       deliveredAtSimMs: res.nextClock.simEpochMs,
     });
     if (!reg.ok) {
-      return {
-        state,
-        error: reg.error ?? 'qa_failed_blocking_delivery',
-      };
+      return failAction(state, reg.error ?? 'qa_failed_blocking_delivery');
     }
     nextRegistry = reg.nextRegistry;
     nextAcademy = recordPracticalConceptApplication(
@@ -4804,7 +5884,25 @@ export function submitProjectHumanGateAction(
       ],
       res.nextClock.simEpochMs
     );
-    nextMoney = Math.round((nextMoney + done.revenueEarned) * 100) / 100;
+    if (done.revenueEarned > 0.005) {
+      const delEv = recordCanonicalFinancialEvent({
+        moneyUsd: nextMoney,
+        ledger: nextLedger,
+        eventKey: `proj_delivery_${done.id}`,
+        timestampSimMs: res.nextClock.simEpochMs,
+        dayKey: getSimDayKey(res.nextClock.simEpochMs),
+        type: 'income',
+        category: 'product_revenue',
+        amountUsd: done.revenueEarned,
+        descriptionEn: `Project delivery milestone: ${done.title}`,
+        descriptionVi: `Thưởng bàn giao dự án: ${done.title}`,
+        projectId: done.id,
+        productId: reg.product?.productId,
+        source: 'system_billing',
+      });
+      nextMoney = delEv.nextMoneyUsd;
+      nextLedger = delEv.nextLedger;
+    }
     nextRep += done.qualityScore >= 88 ? 4 : 2;
     logText =
       state.locale === 'vi'
@@ -4848,11 +5946,19 @@ export function submitProjectHumanGateAction(
         moneyUsd: nextOpsMoney,
         simEpochMs: res.nextClock.simEpochMs,
         quotaNowMs: getEffectiveQuotaClockMs(nextOpsAiCore, res.nextClock.simEpochMs, realNowMs),
+        locale: state.locale,
+        financialLedger: nextLedger,
+        dayKey: getSimDayKey(res.nextClock.simEpochMs),
       });
       nextOpsState = dispatched.opsState;
       nextOpsAiCore = dispatched.aiCore;
       nextOpsClock = dispatched.clock;
       nextOpsMoney = dispatched.moneyUsd;
+      nextLedger = dispatched.financialLedger;
+      nextRegistry = applyProductMarketingSpendDeltas(
+        nextRegistry,
+        dispatched.productMarketingSpendByProductId
+      );
     }
   }
 
@@ -4860,6 +5966,7 @@ export function submitProjectHumanGateAction(
     state: syncCompanyChatWithSimulation({
       ...state,
       money: nextOpsMoney,
+      financialLedger: nextLedger,
       reputation: nextRep,
       studioProjects: res.nextProjects,
       productRegistry: nextRegistry,
@@ -4925,21 +6032,68 @@ export function topUpApiAccountCreditsAction(
           : `Need ${formatCurrency(amt, state.locale)} to top up API Prepaid Credits.`,
     };
   }
-  const topped = topUpApiAccountCredits(state.aiCore, accountId, amt);
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    now
+  );
+  const topped = topUpApiAccountCredits(state.aiCore, accountId, amt, quotaNowMs);
   if (!topped.ok) {
-    return { state, error: topped.reason ?? 'topup_failed' };
+    return failAction(state, topped.reason ?? 'topup_failed');
   }
-  const acct = topped.nextCore.accounts[accountId];
+
+  // Immediately re-evaluate & recover any paused projects on this account (never silently switching accounts)
+  const recovered = reconcileAndRecoverPausedProjects({
+    projects: state.studioProjects ?? [],
+    aiCore: topped.nextCore,
+    clock: state.gameClock,
+    quotaNowMs,
+    targetAccountId: accountId,
+    autoResumeEligible: true,
+  });
+
+  const acct = recovered.nextAiCore.accounts[accountId];
+  const canonical = getAccountCanonicalStatus(recovered.nextAiCore, accountId, quotaNowMs);
   const newBal = acct?.budget.prepaidCreditBalanceUsd ?? amt;
+  const resumedNote =
+    recovered.resumedProjectIds.length > 0
+      ? state.locale === 'vi'
+        ? ` Đã tự động tiếp tục ${recovered.resumedProjectIds.length} dự án đang chờ.`
+        : ` Automatically resumed ${recovered.resumedProjectIds.length} paused project(s).`
+      : canonical.blockingReason === 'monthly_spending_cap_reached'
+      ? state.locale === 'vi'
+        ? ` Lưu ý: Tài khoản vẫn đang chạm Trần chi tiêu tháng ($${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${(canonical.restrictions.monthlySpendingCapUsd ?? 0).toFixed(0)}) — hãy nâng hoặc bỏ trần chi tiêu để tiếp tục.`
+        : ` Note: Monthly Spending Cap is still reached ($${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${(canonical.restrictions.monthlySpendingCapUsd ?? 0).toFixed(0)}) — raise or remove cap to resume.`
+      : '';
+
+  const topupCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: `api_topup_${accountId}_${state.nextIdCounter}_${Math.floor(state.gameClock.simEpochMs / 1000)}`,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'ai_prepaid_credit',
+    amountUsd: amt,
+    descriptionEn: `API Prepaid Credit top-up: ${acct?.displayName ?? accountId}`,
+    descriptionVi: `Nạp tín dụng API trả trước: ${acct?.displayName ?? accountId}`,
+    accountId,
+    source: 'manual',
+    allowOverdraft: false,
+  });
+
   const msg =
     state.locale === 'vi'
-      ? `Đã nạp +${formatCurrency(amt, state.locale)} vào ${acct?.displayName ?? accountId} (Số dư API: ${formatCurrency(newBal, state.locale)}).`
-      : `Added +${formatCurrency(amt, state.locale)} prepaid API credits to ${acct?.displayName ?? accountId} (Balance: ${formatCurrency(newBal, state.locale)}).`;
+      ? `Đã nạp +${formatCurrency(amt, state.locale)} vào ${acct?.displayName ?? accountId} (Số dư API: ${formatCurrency(newBal, state.locale)}).${resumedNote}`
+      : `Added +${formatCurrency(amt, state.locale)} prepaid API credits to ${acct?.displayName ?? accountId} (Balance: ${formatCurrency(newBal, state.locale)}).${resumedNote}`;
   return {
     state: {
       ...state,
-      money: Math.round((state.money - amt) * 100) / 100,
-      aiCore: topped.nextCore,
+      money: topupCharge.nextMoneyUsd,
+      financialLedger: topupCharge.nextLedger,
+      aiCore: recovered.nextAiCore,
+      studioProjects: recovered.nextProjects,
+      gameClock: recovered.nextClock,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(state, msg, 'success', now),
     },
@@ -4947,7 +6101,7 @@ export function topUpApiAccountCreditsAction(
       id: `toast_topup_${now}_${state.nextIdCounter}`,
       title: state.locale === 'vi' ? 'Nạp tín dụng API thành công' : 'API Credits Added',
       detail: msg,
-      tone: 'success',
+      tone: canonical.blockingReason === 'monthly_spending_cap_reached' ? 'warning' : 'success',
     },
   };
 }
@@ -4960,11 +6114,99 @@ export function updateApiBillingSettingsAction(
     autoRechargeEnabled?: boolean;
     autoRechargeThresholdUsd?: number;
     autoRechargeAmountUsd?: number;
-  }
+  },
+  now = Date.now()
 ): GameState {
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    now
+  );
+  const updatedCore = updateApiAccountBillingSettings(
+    state.aiCore,
+    accountId,
+    settings,
+    quotaNowMs
+  );
+  const recovered = reconcileAndRecoverPausedProjects({
+    projects: state.studioProjects ?? [],
+    aiCore: updatedCore,
+    clock: state.gameClock,
+    quotaNowMs,
+    targetAccountId: accountId,
+    autoResumeEligible: true,
+  });
   return {
     ...state,
-    aiCore: updateApiAccountBillingSettings(state.aiCore, accountId, settings),
+    aiCore: recovered.nextAiCore,
+    studioProjects: recovered.nextProjects,
+    gameClock: recovered.nextClock,
+  };
+}
+
+/**
+ * Explicit user-triggered account status verification & reconciliation.
+ * Refreshes 5h/weekly quota pools, releases orphaned reservations, verifies prepaid
+ * credits & monthly spending cap, and resumes eligible paused projects on this account
+ * without ever silently switching Provider, Account, or Model.
+ */
+export function refreshAiAccountStatusAction(
+  state: GameState,
+  accountId: string,
+  now = Date.now()
+): ActionResult {
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    now
+  );
+  const rec = refreshAndReconcileAccountState(state.aiCore, accountId, quotaNowMs);
+  const recovered = reconcileAndRecoverPausedProjects({
+    projects: state.studioProjects ?? [],
+    aiCore: rec.core,
+    clock: state.gameClock,
+    quotaNowMs,
+    targetAccountId: accountId,
+    autoResumeEligible: true,
+  });
+  const canonical = getAccountCanonicalStatus(recovered.nextAiCore, accountId, quotaNowMs);
+  const isVi = state.locale === 'vi';
+
+  const summary =
+    recovered.resumedProjectIds.length > 0
+      ? isVi
+        ? `${canonical.displayName}: Đã xác minh & tiếp tục ${recovered.resumedProjectIds.length} dự án bị tạm dừng.`
+        : `${canonical.displayName}: Verified & resumed ${recovered.resumedProjectIds.length} paused project(s).`
+      : canonical.eligible
+      ? isVi
+        ? `${canonical.displayName}: Đã đồng bộ trạng thái — ${canonical.summaryVi}`
+        : `${canonical.displayName}: Account verified — ${canonical.summaryEn}`
+      : isVi
+      ? `${canonical.displayName}: ${canonical.summaryVi}`
+      : `${canonical.displayName}: ${canonical.summaryEn}`;
+
+  return {
+    state: {
+      ...state,
+      aiCore: recovered.nextAiCore,
+      studioProjects: recovered.nextProjects,
+      gameClock: recovered.nextClock,
+      nextIdCounter: state.nextIdCounter + 1,
+      activityLog: appendLog(
+        state,
+        summary,
+        canonical.eligible ? 'success' : 'warning',
+        now
+      ),
+    },
+    toast: {
+      id: `toast_refresh_acct_${now}_${state.nextIdCounter}`,
+      title: isVi
+        ? `Trạng thái TK: ${canonical.statusBadgeVi}`
+        : `Account Status: ${canonical.statusBadgeEn}`,
+      detail: summary,
+      tone: canonical.eligible ? 'success' : 'warning',
+    },
   };
 }
 
@@ -4986,7 +6228,7 @@ export function renewOrUpgradeSubscriptionAction(
     quotaNowMs
   );
   if (!res.ok) {
-    return { state, error: res.reason };
+    return failAction(state, res.reason);
   }
   if (state.money < res.cost) {
     return {
@@ -4997,6 +6239,15 @@ export function renewOrUpgradeSubscriptionAction(
           : `Need ${formatCurrency(res.cost, state.locale)} to renew or change plan.`,
     };
   }
+  const subAccountId = res.nextCore.subscriptions?.[subscriptionId]?.accountId;
+  const recovered = reconcileAndRecoverPausedProjects({
+    projects: state.studioProjects ?? [],
+    aiCore: res.nextCore,
+    clock: state.gameClock,
+    quotaNowMs,
+    targetAccountId: subAccountId,
+    autoResumeEligible: true,
+  });
   const msg =
     state.locale === 'vi'
       ? `Đã cập nhật gói ${newPlanId} (-${formatCurrency(res.cost, state.locale)}).`
@@ -5005,7 +6256,9 @@ export function renewOrUpgradeSubscriptionAction(
     state: {
       ...state,
       money: Math.round((state.money - res.cost) * 100) / 100,
-      aiCore: res.nextCore,
+      aiCore: recovered.nextAiCore,
+      studioProjects: recovered.nextProjects,
+      gameClock: recovered.nextClock,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(state, msg, 'success', now),
     },
@@ -5048,20 +6301,17 @@ export function switchProjectAccountAction(
   });
 
   if (!res.ok) {
-    return {
-      state: {
+    return failAction(
+      {
         ...state,
         aiCore: interrupted.nextAiCore,
       },
-      error:
-        res.error === 'model_incompatible_select_model'
-          ? state.locale === 'vi'
-            ? 'Tài khoản đích không hỗ trợ model hiện tại. Vui lòng chọn model tương thích.'
-            : 'Target account does not support the current model. Please choose a compatible model.'
-          : res.error,
-      needsModelSelection: res.error === 'model_incompatible_select_model',
-      compatibleModels: res.compatibleModels,
-    };
+      res.error ?? 'unknown_error',
+      {
+        needsModelSelection: res.error === 'model_incompatible_select_model',
+        compatibleModels: res.compatibleModels,
+      }
+    );
   }
 
   const targetAcct = interrupted.nextAiCore.accounts[targetAccountId];
@@ -5098,7 +6348,7 @@ export function waitProjectForQuotaResetAction(
     projectId,
   });
   if (!res.ok) {
-    return { state, error: res.error };
+    return failAction(state, res.error ?? 'unknown_error');
   }
   const msg =
     state.locale === 'vi'
@@ -5114,6 +6364,141 @@ export function waitProjectForQuotaResetAction(
     toast: {
       id: `toast_wait_reset_${realNowMs}_${state.nextIdCounter}`,
       title: state.locale === 'vi' ? 'Đang chờ Reset Quota' : 'Waiting for Quota Reset',
+      detail: msg,
+      tone: 'info',
+    },
+  };
+}
+
+function applyRouterStateAndRecoverProjects(
+  state: GameState,
+  nextAiCore: AiCoreState,
+  now = Date.now()
+): { state: GameState; routerSwitchEvents: RouterSwitchEvent[] } {
+  const routerAutomatic = isRouterAutomatic(nextAiCore);
+  let nextProjects = (state.studioProjects ?? []).map((p) => {
+    if (
+      p.state === 'completed' ||
+      p.state === 'cancelled' ||
+      p.state === 'failed'
+    ) {
+      return p;
+    }
+    if (routerAutomatic && !p.manualAccountOverride && !p.useRouterPolicy) {
+      return { ...p, useRouterPolicy: true };
+    }
+    return p;
+  });
+
+  const nextOps = state.productOperations
+    ? {
+        ...state.productOperations,
+        teams: state.productOperations.teams.map((t) =>
+          routerAutomatic && !t.manualAccountOverride && !t.useRouterPolicy
+            ? { ...t, useRouterPolicy: true }
+            : t
+        ),
+      }
+    : state.productOperations;
+
+  let coreNow = nextAiCore;
+  let clockNow = state.gameClock;
+  const routerSwitchEvents: RouterSwitchEvent[] = [];
+
+  if (routerAutomatic && nextProjects.some((p) => p.state === 'waiting_for_resources')) {
+    const quotaNowMs = getEffectiveQuotaClockMs(coreNow, clockNow.simEpochMs, now);
+    const recovered = reconcileAndRecoverPausedProjects({
+      projects: nextProjects,
+      aiCore: coreNow,
+      clock: clockNow,
+      quotaNowMs,
+      autoResumeEligible: true,
+    });
+    nextProjects = recovered.nextProjects;
+    coreNow = recovered.nextAiCore;
+    clockNow = recovered.nextClock;
+    routerSwitchEvents.push(...recovered.routerSwitchEvents);
+
+    const resumed = resumeWaitingProjectsOnQuotaReset({
+      projects: nextProjects,
+      aiCore: coreNow,
+      clock: clockNow,
+      quotaNowMs,
+    });
+    nextProjects = resumed.nextProjects;
+    coreNow = resumed.nextAiCore;
+    clockNow = resumed.nextClock;
+    routerSwitchEvents.push(...resumed.routerSwitchEvents);
+  }
+
+  let outState: GameState = {
+    ...state,
+    aiCore: coreNow,
+    studioProjects: nextProjects,
+    productOperations: nextOps,
+    gameClock: clockNow,
+  };
+
+  for (const sw of routerSwitchEvents) {
+    const msg = outState.locale === 'vi' ? sw.messageVi : sw.messageEn;
+    outState = {
+      ...outState,
+      nextIdCounter: outState.nextIdCounter + 1,
+      activityLog: appendLog(outState, msg, 'info', now),
+    };
+  }
+
+  return { state: outState, routerSwitchEvents };
+}
+
+export function setProjectManualAccountOverrideAction(
+  state: GameState,
+  projectId: string,
+  manualOverride: boolean,
+  now = Date.now()
+): ActionResult {
+  const target = (state.studioProjects ?? []).find((p) => p.id === projectId);
+  if (!target) {
+    return { state };
+  }
+  const updatedProjects = (state.studioProjects ?? []).map((p) =>
+    p.id === projectId
+      ? {
+          ...p,
+          manualAccountOverride: manualOverride,
+          useRouterPolicy: manualOverride ? false : isRouterAutomatic(state.aiCore),
+        }
+      : p
+  );
+  const baseState: GameState = {
+    ...state,
+    studioProjects: updatedProjects,
+  };
+  const recovered = !manualOverride
+    ? applyRouterStateAndRecoverProjects(baseState, baseState.aiCore, now).state
+    : baseState;
+  const msg = manualOverride
+    ? state.locale === 'vi'
+      ? `Đã khóa thủ công tài khoản cho "${target.title}" (tắt tự động chuyển Router cho dự án này).`
+      : `Enabled manual account lock for "${target.title}" (Router failover disabled for this project).`
+    : state.locale === 'vi'
+    ? `Đã bật lại tự động chuyển tài khoản AI Router cho "${target.title}".`
+    : `Enabled automatic AI Router failover for "${target.title}".`;
+  return {
+    state: {
+      ...recovered,
+      nextIdCounter: recovered.nextIdCounter + 1,
+      activityLog: appendLog(recovered, msg, 'info', now),
+    },
+    toast: {
+      id: `toast_proj_router_override_${now}_${recovered.nextIdCounter}`,
+      title: manualOverride
+        ? state.locale === 'vi'
+          ? 'Khóa Tài khoản Thủ công'
+          : 'Manual Account Lock'
+        : state.locale === 'vi'
+        ? 'AI Router Tự động'
+        : 'AI Router Automatic',
       detail: msg,
       tone: 'info',
     },
@@ -5136,22 +6521,45 @@ export function unlockAiRouterAction(
           : `Need ${formatCurrency(ROUTER_UNLOCK_COST, state.locale)} to unlock AI Router automation.`,
     };
   }
+  const routerCharge = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    eventKey: 'unlock_ai_router',
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'upgrade_purchase',
+    amountUsd: ROUTER_UNLOCK_COST,
+    descriptionEn: 'Unlocked Automatic AI Router',
+    descriptionVi: 'Mở khóa Bộ định tuyến AI Router tự động',
+    source: 'manual',
+    allowOverdraft: false,
+  });
   const msg =
     state.locale === 'vi'
       ? `Đã mở khóa Bộ định tuyến AI Router (-${formatCurrency(ROUTER_UNLOCK_COST, state.locale)}).`
       : `Unlocked Automatic AI Router (-${formatCurrency(ROUTER_UNLOCK_COST, state.locale)}).`;
+  const unlockedCore = unlockRouter(state.aiCore);
+  const baseState: GameState = {
+    ...state,
+    money: routerCharge.nextMoneyUsd,
+    financialLedger: routerCharge.nextLedger,
+    aiCore: unlockedCore,
+    nextIdCounter: state.nextIdCounter + 1,
+    activityLog: appendLog(state, msg, 'success', now),
+  };
+  const applied = applyRouterStateAndRecoverProjects(baseState, unlockedCore, now);
   return {
-    state: {
-      ...state,
-      money: Math.round((state.money - ROUTER_UNLOCK_COST) * 100) / 100,
-      aiCore: unlockRouter(state.aiCore),
-      nextIdCounter: state.nextIdCounter + 1,
-      activityLog: appendLog(state, msg, 'success', now),
-    },
+    state: applied.state,
     toast: {
       id: `toast_unlock_router_${now}_${state.nextIdCounter}`,
       title: 'AI Router Unlocked',
-      detail: msg,
+      detail:
+        applied.routerSwitchEvents.length > 0
+          ? state.locale === 'vi'
+            ? `${msg} Tự động chuyển ${applied.routerSwitchEvents.length} dự án sang tài khoản khả dụng.`
+            : `${msg} Automatically switched ${applied.routerSwitchEvents.length} paused project(s) to available accounts.`
+          : msg,
       tone: 'success',
     },
   };
@@ -5159,32 +6567,29 @@ export function unlockAiRouterAction(
 
 export function setAiRouterEnabledAction(
   state: GameState,
-  enabled: boolean
+  enabled: boolean,
+  now = Date.now()
 ): GameState {
-  return {
-    ...state,
-    aiCore: setRouterEnabled(state.aiCore, enabled),
-  };
+  const nextAiCore = setRouterEnabled(state.aiCore, enabled);
+  return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
 
 export function setAiRouterFallbackOrderAction(
   state: GameState,
-  fallbackOrder: string[]
+  fallbackOrder: string[],
+  now = Date.now()
 ): GameState {
-  return {
-    ...state,
-    aiCore: setRouterFallbackOrder(state.aiCore, fallbackOrder),
-  };
+  const nextAiCore = setRouterFallbackOrder(state.aiCore, fallbackOrder);
+  return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
 
 export function setAiRouterPreferSameProviderAction(
   state: GameState,
-  prefer: boolean
+  prefer: boolean,
+  now = Date.now()
 ): GameState {
-  return {
-    ...state,
-    aiCore: setRouterPreferSameProvider(state.aiCore, prefer),
-  };
+  const nextAiCore = setRouterPreferSameProvider(state.aiCore, prefer);
+  return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
 
 export interface ProductUpgradeLaunchOptions {
@@ -5194,7 +6599,12 @@ export interface ProductUpgradeLaunchOptions {
   priority?: 'speed' | 'balanced' | 'quality';
   qualityTarget?: number;
   deadlineDays?: number;
+  /** Optional explicit Development Project Budget cap (0 = no artificial cap; governed by Provider account). */
   budgetUsd?: number;
+  /** Optional explicit mandatory development funding requirement (separate from token workload estimates). */
+  requiredDevelopmentBudgetUsd?: number;
+  /** Optional explicit Academy lesson/course prerequisites for specialized upgrades. */
+  requiredLessonIds?: string[];
   accountId?: string;
   subscriptionInstanceId?: string;
   mainModelId?: string;
@@ -5202,21 +6612,209 @@ export interface ProductUpgradeLaunchOptions {
   newFeaturesToAdd?: string[];
 }
 
-export function startProductVersionProjectAction(
+export type UpgradeChecklistStatus = 'ready' | 'not_required' | 'blocked' | 'warning';
+
+export interface UpgradeEligibilityCheckItem {
+  id:
+    | 'product_available'
+    | 'academy_prerequisites'
+    | 'development_capacity'
+    | 'provider_account'
+    | 'api_credit'
+    | 'model_quota'
+    | 'project_funding';
+  status: UpgradeChecklistStatus;
+  labelEn: string;
+  labelVi: string;
+  detailEn: string;
+  detailVi: string;
+  issue?: StructuredValidationIssue;
+}
+
+export interface ProductUpgradeEligibilityResult {
+  eligible: boolean;
+  checks: UpgradeEligibilityCheckItem[];
+  issues: StructuredValidationIssue[];
+  setup: ProjectSetupConfig | null;
+  preflight: ProjectPreflightResult | null;
+  estimate: {
+    targetVersion: string;
+    workflowStages: string[];
+    estimatedTokensMin: number;
+    estimatedTokensMax: number;
+    estimatedCostUsd: number;
+    estimatedSimHours: number;
+    isPaygAccount: boolean;
+    availablePrepaidCreditUsd: number | null;
+  } | null;
+}
+
+/**
+ * Authoritative pre-launch Product Upgrade eligibility validator.
+ * Strictly separates Product Development Project Budget, API Prepaid Credit, Model Token Quota,
+ * Academy prerequisites, Development capacity, and Product state — and NEVER blocks upgrades due to
+ * Marketing Budget or Operating Budget.
+ */
+export function evaluateProductUpgradeEligibility(
   state: GameState,
   productId: string,
   setupOverrides: Partial<ProjectSetupConfig> & Partial<ProductUpgradeLaunchOptions> = {},
   realNowMs = Date.now()
-): ActionResult & { product?: ProductRecord } {
+): ProductUpgradeEligibilityResult {
+  const issues: StructuredValidationIssue[] = [];
+  const checks: UpgradeEligibilityCheckItem[] = [];
+
   const product = (state.productRegistry ?? []).find((p) => p.productId === productId);
   if (!product) {
-    return {
-      state,
-      error:
-        state.locale === 'vi'
-          ? 'Không tìm thấy sản phẩm trong danh bạ Sản phẩm.'
-          : 'Product not found in Product Registry.',
+    const issue: StructuredValidationIssue = {
+      code: 'product_not_found',
+      owningSystem: 'product_registry',
+      resourceCategory: 'product_state',
+      budgetCategory: 'none',
+      entityId: productId,
+      retryable: false,
+      suggestedAction: 'open_products',
+      severity: 'error',
     };
+    return {
+      eligible: false,
+      issues: [issue],
+      checks: [
+        {
+          id: 'product_available',
+          status: 'blocked',
+          labelEn: 'Product available for upgrade',
+          labelVi: 'Sản phẩm sẵn sàng nâng cấp',
+          detailEn: 'Product was not found in the Product Registry.',
+          detailVi: 'Không tìm thấy sản phẩm trong danh bạ Sản phẩm.',
+          issue,
+        },
+      ],
+      setup: null,
+      preflight: null,
+      estimate: null,
+    };
+  }
+
+  // 1. Product availability & duplicate active upgrade guard
+  const activeUpgradeForProduct = (state.studioProjects ?? []).find(
+    (p) =>
+      (p.targetProductId === productId || p.upgradeMeta?.parentProductId === productId) &&
+      p.state !== 'completed' &&
+      p.state !== 'cancelled' &&
+      p.state !== 'failed'
+  );
+  if (product.currentStatus === 'archived') {
+    const issue: StructuredValidationIssue = {
+      code: 'product_archived_cannot_upgrade',
+      owningSystem: 'product_registry',
+      resourceCategory: 'product_state',
+      budgetCategory: 'none',
+      entityId: product.productId,
+      entityLabel: product.title,
+      retryable: false,
+      suggestedAction: 'open_products',
+      severity: 'error',
+    };
+    issues.push(issue);
+    checks.push({
+      id: 'product_available',
+      status: 'blocked',
+      labelEn: 'Product available for upgrade',
+      labelVi: 'Sản phẩm sẵn sàng nâng cấp',
+      detailEn: `"${product.title}" is archived and cannot be upgraded.`,
+      detailVi: `"${product.title}" đã được lưu trữ nên không thể nâng cấp.`,
+      issue,
+    });
+  } else if (activeUpgradeForProduct) {
+    const issue: StructuredValidationIssue = {
+      code: 'upgrade_already_in_progress',
+      owningSystem: 'project_orchestrator',
+      resourceCategory: 'product_state',
+      budgetCategory: 'none',
+      entityId: product.productId,
+      entityLabel: product.title,
+      retryable: true,
+      suggestedAction: 'open_development',
+      severity: 'warning',
+    };
+    issues.push(issue);
+    checks.push({
+      id: 'product_available',
+      status: 'blocked',
+      labelEn: 'Product available for upgrade',
+      labelVi: 'Sản phẩm sẵn sàng nâng cấp',
+      detailEn: `An upgrade project is already in progress for "${product.title}".`,
+      detailVi: `Đã có một dự án nâng cấp đang chạy cho "${product.title}".`,
+      issue,
+    });
+  } else {
+    checks.push({
+      id: 'product_available',
+      status: 'ready',
+      labelEn: 'Product available for upgrade',
+      labelVi: 'Sản phẩm sẵn sàng nâng cấp',
+      detailEn: `${product.title} (${product.version}) is eligible for a new version.`,
+      detailVi: `${product.title} (${product.version}) sẵn sàng nâng cấp phiên bản mới.`,
+    });
+  }
+
+  // 2. Academy prerequisites (only when explicitly required by the upgrade spec)
+  const requiredLessons = setupOverrides.requiredLessonIds ?? [];
+  if (requiredLessons.length === 0) {
+    checks.push({
+      id: 'academy_prerequisites',
+      status: 'not_required',
+      labelEn: 'Skills / Academy lessons',
+      labelVi: 'Kỹ năng / Học viện AI',
+      detailEn: 'No mandatory Academy lessons required for this upgrade.',
+      detailVi: 'Bản nâng cấp này không bắt buộc hoàn thành bài học Học viện.',
+    });
+  } else {
+    const missingLessonIds = requiredLessons.filter((lessonId) => {
+      const doneInAcademy = Boolean(state.academy?.lessonProgress?.[lessonId]?.completedAtSimMs);
+      const doneInLegacy = (state.completedCourseIds ?? []).includes(lessonId);
+      return !doneInAcademy && !doneInLegacy;
+    });
+    if (missingLessonIds.length > 0) {
+      const firstId = missingLessonIds[0];
+      const academyLesson = ACADEMY_LESSONS.find((l) => l.id === firstId);
+      const legacyCourse = COURSES_BY_ID[firstId];
+      const lessonLabel =
+        state.locale === 'vi'
+          ? academyLesson?.titleVi ?? legacyCourse?.title ?? firstId
+          : academyLesson?.titleEn ?? legacyCourse?.title ?? firstId;
+      const issue: StructuredValidationIssue = {
+        code: 'academy_prerequisite_incomplete',
+        owningSystem: 'academy',
+        resourceCategory: 'academy_prerequisite',
+        budgetCategory: 'none',
+        entityId: firstId,
+        entityLabel: lessonLabel,
+        retryable: true,
+        suggestedAction: 'open_academy',
+        severity: 'error',
+      };
+      issues.push(issue);
+      checks.push({
+        id: 'academy_prerequisites',
+        status: 'blocked',
+        labelEn: 'Skills / Academy lessons',
+        labelVi: 'Kỹ năng / Học viện AI',
+        detailEn: `Required lesson not completed: ${lessonLabel}.`,
+        detailVi: `Chưa hoàn thành bài học bắt buộc: ${lessonLabel}.`,
+        issue,
+      });
+    } else {
+      checks.push({
+        id: 'academy_prerequisites',
+        status: 'ready',
+        labelEn: 'Skills / Academy lessons',
+        labelVi: 'Kỹ năng / Học viện AI',
+        detailEn: 'All required Academy lessons are complete.',
+        detailVi: 'Đã hoàn thành đầy đủ bài học Học viện bắt buộc.',
+      });
+    }
   }
 
   const prevProject = (state.studioProjects ?? []).find(
@@ -5228,25 +6826,6 @@ export function startProductVersionProjectAction(
     activeSubs.find((s) => s.accountId === setupOverrides.accountId) ??
     activeSubs.find((s) => s.id === prevProject?.subscriptionInstanceId) ??
     activeSubs[0];
-
-  if (!targetSub) {
-    return {
-      state,
-      error:
-        state.locale === 'vi'
-          ? 'Cần có ít nhất 1 gói AI đang hoạt động để phát hành bản cập nhật mới.'
-          : 'Need an active AI subscription to build a product update.',
-    };
-  }
-
-  const selectable = getSelectableModelsForSubscription(state.aiCore, targetSub.id);
-  const chosenModel =
-    setupOverrides.mainModelId ??
-    ((selectable.some((m) => m.id === prevProject?.mainModelId)
-      ? prevProject?.mainModelId
-      : selectable[0]?.id) ??
-      targetSub.selectedModelId ??
-      'openai/gpt-4.1-mini');
 
   const improvementCategories: UpgradeImprovementCategory[] =
     setupOverrides.improvementCategories && setupOverrides.improvementCategories.length > 0
@@ -5268,6 +6847,138 @@ export function startProductVersionProjectAction(
     ])
   );
 
+  const scope = setupOverrides.scope ?? 'mvp';
+  const teamRoles =
+    setupOverrides.teamRoles ??
+    prevProject?.teamRoles ?? ['planner', 'designer', 'coder', 'qa'];
+  const academyMods =
+    setupOverrides.academy ?? computeAcademyGameplayModifiers(state.academy, state.skills);
+  const preview = computeUpgradeEstimatePreview({
+    currentVersion: product.version,
+    category: setupOverrides.category ?? product.category,
+    categories: improvementCategories,
+    scope,
+    teamRolesCount: teamRoles.length,
+    skills: state.skills,
+    academy: academyMods,
+  });
+
+  // 3. Development capacity (Studio concurrent project slots + assigned agents)
+  const worldBonuses = getWorldGameplayBonuses(state);
+  const activeProjectsCount = (state.studioProjects ?? []).filter(
+    (p) => p.state !== 'completed' && p.state !== 'cancelled' && p.state !== 'failed'
+  ).length;
+  let devCapIssue: StructuredValidationIssue | undefined;
+  if (activeProjectsCount >= worldBonuses.maxConcurrentProjects) {
+    devCapIssue = {
+      code: 'max_concurrent_projects_reached',
+      owningSystem: 'studio_capacity',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityLabel:
+        state.locale === 'vi'
+          ? worldBonuses.stageSpec.nameVi
+          : worldBonuses.stageSpec.nameEn,
+      requiredAmount: activeProjectsCount + 1,
+      availableAmount: worldBonuses.maxConcurrentProjects,
+      shortfall: 1,
+      unit: 'slots',
+      retryable: true,
+      suggestedAction: 'open_development',
+      severity: 'warning',
+    };
+    issues.push(devCapIssue);
+  }
+
+  if (!targetSub) {
+    const noSubIssue: StructuredValidationIssue = {
+      code: 'no_active_ai_subscription',
+      owningSystem: 'ai_provider_billing',
+      resourceCategory: 'provider_account',
+      budgetCategory: 'none',
+      retryable: true,
+      suggestedAction: 'open_ai_billing',
+      severity: 'error',
+    };
+    issues.push(noSubIssue);
+    checks.push(
+      {
+        id: 'development_capacity',
+        status: devCapIssue ? 'blocked' : 'ready',
+        labelEn: 'Development capacity',
+        labelVi: 'Sức chứa phát triển',
+        detailEn: devCapIssue
+          ? `Concurrent project slots full (${activeProjectsCount}/${worldBonuses.maxConcurrentProjects}).`
+          : `${activeProjectsCount}/${worldBonuses.maxConcurrentProjects} project slots in use.`,
+        detailVi: devCapIssue
+          ? `Đã đầy khe dự án song song (${activeProjectsCount}/${worldBonuses.maxConcurrentProjects}).`
+          : `Đang dùng ${activeProjectsCount}/${worldBonuses.maxConcurrentProjects} khe dự án.`,
+        issue: devCapIssue,
+      },
+      {
+        id: 'provider_account',
+        status: 'blocked',
+        labelEn: 'AI Provider account',
+        labelVi: 'Tài khoản Nhà cung cấp AI',
+        detailEn: 'No active AI subscription or API account configured.',
+        detailVi: 'Chưa có gói AI hoặc tài khoản API nào đang hoạt động.',
+        issue: noSubIssue,
+      },
+      {
+        id: 'api_credit',
+        status: 'blocked',
+        labelEn: 'API Prepaid Credit',
+        labelVi: 'Số dư API Prepaid Credit',
+        detailEn: 'Select an active Provider account to verify credit.',
+        detailVi: 'Chọn tài khoản Nhà cung cấp AI đang hoạt động để kiểm tra số dư.',
+      },
+      {
+        id: 'model_quota',
+        status: 'blocked',
+        labelEn: 'Model token quota',
+        labelVi: 'Hạn mức token của Model',
+        detailEn: 'Select an active Provider account to verify token quota.',
+        detailVi: 'Chọn tài khoản Nhà cung cấp AI đang hoạt động để kiểm tra hạn mức token.',
+      },
+      {
+        id: 'project_funding',
+        status: 'not_required',
+        labelEn: 'Development Project Budget',
+        labelVi: 'Ngân sách Dự án Phát triển',
+        detailEn: 'No separate project budget cap required unless explicitly set.',
+        detailVi: 'Không bắt buộc giới hạn ngân sách dự án riêng trừ khi bạn tự đặt.',
+      }
+    );
+    return {
+      eligible: false,
+      checks,
+      issues,
+      setup: null,
+      preflight: null,
+      estimate: {
+        targetVersion: preview.targetVersion,
+        workflowStages: preview.workflowStages,
+        estimatedTokensMin: preview.estimatedTokensMin,
+        estimatedTokensMax: preview.estimatedTokensMax,
+        estimatedCostUsd: 0,
+        estimatedSimHours: preview.estimatedSimHours,
+        isPaygAccount: false,
+        availablePrepaidCreditUsd: null,
+      },
+    };
+  }
+
+  const selectable = getSelectableModelsForSubscription(state.aiCore, targetSub.id);
+  const chosenModel =
+    setupOverrides.mainModelId ??
+    ((selectable.some((m) => m.id === prevProject?.mainModelId)
+      ? prevProject?.mainModelId
+      : selectable[0]?.id) ??
+      targetSub.selectedModelId ??
+      'openai/gpt-4.1-mini');
+
+  // CRITICAL FIX: Default budgetUsd to 0 (no artificial hidden $6 cap).
+  // Development Project Budget is only enforced when explicitly required or explicitly capped > 0.
   const setup: ProjectSetupConfig = {
     ideaId: setupOverrides.ideaId ?? prevProject?.ideaId ?? 'custom_update',
     title: setupOverrides.title ?? product.title,
@@ -5281,11 +6992,12 @@ export function startProductVersionProjectAction(
     coreFeatures: mergedFeatures,
     visualDirection: setupOverrides.visualDirection ?? product.visualDirection,
     priority: setupOverrides.priority ?? 'balanced',
-    scope: setupOverrides.scope ?? 'mvp',
+    scope,
     qualityTarget:
       setupOverrides.qualityTarget ?? Math.min(98, Math.max(82, product.qualityScore + 5)),
     deadlineDays: setupOverrides.deadlineDays ?? 6,
-    budgetUsd: setupOverrides.budgetUsd ?? 6,
+    budgetUsd: setupOverrides.budgetUsd ?? 0,
+    requiredDevelopmentBudgetUsd: setupOverrides.requiredDevelopmentBudgetUsd,
     providerId: setupOverrides.providerId ?? targetSub.providerId,
     accountId: setupOverrides.accountId ?? targetSub.accountId,
     subscriptionInstanceId: targetSub.id,
@@ -5294,8 +7006,7 @@ export function startProductVersionProjectAction(
       setupOverrides.useRouterPolicy ??
       Boolean(state.aiCore.router?.unlocked && state.aiCore.router?.enabled),
     autonomyMode: setupOverrides.autonomyMode ?? prevProject?.autonomyMode ?? 'balanced',
-    teamRoles: setupOverrides.teamRoles ??
-      prevProject?.teamRoles ?? ['planner', 'designer', 'coder', 'qa'],
+    teamRoles,
     targetProductId: product.productId,
     upgradeMeta: {
       parentProductId: product.productId,
@@ -5308,10 +7019,177 @@ export function startProductVersionProjectAction(
     },
     contextFocusMode: setupOverrides.contextFocusMode ?? 'focused',
     skills: state.skills,
-    academy: computeAcademyGameplayModifiers(state.academy, state.skills),
+    academy: academyMods,
   };
 
-  const launchRes = launchStudioProjectAction(state, setup, realNowMs);
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    realNowMs
+  );
+  const preflight = evaluateProjectPreflight(
+    state.aiCore,
+    setup,
+    state.studioProjects ?? [],
+    quotaNowMs
+  );
+
+  for (const preIssue of preflight.issues) {
+    if (!issues.some((x) => x.code === preIssue.code)) {
+      issues.push(preIssue);
+    }
+  }
+
+  const acct = state.aiCore.accounts[setup.accountId];
+  const acctLabel = acct?.displayName ?? setup.providerId;
+  const capacityBlocker =
+    devCapIssue ??
+    preflight.issues.find(
+      (i) => i.code === 'no_agents_assigned' || i.code === 'account_concurrency_saturated'
+    );
+  checks.push({
+    id: 'development_capacity',
+    status: capacityBlocker ? 'blocked' : 'ready',
+    labelEn: 'Development capacity',
+    labelVi: 'Sức chứa phát triển',
+    detailEn: capacityBlocker
+      ? resolvePlayerFacingError(capacityBlocker, 'en').reason
+      : `${activeProjectsCount}/${worldBonuses.maxConcurrentProjects} project slots used • ${teamRoles.length} agents assigned.`,
+    detailVi: capacityBlocker
+      ? resolvePlayerFacingError(capacityBlocker, 'vi').reason
+      : `Đang dùng ${activeProjectsCount}/${worldBonuses.maxConcurrentProjects} khe dự án • ${teamRoles.length} Agent tham gia.`,
+    issue: capacityBlocker,
+  });
+
+  const providerBlocker = preflight.issues.find(
+    (i) =>
+      i.resourceCategory === 'provider_account' || i.resourceCategory === 'model_capability'
+  );
+  checks.push({
+    id: 'provider_account',
+    status: providerBlocker ? 'blocked' : 'ready',
+    labelEn: 'AI Provider account',
+    labelVi: 'Tài khoản Nhà cung cấp AI',
+    detailEn: providerBlocker
+      ? resolvePlayerFacingError(providerBlocker, 'en').reason
+      : `${acctLabel} • Model ${chosenModel} verified.`,
+    detailVi: providerBlocker
+      ? resolvePlayerFacingError(providerBlocker, 'vi').reason
+      : `${acctLabel} • Model ${chosenModel} hợp lệ.`,
+    issue: providerBlocker,
+  });
+
+  const creditBlocker = preflight.issues.find(
+    (i) => i.resourceCategory === 'api_prepaid_credit'
+  );
+  if (preflight.isPaygAccount) {
+    const bal = preflight.availablePrepaidCreditUsd ?? 0;
+    checks.push({
+      id: 'api_credit',
+      status: creditBlocker ? 'blocked' : 'ready',
+      labelEn: 'API Prepaid Credit',
+      labelVi: 'Số dư API Prepaid Credit',
+      detailEn: creditBlocker
+        ? resolvePlayerFacingError(creditBlocker, 'en').reason
+        : `Verified $${bal.toFixed(2)} available on ${acctLabel} (est. $${preflight.estimatedCostUsd.toFixed(2)}).`,
+      detailVi: creditBlocker
+        ? resolvePlayerFacingError(creditBlocker, 'vi').reason
+        : `Đã xác minh $${bal.toFixed(2)} trên ${acctLabel} (ước tính $${preflight.estimatedCostUsd.toFixed(2)}).`,
+      issue: creditBlocker,
+    });
+  } else {
+    checks.push({
+      id: 'api_credit',
+      status: 'not_required',
+      labelEn: 'API Prepaid Credit',
+      labelVi: 'Số dư API Prepaid Credit',
+      detailEn: `Covered by subscription plan on ${acctLabel} (no separate PAYG credit required).`,
+      detailVi: `Nằm trong gói đăng ký trên ${acctLabel} (không cần nạp API Credit riêng).`,
+    });
+  }
+
+  const quotaBlocker = preflight.issues.find(
+    (i) => i.resourceCategory === 'model_token_quota'
+  );
+  checks.push({
+    id: 'model_quota',
+    status: quotaBlocker ? 'blocked' : 'ready',
+    labelEn: 'Model token quota',
+    labelVi: 'Hạn mức token của Model',
+    detailEn: quotaBlocker
+      ? resolvePlayerFacingError(quotaBlocker, 'en').reason
+      : `Token quota verified for ${chosenModel} (est. ${Math.round(preflight.estimatedTokensMin / 1000)}k–${Math.round(preflight.estimatedTokensMax / 1000)}k tokens).`,
+    detailVi: quotaBlocker
+      ? resolvePlayerFacingError(quotaBlocker, 'vi').reason
+      : `Đủ hạn mức token cho ${chosenModel} (ước tính ${Math.round(preflight.estimatedTokensMin / 1000)}k–${Math.round(preflight.estimatedTokensMax / 1000)}k tokens).`,
+    issue: quotaBlocker,
+  });
+
+  const fundingBlocker = preflight.issues.find(
+    (i) => i.resourceCategory === 'development_budget'
+  );
+  const hasExplicitBudgetReq =
+    (typeof setup.requiredDevelopmentBudgetUsd === 'number' &&
+      setup.requiredDevelopmentBudgetUsd > 0) ||
+    (Boolean(preflight.isPaygAccount) && setup.budgetUsd > 0);
+  checks.push({
+    id: 'project_funding',
+    status: fundingBlocker ? 'blocked' : hasExplicitBudgetReq ? 'ready' : 'not_required',
+    labelEn: 'Development Project Budget',
+    labelVi: 'Ngân sách Dự án Phát triển',
+    detailEn: fundingBlocker
+      ? resolvePlayerFacingError(fundingBlocker, 'en').reason
+      : hasExplicitBudgetReq
+      ? `Allocated $${setup.budgetUsd.toFixed(2)} covers estimated $${(setup.requiredDevelopmentBudgetUsd ?? preflight.estimatedCostUsd).toFixed(2)}.`
+      : 'No separate project budget cap required (Marketing & Operating budgets remain independent).',
+    detailVi: fundingBlocker
+      ? resolvePlayerFacingError(fundingBlocker, 'vi').reason
+      : hasExplicitBudgetReq
+      ? `Đã phân bổ $${setup.budgetUsd.toFixed(2)} đáp ứng mức $${(setup.requiredDevelopmentBudgetUsd ?? preflight.estimatedCostUsd).toFixed(2)}.`
+      : 'Không yêu cầu giới hạn ngân sách dự án riêng (Ngân sách Marketing & Vận hành hoàn toàn tách biệt).',
+    issue: fundingBlocker,
+  });
+
+  return {
+    eligible: issues.length === 0,
+    checks,
+    issues,
+    setup,
+    preflight,
+    estimate: {
+      targetVersion: preview.targetVersion,
+      workflowStages: preview.workflowStages,
+      estimatedTokensMin: preflight.estimatedTokensMin,
+      estimatedTokensMax: preflight.estimatedTokensMax,
+      estimatedCostUsd: preflight.estimatedCostUsd,
+      estimatedSimHours: preflight.estimatedSimHours,
+      isPaygAccount: Boolean(preflight.isPaygAccount),
+      availablePrepaidCreditUsd: preflight.availablePrepaidCreditUsd ?? null,
+    },
+  };
+}
+
+export function startProductVersionProjectAction(
+  state: GameState,
+  productId: string,
+  setupOverrides: Partial<ProjectSetupConfig> & Partial<ProductUpgradeLaunchOptions> = {},
+  realNowMs = Date.now()
+): ActionResult & { product?: ProductRecord } {
+  const eligibility = evaluateProductUpgradeEligibility(
+    state,
+    productId,
+    setupOverrides,
+    realNowMs
+  );
+  if (!eligibility.eligible || !eligibility.setup) {
+    return failAction(
+      state,
+      eligibility.issues.length > 0 ? eligibility.issues : 'unknown_error'
+    );
+  }
+
+  const product = (state.productRegistry ?? []).find((p) => p.productId === productId)!;
+  const launchRes = launchStudioProjectAction(state, eligibility.setup, realNowMs);
   if (launchRes.error) {
     return launchRes;
   }
@@ -5409,6 +7287,8 @@ export function submitAcademyQuizAnswerAction(
 ): ActionResult & {
   evaluation: QuizSubmissionEvaluation;
   xpAwarded: number;
+  lessonJustCompleted?: boolean;
+  trackJustCompleted?: boolean;
 } {
   const res = submitAcademyAnswer({
     academy: state.academy ?? createInitialAcademyState(),
@@ -5418,13 +7298,25 @@ export function submitAcademyQuizAnswerAction(
     simEpochMs: state.gameClock.simEpochMs,
   });
 
-  const msg = res.evaluation.isCorrect
+  const msg = res.trackJustCompleted
     ? state.locale === 'vi'
-      ? `Trả lời đúng bài tập Học viện AI (+${res.xpAwarded} XP).`
-      : `Answered AI Academy challenge correctly (+${res.xpAwarded} XP).`
+      ? `Chúc mừng! Bạn đã hoàn thành 100% khóa học và nhận Chứng nhận (+${res.xpAwarded} XP kỹ năng).`
+      : `Congratulations! Course 100% completed & Certificate awarded (+${res.xpAwarded} Skill XP).`
+    : res.lessonJustCompleted
+    ? state.locale === 'vi'
+      ? `Hoàn thành bài học & nhận thưởng kỹ năng (+${res.xpAwarded} XP)!`
+      : `Lesson completed & skill reward granted (+${res.xpAwarded} XP)!`
+    : res.evaluation.isCorrect
+    ? state.locale === 'vi'
+      ? res.xpAwarded > 0
+        ? `Trả lời đúng câu hỏi Học viện (+${res.xpAwarded} XP).`
+        : 'Trả lời đúng! (Đã ghi nhận thưởng trước đó).'
+      : res.xpAwarded > 0
+      ? `Answered Academy challenge correctly (+${res.xpAwarded} XP).`
+      : 'Correct! (Reward already claimed previously).'
     : state.locale === 'vi'
-    ? `Hoàn thành câu luyện tập Học viện AI (+${res.xpAwarded} XP). Xem phân tích để ôn lại!`
-    : `Reviewed AI Academy question (+${res.xpAwarded} XP). Check feedback to reinforce!`;
+    ? `Chưa chính xác (+${res.xpAwarded} XP ôn tập). Xem giải thích và thử lại nhé!`
+    : `Not quite right (+${res.xpAwarded} review XP). Check feedback and try again!`;
 
   return {
     state: {
@@ -5441,15 +7333,25 @@ export function submitAcademyQuizAnswerAction(
     },
     evaluation: res.evaluation,
     xpAwarded: res.xpAwarded,
+    lessonJustCompleted: res.lessonJustCompleted,
+    trackJustCompleted: res.trackJustCompleted,
     toast: {
       id: `toast_acad_${realNowMs}_${state.nextIdCounter}`,
-      title: res.evaluation.isCorrect
+      title: res.trackJustCompleted
+        ? state.locale === 'vi'
+          ? 'Cấp Chứng nhận Khóa học!'
+          : 'Course Certificate Awarded!'
+        : res.lessonJustCompleted
+        ? state.locale === 'vi'
+          ? 'Hoàn thành Bài học!'
+          : 'Lesson Completed!'
+        : res.evaluation.isCorrect
         ? state.locale === 'vi'
           ? 'Chính xác!'
           : 'Correct!'
         : state.locale === 'vi'
-        ? 'Cần ôn lại thêm'
-        : 'Needs Review',
+        ? 'Chưa đúng — Thử lại nhé'
+        : 'Try Again',
       detail: msg,
       tone: res.evaluation.isCorrect ? 'success' : 'warning',
     },
@@ -5499,7 +7401,7 @@ export function completeAcademyLessonAction(
     lessonId,
     state.gameClock.simEpochMs
   );
-  if (!res.newlyCompleted) return state;
+  if (!res.newlyCompleted && res.nextAcademy === curAcademy) return state;
   return {
     ...state,
     academy: res.nextAcademy,
@@ -5550,7 +7452,7 @@ export function activateProductOperationsAction(
     simEpochMs: state.gameClock.simEpochMs,
   });
   if (!act.ok) {
-    return { state, error: act.reason };
+    return failAction(state, act.reason);
   }
 
   const planned = planOperationsWorkflowCycle({
@@ -5574,7 +7476,14 @@ export function activateProductOperationsAction(
     moneyUsd: state.money,
     simEpochMs: state.gameClock.simEpochMs,
     quotaNowMs,
+    locale: state.locale,
+    financialLedger: state.financialLedger,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
   });
+  const syncedRegistry = applyProductMarketingSpendDeltas(
+    state.productRegistry ?? [],
+    dispatched.productMarketingSpendByProductId
+  );
 
   const msg =
     state.locale === 'vi'
@@ -5585,6 +7494,8 @@ export function activateProductOperationsAction(
     state: {
       ...state,
       money: dispatched.moneyUsd,
+      financialLedger: dispatched.financialLedger,
+      productRegistry: syncedRegistry,
       productOperations: dispatched.opsState,
       aiCore: dispatched.aiCore,
       gameClock: dispatched.clock,
@@ -5627,6 +7538,8 @@ export function updateProductOperationsAction(
   if (!team) return { state };
 
   let nextMoney = state.money;
+  let nextLedger = state.financialLedger;
+  let nextRegistry = state.productRegistry ?? [];
   let nextClock = state.gameClock;
   let nextAiCore = state.aiCore;
   let dispatchedOps = nextOps;
@@ -5635,23 +7548,33 @@ export function updateProductOperationsAction(
     const quotaNowMs = getEffectiveQuotaClockMs(nextAiCore, nextClock.simEpochMs, realNowMs);
     const dispatched = dispatchReadyOperationalTasks({
       opsState: nextOps,
-      products: state.productRegistry ?? [],
+      products: nextRegistry,
       aiCore: nextAiCore,
       clock: nextClock,
       moneyUsd: nextMoney,
       simEpochMs: nextClock.simEpochMs,
       quotaNowMs,
+      locale: state.locale,
+      financialLedger: nextLedger,
+      dayKey: getSimDayKey(nextClock.simEpochMs),
     });
     dispatchedOps = dispatched.opsState;
     nextAiCore = dispatched.aiCore;
     nextClock = dispatched.clock;
     nextMoney = dispatched.moneyUsd;
+    nextLedger = dispatched.financialLedger;
+    nextRegistry = applyProductMarketingSpendDeltas(
+      nextRegistry,
+      dispatched.productMarketingSpendByProductId
+    );
   }
 
   return {
     state: {
       ...state,
       money: nextMoney,
+      financialLedger: nextLedger,
+      productRegistry: nextRegistry,
       productOperations: dispatchedOps,
       aiCore: nextAiCore,
       gameClock: nextClock,
@@ -5699,9 +7622,9 @@ export function triggerOperationsCycleAction(
 ): ActionResult {
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const team = curOps.teams.find((t) => t.operationsTeamId === teamId);
-  if (!team) return { state, error: 'operations_team_not_found' };
+  if (!team) return failAction(state, 'operations_team_not_found');
   const product = (state.productRegistry ?? []).find((p) => p.productId === team.productId);
-  if (!product) return { state, error: 'product_not_found' };
+  if (!product) return failAction(state, 'product_not_found');
 
   const planned = planOperationsWorkflowCycle({
     opsState: curOps,
@@ -5723,12 +7646,21 @@ export function triggerOperationsCycleAction(
     moneyUsd: state.money,
     simEpochMs: state.gameClock.simEpochMs,
     quotaNowMs,
+    locale: state.locale,
+    financialLedger: state.financialLedger,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
   });
+  const syncedRegistry = applyProductMarketingSpendDeltas(
+    state.productRegistry ?? [],
+    dispatched.productMarketingSpendByProductId
+  );
 
   return {
     state: syncCompanyChatWithSimulation({
       ...state,
       money: dispatched.moneyUsd,
+      financialLedger: dispatched.financialLedger,
+      productRegistry: syncedRegistry,
       productOperations: dispatched.opsState,
       aiCore: dispatched.aiCore,
       gameClock: dispatched.clock,
@@ -5752,12 +7684,20 @@ export function approveOperationalTaskAction(
 ): ActionResult {
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const target = curOps.tasks.find((t) => t.taskId === taskId);
-  if (!target) return { state, error: 'ops_task_not_found' };
+  if (!target) return failAction(state, 'ops_task_not_found');
 
   const requeued: ProductOperationsState = {
     ...curOps,
     tasks: curOps.tasks.map((t) =>
-      t.taskId === taskId ? { ...t, status: 'queued' as const, blockerReason: undefined } : t
+      t.taskId === taskId
+        ? {
+            ...t,
+            status: 'queued' as const,
+            blockerReason: undefined,
+            blockerIssue: undefined,
+            blockedSnapshotKey: undefined,
+          }
+        : t
     ),
   };
 
@@ -5775,32 +7715,48 @@ export function approveOperationalTaskAction(
     simEpochMs: state.gameClock.simEpochMs,
     quotaNowMs,
     approvedTaskIds: new Set([taskId]),
+    locale: state.locale,
+    financialLedger: state.financialLedger,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
   });
+  const syncedRegistry = applyProductMarketingSpendDeltas(
+    state.productRegistry ?? [],
+    dispatched.productMarketingSpendByProductId
+  );
 
   const updatedTask = dispatched.opsState.tasks.find((t) => t.taskId === taskId);
   if (
     updatedTask?.status === 'blocked_budget' ||
     updatedTask?.status === 'blocked_quota'
   ) {
-    return {
-      state: {
+    const formatted = resolvePlayerFacingError(
+      updatedTask.blockerIssue ?? updatedTask.blockerReason ?? 'unknown_error',
+      state.locale
+    );
+    const taskTitle = state.locale === 'vi' ? target.titleVi : target.titleEn;
+    return failAction(
+      {
         ...state,
         productOperations: dispatched.opsState,
         activityLog: appendLog(
           state,
-          `Approved task "${target.titleEn}" blocked: ${updatedTask.blockerReason}`,
+          state.locale === 'vi'
+            ? `Tác vụ "${taskTitle}" bị tạm dừng: ${formatted.fullMessage}`
+            : `Approved task "${taskTitle}" paused: ${formatted.fullMessage}`,
           'warning',
           realNowMs
         ),
       },
-      error: updatedTask.blockerReason,
-    };
+      updatedTask.blockerIssue ?? updatedTask.blockerReason ?? 'unknown_error'
+    );
   }
 
   return {
     state: syncCompanyChatWithSimulation({
       ...state,
       money: dispatched.moneyUsd,
+      financialLedger: dispatched.financialLedger,
+      productRegistry: syncedRegistry,
       productOperations: dispatched.opsState,
       aiCore: dispatched.aiCore,
       gameClock: dispatched.clock,
@@ -5881,7 +7837,7 @@ function translateOfficeError(error: string, locale: Locale): string {
     nothing_to_undo: isVi ? 'Không có thao tác nào để hoàn tác.' : 'Nothing to undo.',
     nothing_to_redo: isVi ? 'Không có thao tác nào để làm lại.' : 'Nothing to redo.',
   };
-  return map[error] ?? error;
+  return map[error] ?? sanitizeErrorForPlayer(error, locale).fullMessage;
 }
 
 function getTargetOffice(state: GameState): VirtualOfficeState {
@@ -5990,7 +7946,7 @@ export function createIndustryDivisionAction(
     ...params,
     simEpochMs: state.gameClock.simEpochMs,
   });
-  if (!created.ok) return { state, error: created.error };
+  if (!created.ok) return failAction(state, created.error);
   return {
     state: {
       ...state,
@@ -6774,7 +8730,7 @@ export function submitBossChatInstructionAction(
           scope: 'mvp',
           qualityTarget: 78,
           deadlineDays: 5,
-          budgetUsd: 50,
+          budgetUsd: 0,
           providerId: sub.providerId,
           accountId: sub.accountId,
           subscriptionInstanceId: sub.id,

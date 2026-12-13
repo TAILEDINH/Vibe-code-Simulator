@@ -53,6 +53,17 @@ interface DevelopmentScreenProps {
     newModelId?: string
   ) => void;
   onWaitForQuotaReset?: (projectId: string) => void;
+  onRefreshAiAccountStatus?: (accountId: string) => void;
+  onTopUpApiCredits?: (accountId: string, amountUsd: number) => void;
+  onUpdateApiBillingSettings?: (
+    accountId: string,
+    settings: {
+      monthlyBudgetUsd?: number | null;
+      autoRechargeEnabled?: boolean;
+      autoRechargeThresholdUsd?: number;
+      autoRechargeAmountUsd?: number;
+    }
+  ) => void;
   onFastForward?: (simMinutes: number) => void;
   onOpenMyProducts?: () => void;
   onOpenAcademyConcept?: (conceptId: string) => void;
@@ -69,6 +80,9 @@ export function DevelopmentScreen({
   onSubmitHumanGate,
   onSwitchProjectAccount,
   onWaitForQuotaReset,
+  onRefreshAiAccountStatus,
+  onTopUpApiCredits,
+  onUpdateApiBillingSettings,
   onFastForward,
   onOpenMyProducts,
   onOpenAcademyConcept,
@@ -159,6 +173,9 @@ export function DevelopmentScreen({
           onSwitchProjectAccount?.(projectId, targetAccountId, newModelId)
         }
         onWaitForQuotaReset={(projectId) => onWaitForQuotaReset?.(projectId)}
+        onRefreshAiAccountStatus={onRefreshAiAccountStatus}
+        onTopUpApiCredits={onTopUpApiCredits}
+        onUpdateApiBillingSettings={onUpdateApiBillingSettings}
         onFastForward={(mins) => onFastForward?.(mins)}
         onOpenAiWindow={onOpenAiWindow}
         onSwitchMode={onChangeView}

@@ -7,6 +7,7 @@ import {
 import { getDict } from '../i18n';
 import { Locale } from '../i18n/types';
 import { PhysicalSpaceCanvas25D } from '../office25d/PhysicalSpaceCanvas25D';
+import { PhysicalOutdoorDebugMode } from '../office25d/roomDebugOverlay';
 import { StudioSceneState, StudioZoneKey } from '../office25d/physicalTypes';
 import {
   ActiveSpaceMode,
@@ -27,6 +28,7 @@ interface StudioCanvasProps {
   onOpenWorldRoadmap?: () => void;
   modalOpen?: boolean;
   debugOverlay?: boolean;
+  physicalOutdoorDebugMode?: PhysicalOutdoorDebugMode;
   officeBuildMode?: boolean;
   showBuildButton?: boolean;
   virtualBadgeLabel?: string;
@@ -41,10 +43,11 @@ const ZONE_ICON_MAP: Record<StudioZoneKey, GameIconKey> = {
   ai_agents: 'router',
   server_rack: 'upgrades',
   products: 'milestone',
+  bed: 'milestone',
 };
 
 const ZONE_DICT_KEY: Record<
-  StudioZoneKey,
+  Exclude<StudioZoneKey, 'bed'>,
   'computer' | 'notice_board' | 'academy' | 'ai_agents' | 'server_rack' | 'products'
 > = {
   computer: 'computer',
@@ -64,6 +67,7 @@ export const StudioCanvas = memo(function StudioCanvas({
   onOpenWorldRoadmap,
   modalOpen = false,
   debugOverlay = false,
+  physicalOutdoorDebugMode = 'off',
   officeBuildMode = false,
   showBuildButton = true,
   virtualBadgeLabel,
@@ -77,7 +81,13 @@ export const StudioCanvas = memo(function StudioCanvas({
 
   const d = getDict(locale);
   const isVi = locale === 'vi';
-  const hoveredLabel = hoveredZone ? d.zones[ZONE_DICT_KEY[hoveredZone]] : null;
+  const hoveredLabel = hoveredZone
+    ? hoveredZone === 'bed'
+      ? isVi
+        ? 'Giường ngủ (Đi ngủ & Qua ngày)'
+        : 'Bed (Go to Sleep)'
+      : d.zones[ZONE_DICT_KEY[hoveredZone]]
+    : null;
 
   const maxPhysSpec = getWorldStageSpec(sceneState.worldStage);
   const viewPhysSpec = sceneState.viewingPhysicalStage
@@ -97,6 +107,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             locale={locale}
             modalOpen={modalOpen}
             debugOverlay={debugOverlay}
+            outdoorDebugMode={physicalOutdoorDebugMode}
             onHoverZone={setHoveredZone}
             onSelectZone={onSelectZone}
           />

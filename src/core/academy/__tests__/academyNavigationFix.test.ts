@@ -3,6 +3,7 @@ import {
   ACADEMY_LESSONS,
   ACADEMY_QUESTIONS,
   completeAcademyLesson,
+  computeAcademyGameplayModifiers,
   getAcademyTrackSummary,
   getLessonsForAcademy,
   getQuestionsForLesson,
@@ -95,12 +96,13 @@ describe('Academy Navigation Fix, Idempotent Completion & Reload Persistence', (
       q.questionId
     );
 
-    // Enter Step 6 Summary -> completeAcademyLessonAction marks lesson complete once
-    state = saveAcademyLessonStepAction(state, techLesson.id, 6);
+    // Enter Step 2 & complete -> completeAcademyLessonAction marks lesson complete once and clears stale draft
+    state = saveAcademyLessonStepAction(state, techLesson.id, 2);
     const completed1 = completeAcademyLessonAction(state, techLesson.id);
     const firstCompletedTs =
       completed1.academy.lessonProgress[techLesson.id]?.completedAtSimMs;
     expect(firstCompletedTs).toBeTruthy();
+    expect(completed1.academy.lessonDrafts?.[techLesson.id]).toBeUndefined();
 
     // Re-invoking completeAcademyLesson does not overwrite timestamp or duplicate completion
     const completed2 = completeAcademyLesson(
@@ -114,7 +116,30 @@ describe('Academy Navigation Fix, Idempotent Completion & Reload Persistence', (
     );
   });
 
-  it('supports finishing the last lesson in a course and persists completion across save & reload', () => {
+  it('grants direct per-lesson UI skill points for every completed Design module', () => {
+    const t0 = Date.UTC(2026, 5, 1, 9, 0, 0);
+    let state = createInitialState(t0, 'vi');
+    const designLessons = getLessonsForAcademy('design');
+    expect(designLessons.length).toBeGreaterThanOrEqual(2);
+
+    // Complete Module 1 -> UI bonus immediately increases by +3
+    for (const q of getQuestionsForLesson(designLessons[0]!.id)) {
+      state = submitAcademyQuizAnswerAction(state, q.questionId, q.correctAnswer).state;
+    }
+    const modsAfter1 = computeAcademyGameplayModifiers(state.academy, state.skills);
+    expect(modsAfter1.uiQualityBonus).toBeGreaterThanOrEqual(3);
+    expect(state.academy.lessonProgress[designLessons[0]!.id]?.completedAtSimMs).toBeTruthy();
+    expect(state.academy.lessonDrafts?.[designLessons[0]!.id]).toBeUndefined();
+
+    // Complete Module 2 -> UI bonus scales up further (>= +6)
+    for (const q of getQuestionsForLesson(designLessons[1]!.id)) {
+      state = submitAcademyQuizAnswerAction(state, q.questionId, q.correctAnswer).state;
+    }
+    const modsAfter2 = computeAcademyGameplayModifiers(state.academy, state.skills);
+    expect(modsAfter2.uiQualityBonus).toBeGreaterThanOrEqual(6);
+  });
+
+  it('supports finishing the last lesson in a course and persists completion across save & reload without stale drafts', () => {
     const t0 = Date.UTC(2026, 5, 1, 9, 0, 0);
     let state = createInitialState(t0, 'en');
     const bizLessons = getLessonsForAcademy('business');
@@ -125,7 +150,6 @@ describe('Academy Navigation Fix, Idempotent Completion & Reload Persistence', (
       for (const q of qs) {
         state = submitAcademyQuizAnswerAction(state, q.questionId, q.correctAnswer).state;
       }
-      state = saveAcademyLessonStepAction(state, lesson.id, 6);
       state = completeAcademyLessonAction(state, lesson.id);
     }
 
@@ -134,13 +158,13 @@ describe('Academy Navigation Fix, Idempotent Completion & Reload Persistence', (
     expect(summary.totalLessons).toBe(bizLessons.length);
     expect(summary.progressPct).toBe(100);
 
-    // Last lesson still stays persisted cleanly across offline/reload hydration
+    // Last lesson stays persisted cleanly across offline/reload hydration with no stale step draft
     const lastLesson = bizLessons[bizLessons.length - 1]!;
     const reloaded = parseAndApplyOffline(JSON.stringify(state), t0 + 120_000);
     expect(
       reloaded.state.academy.lessonProgress[lastLesson.id]?.completedAtSimMs
     ).toBeTruthy();
-    expect(reloaded.state.academy.lessonDrafts?.[lastLesson.id]?.currentStep).toBe(6);
+    expect(reloaded.state.academy.lessonDrafts?.[lastLesson.id]).toBeUndefined();
     expect(
       getAcademyTrackSummary(reloaded.state.academy, 'business').completedLessons
     ).toBe(bizLessons.length);

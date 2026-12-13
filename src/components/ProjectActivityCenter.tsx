@@ -11,9 +11,11 @@ import {
 } from 'lucide-react';
 import {
   formatResetDiagnostics,
+  getAccountCanonicalStatus,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
 import { StudioProject, partitionStudioProjects } from '../core/projects';
+import { getActiveProjectsSummary } from '../core/projects/activeProjectSelector';
 import { getCompanyOperationalCounters } from '../engine/simulation';
 import { formatCompactTokens } from '../i18n/format';
 import { GameState } from '../types/game';
@@ -53,12 +55,13 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
   const isVi = state.locale === 'vi';
   const projects = state.studioProjects ?? [];
   const { active: activeProjects, history: historyProjects } = partitionStudioProjects(projects);
+  const activeSummary = getActiveProjectsSummary(state);
   const counters = getCompanyOperationalCounters(state);
   const simMs = state.gameClock?.simEpochMs ?? Date.UTC(2026, 5, 1, 8, 0);
   const quotaNowMs = getEffectiveQuotaClockMs(state.aiCore, simMs);
 
   const counts = {
-    active: 0,
+    active: activeSummary.activePersonalProject ? 1 : 0,
     approval: 0,
     quota: 0,
     attention: 0,
@@ -99,8 +102,17 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
           </span>
         )}
         {counts.quota > 0 && (
-          <span className="pill mono" style={{ fontSize: 10, padding: '1px 6px', background: '#fdecec', color: '#a52828' }}>
-            {counts.quota} Quota
+          <span
+            className="pill mono"
+            style={{
+              fontSize: 10,
+              padding: '1px 6px',
+              background: 'var(--status-danger-bg)',
+              color: 'var(--status-danger-text)',
+              borderColor: 'var(--status-danger-border)',
+            }}
+          >
+            {counts.quota} {isVi ? 'Tạm dừng' : 'Paused'}
           </span>
         )}
         {counts.attention > 0 && (
@@ -165,6 +177,9 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
               const latestEvent = p.activityFeed?.[0];
               const latest = p.timeline[p.timeline.length - 1];
               const acct = state.aiCore?.accounts?.[p.accountId];
+              const canonicalAcct = p.accountId
+                ? getAccountCanonicalStatus(state.aiCore, p.accountId, quotaNowMs)
+                : null;
               const resetDiag =
                 p.pauseInfo?.resetAt && kind === 'quota'
                   ? formatResetDiagnostics(
@@ -230,7 +245,11 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <span style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>
                       {kind === 'quota'
-                        ? p.pauseInfo?.reason === 'subscription_inactive'
+                        ? canonicalAcct && !canonicalAcct.eligible
+                          ? isVi
+                            ? canonicalAcct.statusBadgeVi
+                            : canonicalAcct.statusBadgeEn
+                          : p.pauseInfo?.reason === 'subscription_inactive'
                           ? isVi
                             ? 'Gói tháng hết hạn — cần gia hạn/đổi TK'
                             : 'Monthly plan expired — renew or switch'

@@ -71,8 +71,9 @@ export function KnowledgeTreeMap({
                 cursor: 'pointer',
                 padding: 10,
                 borderRadius: 12,
-                background: isSelected ? 'var(--paper)' : def.bgTint,
+                background: isSelected ? 'var(--surface-elevated)' : 'var(--surface-secondary)',
                 border: `1.5px solid ${isSelected ? def.color : 'var(--border-soft)'}`,
+                borderLeft: `4px solid ${def.color}`,
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 7,
@@ -80,7 +81,7 @@ export function KnowledgeTreeMap({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 5 }}>
-                <span style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--ink-primary)' }}>
+                <span style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--text-primary)' }}>
                   {d.skills[skillId].shortName}
                 </span>
                 <span className="pill mono" style={{ fontSize: 10.5, padding: '1px 6px' }}>

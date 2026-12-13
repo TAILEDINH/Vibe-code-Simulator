@@ -1,4 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Bot,
+  Check,
+  CheckCircle2,
+  Layers,
+  Maximize2,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { formatCurrency } from '../i18n/format';
 import { VirtualOfficeWorkforce } from '../core/office/agentWorkplaceMapper';
 import {
   DEPARTMENT_REQUIREMENTS,
@@ -84,9 +95,12 @@ export const OfficeRoomInspector: React.FC<OfficeRoomInspectorProps> = ({
   const isVi = language === 'vi';
   const [nameInput, setNameInput] = useState(room.customName ?? '');
   const [selectedPodKey, setSelectedPodKey] = useState('');
+  const [activeTab, setActiveTab] = useState<'assign' | 'style' | 'manage'>('assign');
+  const [confirmDemolish, setConfirmDemolish] = useState(false);
 
   useEffect(() => {
     setNameInput(room.customName ?? '');
+    setConfirmDemolish(false);
   }, [room.id, room.customName]);
 
   const deptSpec = DEPARTMENT_REQUIREMENTS_BY_ID[room.departmentId];
@@ -110,359 +124,442 @@ export const OfficeRoomInspector: React.FC<OfficeRoomInspectorProps> = ({
     [office.productWorkAreas, room.id]
   );
 
+  const isReady =
+    readiness.hasAccessibleEntrance &&
+    readiness.usableWorkstations >= readiness.requiredWorkstations;
+
   return (
-    <div data-testid="office-room-inspector" className="office-room-inspector">
+    <aside
+      data-testid="office-room-inspector"
+      className="build-right-inspector office-room-inspector-dark"
+      aria-label={isVi ? 'Quản lý & Phân công Phòng' : 'Room Assignment & Inspector'}
+    >
       {/* Header */}
-      <div className="office-inspector-head">
-        <div>
-          <div className="office-inspector-label" style={{ color: '#0f766e' }}>
-            {isVi ? 'Thanh Tra Phòng 2.5D' : '2.5D Room Inspector'}
+      <div className="build-inspector-head">
+        <div style={{ minWidth: 0 }}>
+          <div className="build-inspector-kicker">
+            {isVi ? 'Phòng đã chọn' : 'Selected Room'} · {room.width}×{room.height}
           </div>
-          <div style={{ fontWeight: 800, fontSize: 13.5, color: '#0f172a' }}>
+          <h3 className="build-inspector-title">
             {room.customName ||
               (isVi ? deptSpec?.nameVi : deptSpec?.nameEn) ||
               room.departmentId}
-          </div>
-          <div style={{ fontSize: 11, color: '#64748b' }}>
-            {room.width}×{room.height} ({room.width * room.height} tiles) • ({room.x},{' '}
-            {room.y})
-          </div>
-        </div>
-        <button type="button" onClick={onClose} className="office-action-btn">
-          ✕
-        </button>
-      </div>
-
-      {/* Custom Name & Department Assignment */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div className="office-inspector-label">
-          {isVi ? 'Tên Phòng Tùy Chỉnh' : 'Custom Room Name'}
-        </div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <input
-            type="text"
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            placeholder={isVi ? deptSpec?.nameVi : deptSpec?.nameEn}
-            className="office-inspector-input"
-          />
-          <button
-            type="button"
-            onClick={() => onRenameRoom(room.id, nameInput)}
-            className="office-action-btn office-action-btn-dark"
-          >
-            {isVi ? 'Lưu' : 'Save'}
-          </button>
-        </div>
-
-        <div className="office-inspector-label" style={{ marginTop: 2 }}>
-          {isVi ? 'Chức Năng Bộ Phận' : 'Department Function'}
-        </div>
-        <select
-          data-testid="room-dept-select"
-          value={room.departmentId}
-          onChange={(e) =>
-            onAssignDepartment(room.id, e.target.value as VirtualDepartmentId)
-          }
-          className="office-inspector-select"
-        >
-          {DEPARTMENT_REQUIREMENTS.map((dept) => (
-            <option key={dept.id} value={dept.id}>
-              {isVi ? dept.nameVi : dept.nameEn}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Live Functional Readiness Checklist */}
-      <div className="office-inspector-box">
-        <div className="office-inspector-label">
-          {isVi ? 'Kiểm Tra Khả Năng Hoạt Động' : 'Functional Readiness'}
-        </div>
-        <div className="office-inspector-row">
-          <span>{isVi ? 'Trạm làm việc hợp lệ:' : 'Usable Workstations:'}</span>
-          <strong
-            style={{
-              color:
-                readiness.usableWorkstations >= readiness.requiredWorkstations
-                  ? '#047857'
-                  : '#b45309',
-            }}
-          >
-            {readiness.usableWorkstations} / {readiness.requiredWorkstations}
-          </strong>
-        </div>
-        <div className="office-inspector-row">
-          <span>{isVi ? 'Lối đi từ cửa chính:' : 'Entrance Access Route:'}</span>
-          <strong
-            style={{
-              color: readiness.hasAccessibleEntrance ? '#047857' : '#b91c1c',
-            }}
-          >
-            {readiness.hasAccessibleEntrance
-              ? isVi
-                ? 'Thông suốt (A*)'
-                : 'Accessible (A*)'
-              : isVi
-              ? 'Bị chặn / Thiếu cửa!'
-              : 'Blocked / Needs Door!'}
-          </strong>
-        </div>
-        <div style={{ fontSize: 10.5, color: '#475569' }}>
-          {isVi ? deptSpec?.requiredEquipmentNoteVi : deptSpec?.requiredEquipmentNoteEn}
-        </div>
-        {(isVi ? readiness.missingItemsVi : readiness.missingItemsEn).length > 0 && (
+          </h3>
           <div
-            style={{
-              borderRadius: 6,
-              background: '#fef3c7',
-              padding: '4px 6px',
-              fontSize: 10.5,
-              color: '#92400e',
-              fontWeight: 600,
-            }}
+            className="mono"
+            style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}
           >
-            {isVi ? 'Cần bổ sung: ' : 'Missing: '}
-            {(isVi ? readiness.missingItemsVi : readiness.missingItemsEn).join(', ')}
+            ({room.x}, {room.y}) · {room.width * room.height} {isVi ? 'ô' : 'tiles'}
           </div>
-        )}
-      </div>
-
-      {/* Floor & Wall Materials */}
-      <div className="office-inspector-section">
-        <div className="office-inspector-label">
-          {isVi ? 'Chất Liệu Sàn ($5/ô)' : 'Floor Style ($5/tile)'}
         </div>
-        <div className="office-inspector-grid-3">
-          {FLOOR_MATERIAL_CATALOG.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => onPaintFloor(room.id, f.id)}
-              className={`office-cat-btn ${room.floorStyle === f.id ? 'active' : ''}`}
-              style={{ fontSize: 10, padding: '4px 6px' }}
-            >
-              <span
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: 2,
-                  backgroundColor: f.primaryHex,
-                  border: '1px solid #94a3b8',
-                  flexShrink: 0,
-                }}
-              />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {isVi ? f.nameVi : f.nameEn}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="office-inspector-label">
-          {isVi ? 'Kiểu Tường / Vách Ngăn' : 'Wall Style'}
-        </div>
-        <select
-          value={room.wallStyle}
-          onChange={(e) =>
-            onChangeWallStyle(room.id, e.target.value as WallMaterialStyle)
-          }
-          className="office-inspector-select"
-        >
-          {WALL_MATERIAL_CATALOG.map((w) => (
-            <option key={w.id} value={w.id}>
-              {isVi ? w.nameVi : w.nameEn}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Structural Resize, Split & Merge */}
-      <div className="office-inspector-section">
-        <div className="office-inspector-label">
-          {isVi ? 'Cấu Trúc & Kích Thước' : 'Dimensions & Structure'}
-        </div>
-        <div className="office-inspector-grid-4">
-          <button
-            type="button"
-            onClick={() =>
-              onResizeRoom(room.id, { ...room, width: room.width + 1 })
-            }
-            className="office-action-btn"
-          >
-            +W
-          </button>
-          <button
-            type="button"
-            disabled={room.width <= 3}
-            onClick={() =>
-              onResizeRoom(room.id, { ...room, width: room.width - 1 })
-            }
-            className="office-action-btn"
-          >
-            -W
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              onResizeRoom(room.id, { ...room, height: room.height + 1 })
-            }
-            className="office-action-btn"
-          >
-            +H
-          </button>
-          <button
-            type="button"
-            disabled={room.height <= 3}
-            onClick={() =>
-              onResizeRoom(room.id, { ...room, height: room.height - 1 })
-            }
-            className="office-action-btn"
-          >
-            -H
-          </button>
-        </div>
-
-        <div className="office-build-popover-grid">
-          <button
-            type="button"
-            disabled={room.width < 6}
-            onClick={() =>
-              onSplitRoom(room.id, 'vertical', Math.floor(room.width / 2))
-            }
-            className="office-action-btn"
-          >
-            {isVi ? 'Chia Dọc (≥6W)' : 'Split Vert (≥6W)'}
-          </button>
-          <button
-            type="button"
-            disabled={room.height < 6}
-            onClick={() =>
-              onSplitRoom(room.id, 'horizontal', Math.floor(room.height / 2))
-            }
-            className="office-action-btn"
-          >
-            {isVi ? 'Chia Ngang (≥6H)' : 'Split Horiz (≥6H)'}
-          </button>
-        </div>
-
-        {mergeCandidates.map((cand) => (
-          <button
-            key={cand.id}
-            type="button"
-            onClick={() => onMergeRooms(room.id, cand.id)}
-            className="office-action-btn"
-            style={{ background: '#f0fdfa', borderColor: '#5eead4', color: '#0f766e' }}
-          >
-            {isVi ? 'Gộp với ' : 'Merge with '}
-            {cand.customName || cand.departmentId}
-          </button>
-        ))}
-      </div>
-
-      {/* Product / Project Pods in this Room */}
-      <div className="office-inspector-section">
-        <div className="office-inspector-label">
-          {isVi ? 'Khu Dự Án / Sản Phẩm' : 'Product / Project Pods'}
-        </div>
-        {boundPods.map((pod) => (
-          <div key={pod.id} className="office-inspector-row">
-            <span style={{ fontWeight: 600 }}>{pod.title}</span>
-            <button
-              type="button"
-              onClick={() => onRemoveProductPod(pod.id)}
-              className="office-action-btn"
-              style={{ color: '#b91c1c' }}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-        {productOptions.length > 0 && (
-          <div style={{ display: 'flex', gap: 4 }}>
-            <select
-              value={selectedPodKey}
-              onChange={(e) => setSelectedPodKey(e.target.value)}
-              className="office-inspector-select"
-            >
-              <option value="">
-                {isVi ? 'Chọn dự án/sản phẩm...' : 'Select project/product...'}
-              </option>
-              {productOptions.map((opt) => (
-                <option
-                  key={`${opt.sourceType}:${opt.targetId}`}
-                  value={`${opt.sourceType}:${opt.targetId}`}
-                >
-                  {opt.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              disabled={!selectedPodKey}
-              onClick={() => {
-                const match = productOptions.find(
-                  (o) => `${o.sourceType}:${o.targetId}` === selectedPodKey
-                );
-                if (match) {
-                  onAssignProductPod(match, room.id);
-                  setSelectedPodKey('');
-                }
-              }}
-              className="office-action-btn office-action-btn-dark"
-            >
-              +Pod
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Agents Working in Room */}
-      <div className="office-inspector-section">
-        <div className="office-inspector-label">
-          {isVi
-            ? `Nhân sự Robot (${agentsInRoom.length})`
-            : `Assigned Robots (${agentsInRoom.length})`}
-        </div>
-        {agentsInRoom.length === 0 ? (
-          <div style={{ fontSize: 11, color: '#94a3b8' }}>
-            {isVi ? 'Chưa có Agent làm việc ở đây.' : 'No active Agents currently in room.'}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {agentsInRoom.map((emp) => (
-              <button
-                key={emp.id}
-                type="button"
-                onClick={() => onSelectAgent(emp.agentKey)}
-                className="office-action-btn"
-                style={{ justifyContent: 'space-between' }}
-              >
-                <span>{emp.name}</span>
-                <span style={{ fontSize: 10, opacity: 0.7 }}>{emp.status}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Demolish Room */}
-      <div className="office-inspector-section">
         <button
           type="button"
-          onClick={() => onDemolishRoom(room.id)}
-          className="office-action-btn"
-          style={{
-            justifyContent: 'center',
-            background: '#fef2f2',
-            borderColor: '#fecaca',
-            color: '#b91c1c',
-            fontWeight: 700,
-          }}
+          onClick={onClose}
+          className="btn-icon"
+          aria-label={isVi ? 'Đóng' : 'Close'}
+          style={{ width: 28, height: 28 }}
         >
-          🔨 {isVi ? 'Phá Dỡ Phòng (Hoàn 70%)' : 'Demolish Room (70% Refund)'}
+          <X size={14} />
         </button>
       </div>
-    </div>
+
+      {/* Live Compact Readiness Strip */}
+      <div
+        className="build-readiness-strip"
+        style={{
+          borderColor: isReady
+            ? 'var(--status-success-border)'
+            : 'var(--status-warning-border)',
+          background: isReady
+            ? 'var(--status-success-bg)'
+            : 'var(--status-warning-bg)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {isReady ? (
+            <CheckCircle2 size={14} color="var(--status-success)" />
+          ) : (
+            <AlertTriangle size={14} color="var(--status-warning)" />
+          )}
+          <span
+            style={{
+              fontSize: 11.5,
+              fontWeight: 700,
+              color: isReady ? 'var(--status-success-text)' : 'var(--status-warning-text)',
+            }}
+          >
+            {isReady
+              ? isVi
+                ? 'Sẵn sàng hoạt động'
+                : 'Operational'
+              : isVi
+              ? 'Cần hoàn thiện'
+              : 'Needs Setup'}
+          </span>
+        </div>
+        <span className="mono" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+          {readiness.usableWorkstations}/{readiness.requiredWorkstations}{' '}
+          {isVi ? 'trạm' : 'seats'} ·{' '}
+          {readiness.hasAccessibleEntrance
+            ? isVi
+              ? 'Có cửa'
+              : 'Access OK'
+            : isVi
+            ? 'Thiếu cửa'
+            : 'No Door'}
+        </span>
+      </div>
+
+      {/* Compact 3-Tab Switcher so the inspector stays tidy & never overwhelms */}
+      <div className="build-seg-tabs" role="tablist">
+        {(
+          [
+            ['assign', isVi ? 'Chức năng' : 'Assign'],
+            ['style', isVi ? 'Vật liệu' : 'Style'],
+            ['manage', isVi ? 'Kích thước' : 'Layout'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            className={`build-seg-tab ${activeTab === id ? 'active' : ''}`}
+            onClick={() => setActiveTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: ROOM FUNCTIONAL ASSIGNMENT & NAME */}
+      {activeTab === 'assign' && (
+        <div className="build-inspector-scroll-section">
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input
+              type="text"
+              value={nameInput}
+              onChange={(e) => setNameInput(e.target.value)}
+              placeholder={isVi ? deptSpec?.nameVi : deptSpec?.nameEn}
+              className="build-dark-input"
+            />
+            <button
+              type="button"
+              onClick={() => onRenameRoom(room.id, nameInput)}
+              className="btn btn-primary btn-xs"
+            >
+              {isVi ? 'Lưu' : 'Save'}
+            </button>
+          </div>
+
+          <div className="build-section-label" style={{ marginTop: 4 }}>
+            <Layers size={12} color="var(--status-info)" />
+            <span>{isVi ? 'Chọn Chức năng Phòng' : 'Assign Room Function'}</span>
+          </div>
+
+          {/* Native select preserved for deterministic tests & accessibility */}
+          <select
+            data-testid="room-dept-select"
+            value={room.departmentId}
+            onChange={(e) =>
+              onAssignDepartment(room.id, e.target.value as VirtualDepartmentId)
+            }
+            className="build-dark-select"
+          >
+            {DEPARTMENT_REQUIREMENTS.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {isVi ? dept.nameVi : dept.nameEn}
+              </option>
+            ))}
+          </select>
+
+          {/* Visual 2-Column Quick Department Assignment Grid */}
+          <div className="build-dept-grid">
+            {DEPARTMENT_REQUIREMENTS.map((dept) => {
+              const active = room.departmentId === dept.id;
+              return (
+                <button
+                  key={dept.id}
+                  type="button"
+                  data-testid={`assign-dept-${dept.id}`}
+                  onClick={() => onAssignDepartment(room.id, dept.id)}
+                  className={`build-dept-chip ${active ? 'active' : ''}`}
+                >
+                  <span
+                    className="build-dept-swatch"
+                    style={{ backgroundColor: dept.accentColor }}
+                  />
+                  <span className="build-dept-chip-label">
+                    {isVi ? dept.nameVi : dept.nameEn}
+                  </span>
+                  {active && <Check size={12} color="var(--primary)" style={{ flexShrink: 0 }} />}
+                </button>
+              );
+            })}
+          </div>
+
+          {(isVi ? readiness.missingItemsVi : readiness.missingItemsEn).length > 0 && (
+            <div className="build-requirement-warn">
+              {isVi ? 'Cần bổ sung: ' : 'Missing: '}
+              {(isVi ? readiness.missingItemsVi : readiness.missingItemsEn).join(', ')}
+            </div>
+          )}
+
+          {/* Assigned Agents */}
+          <div className="build-section-label" style={{ marginTop: 4 }}>
+            <Bot size={12} color="var(--primary)" />
+            <span>
+              {isVi
+                ? `Agent trong phòng (${agentsInRoom.length})`
+                : `Assigned Agents (${agentsInRoom.length})`}
+            </span>
+          </div>
+          {agentsInRoom.length === 0 ? (
+            <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+              {isVi ? 'Chưa có Agent làm việc trong phòng này.' : 'No active Agents assigned here yet.'}
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {agentsInRoom.map((emp) => (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => onSelectAgent(emp.agentKey)}
+                  className="btn btn-outline btn-xs"
+                  style={{ justifyContent: 'space-between' }}
+                >
+                  <span>{emp.name}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{emp.status}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: FLOOR & WALL MATERIALS */}
+      {activeTab === 'style' && (
+        <div className="build-inspector-scroll-section">
+          <div className="build-section-label">
+            <span>
+              {isVi
+                ? `Chất liệu Sàn (${formatCurrency(5, 'vi')}/ô)`
+                : `Floor Material (${formatCurrency(5, 'en')}/tile)`}
+            </span>
+          </div>
+          <div className="build-swatch-grid">
+            {FLOOR_MATERIAL_CATALOG.map((f) => {
+              const active = room.floorStyle === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => onPaintFloor(room.id, f.id)}
+                  className={`build-swatch-card ${active ? 'active' : ''}`}
+                >
+                  <span
+                    className="build-swatch-preview"
+                    style={{
+                      background: `linear-gradient(135deg, ${f.primaryHex}, ${f.secondaryHex})`,
+                    }}
+                  />
+                  <span className="build-swatch-label">
+                    {isVi ? f.nameVi : f.nameEn}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="build-section-label" style={{ marginTop: 6 }}>
+            <span>{isVi ? 'Vách ngăn & Tường' : 'Walls & Partitions'}</span>
+          </div>
+          <select
+            value={room.wallStyle}
+            onChange={(e) =>
+              onChangeWallStyle(room.id, e.target.value as WallMaterialStyle)
+            }
+            className="build-dark-select"
+          >
+            {WALL_MATERIAL_CATALOG.map((w) => (
+              <option key={w.id} value={w.id}>
+                {isVi ? w.nameVi : w.nameEn}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* TAB 3: DIMENSIONS, SPLIT, MERGE, PODS & DEMOLISH */}
+      {activeTab === 'manage' && (
+        <div className="build-inspector-scroll-section">
+          <div className="build-section-label">
+            <Maximize2 size={12} color="var(--status-info)" />
+            <span>{isVi ? 'Điều chỉnh Kích thước' : 'Resize Room'}</span>
+          </div>
+          <div className="build-dim-grid">
+            <button
+              type="button"
+              onClick={() => onResizeRoom(room.id, { ...room, width: room.width + 1 })}
+              className="btn btn-outline btn-xs"
+            >
+              +W
+            </button>
+            <button
+              type="button"
+              disabled={room.width <= 3}
+              onClick={() => onResizeRoom(room.id, { ...room, width: room.width - 1 })}
+              className="btn btn-outline btn-xs"
+            >
+              -W
+            </button>
+            <button
+              type="button"
+              onClick={() => onResizeRoom(room.id, { ...room, height: room.height + 1 })}
+              className="btn btn-outline btn-xs"
+            >
+              +H
+            </button>
+            <button
+              type="button"
+              disabled={room.height <= 3}
+              onClick={() => onResizeRoom(room.id, { ...room, height: room.height - 1 })}
+              className="btn btn-outline btn-xs"
+            >
+              -H
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+            <button
+              type="button"
+              disabled={room.width < 6}
+              onClick={() =>
+                onSplitRoom(room.id, 'vertical', Math.floor(room.width / 2))
+              }
+              className="btn btn-outline btn-xs"
+            >
+              {isVi ? 'Chia Dọc (≥6W)' : 'Split Vert (≥6W)'}
+            </button>
+            <button
+              type="button"
+              disabled={room.height < 6}
+              onClick={() =>
+                onSplitRoom(room.id, 'horizontal', Math.floor(room.height / 2))
+              }
+              className="btn btn-outline btn-xs"
+            >
+              {isVi ? 'Chia Ngang (≥6H)' : 'Split Horiz (≥6H)'}
+            </button>
+          </div>
+
+          {mergeCandidates.map((cand) => (
+            <button
+              key={cand.id}
+              type="button"
+              onClick={() => onMergeRooms(room.id, cand.id)}
+              className="btn btn-primary btn-xs"
+            >
+              {isVi ? 'Gộp với ' : 'Merge with '}
+              {cand.customName || cand.departmentId}
+            </button>
+          ))}
+
+          {/* Product / Project Pods */}
+          <div className="build-section-label" style={{ marginTop: 6 }}>
+            <span>{isVi ? 'Khu Dự án / Sản phẩm' : 'Product / Project Pods'}</span>
+          </div>
+          {boundPods.map((pod) => (
+            <div key={pod.id} className="build-pod-row">
+              <span>{pod.title}</span>
+              <button
+                type="button"
+                onClick={() => onRemoveProductPod(pod.id)}
+                className="btn-icon"
+                style={{ width: 22, height: 22 }}
+                aria-label="Remove pod"
+              >
+                <X size={12} color="var(--status-danger-text)" />
+              </button>
+            </div>
+          ))}
+          {productOptions.length > 0 && (
+            <div style={{ display: 'flex', gap: 5 }}>
+              <select
+                value={selectedPodKey}
+                onChange={(e) => setSelectedPodKey(e.target.value)}
+                className="build-dark-select"
+              >
+                <option value="">
+                  {isVi ? 'Chọn dự án/sản phẩm...' : 'Select project/product...'}
+                </option>
+                {productOptions.map((opt) => (
+                  <option
+                    key={`${opt.sourceType}:${opt.targetId}`}
+                    value={`${opt.sourceType}:${opt.targetId}`}
+                  >
+                    {opt.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!selectedPodKey}
+                onClick={() => {
+                  const match = productOptions.find(
+                    (o) => `${o.sourceType}:${o.targetId}` === selectedPodKey
+                  );
+                  if (match) {
+                    onAssignProductPod(match, room.id);
+                    setSelectedPodKey('');
+                  }
+                }}
+                className="btn btn-primary btn-xs"
+              >
+                +Pod
+              </button>
+            </div>
+          )}
+
+          {/* Demolish Room with safe confirm */}
+          <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border-subtle)' }}>
+            {!confirmDemolish ? (
+              <button
+                type="button"
+                onClick={() => setConfirmDemolish(true)}
+                className="btn btn-danger-outline btn-xs"
+                style={{ width: '100%' }}
+              >
+                <Trash2 size={12} />
+                <span>{isVi ? 'Phá dỡ Phòng (Hoàn 70%)' : 'Demolish Room (70% Refund)'}</span>
+              </button>
+            ) : (
+              <div className="build-confirm-sell-box">
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-danger-text)' }}>
+                  {isVi ? 'Xác nhận phá dỡ phòng này?' : 'Confirm room demolition?'}
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-danger-outline btn-xs"
+                    style={{ flex: 1 }}
+                    onClick={() => onDemolishRoom(room.id)}
+                  >
+                    {isVi ? 'Phá dỡ' : 'Demolish'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-xs"
+                    onClick={() => setConfirmDemolish(false)}
+                  >
+                    {isVi ? 'Hủy' : 'Cancel'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </aside>
   );
 };

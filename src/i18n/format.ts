@@ -1,21 +1,67 @@
 import { Locale } from './types';
 
 /**
- * 1 internal simulation currency unit = 10.000 ₫ (VND).
- * Economy formulas stay unchanged in internal units while displaying natural
- * Vietnamese currency values (e.g., 120 units -> 1.200.000 ₫).
+ * Canonical FX rate: 1 USD = 26,000 VND.
+ * All internal simulation amounts are stored in USD base units.
+ * Display & input strictly convert using this single source of truth.
  */
-export const VND_PER_UNIT = 10_000;
+export const USD_TO_VND_RATE = 26_000;
+export const VND_PER_UNIT = USD_TO_VND_RATE;
 
-export function formatCurrency(units: number, locale: Locale): string {
+export function getExchangeRate(locale: Locale): number {
+  return locale === 'vi' ? USD_TO_VND_RATE : 1;
+}
+
+export function convertUSDToVND(usd: number): number {
+  if (!Number.isFinite(usd)) return 0;
+  return Math.round(usd * USD_TO_VND_RATE);
+}
+
+export function convertVNDToUSD(vnd: number): number {
+  if (!Number.isFinite(vnd)) return 0;
+  return Math.round((vnd / USD_TO_VND_RATE) * 100) / 100;
+}
+
+export function formatCurrency(
+  units: number,
+  locale: Locale,
+  options?: { decimals?: number }
+): string {
+  const safe = Number.isFinite(units) ? units : 0;
   if (locale === 'en') {
-    const rounded = Math.round(units);
+    const decimals = options?.decimals ?? 0;
+    const rounded =
+      decimals > 0
+        ? Math.round(safe * Math.pow(10, decimals)) / Math.pow(10, decimals)
+        : Math.round(safe);
     const sign = rounded < 0 ? '-' : '';
-    return `${sign}$${Math.abs(rounded).toLocaleString('en-US')}`;
+    const formatted = Math.abs(rounded).toLocaleString('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    return `${sign}$${formatted}`;
   }
-  const vnd = Math.round(units * VND_PER_UNIT);
+  const vnd = convertUSDToVND(safe);
   const sign = vnd < 0 ? '-' : '';
   return `${sign}${Math.abs(vnd).toLocaleString('vi-VN')} ₫`;
+}
+
+export function parseLocalizedCurrency(input: string | number, locale: Locale): number {
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input)) return 0;
+    return locale === 'vi' ? convertVNDToUSD(input) : input;
+  }
+  const cleaned = input.replace(/[^\d.,-]/g, '').trim();
+  if (!cleaned) return 0;
+  if (locale === 'vi') {
+    // In Vietnamese format, '.' is thousands separator and ',' is decimal
+    const normalized = cleaned.replace(/\./g, '').replace(',', '.');
+    const vndVal = Number(normalized);
+    return Number.isFinite(vndVal) ? convertVNDToUSD(vndVal) : 0;
+  }
+  const normalized = cleaned.replace(/,/g, '');
+  const usdVal = Number(normalized);
+  return Number.isFinite(usdVal) ? usdVal : 0;
 }
 
 export function formatSignedCurrency(units: number, locale: Locale): string {
@@ -99,6 +145,11 @@ export function formatCompactTokens(tokens: number, locale: Locale): string {
 export function formatUsdCost(usd: number | null, locale: Locale): string {
   if (usd === null) {
     return locale === 'vi' ? 'Chưa rõ' : 'Unknown';
+  }
+  if (locale === 'vi') {
+    const vnd = convertUSDToVND(usd);
+    if (vnd === 0 && usd > 0) return '<1 ₫';
+    return `${vnd.toLocaleString('vi-VN')} ₫`;
   }
   if (usd === 0) return '$0.00';
   if (usd < 0.01) return `$${usd.toFixed(4)}`;

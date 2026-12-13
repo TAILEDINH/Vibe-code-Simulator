@@ -1,7 +1,7 @@
 import { WallEdgeOrientation } from '../core/office/officeTypes';
 
 export const ISO_TILE_W = 68;
-export const ISO_TILE_H = 34;
+export const ISO_TILE_H = 48;
 
 export interface IsoCamera {
   panX: number;

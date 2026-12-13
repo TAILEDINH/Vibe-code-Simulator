@@ -1,6 +1,7 @@
+import { getAccountCanonicalStatus } from './accountManager';
 import { calculateRequestCost } from './costCalculator';
 import { scoreModelForTask } from './modelCatalog';
-import { reconcileAllPools } from './quotaEngine';
+import { getAccountQuotaStatus, reconcileAllPools } from './quotaEngine';
 import {
   beginStreamTurnReservation,
   executeSimulatedAiRequest,
@@ -16,6 +17,9 @@ import {
   CoreModelSpec,
   PromptPayload,
   RejectionReason,
+  RouterAccountDiagnostic,
+  RouterDiagnosticsSnapshot,
+  RouterRuntimeStatus,
   RouterState,
   RoutingCandidateAudit,
   RoutingDecisionRecord,
@@ -86,6 +90,14 @@ export function createDefaultRouterState(): RouterState {
   };
 }
 
+/**
+ * Authoritative check: is Router purchased, unlocked, enabled, and operating in automatic mode?
+ */
+export function isRouterAutomatic(core: AiCoreState): boolean {
+  const r = core.router;
+  return Boolean(r?.unlocked && r?.enabled && r.strategy !== 'manual');
+}
+
 export function unlockRouter(core: AiCoreState): AiCoreState {
   const prev = core.router ?? createDefaultRouterState();
   return {
@@ -94,6 +106,7 @@ export function unlockRouter(core: AiCoreState): AiCoreState {
       ...prev,
       unlocked: true,
       enabled: true,
+      strategy: prev.strategy === 'manual' ? 'quota_aware' : prev.strategy,
     },
   };
 }
@@ -173,6 +186,10 @@ export interface RoutedAiRequestInput {
   strictProviderLock?: boolean;
   /** When true (or when Router is locked/disabled), NEVER falls back to any other account. */
   strictAccountLock?: boolean;
+  /** Explicitly allow compatible alternative model selection (e.g. context-window fallback or configured model fallback). */
+  allowModelFallback?: boolean;
+  /** Explicitly allow cross-provider failover when no same-provider account is eligible. */
+  allowCrossProviderFallback?: boolean;
   taskCategory?: TaskCategory;
   requestType: string;
   projectId?: string | null;
@@ -201,34 +218,102 @@ export interface RouteAndExecuteResult {
   rejectionReason: RejectionReason | null;
 }
 
+export function formatRoutingRejectionReason(
+  reason: string | null | undefined,
+  locale: 'en' | 'vi' = 'en'
+): string {
+  const isVi = locale === 'vi';
+  switch (reason) {
+    case 'session_quota_exhausted':
+      return isVi ? 'hết hạn mức phiên 5 giờ' : 'reached its 5-hour quota limit';
+    case 'weekly_quota_exhausted':
+      return isVi ? 'hết hạn mức tuần/tháng' : 'reached its weekly/monthly quota limit';
+    case 'insufficient_prepaid_credits':
+      return isVi ? 'không đủ số dư API trả trước' : 'ran out of prepaid API credit';
+    case 'budget_limit_exceeded':
+    case 'monthly_spending_cap_reached':
+      return isVi ? 'chạm giới hạn chi tiêu tháng' : 'reached its monthly spending cap';
+    case 'context_window_exceeded':
+      return isVi ? 'vượt cửa sổ ngữ cảnh của model' : 'exceeded the model context window';
+    case 'max_output_exceeded':
+      return isVi ? 'vượt giới hạn token đầu ra' : 'exceeded max output token capacity';
+    case 'rpm_limit_exceeded':
+    case 'tpm_limit_exceeded':
+    case 'cooldown_active':
+      return isVi ? 'đang giới hạn tốc độ tạm thời' : 'hit a temporary rate limit';
+    case 'concurrency_limit_reached':
+      return isVi ? 'đã đầy luồng xử lý song song' : 'reached concurrency capacity';
+    case 'subscription_inactive':
+      return isVi ? 'gói đăng ký đã hết hạn' : 'has an inactive subscription';
+    case 'account_inactive':
+    case 'account_disabled':
+    case 'account_not_found':
+      return isVi ? 'tài khoản đang không hoạt động' : 'is currently unavailable';
+    case 'model_not_permitted_for_account':
+    case 'model_unavailable':
+    case 'model_not_found':
+      return isVi ? 'không hỗ trợ model đang chọn' : 'does not support the selected model';
+    case 'routing_disabled':
+      return isVi ? 'không nằm trong nhóm định tuyến' : 'is excluded from routing';
+    case 'missing_vision':
+      return isVi ? 'model không hỗ trợ thị giác' : 'lacks required vision capability';
+    default:
+      return isVi ? 'tạm thời không khả dụng' : 'was unavailable';
+  }
+}
+
 function resolveCandidateModels(
   core: AiCoreState,
   router: RouterState,
   modelOrAlias: string,
-  taskCategory: TaskCategory
-): CoreModelSpec[] {
+  taskCategory: TaskCategory,
+  options: {
+    allowAlternativeModels: boolean;
+    preferredProviderId?: string | null;
+    preferSameProviderOnly?: boolean;
+  }
+): { models: CoreModelSpec[]; isAlias: boolean } {
   const aliasList = router.aliases[modelOrAlias];
   if (aliasList && aliasList.length > 0) {
     const resolved = aliasList
       .map((id) => core.models[id])
       .filter((m): m is CoreModelSpec => Boolean(m));
-    if (resolved.length > 0) return resolved;
+    if (resolved.length > 0) return { models: resolved, isAlias: true };
   }
 
   const direct = core.models[modelOrAlias];
   if (direct) {
-    // Include task-aligned fallbacks after direct model if fallback strategy triggers
+    if (!options.allowAlternativeModels) {
+      return { models: [direct], isAlias: false };
+    }
     const alt = Object.values(core.models)
-      .filter((m) => m.id !== direct.id && m.available)
-      .sort((a, b) => scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory))
-      .slice(0, 6);
-    return [direct, ...alt];
+      .filter((m) => {
+        if (m.id === direct.id || !m.available) return false;
+        if (options.preferSameProviderOnly && options.preferredProviderId) {
+          return m.originId === options.preferredProviderId || m.servingPlatformId === options.preferredProviderId;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        // Prefer same-provider compatible models first, then larger context/higher task score
+        if (options.preferredProviderId) {
+          const aSame = a.originId === options.preferredProviderId;
+          const bSame = b.originId === options.preferredProviderId;
+          if (aSame !== bSame) return aSame ? -1 : 1;
+        }
+        return scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory);
+      })
+      .slice(0, 8);
+    return { models: [direct, ...alt], isAlias: false };
   }
 
-  return Object.values(core.models)
-    .filter((m) => m.available)
-    .sort((a, b) => scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory))
-    .slice(0, 8);
+  return {
+    models: Object.values(core.models)
+      .filter((m) => m.available)
+      .sort((a, b) => scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory))
+      .slice(0, 8),
+    isAlias: false,
+  };
 }
 
 interface CandidatePair {
@@ -241,14 +326,34 @@ interface CandidatePair {
   estimatedCostUsd: number | null;
   taskScore: number;
   isPrimaryModel: boolean;
+  isSameProvider: boolean;
   hasTargetAffinity: boolean;
 }
 
-function resolveRoutePlan(
+interface EvaluatedRoutingMatrix {
+  core: AiCoreState;
+  router: RouterState;
+  taskCategory: TaskCategory;
+  strategy: RoutingStrategy;
+  requestId: string;
+  usage: ReturnType<typeof estimateRequestTokens>['usage'];
+  primaryModelId: string;
+  orderedAccounts: AiAccountState[];
+  pairs: CandidatePair[];
+  chosen: CandidatePair | null;
+  nextCursor: number;
+  fallbackTriggered: boolean;
+  failedOriginPair: CandidatePair | null;
+  audits: RoutingCandidateAudit[];
+  mappedFailureReason: RejectionReason;
+  checkedAccountsCount: number;
+}
+
+function evaluateRoutingMatrix(
   rawCore: AiCoreState,
   input: RoutedAiRequestInput,
   nowMs: number
-) {
+): EvaluatedRoutingMatrix {
   const core = reconcileAllPools(rawCore, nowMs);
   const router = core.router ?? createDefaultRouterState();
   const taskCategory: TaskCategory = input.taskCategory ?? 'general';
@@ -265,11 +370,36 @@ function resolveRoutePlan(
     toolUsageTokensMetadata: input.toolUsageTokensMetadata,
   });
 
-  const candidateModels = resolveCandidateModels(
+  const preferredProviderId =
+    input.preferredProviderId ??
+    (input.preferredAccountId ? core.accounts[input.preferredAccountId]?.providerId : null) ??
+    null;
+
+  const isAliasInput = Boolean(router.aliases[input.modelOrAlias]);
+  const crossProviderAllowed =
+    input.allowCrossProviderFallback === true ||
+    isAliasInput ||
+    router.preferSameProviderFirst === false;
+
+  const allowAltModels = Boolean(
+    isAliasInput ||
+      input.allowModelFallback ||
+      strategy === 'task_based' ||
+      strategy === 'cost_aware' ||
+      crossProviderAllowed
+  );
+
+  // Start with direct/configured candidate models
+  let { models: candidateModels } = resolveCandidateModels(
     core,
     router,
     input.modelOrAlias,
-    taskCategory
+    taskCategory,
+    {
+      allowAlternativeModels: allowAltModels,
+      preferredProviderId,
+      preferSameProviderOnly: !crossProviderAllowed,
+    }
   );
   const primaryModelId = candidateModels[0]?.id ?? input.modelOrAlias;
 
@@ -293,47 +423,10 @@ function resolveRoutePlan(
       allAccounts = allAccounts.filter(
         (a) => a.subscriptionInstanceId === input.preferredSubscriptionId
       );
-    } else if (input.preferredProviderId) {
-      allAccounts = allAccounts.filter(
-        (a) => a.providerId === input.preferredProviderId
-      );
+    } else if (preferredProviderId) {
+      allAccounts = allAccounts.filter((a) => a.providerId === preferredProviderId);
     }
   }
-
-  return {
-    core,
-    router,
-    taskCategory,
-    strategy,
-    requestId,
-    usage,
-    candidateModels,
-    primaryModelId,
-    allAccounts,
-  };
-}
-
-/**
- * Selects an eligible (account, model) pair across all owned accounts according
- * to the configured routing strategy + fallback rules, respecting shared pools
- * without double-counting and auditing every candidate considered.
- */
-export function selectAndExecuteRoute(
-  rawCore: AiCoreState,
-  input: RoutedAiRequestInput,
-  nowMs = Date.now()
-): RouteAndExecuteResult {
-  const {
-    core,
-    router,
-    taskCategory,
-    strategy,
-    requestId,
-    usage,
-    candidateModels,
-    primaryModelId,
-    allAccounts,
-  } = resolveRoutePlan(rawCore, input, nowMs);
 
   // Order candidate accounts deterministically (honoring router.fallbackOrder when present)
   const fallbackRank = new Map<string, number>();
@@ -347,79 +440,154 @@ export function selectAndExecuteRoute(
     return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
   });
 
-  // Build evaluation matrix
-  const pairs: CandidatePair[] = [];
+  const evaluateAccountsAgainstModels = (modelsToEval: CoreModelSpec[]): CandidatePair[] => {
+    const out: CandidatePair[] = [];
+    for (const acct of orderedAccounts) {
+      if (strategy === 'manual') {
+        const targetAcctId =
+          input.preferredAccountId ?? router.manualAccountId ?? orderedAccounts[0]?.id;
+        if (targetAcctId && acct.id !== targetAcctId) continue;
+      }
 
-  for (const acct of orderedAccounts) {
-    // Manual strategy enforces chosen account only
-    if (strategy === 'manual') {
-      const targetAcctId =
-        input.preferredAccountId ?? router.manualAccountId ?? orderedAccounts[0]?.id;
-      if (targetAcctId && acct.id !== targetAcctId) continue;
+      const acctModels =
+        strategy === 'manual'
+          ? [core.models[router.manualModelId ?? primaryModelId] ?? modelsToEval[0]].filter(Boolean)
+          : strategy === 'task_based'
+          ? [...modelsToEval].sort(
+              (a, b) => scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory)
+            )
+          : modelsToEval;
+
+      for (const model of acctModels) {
+        const isPrimaryModel = model.id === primaryModelId || isAliasInput;
+        if (strategy === 'manual' && model.id !== (router.manualModelId ?? primaryModelId)) {
+          continue;
+        }
+        // Respect Provider -> Plan -> Model constraint: do not silently cross providers
+        // unless cross-provider fallback is explicitly permitted by router config or alias.
+        if (
+          !isPrimaryModel &&
+          !crossProviderAllowed &&
+          preferredProviderId &&
+          acct.providerId !== preferredProviderId
+        ) {
+          continue;
+        }
+
+        const weeklyPool = core.weeklyPools[acct.weeklyPoolId];
+        const sessionPool = core.sessionPools[acct.sessionPoolId];
+        const costBreakdown = calculateRequestCost(usage, model.pricing);
+
+        let rejection: RoutingCandidateAudit['rejectionReason'] = null;
+        const isExplicitManualTarget =
+          strategy === 'manual' ||
+          enforceStrictAccount ||
+          (Boolean(input.preferredAccountId) && input.preferredAccountId === acct.id);
+        if (acct.routingEnabled === false && !isExplicitManualTarget) {
+          rejection = 'routing_disabled';
+        } else if (acct.cooldownUntilMs && nowMs < acct.cooldownUntilMs) {
+          rejection = 'cooldown_active';
+        } else if (input.requiresVision && !model.capabilities?.vision) {
+          rejection = 'missing_vision';
+        } else {
+          const preflightInput: AiRequestInput = {
+            requestId,
+            accountId: acct.id,
+            modelId: model.id,
+            requestType: input.requestType,
+            projectId: input.projectId,
+            taskId: input.taskId,
+            stage: input.stage,
+            departmentId: input.departmentId,
+            agentId: input.agentId,
+            payload: input.payload,
+            desiredOutputTokens: input.desiredOutputTokens,
+            cachedFraction: input.cachedFraction,
+            cacheWriteTokens: input.cacheWriteTokens,
+            reasoningTokens: input.reasoningTokens,
+            toolCallCount: input.toolCallCount,
+            toolUsageTokensMetadata: input.toolUsageTokensMetadata,
+            multimodalUsage: input.multimodalUsage,
+            scheduledSpanSimMinutes: input.scheduledSpanSimMinutes,
+          };
+          rejection = validatePreflight(core, preflightInput, usage, costBreakdown, nowMs, requestId);
+        }
+
+        const targets = acct.assignedTargets;
+        const hasTargetAffinity = Boolean(
+          (input.projectId && targets?.projectIds.includes(input.projectId)) ||
+            (input.agentId && targets?.agentIds.includes(input.agentId)) ||
+            targets?.taskCategories.includes(taskCategory)
+        );
+
+        out.push({
+          account: acct,
+          model,
+          eligible: rejection === null,
+          rejection,
+          weeklyRemainingTokens: weeklyPool?.remainingTokens ?? 0,
+          sessionRemainingTokens: sessionPool?.remainingTokens ?? 0,
+          estimatedCostUsd: costBreakdown.totalCost,
+          taskScore: scoreModelForTask(model, taskCategory),
+          isPrimaryModel,
+          isSameProvider: Boolean(preferredProviderId && acct.providerId === preferredProviderId),
+          hasTargetAffinity,
+        });
+      }
     }
+    return out;
+  };
 
-    const modelsToCheck =
-      strategy === 'manual'
-        ? [core.models[router.manualModelId ?? primaryModelId] ?? candidateModels[0]].filter(Boolean)
-        : strategy === 'task_based'
-        ? [...candidateModels].sort(
-            (a, b) => scoreModelForTask(b, taskCategory) - scoreModelForTask(a, taskCategory)
-          )
-        : candidateModels;
+  let pairs = evaluateAccountsAgainstModels(candidateModels);
 
-    for (const model of modelsToCheck) {
-      // Only inspect alternative fallback models if non-manual & either alias or fallback allowed
-      const isPrimaryModel = model.id === primaryModelId || Boolean(router.aliases[input.modelOrAlias]);
-      if (strategy === 'manual' && model.id !== (router.manualModelId ?? primaryModelId)) {
-        continue;
-      }
+  // Context-window / max-output / model-unavailable compatibility check:
+  // If ALL candidates failed because of context_window_exceeded or max_output_exceeded on the primary model,
+  // and alternative models weren't included yet (and explicit model fallback is permitted),
+  // check larger-context compatible models on eligible accounts instead of rotating endlessly on an incompatible model.
+  const hasAnyEligible = pairs.some((p) => p.eligible);
+  const failedOnContextOrOutput =
+    !hasAnyEligible &&
+    pairs.some(
+      (p) =>
+        p.isPrimaryModel &&
+        (p.rejection === 'context_window_exceeded' || p.rejection === 'max_output_exceeded')
+    );
 
-      const weeklyPool = core.weeklyPools[acct.weeklyPoolId];
-      const sessionPool = core.sessionPools[acct.sessionPoolId];
-      const costBreakdown = calculateRequestCost(usage, model.pricing);
+  if (
+    failedOnContextOrOutput &&
+    !enforceStrictAccount &&
+    strategy !== 'manual' &&
+    (input.allowModelFallback === true || !allowAltModels)
+  ) {
+    // Only search compatible models with strictly larger contextWindow/maxOutputTokens on authorized accounts
+    const directModel = core.models[primaryModelId];
+    const compatModels = Object.values(core.models)
+      .filter((m) => {
+        if (!m.available || m.id === primaryModelId) return false;
+        if (directModel && m.contextWindow <= directModel.contextWindow && m.maxOutputTokens <= directModel.maxOutputTokens) {
+          return false;
+        }
+        if (m.contextWindow < usage.inputTokens || m.maxOutputTokens < usage.outputTokens) {
+          return false;
+        }
+        if (!crossProviderAllowed && preferredProviderId) {
+          return m.originId === preferredProviderId || m.servingPlatformId === preferredProviderId;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (preferredProviderId) {
+          const aSame = a.originId === preferredProviderId;
+          const bSame = b.originId === preferredProviderId;
+          if (aSame !== bSame) return aSame ? -1 : 1;
+        }
+        return b.contextWindow - a.contextWindow;
+      })
+      .slice(0, 6);
 
-      let rejection: RoutingCandidateAudit['rejectionReason'] = null;
-      if (acct.routingEnabled === false) {
-        rejection = 'routing_disabled';
-      } else if (acct.cooldownUntilMs && nowMs < acct.cooldownUntilMs) {
-        rejection = 'cooldown_active';
-      } else if (input.requiresVision && !model.capabilities?.vision) {
-        rejection = 'missing_vision';
-      } else {
-        const preflightInput: AiRequestInput = {
-          requestId,
-          accountId: acct.id,
-          modelId: model.id,
-          requestType: input.requestType,
-          projectId: input.projectId,
-          agentId: input.agentId,
-          payload: input.payload,
-          desiredOutputTokens: input.desiredOutputTokens,
-          cachedFraction: input.cachedFraction,
-          scheduledSpanSimMinutes: input.scheduledSpanSimMinutes,
-        };
-        rejection = validatePreflight(core, preflightInput, usage, costBreakdown, nowMs, requestId);
-      }
-
-      const targets = acct.assignedTargets;
-      const hasTargetAffinity = Boolean(
-        (input.projectId && targets?.projectIds.includes(input.projectId)) ||
-          (input.agentId && targets?.agentIds.includes(input.agentId)) ||
-          targets?.taskCategories.includes(taskCategory)
-      );
-
-      pairs.push({
-        account: acct,
-        model,
-        eligible: rejection === null,
-        rejection,
-        weeklyRemainingTokens: weeklyPool?.remainingTokens ?? 0,
-        sessionRemainingTokens: sessionPool?.remainingTokens ?? 0,
-        estimatedCostUsd: costBreakdown.totalCost,
-        taskScore: scoreModelForTask(model, taskCategory),
-        isPrimaryModel,
-        hasTargetAffinity,
-      });
+    if (compatModels.length > 0 && (input.allowModelFallback === true || crossProviderAllowed)) {
+      const extraPairs = evaluateAccountsAgainstModels(compatModels);
+      pairs = [...pairs, ...extraPairs];
     }
   }
 
@@ -428,23 +596,35 @@ export function selectAndExecuteRoute(
   let nextCursor = router.roundRobinCursor;
 
   if (eligiblePairs.length > 0) {
-    // Check if preferred account explicitly requested and eligible
-    const preferredEligible = input.preferredAccountId
-      ? eligiblePairs.filter((p) => p.account.id === input.preferredAccountId)
-      : [];
+    // 1. Always prefer primary model if ANY eligible account supports it
+    const primaryEligible = eligiblePairs.filter((p) => p.isPrimaryModel);
+    const modelScopedPool = primaryEligible.length > 0 ? primaryEligible : eligiblePairs;
 
-    const pool = preferredEligible.length > 0 ? preferredEligible : eligiblePairs;
+    // 2. Respect preferSameProviderFirst when preferredProviderId is known
+    const sameProviderEligible =
+      router.preferSameProviderFirst !== false && preferredProviderId
+        ? modelScopedPool.filter((p) => p.isSameProvider)
+        : [];
+    const providerScopedPool =
+      sameProviderEligible.length > 0 ? sameProviderEligible : modelScopedPool;
 
-    // Filter to primary model first unless no account can run primary model (fallback!)
-    const primaryPool = pool.filter((p) => p.isPrimaryModel);
-    const activePool = primaryPool.length > 0 ? primaryPool : pool;
+    // 3. Respect preferredAccountId for sticky strategies when preferred account is still eligible
+    const stickyStrategy =
+      strategy === 'priority' ||
+      strategy === 'fallback' ||
+      strategy === 'same_provider_first' ||
+      strategy === 'manual';
+    const preferredEligible =
+      stickyStrategy && input.preferredAccountId
+        ? providerScopedPool.filter((p) => p.account.id === input.preferredAccountId)
+        : [];
+
+    const activePool = preferredEligible.length > 0 ? preferredEligible : providerScopedPool;
 
     if (strategy === 'round_robin') {
-      // Unique eligible accounts in cursor rotation
       const uniqueAccts = Array.from(new Set(activePool.map((p) => p.account.id)));
       const pickAcctId = uniqueAccts[nextCursor % uniqueAccts.length];
-      chosen =
-        activePool.find((p) => p.account.id === pickAcctId) ?? activePool[0];
+      chosen = activePool.find((p) => p.account.id === pickAcctId) ?? activePool[0];
       nextCursor = (nextCursor + 1) % Math.max(1, uniqueAccts.length);
     } else if (strategy === 'quota_aware') {
       chosen = [...activePool].sort((a, b) => {
@@ -460,13 +640,8 @@ export function selectAndExecuteRoute(
         return b.sessionRemainingTokens - a.sessionRemainingTokens;
       })[0];
     } else if (strategy === 'same_provider_first') {
-      const sameProviderId = input.preferredProviderId;
       chosen = [...activePool].sort((a, b) => {
-        if (sameProviderId) {
-          const aSame = a.account.providerId === sameProviderId;
-          const bSame = b.account.providerId === sameProviderId;
-          if (aSame !== bSame) return aSame ? -1 : 1;
-        }
+        if (a.isSameProvider !== b.isSameProvider) return a.isSameProvider ? -1 : 1;
         const ra = fallbackRank.get(a.account.id) ?? 999;
         const rb = fallbackRank.get(b.account.id) ?? 999;
         if (ra !== rb) return ra - rb;
@@ -498,7 +673,21 @@ export function selectAndExecuteRoute(
     }
   }
 
-  const firstFailedPrimary = pairs.find((p) => !p.eligible);
+  // Identify the exact failed primary/preferred pair for accurate failover attribution
+  const failedPreferredPrimary = input.preferredAccountId
+    ? pairs.find(
+        (p) =>
+          !p.eligible &&
+          p.account.id === input.preferredAccountId &&
+          p.isPrimaryModel
+      ) ?? pairs.find((p) => !p.eligible && p.account.id === input.preferredAccountId)
+    : undefined;
+  const firstFailedPrimary =
+    failedPreferredPrimary ??
+    pairs.find((p) => !p.eligible && p.isPrimaryModel) ??
+    pairs.find((p) => !p.eligible) ??
+    null;
+
   const fallbackTriggered = Boolean(
     chosen &&
       firstFailedPrimary &&
@@ -506,7 +695,11 @@ export function selectAndExecuteRoute(
         firstFailedPrimary.model.id !== chosen.model.id)
   );
 
-  const audits: RoutingCandidateAudit[] = pairs.slice(0, 12).map((p) => ({
+  // Deduplicate audits cleanly (prefer primary model rows first so every checked account is visible)
+  const primaryAudits = pairs.filter((p) => p.isPrimaryModel);
+  const nonPrimaryAudits = pairs.filter((p) => !p.isPrimaryModel);
+  const orderedAudits = [...primaryAudits, ...nonPrimaryAudits].slice(0, 16);
+  const audits: RoutingCandidateAudit[] = orderedAudits.map((p) => ({
     accountId: p.account.id,
     modelId: p.model.id,
     eligible: p.eligible,
@@ -516,49 +709,171 @@ export function selectAndExecuteRoute(
     estimatedCostUsd: p.estimatedCostUsd,
   }));
 
-  if (!chosen) {
-    const preferredPair = input.preferredAccountId
-      ? pairs.find(
-          (p) =>
-            p.account.id === input.preferredAccountId &&
-            p.model.id === primaryModelId
-        ) ?? pairs.find((p) => p.account.id === input.preferredAccountId)
-      : undefined;
-    const quotaFailPair = pairs.find(
+  // Classify failure accurately when no eligible account exists (NEVER mask credit/context/rate errors as generic quota!)
+  const primaryPairs = pairs.filter((p) => p.isPrimaryModel);
+  const preferredPair = failedPreferredPrimary;
+  const distinctRejection =
+    preferredPair?.rejection ??
+    primaryPairs.find(
+      (p) =>
+        p.rejection === 'context_window_exceeded' ||
+        p.rejection === 'max_output_exceeded'
+    )?.rejection ??
+    primaryPairs.find(
+      (p) =>
+        p.rejection === 'insufficient_prepaid_credits' ||
+        p.rejection === 'budget_limit_exceeded'
+    )?.rejection ??
+    primaryPairs.find(
       (p) =>
         p.rejection === 'session_quota_exhausted' ||
         p.rejection === 'weekly_quota_exhausted' ||
         p.rejection === 'tpm_limit_exceeded' ||
-        p.rejection === 'rpm_limit_exceeded'
-    );
-    const firstRejection =
-      quotaFailPair?.rejection ?? preferredPair?.rejection ?? pairs[0]?.rejection;
-    const mappedReason: RejectionReason =
-      firstRejection &&
-      firstRejection !== 'routing_disabled' &&
-      firstRejection !== 'cooldown_active' &&
-      firstRejection !== 'missing_vision'
-        ? firstRejection
-        : 'weekly_quota_exhausted';
+        p.rejection === 'rpm_limit_exceeded' ||
+        p.rejection === 'concurrency_limit_reached'
+    )?.rejection ??
+    primaryPairs.find((p) => p.rejection && p.rejection !== 'model_not_permitted_for_account')
+      ?.rejection ??
+    primaryPairs[0]?.rejection ??
+    pairs[0]?.rejection;
 
+  const mappedFailureReason: RejectionReason =
+    distinctRejection &&
+    distinctRejection !== 'routing_disabled' &&
+    distinctRejection !== 'cooldown_active' &&
+    distinctRejection !== 'missing_vision'
+      ? distinctRejection
+      : distinctRejection === 'cooldown_active'
+      ? 'rpm_limit_exceeded'
+      : orderedAccounts.length === 0
+      ? 'account_not_found'
+      : 'weekly_quota_exhausted';
+
+  const checkedAccountsCount = new Set(pairs.map((p) => p.account.id)).size || orderedAccounts.length;
+
+  return {
+    core,
+    router,
+    taskCategory,
+    strategy,
+    requestId,
+    usage,
+    primaryModelId,
+    orderedAccounts,
+    pairs,
+    chosen,
+    nextCursor,
+    fallbackTriggered,
+    failedOriginPair: firstFailedPrimary,
+    audits,
+    mappedFailureReason,
+    checkedAccountsCount,
+  };
+}
+
+function buildHumanDecisionExplanation(params: {
+  accepted: boolean;
+  fallbackTriggered: boolean;
+  strategy: RoutingStrategy;
+  chosen: CandidatePair | null;
+  failedOriginPair: CandidatePair | null;
+  mappedFailureReason: RejectionReason;
+  checkedAccountsCount: number;
+  requestedModelOrAlias: string;
+}): string {
+  const {
+    accepted,
+    fallbackTriggered,
+    strategy,
+    chosen,
+    failedOriginPair,
+    mappedFailureReason,
+    checkedAccountsCount,
+  } = params;
+
+  if (accepted && chosen) {
+    if (fallbackTriggered && failedOriginPair) {
+      const fromName = failedOriginPair.account.displayName;
+      const toName = chosen.account.displayName;
+      const why = formatRoutingRejectionReason(failedOriginPair.rejection, 'en');
+      if (failedOriginPair.account.id === chosen.account.id && failedOriginPair.model.id !== chosen.model.id) {
+        return `Router switched model to ${chosen.model.officialName} on ${toName} because ${failedOriginPair.model.officialName} ${why}.`;
+      }
+      return `Router switched to ${toName} (${chosen.model.officialName}) because ${fromName} ${why}.`;
+    }
+    return `Routed to ${chosen.account.displayName} (${chosen.model.officialName}) via ${strategy} policy.`;
+  }
+
+  const why = formatRoutingRejectionReason(mappedFailureReason, 'en');
+  if (checkedAccountsCount <= 1) {
+    const acctName = failedOriginPair?.account.displayName ?? 'assigned account';
+    return `Paused: ${acctName} ${why}.`;
+  }
+  return `Checked ${checkedAccountsCount} accounts; no eligible account could run the request (${why}).`;
+}
+
+/**
+ * Selects an eligible (account, model) pair across all owned accounts according
+ * to the configured routing strategy + fallback rules, respecting shared pools
+ * without double-counting and auditing every candidate considered.
+ */
+export function selectAndExecuteRoute(
+  rawCore: AiCoreState,
+  input: RoutedAiRequestInput,
+  nowMs = Date.now()
+): RouteAndExecuteResult {
+  const evaluated = evaluateRoutingMatrix(rawCore, input, nowMs);
+  const {
+    core,
+    router,
+    taskCategory,
+    strategy,
+    requestId,
+    usage,
+    primaryModelId,
+    orderedAccounts,
+    chosen,
+    nextCursor,
+    fallbackTriggered,
+    failedOriginPair,
+    audits,
+    mappedFailureReason,
+    checkedAccountsCount,
+  } = evaluated;
+
+  if (!chosen) {
     const decision: RoutingDecisionRecord = {
       decisionId: `dec_${nowMs}_${router.nextDecisionSeq}`,
       timestamp: nowMs,
       requestId,
+      projectId: input.projectId ?? null,
       requestedModelOrAlias: input.modelOrAlias,
       taskCategory,
       strategyUsed: strategy,
       selectedAccountId: null,
+      selectedAccountName: null,
       selectedModelId: null,
+      selectedModelName: null,
       fallbackTriggered: false,
-      fallbackFromAccountId: firstFailedPrimary?.account.id ?? null,
+      fallbackFromAccountId: failedOriginPair?.account.id ?? null,
+      fallbackFromAccountName: failedOriginPair?.account.displayName ?? null,
+      fallbackReason: failedOriginPair?.rejection ?? mappedFailureReason,
+      checkedAccountsCount,
       accepted: false,
-      explanation: `No eligible account for ${input.modelOrAlias}: ${pairs[0]?.rejection ?? 'no active accounts'}`,
+      explanation: buildHumanDecisionExplanation({
+        accepted: false,
+        fallbackTriggered: false,
+        strategy,
+        chosen: null,
+        failedOriginPair,
+        mappedFailureReason,
+        checkedAccountsCount,
+        requestedModelOrAlias: input.modelOrAlias,
+      }),
       candidates: audits,
     };
 
-    // Append clean audited rejection directly (never execute against disabled/exhausted account)
-    const fallbackAcctId = orderedAccounts[0]?.id ?? 'acct_none';
+    const fallbackAcctId = failedOriginPair?.account.id ?? orderedAccounts[0]?.id ?? 'acct_none';
     const rejectRecord = makeRejectedRecord({
       requestId,
       nowMs,
@@ -573,11 +888,11 @@ export function selectAndExecuteRoute(
         desiredOutputTokens: input.desiredOutputTokens,
         cachedFraction: input.cachedFraction,
       },
-      account: orderedAccounts[0],
+      account: failedOriginPair?.account ?? orderedAccounts[0],
       model: core.models[primaryModelId],
       usage,
       measurementMethod: 'estimated',
-      reason: mappedReason,
+      reason: mappedFailureReason,
     });
 
     const alreadyRecorded = core.recordedRequestIds.includes(requestId);
@@ -599,7 +914,7 @@ export function selectAndExecuteRoute(
       core: updatedCore,
       record: rejectRecord,
       decision,
-      rejectionReason: mappedReason,
+      rejectionReason: mappedFailureReason,
     };
   }
 
@@ -634,19 +949,33 @@ export function selectAndExecuteRoute(
     decisionId: `dec_${nowMs}_${router.nextDecisionSeq}`,
     timestamp: nowMs,
     requestId,
+    projectId: input.projectId ?? null,
     requestedModelOrAlias: input.modelOrAlias,
     taskCategory,
     strategyUsed: strategy,
-    selectedAccountId: chosen.account.id,
-    selectedModelId: chosen.model.id,
-    fallbackTriggered,
-    fallbackFromAccountId: fallbackTriggered
-      ? firstFailedPrimary?.account.id ?? null
-      : null,
+    selectedAccountId: execRes.accepted ? chosen.account.id : null,
+    selectedAccountName: execRes.accepted ? chosen.account.displayName : null,
+    selectedModelId: execRes.accepted ? chosen.model.id : null,
+    selectedModelName: execRes.accepted ? chosen.model.officialName : null,
+    fallbackTriggered: execRes.accepted && fallbackTriggered,
+    fallbackFromAccountId:
+      execRes.accepted && fallbackTriggered ? failedOriginPair?.account.id ?? null : null,
+    fallbackFromAccountName:
+      execRes.accepted && fallbackTriggered ? failedOriginPair?.account.displayName ?? null : null,
+    fallbackReason:
+      execRes.accepted && fallbackTriggered ? failedOriginPair?.rejection ?? null : execRes.rejectionReason,
+    checkedAccountsCount,
     accepted: execRes.accepted,
-    explanation: fallbackTriggered
-      ? `Fallback via ${strategy}: skipped ${firstFailedPrimary?.account.id} (${firstFailedPrimary?.rejection}), selected ${chosen.account.displayName} (${chosen.model.officialName})`
-      : `Routed via ${strategy}: ${chosen.account.displayName} (${chosen.model.officialName}), wk rem=${chosen.weeklyRemainingTokens.toLocaleString()}`,
+    explanation: buildHumanDecisionExplanation({
+      accepted: execRes.accepted,
+      fallbackTriggered,
+      strategy,
+      chosen,
+      failedOriginPair,
+      mappedFailureReason: execRes.rejectionReason ?? mappedFailureReason,
+      checkedAccountsCount,
+      requestedModelOrAlias: input.modelOrAlias,
+    }),
     candidates: audits,
   };
 
@@ -671,7 +1000,7 @@ export function selectAndExecuteRoute(
 
 /**
  * Reserves 1 routed progressive streaming turn without instantly charging all tokens upfront.
- * Uses identical routing/fallback/strict-lock checks as `selectAndExecuteRoute`.
+ * Uses the exact same routing, strategy, eligibility, and failover evaluation as `selectAndExecuteRoute`.
  */
 export function reserveRouteForStream(
   rawCore: AiCoreState,
@@ -694,6 +1023,7 @@ export function reserveRouteForStream(
   rejectionReason: RejectionReason | null;
   requiredTokens: number;
 } {
+  const evaluated = evaluateRoutingMatrix(rawCore, input, nowMs);
   const {
     core,
     router,
@@ -701,135 +1031,59 @@ export function reserveRouteForStream(
     strategy,
     requestId,
     usage,
-    candidateModels,
-    primaryModelId,
-    allAccounts,
-  } = resolveRoutePlan(rawCore, input, nowMs);
-
-  const fallbackRank = new Map<string, number>();
-  (router.fallbackOrder ?? []).forEach((id, idx) => fallbackRank.set(id, idx));
-  const orderedAccounts = [...allAccounts].sort((a, b) => {
-    const ra = fallbackRank.get(a.id);
-    const rb = fallbackRank.get(b.id);
-    if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
-    if (ra !== undefined && rb === undefined) return -1;
-    if (ra === undefined && rb !== undefined) return 1;
-    return (a.priority ?? 99) - (b.priority ?? 99);
-  });
-
-  const pairs: CandidatePair[] = [];
-  for (const account of orderedAccounts) {
-    const isRoutable = account.routingEnabled !== false;
-    for (const model of candidateModels) {
-      if (input.requiresVision && !model.capabilities?.vision) continue;
-      if (!isRoutable && account.id !== input.preferredAccountId) continue;
-      const reqInput: AiRequestInput = {
-        requestId,
-        accountId: account.id,
-        modelId: model.id,
-        requestType: input.requestType,
-        projectId: input.projectId,
-        taskId: input.taskId,
-        stage: input.stage,
-        departmentId: input.departmentId,
-        agentId: input.agentId,
-        payload: input.payload,
-        desiredOutputTokens: input.desiredOutputTokens,
-        cachedFraction: input.cachedFraction,
-        cacheWriteTokens: input.cacheWriteTokens,
-        reasoningTokens: input.reasoningTokens,
-        toolCallCount: input.toolCallCount,
-        toolUsageTokensMetadata: input.toolUsageTokensMetadata,
-        multimodalUsage: input.multimodalUsage,
-        scheduledSpanSimMinutes: input.scheduledSpanSimMinutes,
-      };
-      const cost = calculateRequestCost(usage, model.pricing);
-      const rejection = validatePreflight(core, reqInput, usage, cost, nowMs, requestId);
-      const sess = core.sessionPools[account.sessionPoolId];
-      const wk = core.weeklyPools[account.weeklyPoolId];
-      pairs.push({
-        account,
-        model,
-        eligible: rejection === null,
-        rejection,
-        weeklyRemainingTokens: wk?.remainingTokens ?? 0,
-        sessionRemainingTokens: sess?.remainingTokens ?? 0,
-        estimatedCostUsd: cost.totalCost,
-        taskScore: scoreModelForTask(model, taskCategory),
-        isPrimaryModel: model.id === primaryModelId,
-        hasTargetAffinity: Boolean(input.preferredProviderId && account.providerId === input.preferredProviderId),
-      });
-    }
-  }
-
-  const eligiblePairs = pairs.filter((p) => p.eligible);
-  let chosen: CandidatePair | undefined;
-  let nextCursor = router.roundRobinCursor;
-  if (eligiblePairs.length > 0) {
-    const preferredEligible = input.preferredAccountId
-      ? eligiblePairs.filter((p) => p.account.id === input.preferredAccountId)
-      : [];
-    const pool = preferredEligible.length > 0 ? preferredEligible : eligiblePairs;
-    const primaryPool = pool.filter((p) => p.isPrimaryModel);
-    const activePool = primaryPool.length > 0 ? primaryPool : pool;
-    if (strategy === 'round_robin') {
-      const uniqueAccts = Array.from(new Set(activePool.map((p) => p.account.id)));
-      const pickAcctId = uniqueAccts[nextCursor % uniqueAccts.length];
-      chosen = activePool.find((p) => p.account.id === pickAcctId) ?? activePool[0];
-      nextCursor = (nextCursor + 1) % Math.max(1, uniqueAccts.length);
-    } else {
-      chosen = [...activePool].sort((a, b) => (a.account.priority ?? 99) - (b.account.priority ?? 99))[0];
-    }
-  }
-
-  const firstFailedPrimary = pairs.find((p) => !p.eligible);
-  const fallbackTriggered = Boolean(
-    chosen &&
-      firstFailedPrimary &&
-      (firstFailedPrimary.account.id !== chosen.account.id ||
-        firstFailedPrimary.model.id !== chosen.model.id)
-  );
-
-  const audits: RoutingCandidateAudit[] = pairs.slice(0, 12).map((p) => ({
-    accountId: p.account.id,
-    modelId: p.model.id,
-    eligible: p.eligible,
-    rejectionReason: p.rejection,
-    weeklyRemainingTokens: p.weeklyRemainingTokens,
-    sessionRemainingTokens: p.sessionRemainingTokens,
-    estimatedCostUsd: p.estimatedCostUsd,
-  }));
+    chosen,
+    nextCursor,
+    fallbackTriggered,
+    failedOriginPair,
+    audits,
+    mappedFailureReason,
+    checkedAccountsCount,
+  } = evaluated;
 
   if (!chosen) {
-    const quotaFailPair = pairs.find(
-      (p) =>
-        p.rejection === 'session_quota_exhausted' ||
-        p.rejection === 'weekly_quota_exhausted' ||
-        p.rejection === 'tpm_limit_exceeded' ||
-        p.rejection === 'rpm_limit_exceeded'
-    );
-    const mappedReason = (quotaFailPair?.rejection ?? pairs[0]?.rejection ?? 'weekly_quota_exhausted') as RejectionReason;
     const decision: RoutingDecisionRecord = {
       decisionId: `dec_${nowMs}_${router.nextDecisionSeq}`,
       timestamp: nowMs,
       requestId,
+      projectId: input.projectId ?? null,
       requestedModelOrAlias: input.modelOrAlias,
       taskCategory,
       strategyUsed: strategy,
       selectedAccountId: null,
+      selectedAccountName: null,
       selectedModelId: null,
+      selectedModelName: null,
       fallbackTriggered: false,
-      fallbackFromAccountId: pairs[0]?.account.id ?? null,
+      fallbackFromAccountId: failedOriginPair?.account.id ?? null,
+      fallbackFromAccountName: failedOriginPair?.account.displayName ?? null,
+      fallbackReason: failedOriginPair?.rejection ?? mappedFailureReason,
+      checkedAccountsCount,
       accepted: false,
-      explanation: `No eligible account for ${input.modelOrAlias}: ${mappedReason}`,
+      explanation: buildHumanDecisionExplanation({
+        accepted: false,
+        fallbackTriggered: false,
+        strategy,
+        chosen: null,
+        failedOriginPair,
+        mappedFailureReason,
+        checkedAccountsCount,
+        requestedModelOrAlias: input.modelOrAlias,
+      }),
       candidates: audits,
     };
     return {
       accepted: false,
-      core,
+      core: {
+        ...core,
+        router: {
+          ...router,
+          history: [decision, ...router.history].slice(0, 40),
+          nextDecisionSeq: router.nextDecisionSeq + 1,
+        },
+      },
       stream: null,
       decision,
-      rejectionReason: mappedReason,
+      rejectionReason: mappedFailureReason,
       requiredTokens: usage.totalTokens,
     };
   }
@@ -873,20 +1127,37 @@ export function reserveRouteForStream(
     decisionId: `dec_${nowMs}_${router.nextDecisionSeq}`,
     timestamp: nowMs,
     requestId,
+    projectId: input.projectId ?? null,
     requestedModelOrAlias: input.modelOrAlias,
     taskCategory,
     strategyUsed: strategy,
     selectedAccountId: beginRes.ok ? chosen.account.id : null,
+    selectedAccountName: beginRes.ok ? chosen.account.displayName : null,
     selectedModelId: beginRes.ok ? chosen.model.id : null,
+    selectedModelName: beginRes.ok ? chosen.model.officialName : null,
     fallbackTriggered: beginRes.ok && fallbackTriggered,
     fallbackFromAccountId:
-      beginRes.ok && fallbackTriggered ? firstFailedPrimary?.account.id ?? null : null,
+      beginRes.ok && fallbackTriggered ? failedOriginPair?.account.id ?? null : null,
+    fallbackFromAccountName:
+      beginRes.ok && fallbackTriggered ? failedOriginPair?.account.displayName ?? null : null,
+    fallbackReason:
+      beginRes.ok && fallbackTriggered
+        ? failedOriginPair?.rejection ?? null
+        : beginRes.ok
+        ? null
+        : beginRes.rejectionReason,
+    checkedAccountsCount,
     accepted: beginRes.ok,
-    explanation: beginRes.ok
-      ? fallbackTriggered
-        ? `Stream fallback via ${strategy}: skipped ${firstFailedPrimary?.account.id} (${firstFailedPrimary?.rejection}), selected ${chosen.account.displayName} (${chosen.model.officialName})`
-        : `Stream reserved via ${strategy}: ${chosen.account.displayName} (${chosen.model.officialName})`
-      : `Stream reservation blocked: ${beginRes.rejectionReason}`,
+    explanation: buildHumanDecisionExplanation({
+      accepted: beginRes.ok,
+      fallbackTriggered,
+      strategy,
+      chosen,
+      failedOriginPair,
+      mappedFailureReason: beginRes.ok ? mappedFailureReason : beginRes.rejectionReason,
+      checkedAccountsCount,
+      requestedModelOrAlias: input.modelOrAlias,
+    }),
     candidates: audits,
   };
 
@@ -905,5 +1176,212 @@ export function reserveRouteForStream(
     decision,
     rejectionReason: beginRes.ok ? null : beginRes.rejectionReason,
     requiredTokens: beginRes.ok ? beginRes.stream.plannedUsage.totalTokens : beginRes.requiredTokens,
+  };
+}
+
+/**
+ * Canonical live Router diagnostics snapshot derived exclusively from live account,
+ * pool, billing, and routing-history state (no sensitive keys or raw snake_case messages).
+ */
+export function evaluateRouterDiagnostics(
+  rawCore: AiCoreState,
+  nowMs: number,
+  options?: { requiredTokens?: number; requiredCostUsd?: number }
+): RouterDiagnosticsSnapshot {
+  const core = reconcileAllPools(rawCore, nowMs);
+  const router = core.router ?? createDefaultRouterState();
+  const unlocked = Boolean(router.unlocked);
+  const enabled = Boolean(unlocked && router.enabled);
+  const automatic = isRouterAutomatic(core);
+  const reqTokens = Math.max(1, options?.requiredTokens ?? 5_000);
+  const reqCost = Math.max(0.001, options?.requiredCostUsd ?? 0.01);
+
+  const owned = Object.values(core.accounts).filter((a) => !a.removedAt);
+  const fallbackRank = new Map<string, number>();
+  (router.fallbackOrder ?? []).forEach((id, idx) => fallbackRank.set(id, idx));
+  const sortedOwned = [...owned].sort((a, b) => {
+    const ra = fallbackRank.get(a.id);
+    const rb = fallbackRank.get(b.id);
+    if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
+    if (ra !== undefined && rb === undefined) return -1;
+    if (rb !== undefined && ra === undefined) return 1;
+    return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
+  });
+
+  const lastAccepted = router.history.find((h) => h.accepted && h.selectedAccountId);
+  const activeAccountId =
+    lastAccepted?.selectedAccountId && core.accounts[lastAccepted.selectedAccountId] && !core.accounts[lastAccepted.selectedAccountId].removedAt
+      ? lastAccepted.selectedAccountId
+      : null;
+
+  let earliestResetAt: number | null = null;
+  const accounts: RouterAccountDiagnostic[] = sortedOwned.map((acct) => {
+    const canonical = getAccountCanonicalStatus(core, acct.id, nowMs, reqTokens, reqCost);
+    const q = getAccountQuotaStatus(core, acct.id, nowMs);
+    const routingEnabled = acct.routingEnabled !== false;
+    const isPayg =
+      acct.budget.billingModel === 'pay_as_you_go_api' ||
+      typeof acct.budget.prepaidCreditBalanceUsd === 'number';
+
+    let statusCode: RouterAccountDiagnostic['statusCode'] = 'available';
+    let statusLabelEn = 'Available';
+    let statusLabelVi = 'Khả dụng';
+    let available = true;
+
+    if (!routingEnabled && automatic) {
+      statusCode = 'routing_disabled';
+      statusLabelEn = 'Excluded from Router';
+      statusLabelVi = 'Tắt định tuyến';
+      available = false;
+    } else if (!canonical.eligible) {
+      available = false;
+      switch (canonical.blockingReason) {
+        case 'session_quota_exhausted':
+          statusCode = 'session_quota_exhausted';
+          statusLabelEn = '5h Quota Exhausted';
+          statusLabelVi = 'Hết hạn mức 5 giờ';
+          break;
+        case 'weekly_quota_exhausted':
+          statusCode = 'weekly_quota_exhausted';
+          statusLabelEn = 'Weekly Quota Exhausted';
+          statusLabelVi = 'Hết hạn mức tuần';
+          break;
+        case 'insufficient_prepaid_credits':
+          statusCode = 'insufficient_prepaid_credits';
+          statusLabelEn = 'API Credit Insufficient';
+          statusLabelVi = 'Thiếu tín dụng API';
+          break;
+        case 'monthly_spending_cap_reached':
+          statusCode = 'monthly_spending_cap_reached';
+          statusLabelEn = 'Monthly Spending Cap Reached';
+          statusLabelVi = 'Chạm trần chi tháng';
+          break;
+        case 'cooldown_active':
+          statusCode = 'cooldown_active';
+          statusLabelEn = 'Rate Limited (Cooldown)';
+          statusLabelVi = 'Giới hạn tốc độ';
+          break;
+        case 'concurrency_limit_reached':
+          statusCode = 'concurrency_limit_reached';
+          statusLabelEn = 'Busy (Concurrency Full)';
+          statusLabelVi = 'Đầy luồng chạy';
+          break;
+        case 'subscription_inactive':
+          statusCode = 'subscription_inactive';
+          statusLabelEn = 'Subscription Inactive';
+          statusLabelVi = 'Gói chưa hoạt động';
+          break;
+        default:
+          statusCode = 'account_disabled';
+          statusLabelEn = 'Account Unavailable';
+          statusLabelVi = 'Tài khoản tắt';
+          break;
+      }
+    }
+
+    const resetCandidates = [
+      canonical.quota.sessionResetAt,
+      canonical.quota.weeklyResetAt,
+      canonical.restrictions.cooldownUntilMs,
+    ].filter((ts): ts is number => typeof ts === 'number' && ts > nowMs);
+    const nextResetAt = resetCandidates.length > 0 ? Math.min(...resetCandidates) : null;
+    if (!available && nextResetAt !== null) {
+      earliestResetAt =
+        earliestResetAt === null ? nextResetAt : Math.min(earliestResetAt, nextResetAt);
+    }
+
+    const routerRole: RouterAccountDiagnostic['routerRole'] =
+      router.strategy === 'manual' && router.manualAccountId === acct.id
+        ? 'manual_pin'
+        : !available
+        ? 'skipped'
+        : acct.id === activeAccountId
+        ? 'active'
+        : 'standby';
+
+    return {
+      accountId: acct.id,
+      displayName: acct.displayName,
+      providerId: acct.providerId,
+      priority: acct.priority ?? 99,
+      routingEnabled,
+      available,
+      routerRole,
+      statusCode,
+      statusLabelEn,
+      statusLabelVi,
+      fiveHourRemaining: q?.fiveHour.quotaRemaining ?? canonical.quota.sessionRemainingTokens,
+      fiveHourTotal: q?.fiveHour.quotaTotal ?? canonical.quota.sessionTotalTokens,
+      weeklyRemaining: q?.weekly.quotaRemaining ?? canonical.quota.weeklyRemainingTokens,
+      weeklyTotal: q?.weekly.quotaTotal ?? canonical.quota.weeklyTotalTokens,
+      isPayg,
+      prepaidCreditUsd: isPayg ? canonical.credit.prepaidCreditBalanceUsd ?? 0 : null,
+      monthlyCapUsd: canonical.restrictions.monthlySpendingCapUsd,
+      spentThisPeriodUsd: canonical.restrictions.spentThisPeriodUsd,
+      nextResetAt,
+    };
+  });
+
+  const eligibleAccountsCount = accounts.filter((a) => a.available).length;
+  const lastSwitchRec = router.history.find((h) => h.accepted && h.fallbackTriggered && h.selectedAccountId);
+  const lastSwitch = lastSwitchRec
+    ? (() => {
+        const fromName =
+          lastSwitchRec.fallbackFromAccountName ??
+          (lastSwitchRec.fallbackFromAccountId
+            ? core.accounts[lastSwitchRec.fallbackFromAccountId]?.displayName
+            : undefined) ??
+          'Previous account';
+        const toName =
+          lastSwitchRec.selectedAccountName ??
+          (lastSwitchRec.selectedAccountId
+            ? core.accounts[lastSwitchRec.selectedAccountId]?.displayName
+            : undefined) ??
+          lastSwitchRec.selectedAccountId!;
+        const reasonEn = formatRoutingRejectionReason(lastSwitchRec.fallbackReason, 'en');
+        const reasonVi = formatRoutingRejectionReason(lastSwitchRec.fallbackReason, 'vi');
+        return {
+          timestamp: lastSwitchRec.timestamp,
+          fromAccountId: lastSwitchRec.fallbackFromAccountId,
+          fromAccountName: fromName,
+          toAccountId: lastSwitchRec.selectedAccountId!,
+          toAccountName: toName,
+          reasonCode: lastSwitchRec.fallbackReason ?? 'quota_exhausted',
+          summaryEn: `Router switched to ${toName} because ${fromName} ${reasonEn}.`,
+          summaryVi: `Router đã tự động chuyển sang ${toName} vì ${fromName} ${reasonVi}.`,
+        };
+      })()
+    : null;
+
+  let status: RouterRuntimeStatus;
+  if (!unlocked) {
+    status = 'locked';
+  } else if (!enabled) {
+    status = 'disabled';
+  } else if (router.strategy === 'manual') {
+    status = 'manual_mode';
+  } else if (accounts.length === 0) {
+    status = 'waiting_eligible_account';
+  } else if (eligibleAccountsCount === 0) {
+    status = 'all_unavailable';
+  } else {
+    status = 'active';
+  }
+
+  return {
+    status,
+    unlocked,
+    enabled,
+    automatic,
+    strategy: router.strategy,
+    preferSameProviderFirst: router.preferSameProviderFirst !== false,
+    activeAccountId,
+    activeAccountName: activeAccountId ? core.accounts[activeAccountId]?.displayName ?? null : null,
+    eligibleAccountsCount,
+    totalAccountsCount: accounts.length,
+    lastSwitch,
+    accounts,
+    recentHistory: router.history.slice(0, 20),
+    earliestResetAt,
   };
 }

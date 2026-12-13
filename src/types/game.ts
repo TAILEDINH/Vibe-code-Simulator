@@ -197,6 +197,7 @@ export interface MvpScopeDef {
 export interface JobDef {
   id: string;
   category: JobCategory;
+  locationMode?: 'home' | 'cafe' | 'delivery';
   title: string;
   description: string;
   hoursCost: number;
@@ -498,6 +499,9 @@ export interface ToastMessage {
   id: string;
   title: string;
   detail?: string;
+  resolution?: string;
+  actionLabel?: string;
+  suggestedAction?: import('../core/errors').SuggestedResolutionAction;
   tone: 'info' | 'success' | 'warning';
 }
 
@@ -506,6 +510,85 @@ export interface OfflineSummary {
   grossRevenue: number;
   expensesCost: number;
   netEarned: number;
+}
+
+export type FinancialTransactionCategory =
+  | 'product_revenue'
+  | 'subscription_cash'
+  | 'work_income'
+  | 'hosting_infra'
+  | 'marketing'
+  | 'marketing_ads'
+  | 'marketing_campaign'
+  | 'ai_subscription'
+  | 'ai_api_usage'
+  | 'ai_prepaid_credit'
+  | 'product_development'
+  | 'living_expenses'
+  | 'office_build'
+  | 'upgrade_purchase'
+  | 'operational'
+  | 'refund'
+  | 'other';
+
+export type FinancialAccountingClass = 'actual' | 'memo_prepaid_usage' | 'forecast';
+export type FinancialTransactionSource = 'manual' | 'agent_auto' | 'system_billing';
+
+export interface FinancialTransaction {
+  id: string;
+  timestampSimMs: number;
+  dayKey: string;
+  type: 'income' | 'expense';
+  category: FinancialTransactionCategory;
+  amountUsd: number;
+  descriptionEn: string;
+  descriptionVi: string;
+  productId?: string;
+  /** Strict idempotency key preventing double-charges on retries/ticks */
+  eventKey?: string;
+  campaignId?: string;
+  agentId?: string;
+  operationsTaskId?: string;
+  accountId?: string;
+  projectId?: string;
+  source?: FinancialTransactionSource;
+  accountingClass?: FinancialAccountingClass;
+  status?: 'completed' | 'reversed' | 'historical_unreconciled';
+  balanceAfterUsd?: number;
+}
+
+export interface DailyFinancialSummaryEvent {
+  titleEn: string;
+  titleVi: string;
+  tone: 'info' | 'success' | 'warning';
+}
+
+export interface DailyFinancialSummary {
+  dayKey: string;
+  dayNumber: number;
+  totalIncomeUsd: number;
+  totalExpenseUsd: number;
+  netProfitUsd: number;
+  cashCollectedUsd: number;
+  mrrUsd: number;
+  dailyRecognizedRevenueUsd?: number;
+  activeUsersTotal: number;
+  openingBalanceUsd?: number;
+  closingBalanceUsd?: number;
+  manualMarketingSpentUsd?: number;
+  automatedMarketingSpentUsd?: number;
+  aiOperatingCostUsd?: number;
+  aiMemoPrepaidUsageUsd?: number;
+  events: DailyFinancialSummaryEvent[];
+}
+
+export interface FinancialLedgerState {
+  transactions: FinancialTransaction[];
+  dailySummaries: DailyFinancialSummary[];
+  /** Persisted idempotency registry for canonical accounting events */
+  processedEventKeys?: string[];
+  /** Baseline opening cash recorded when the canonical ledger starts tracking */
+  openingCashUsd?: number;
 }
 
 export interface GameState {
@@ -534,6 +617,8 @@ export interface GameState {
   marketingCampaigns?: MarketingCampaignRecord[];
   productOperations?: ProductOperationsState;
   companyChat?: CompanyChatState;
+  financialLedger?: FinancialLedgerState;
+  pendingDailySummary?: DailyFinancialSummary | null;
   academy: PlayerAcademyState;
   skills: Record<SkillId, SkillState>;
   ideas: ProductIdea[];

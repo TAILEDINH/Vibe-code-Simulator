@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.200 --> 00:00:04.400
+Mỗi tài khoản AI theo dõi hai hồ token độc lập: cửa sổ 5 giờ và hạn mức tuần.
+
+2
+00:00:04.600 --> 00:00:08.700
+Khi một trong hai hồ cạn, tác vụ tạm dừng an toàn cho đến mốc reset quota.
+
+3
+00:00:09.200 --> 00:00:13.500
+API trả theo lượng còn kiểm tra hai lớp: số dư credit nạp trước và trần chi tiêu tháng.
+
+4
+00:00:13.700 --> 00:00:17.700
+Dù quota 100% và đã nạp thêm tiền, vượt trần tháng vẫn chặn gọi API cho tới khi nâng hạn mức.
+
+5
+00:00:18.200 --> 00:00:22.500
+Hãy kiểm tra tách biệt quota, số dư nạp trước, phần đang giữ chỗ và trần chi tiêu tháng.
+
+6
+00:00:22.700 --> 00:00:26.600
+Ngay khi gỡ đúng điểm nghẽn, agent tự động tiếp tục từ đúng checkpoint đã lưu.

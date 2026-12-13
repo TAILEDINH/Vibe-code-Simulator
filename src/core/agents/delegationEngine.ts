@@ -90,21 +90,35 @@ export interface AgentFactoryState {
 export interface ClientContractDef {
   id: string;
   title: string;
+  titleEn: string;
   clientName: string;
   description: string;
+  descriptionEn: string;
   rewardMoney: number;
   maxNestingDepth: number;
   maxSubAgents: number;
   minOwnedAccountsRecommended: number;
 }
 
+export function getLocalizedClientContract(
+  contract: ClientContractDef,
+  locale: 'en' | 'vi'
+): { title: string; description: string } {
+  return locale === 'vi'
+    ? { title: contract.title, description: contract.description }
+    : { title: contract.titleEn, description: contract.descriptionEn };
+}
+
 export const CLIENT_CONTRACTS: ClientContractDef[] = [
   {
     id: 'contract_ai_market_campaign',
     title: 'Nghiên cứu Thị trường AI & Chiến dịch Marketing',
+    titleEn: 'AI Market Research & Launch Campaign',
     clientName: 'NordicCloud SaaS B2B',
     description:
       'Research Agent phân rã 4 sub-agent song song (Providers, Routers, Pricing, Market Opportunities), tổng hợp báo cáo, sau đó chuyển giao Marketing -> Writer -> Reviewer Agent.',
+    descriptionEn:
+      'Research Agent fans out 4 parallel sub-agents (Providers, Routers, Pricing, Market Opportunities), synthesizes the report, and hands off to Marketing -> Writer -> Reviewer.',
     rewardMoney: 420,
     maxNestingDepth: 3,
     maxSubAgents: 10,
@@ -113,9 +127,12 @@ export const CLIENT_CONTRACTS: ClientContractDef[] = [
   {
     id: 'contract_saas_launch_audit',
     title: 'Kiểm toán Kỹ thuật SaaS & Chiến lược Tăng trưởng',
+    titleEn: 'SaaS Technical Audit & Growth Strategy',
     clientName: 'PulseFlow Analytics',
     description:
       'Coding + Security + Data sub-agents chạy song song, tổng hợp kết quả, viết tài liệu đề xuất và Reviewer thẩm định chất lượng.',
+    descriptionEn:
+      'Coding, Security, and Data sub-agents run in parallel, consolidate findings into an executive proposal, and pass final quality review.',
     rewardMoney: 340,
     maxNestingDepth: 3,
     maxSubAgents: 8,

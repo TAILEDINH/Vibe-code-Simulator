@@ -1,0 +1,1168 @@
+{
+  "videoId": "vid_glossary_qa_station",
+  "lessonId": "glossary_qa_station",
+  "slug": "glossary_qa_station",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.0,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_automated_evals",
+      "sceneNumber": 1,
+      "titleEn": "1. Systematic Verification Before Launch",
+      "titleVi": "1. Kiểm thử hệ thống trước khi phát hành",
+      "startSec": 0.0,
+      "endSec": 9.0,
+      "learningPurposeEn": "Unit, integration & UI flow checks",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "QA",
+        "REGRESSION"
+      ]
+    },
+    {
+      "id": "s2_reproduce_patch",
+      "sceneNumber": 2,
+      "titleEn": "2. Reproduce, Patch & Lock With Tests",
+      "titleVi": "2. Tái hiện, Vá lỗi & Khóa bằng Regression Test",
+      "startSec": 9.0,
+      "endSec": 18.0,
+      "learningPurposeEn": "Reproduce failure deterministically",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "BUG_FIX",
+        "VERIFICATION"
+      ]
+    },
+    {
+      "id": "s3_protect_retention",
+      "sceneNumber": 3,
+      "titleEn": "3. Quality Compounds Revenue & Trust",
+      "titleVi": "3. Chất lượng tích lũy Doanh thu & Uy tín",
+      "startSec": 18.0,
+      "endSec": 27.0,
+      "learningPurposeEn": "Higher 4.5+ public review scores",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "QUALITY",
+        "RETENTION"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_automated_evals_seg_1",
+      "sceneId": "s1_automated_evals",
+      "startSec": 0.2,
+      "endSec": 4.4,
+      "placement": "bottom",
+      "en": {
+        "text": "The QA and Evaluation Bench probes every feature for logic bugs, broken layouts, and crashes.",
+        "words": [
+          {
+            "text": "The",
+            "startSec": 0.2,
+            "endSec": 0.363
+          },
+          {
+            "text": "QA",
+            "startSec": 0.373,
+            "endSec": 0.481
+          },
+          {
+            "text": "and",
+            "startSec": 0.491,
+            "endSec": 0.654
+          },
+          {
+            "text": "Evaluation",
+            "startSec": 0.664,
+            "endSec": 1.206
+          },
+          {
+            "text": "Bench",
+            "startSec": 1.216,
+            "endSec": 1.487
+          },
+          {
+            "text": "probes",
+            "startSec": 1.497,
+            "endSec": 1.822
+          },
+          {
+            "text": "every",
+            "startSec": 1.832,
+            "endSec": 2.103
+          },
+          {
+            "text": "feature",
+            "startSec": 2.113,
+            "endSec": 2.493
+          },
+          {
+            "text": "for",
+            "startSec": 2.503,
+            "endSec": 2.665
+          },
+          {
+            "text": "logic",
+            "startSec": 2.675,
+            "endSec": 2.946
+          },
+          {
+            "text": "bugs,",
+            "startSec": 2.956,
+            "endSec": 3.173
+          },
+          {
+            "text": "broken",
+            "startSec": 3.183,
+            "endSec": 3.508
+          },
+          {
+            "text": "layouts,",
+            "startSec": 3.518,
+            "endSec": 3.898
+          },
+          {
+            "text": "and",
+            "startSec": 3.908,
+            "endSec": 4.071
+          },
+          {
+            "text": "crashes.",
+            "startSec": 4.081,
+            "endSec": 4.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Trạm QA và Đánh giá quét từng tính năng để bắt lỗi logic, vỡ giao diện và treo ứng dụng.",
+        "words": [
+          {
+            "text": "Trạm",
+            "startSec": 0.2,
+            "endSec": 0.446
+          },
+          {
+            "text": "QA",
+            "startSec": 0.456,
+            "endSec": 0.579
+          },
+          {
+            "text": "và",
+            "startSec": 0.589,
+            "endSec": 0.712
+          },
+          {
+            "text": "Đánh",
+            "startSec": 0.722,
+            "endSec": 0.968
+          },
+          {
+            "text": "giá",
+            "startSec": 0.978,
+            "endSec": 1.162
+          },
+          {
+            "text": "quét",
+            "startSec": 1.172,
+            "endSec": 1.418
+          },
+          {
+            "text": "từng",
+            "startSec": 1.428,
+            "endSec": 1.674
+          },
+          {
+            "text": "tính",
+            "startSec": 1.684,
+            "endSec": 1.93
+          },
+          {
+            "text": "năng",
+            "startSec": 1.94,
+            "endSec": 2.186
+          },
+          {
+            "text": "để",
+            "startSec": 2.196,
+            "endSec": 2.319
+          },
+          {
+            "text": "bắt",
+            "startSec": 2.329,
+            "endSec": 2.514
+          },
+          {
+            "text": "lỗi",
+            "startSec": 2.524,
+            "endSec": 2.708
+          },
+          {
+            "text": "logic,",
+            "startSec": 2.718,
+            "endSec": 3.026
+          },
+          {
+            "text": "vỡ",
+            "startSec": 3.036,
+            "endSec": 3.159
+          },
+          {
+            "text": "giao",
+            "startSec": 3.169,
+            "endSec": 3.415
+          },
+          {
+            "text": "diện",
+            "startSec": 3.425,
+            "endSec": 3.671
+          },
+          {
+            "text": "và",
+            "startSec": 3.681,
+            "endSec": 3.804
+          },
+          {
+            "text": "treo",
+            "startSec": 3.814,
+            "endSec": 4.06
+          },
+          {
+            "text": "ứng",
+            "startSec": 4.07,
+            "endSec": 4.254
+          },
+          {
+            "text": "dụng.",
+            "startSec": 4.264,
+            "endSec": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_automated_evals_seg_2",
+      "sceneId": "s1_automated_evals",
+      "startSec": 4.6,
+      "endSec": 8.7,
+      "placement": "bottom",
+      "en": {
+        "text": "AI-generated code often looks plausible at first glance, so automated verification is mandatory.",
+        "words": [
+          {
+            "text": "AI-generated",
+            "startSec": 4.6,
+            "endSec": 5.188
+          },
+          {
+            "text": "code",
+            "startSec": 5.198,
+            "endSec": 5.394
+          },
+          {
+            "text": "often",
+            "startSec": 5.404,
+            "endSec": 5.65
+          },
+          {
+            "text": "looks",
+            "startSec": 5.66,
+            "endSec": 5.905
+          },
+          {
+            "text": "plausible",
+            "startSec": 5.915,
+            "endSec": 6.356
+          },
+          {
+            "text": "at",
+            "startSec": 6.366,
+            "endSec": 6.464
+          },
+          {
+            "text": "first",
+            "startSec": 6.474,
+            "endSec": 6.719
+          },
+          {
+            "text": "glance,",
+            "startSec": 6.729,
+            "endSec": 7.023
+          },
+          {
+            "text": "so",
+            "startSec": 7.033,
+            "endSec": 7.131
+          },
+          {
+            "text": "automated",
+            "startSec": 7.141,
+            "endSec": 7.582
+          },
+          {
+            "text": "verification",
+            "startSec": 7.592,
+            "endSec": 8.181
+          },
+          {
+            "text": "is",
+            "startSec": 8.191,
+            "endSec": 8.289
+          },
+          {
+            "text": "mandatory.",
+            "startSec": 8.299,
+            "endSec": 8.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Code do AI sinh ra thường trông rất hợp lý, nên kiểm thử tự động là bước bắt buộc.",
+        "words": [
+          {
+            "text": "Code",
+            "startSec": 4.6,
+            "endSec": 4.859
+          },
+          {
+            "text": "do",
+            "startSec": 4.869,
+            "endSec": 4.999
+          },
+          {
+            "text": "AI",
+            "startSec": 5.009,
+            "endSec": 5.139
+          },
+          {
+            "text": "sinh",
+            "startSec": 5.149,
+            "endSec": 5.408
+          },
+          {
+            "text": "ra",
+            "startSec": 5.418,
+            "endSec": 5.548
+          },
+          {
+            "text": "thường",
+            "startSec": 5.558,
+            "endSec": 5.947
+          },
+          {
+            "text": "trông",
+            "startSec": 5.957,
+            "endSec": 6.281
+          },
+          {
+            "text": "rất",
+            "startSec": 6.291,
+            "endSec": 6.485
+          },
+          {
+            "text": "hợp",
+            "startSec": 6.495,
+            "endSec": 6.69
+          },
+          {
+            "text": "lý,",
+            "startSec": 6.7,
+            "endSec": 6.83
+          },
+          {
+            "text": "nên",
+            "startSec": 6.84,
+            "endSec": 7.034
+          },
+          {
+            "text": "kiểm",
+            "startSec": 7.044,
+            "endSec": 7.304
+          },
+          {
+            "text": "thử",
+            "startSec": 7.314,
+            "endSec": 7.508
+          },
+          {
+            "text": "tự",
+            "startSec": 7.518,
+            "endSec": 7.648
+          },
+          {
+            "text": "động",
+            "startSec": 7.658,
+            "endSec": 7.917
+          },
+          {
+            "text": "là",
+            "startSec": 7.927,
+            "endSec": 8.057
+          },
+          {
+            "text": "bước",
+            "startSec": 8.067,
+            "endSec": 8.326
+          },
+          {
+            "text": "bắt",
+            "startSec": 8.336,
+            "endSec": 8.531
+          },
+          {
+            "text": "buộc.",
+            "startSec": 8.541,
+            "endSec": 8.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_reproduce_patch_seg_1",
+      "sceneId": "s2_reproduce_patch",
+      "startSec": 9.2,
+      "endSec": 13.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Every caught defect follows a strict loop: reproduce reliably, patch root cause, and re-verify.",
+        "words": [
+          {
+            "text": "Every",
+            "startSec": 9.2,
+            "endSec": 9.467
+          },
+          {
+            "text": "caught",
+            "startSec": 9.477,
+            "endSec": 9.798
+          },
+          {
+            "text": "defect",
+            "startSec": 9.808,
+            "endSec": 10.128
+          },
+          {
+            "text": "follows",
+            "startSec": 10.138,
+            "endSec": 10.512
+          },
+          {
+            "text": "a",
+            "startSec": 10.522,
+            "endSec": 10.629
+          },
+          {
+            "text": "strict",
+            "startSec": 10.639,
+            "endSec": 10.959
+          },
+          {
+            "text": "loop:",
+            "startSec": 10.969,
+            "endSec": 11.183
+          },
+          {
+            "text": "reproduce",
+            "startSec": 11.193,
+            "endSec": 11.674
+          },
+          {
+            "text": "reliably,",
+            "startSec": 11.684,
+            "endSec": 12.111
+          },
+          {
+            "text": "patch",
+            "startSec": 12.121,
+            "endSec": 12.388
+          },
+          {
+            "text": "root",
+            "startSec": 12.398,
+            "endSec": 12.612
+          },
+          {
+            "text": "cause,",
+            "startSec": 12.622,
+            "endSec": 12.889
+          },
+          {
+            "text": "and",
+            "startSec": 12.899,
+            "endSec": 13.059
+          },
+          {
+            "text": "re-verify.",
+            "startSec": 13.069,
+            "endSec": 13.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Mỗi lỗi bị bắt đều qua vòng chuẩn: tái hiện ổn định, sửa đúng gốc rễ và chạy kiểm tra lại.",
+        "words": [
+          {
+            "text": "Mỗi",
+            "startSec": 9.2,
+            "endSec": 9.389
+          },
+          {
+            "text": "lỗi",
+            "startSec": 9.399,
+            "endSec": 9.588
+          },
+          {
+            "text": "bị",
+            "startSec": 9.598,
+            "endSec": 9.724
+          },
+          {
+            "text": "bắt",
+            "startSec": 9.734,
+            "endSec": 9.923
+          },
+          {
+            "text": "đều",
+            "startSec": 9.933,
+            "endSec": 10.122
+          },
+          {
+            "text": "qua",
+            "startSec": 10.132,
+            "endSec": 10.321
+          },
+          {
+            "text": "vòng",
+            "startSec": 10.331,
+            "endSec": 10.583
+          },
+          {
+            "text": "chuẩn:",
+            "startSec": 10.593,
+            "endSec": 10.908
+          },
+          {
+            "text": "tái",
+            "startSec": 10.918,
+            "endSec": 11.107
+          },
+          {
+            "text": "hiện",
+            "startSec": 11.117,
+            "endSec": 11.369
+          },
+          {
+            "text": "ổn",
+            "startSec": 11.379,
+            "endSec": 11.504
+          },
+          {
+            "text": "định,",
+            "startSec": 11.514,
+            "endSec": 11.766
+          },
+          {
+            "text": "sửa",
+            "startSec": 11.776,
+            "endSec": 11.965
+          },
+          {
+            "text": "đúng",
+            "startSec": 11.975,
+            "endSec": 12.227
+          },
+          {
+            "text": "gốc",
+            "startSec": 12.237,
+            "endSec": 12.426
+          },
+          {
+            "text": "rễ",
+            "startSec": 12.436,
+            "endSec": 12.562
+          },
+          {
+            "text": "và",
+            "startSec": 12.572,
+            "endSec": 12.698
+          },
+          {
+            "text": "chạy",
+            "startSec": 12.708,
+            "endSec": 12.96
+          },
+          {
+            "text": "kiểm",
+            "startSec": 12.97,
+            "endSec": 13.222
+          },
+          {
+            "text": "tra",
+            "startSec": 13.232,
+            "endSec": 13.421
+          },
+          {
+            "text": "lại.",
+            "startSec": 13.431,
+            "endSec": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_reproduce_patch_seg_2",
+      "sceneId": "s2_reproduce_patch",
+      "startSec": 13.7,
+      "endSec": 17.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Skipping QA ships silent bugs that tank user ratings and bleed paying customers overnight.",
+        "words": [
+          {
+            "text": "Skipping",
+            "startSec": 13.7,
+            "endSec": 14.113
+          },
+          {
+            "text": "QA",
+            "startSec": 14.123,
+            "endSec": 14.226
+          },
+          {
+            "text": "ships",
+            "startSec": 14.236,
+            "endSec": 14.494
+          },
+          {
+            "text": "silent",
+            "startSec": 14.504,
+            "endSec": 14.813
+          },
+          {
+            "text": "bugs",
+            "startSec": 14.823,
+            "endSec": 15.029
+          },
+          {
+            "text": "that",
+            "startSec": 15.039,
+            "endSec": 15.246
+          },
+          {
+            "text": "tank",
+            "startSec": 15.256,
+            "endSec": 15.462
+          },
+          {
+            "text": "user",
+            "startSec": 15.472,
+            "endSec": 15.678
+          },
+          {
+            "text": "ratings",
+            "startSec": 15.688,
+            "endSec": 16.049
+          },
+          {
+            "text": "and",
+            "startSec": 16.059,
+            "endSec": 16.214
+          },
+          {
+            "text": "bleed",
+            "startSec": 16.224,
+            "endSec": 16.482
+          },
+          {
+            "text": "paying",
+            "startSec": 16.492,
+            "endSec": 16.802
+          },
+          {
+            "text": "customers",
+            "startSec": 16.812,
+            "endSec": 17.276
+          },
+          {
+            "text": "overnight.",
+            "startSec": 17.286,
+            "endSec": 17.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Bỏ qua QA sẽ đẩy lỗi âm thầm ra thị trường, làm tụt sao đánh giá và mất khách trả phí.",
+        "words": [
+          {
+            "text": "Bỏ",
+            "startSec": 13.7,
+            "endSec": 13.822
+          },
+          {
+            "text": "qua",
+            "startSec": 13.832,
+            "endSec": 14.016
+          },
+          {
+            "text": "QA",
+            "startSec": 14.026,
+            "endSec": 14.149
+          },
+          {
+            "text": "sẽ",
+            "startSec": 14.159,
+            "endSec": 14.281
+          },
+          {
+            "text": "đẩy",
+            "startSec": 14.291,
+            "endSec": 14.475
+          },
+          {
+            "text": "lỗi",
+            "startSec": 14.485,
+            "endSec": 14.669
+          },
+          {
+            "text": "âm",
+            "startSec": 14.679,
+            "endSec": 14.801
+          },
+          {
+            "text": "thầm",
+            "startSec": 14.811,
+            "endSec": 15.056
+          },
+          {
+            "text": "ra",
+            "startSec": 15.066,
+            "endSec": 15.189
+          },
+          {
+            "text": "thị",
+            "startSec": 15.199,
+            "endSec": 15.382
+          },
+          {
+            "text": "trường,",
+            "startSec": 15.392,
+            "endSec": 15.76
+          },
+          {
+            "text": "làm",
+            "startSec": 15.77,
+            "endSec": 15.954
+          },
+          {
+            "text": "tụt",
+            "startSec": 15.964,
+            "endSec": 16.147
+          },
+          {
+            "text": "sao",
+            "startSec": 16.157,
+            "endSec": 16.341
+          },
+          {
+            "text": "đánh",
+            "startSec": 16.351,
+            "endSec": 16.596
+          },
+          {
+            "text": "giá",
+            "startSec": 16.606,
+            "endSec": 16.79
+          },
+          {
+            "text": "và",
+            "startSec": 16.8,
+            "endSec": 16.923
+          },
+          {
+            "text": "mất",
+            "startSec": 16.933,
+            "endSec": 17.116
+          },
+          {
+            "text": "khách",
+            "startSec": 17.126,
+            "endSec": 17.433
+          },
+          {
+            "text": "trả",
+            "startSec": 17.443,
+            "endSec": 17.626
+          },
+          {
+            "text": "phí.",
+            "startSec": 17.636,
+            "endSec": 17.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_protect_retention_seg_1",
+      "sceneId": "s3_protect_retention",
+      "startSec": 18.2,
+      "endSec": 22.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Strong evaluation suites turn shipping from a gamble into a repeatable engineering habit.",
+        "words": [
+          {
+            "text": "Strong",
+            "startSec": 18.2,
+            "endSec": 18.525
+          },
+          {
+            "text": "evaluation",
+            "startSec": 18.535,
+            "endSec": 19.076
+          },
+          {
+            "text": "suites",
+            "startSec": 19.086,
+            "endSec": 19.41
+          },
+          {
+            "text": "turn",
+            "startSec": 19.42,
+            "endSec": 19.637
+          },
+          {
+            "text": "shipping",
+            "startSec": 19.647,
+            "endSec": 20.079
+          },
+          {
+            "text": "from",
+            "startSec": 20.089,
+            "endSec": 20.306
+          },
+          {
+            "text": "a",
+            "startSec": 20.316,
+            "endSec": 20.424
+          },
+          {
+            "text": "gamble",
+            "startSec": 20.434,
+            "endSec": 20.759
+          },
+          {
+            "text": "into",
+            "startSec": 20.769,
+            "endSec": 20.985
+          },
+          {
+            "text": "a",
+            "startSec": 20.995,
+            "endSec": 21.103
+          },
+          {
+            "text": "repeatable",
+            "startSec": 21.113,
+            "endSec": 21.654
+          },
+          {
+            "text": "engineering",
+            "startSec": 21.664,
+            "endSec": 22.259
+          },
+          {
+            "text": "habit.",
+            "startSec": 22.269,
+            "endSec": 22.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Bộ kiểm thử vững chắc biến mỗi đợt phát hành thành quy trình kỹ thuật tin cậy.",
+        "words": [
+          {
+            "text": "Bộ",
+            "startSec": 18.2,
+            "endSec": 18.338
+          },
+          {
+            "text": "kiểm",
+            "startSec": 18.348,
+            "endSec": 18.625
+          },
+          {
+            "text": "thử",
+            "startSec": 18.635,
+            "endSec": 18.843
+          },
+          {
+            "text": "vững",
+            "startSec": 18.853,
+            "endSec": 19.129
+          },
+          {
+            "text": "chắc",
+            "startSec": 19.139,
+            "endSec": 19.416
+          },
+          {
+            "text": "biến",
+            "startSec": 19.426,
+            "endSec": 19.703
+          },
+          {
+            "text": "mỗi",
+            "startSec": 19.713,
+            "endSec": 19.92
+          },
+          {
+            "text": "đợt",
+            "startSec": 19.93,
+            "endSec": 20.138
+          },
+          {
+            "text": "phát",
+            "startSec": 20.148,
+            "endSec": 20.425
+          },
+          {
+            "text": "hành",
+            "startSec": 20.435,
+            "endSec": 20.711
+          },
+          {
+            "text": "thành",
+            "startSec": 20.721,
+            "endSec": 21.067
+          },
+          {
+            "text": "quy",
+            "startSec": 21.077,
+            "endSec": 21.285
+          },
+          {
+            "text": "trình",
+            "startSec": 21.295,
+            "endSec": 21.641
+          },
+          {
+            "text": "kỹ",
+            "startSec": 21.651,
+            "endSec": 21.789
+          },
+          {
+            "text": "thuật",
+            "startSec": 21.799,
+            "endSec": 22.145
+          },
+          {
+            "text": "tin",
+            "startSec": 22.155,
+            "endSec": 22.362
+          },
+          {
+            "text": "cậy.",
+            "startSec": 22.372,
+            "endSec": 22.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_protect_retention_seg_2",
+      "sceneId": "s3_protect_retention",
+      "startSec": 22.7,
+      "endSec": 26.6,
+      "placement": "bottom",
+      "en": {
+        "text": "Invest in QA early to protect your product rating, retention curve, and recurring profit.",
+        "words": [
+          {
+            "text": "Invest",
+            "startSec": 22.7,
+            "endSec": 23.014
+          },
+          {
+            "text": "in",
+            "startSec": 23.024,
+            "endSec": 23.129
+          },
+          {
+            "text": "QA",
+            "startSec": 23.139,
+            "endSec": 23.243
+          },
+          {
+            "text": "early",
+            "startSec": 23.253,
+            "endSec": 23.515
+          },
+          {
+            "text": "to",
+            "startSec": 23.525,
+            "endSec": 23.63
+          },
+          {
+            "text": "protect",
+            "startSec": 23.64,
+            "endSec": 24.006
+          },
+          {
+            "text": "your",
+            "startSec": 24.016,
+            "endSec": 24.225
+          },
+          {
+            "text": "product",
+            "startSec": 24.235,
+            "endSec": 24.602
+          },
+          {
+            "text": "rating,",
+            "startSec": 24.612,
+            "endSec": 24.925
+          },
+          {
+            "text": "retention",
+            "startSec": 24.935,
+            "endSec": 25.406
+          },
+          {
+            "text": "curve,",
+            "startSec": 25.416,
+            "endSec": 25.678
+          },
+          {
+            "text": "and",
+            "startSec": 25.688,
+            "endSec": 25.845
+          },
+          {
+            "text": "recurring",
+            "startSec": 25.855,
+            "endSec": 26.326
+          },
+          {
+            "text": "profit.",
+            "startSec": 26.336,
+            "endSec": 26.6
+          }
+        ]
+      },
+      "vi": {
+        "text": "Đầu tư QA từ sớm để bảo vệ điểm đánh giá, tỷ lệ giữ chân và lợi nhuận bền vững.",
+        "words": [
+          {
+            "text": "Đầu",
+            "startSec": 22.7,
+            "endSec": 22.898
+          },
+          {
+            "text": "tư",
+            "startSec": 22.908,
+            "endSec": 23.039
+          },
+          {
+            "text": "QA",
+            "startSec": 23.049,
+            "endSec": 23.181
+          },
+          {
+            "text": "từ",
+            "startSec": 23.191,
+            "endSec": 23.323
+          },
+          {
+            "text": "sớm",
+            "startSec": 23.333,
+            "endSec": 23.53
+          },
+          {
+            "text": "để",
+            "startSec": 23.54,
+            "endSec": 23.672
+          },
+          {
+            "text": "bảo",
+            "startSec": 23.682,
+            "endSec": 23.88
+          },
+          {
+            "text": "vệ",
+            "startSec": 23.89,
+            "endSec": 24.021
+          },
+          {
+            "text": "điểm",
+            "startSec": 24.031,
+            "endSec": 24.295
+          },
+          {
+            "text": "đánh",
+            "startSec": 24.305,
+            "endSec": 24.568
+          },
+          {
+            "text": "giá,",
+            "startSec": 24.578,
+            "endSec": 24.776
+          },
+          {
+            "text": "tỷ",
+            "startSec": 24.786,
+            "endSec": 24.918
+          },
+          {
+            "text": "lệ",
+            "startSec": 24.928,
+            "endSec": 25.059
+          },
+          {
+            "text": "giữ",
+            "startSec": 25.069,
+            "endSec": 25.267
+          },
+          {
+            "text": "chân",
+            "startSec": 25.277,
+            "endSec": 25.54
+          },
+          {
+            "text": "và",
+            "startSec": 25.55,
+            "endSec": 25.682
+          },
+          {
+            "text": "lợi",
+            "startSec": 25.692,
+            "endSec": 25.89
+          },
+          {
+            "text": "nhuận",
+            "startSec": 25.9,
+            "endSec": 26.229
+          },
+          {
+            "text": "bền",
+            "startSec": 26.239,
+            "endSec": 26.437
+          },
+          {
+            "text": "vững.",
+            "startSec": 26.447,
+            "endSec": 26.6
+          }
+        ]
+      }
+    }
+  ]
+}

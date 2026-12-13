@@ -31,7 +31,11 @@ import {
   type ProductMonetizationModel,
   type ProductRecord,
   type UpgradeImprovementCategory,
+  buildProductRevenueTrace,
+  computeConversionBreakdown,
+  getActiveMonetizationModels,
   summarizeProductReviews,
+  validateMonetizationCombination,
 } from '../core/products';
 import type {
   ActivateOperationsTeamConfig,
@@ -42,7 +46,13 @@ import {
   type ProductUpgradeLaunchOptions,
   getMarketingCapacitySummary,
 } from '../engine/simulation';
-import { BusinessStrategySimulatorPanel } from './BusinessStrategySimulatorPanel';
+import {
+  type ActiveProductRoute,
+  type ProductNavigationDestination,
+  resolveBackFromBusinessReport,
+  resolveBackFromProductOverview,
+} from '../core/navigation/productDeepLink';
+import { BusinessReportModal } from './BusinessReportModal';
 import { ProductOperationsPanel } from './ProductOperationsPanel';
 import { QualityReportView } from './QualityReportView';
 import { UpgradeProductModal } from './UpgradeProductModal';
@@ -58,12 +68,14 @@ interface ProductsScreenProps {
   onLaunchStudioMarketing?: (
     productId: string,
     campaignId: string,
-    aiAssisted?: boolean
+    aiAssisted?: boolean,
+    customOptions?: { budgetUsd?: number; durationSimMinutes?: number }
   ) => void;
   onUpdateMonetization?: (
     productId: string,
     model: ProductMonetizationModel,
-    pricingUsd?: number
+    pricingUsd?: number,
+    monetizationModels?: ProductMonetizationModel[]
   ) => void;
   onShipUpdate: (
     productId: string,
@@ -72,10 +84,11 @@ interface ProductsScreenProps {
   ) => void;
   onRetireProduct: (productId: string) => void;
   onGoToDevelopment: () => void;
+  onGoToAcademy?: () => void;
   onStartProductVersion?: (
     productId: string,
     options?: ProductUpgradeLaunchOptions
-  ) => void;
+  ) => boolean | void;
   onRollbackProductVersion?: (productId: string, targetVersionId: string) => void;
   onArchiveStudioProduct?: (productId: string) => void;
   onApplyBusinessStrategy?: (
@@ -106,6 +119,13 @@ interface ProductsScreenProps {
   onApproveOperationalTask?: (taskId: string) => void;
   onRejectOperationalTask?: (taskId: string) => void;
   onGoToAiAgents?: () => void;
+  productRoute?: ActiveProductRoute | null;
+  onReturnToGroupChat?: (productId: string) => void;
+  onTransitionProductRoute?: (
+    destination: ProductNavigationDestination,
+    productId: string
+  ) => void;
+  onClearProductRoute?: () => void;
 }
 
 type DetailTab = 'marketing' | 'updates' | 'feedback';
@@ -123,6 +143,7 @@ export function ProductsScreen({
   onShipUpdate,
   onRetireProduct,
   onGoToDevelopment,
+  onGoToAcademy,
   onStartProductVersion,
   onRollbackProductVersion,
   onArchiveStudioProduct,
@@ -134,12 +155,30 @@ export function ProductsScreen({
   onApproveOperationalTask,
   onRejectOperationalTask,
   onGoToAiAgents,
+  productRoute = null,
+  onReturnToGroupChat,
+  onTransitionProductRoute,
+  onClearProductRoute,
 }: ProductsScreenProps) {
   const [detailTab, setDetailTab] = useState<DetailTab>('marketing');
   const [studioTab, setStudioTab] = useState<StudioTab>('marketing');
   const [confirmRetire, setConfirmRetire] = useState(false);
-  const [selectedStudioProdId, setSelectedStudioProdId] = useState<string | null>(null);
+  const [selectedStudioProdId, setSelectedStudioProdId] = useState<string | null>(() =>
+    productRoute?.productKind === 'studio_registry' ? productRoute.productId : null
+  );
   const [aiAssistedMkt, setAiAssistedMkt] = useState(true);
+  const [businessReportOpen, setBusinessReportOpen] = useState<boolean>(() =>
+    Boolean(
+      productRoute &&
+        productRoute.productKind === 'studio_registry' &&
+        productRoute.destination === 'business_report'
+    )
+  );
+  const [mktSubTab, setMktSubTab] = useState<'campaigns' | 'triggers'>('campaigns');
+  const [customCampaignId, setCustomCampaignId] = useState<string>(MARKETING_CAMPAIGNS[0]?.id ?? 'mkt_social_buzz');
+  const [customBudgetUsd, setCustomBudgetUsd] = useState<number>(140);
+  const [customDurationHours, setCustomDurationHours] = useState<number>(2);
+  const [monetizationError, setMonetizationError] = useState<string | null>(null);
   const [upgradeModalState, setUpgradeModalState] = useState<{
     product: ProductRecord;
     initialCategories?: UpgradeImprovementCategory[];
@@ -156,6 +195,25 @@ export function ProductsScreen({
   const selectedProduct = selectedProductId
     ? state.publishedProducts.find((p) => p.id === selectedProductId) ?? null
     : null;
+
+  // Synchronize deep-link route updates (supports switching products even if ProductsScreen is already open)
+  useEffect(() => {
+    if (!productRoute) {
+      return;
+    }
+    if (productRoute.productKind === 'studio_registry') {
+      setSelectedStudioProdId(productRoute.productId);
+      setBusinessReportOpen(productRoute.destination === 'business_report');
+    } else {
+      setSelectedStudioProdId(null);
+      setBusinessReportOpen(false);
+    }
+  }, [
+    productRoute?.productId,
+    productRoute?.productKind,
+    productRoute?.destination,
+    productRoute?.nonce,
+  ]);
 
   useEffect(() => {
     setConfirmRetire(false);
@@ -189,9 +247,10 @@ export function ProductsScreen({
       initialCategories={upgradeModalState.initialCategories}
       initialDescription={upgradeModalState.initialDescription}
       onClose={() => setUpgradeModalState(null)}
-      onLaunchUpgrade={(pid, opts) => {
-        onStartProductVersion(pid, opts);
-      }}
+      onLaunchUpgrade={(pid, opts) => onStartProductVersion(pid, opts)}
+      onGoToAiAgents={onGoToAiAgents}
+      onGoToAcademy={onGoToAcademy}
+      onGoToDevelopment={onGoToDevelopment}
     />
   ) : null;
 
@@ -219,19 +278,113 @@ export function ProductsScreen({
         ).length
       : 0;
 
+    const routeForCurrentProduct =
+      productRoute && productRoute.productId === selectedStudioProduct.productId
+        ? productRoute
+        : null;
+    const isFromGroupChat = routeForCurrentProduct?.origin.source === 'group_chat';
+    const isDirectReportFromChat =
+      isFromGroupChat && routeForCurrentProduct?.destination === 'business_report';
+
+    const handleCloseBusinessReport = () => {
+      const outcome = resolveBackFromBusinessReport(routeForCurrentProduct);
+      if (outcome.action === 'return_to_group_chat' && onReturnToGroupChat) {
+        setBusinessReportOpen(false);
+        onReturnToGroupChat(outcome.productId);
+        return;
+      }
+      setBusinessReportOpen(false);
+    };
+
+    const handleBackFromOverview = () => {
+      const outcome = resolveBackFromProductOverview(routeForCurrentProduct);
+      if (outcome.action === 'return_to_group_chat' && onReturnToGroupChat) {
+        setBusinessReportOpen(false);
+        onReturnToGroupChat(outcome.productId);
+        return;
+      }
+      setBusinessReportOpen(false);
+      onClearProductRoute?.();
+      setSelectedStudioProdId(null);
+    };
+
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div
+        data-testid="product-overview-screen"
+        data-product-id={selectedStudioProduct.productId}
+        style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+      >
         {renderUpgradeModal}
+        <BusinessReportModal
+          open={businessReportOpen}
+          product={selectedStudioProduct}
+          skills={state.skills}
+          reputation={state.reputation}
+          locale={state.locale}
+          onClose={handleCloseBusinessReport}
+          onApplyStrategy={(pid, patch) => onApplyBusinessStrategy?.(pid, patch)}
+          backLabel={
+            isDirectReportFromChat
+              ? isVi
+                ? 'Quay lại Nhóm Chat'
+                : 'Back to Group Chat'
+              : undefined
+          }
+          onBack={isDirectReportFromChat ? handleCloseBusinessReport : undefined}
+          secondaryNavLabel={
+            isDirectReportFromChat
+              ? isVi
+                ? 'Tổng quan Sản phẩm'
+                : 'Product Overview'
+              : undefined
+          }
+          onSecondaryNav={
+            isDirectReportFromChat
+              ? () => {
+                  setBusinessReportOpen(false);
+                  onTransitionProductRoute?.(
+                    'product_overview',
+                    selectedStudioProduct.productId
+                  );
+                }
+              : undefined
+          }
+        />
         <div className="screen-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-outline btn-sm"
-              onClick={() => setSelectedStudioProdId(null)}
+              data-testid={
+                isFromGroupChat
+                  ? 'product-overview-back-to-chat-btn'
+                  : 'product-overview-back-btn'
+              }
+              onClick={handleBackFromOverview}
             >
               <ArrowLeft size={14} />
-              {isVi ? 'Quay lại' : 'Back'}
+              {isFromGroupChat
+                ? isVi
+                  ? 'Quay lại Nhóm Chat'
+                  : 'Back to Group Chat'
+                : isVi
+                ? 'Quay lại'
+                : 'Back'}
             </button>
+            {isFromGroupChat && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                data-testid="product-overview-all-products-btn"
+                onClick={() => {
+                  setBusinessReportOpen(false);
+                  onClearProductRoute?.();
+                  setSelectedStudioProdId(null);
+                }}
+              >
+                {isVi ? 'Tất cả Sản phẩm' : 'All Products'}
+              </button>
+            )}
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800 }}>
                 {selectedStudioProduct.title}{' '}
@@ -245,10 +398,19 @@ export function ProductsScreen({
           </div>
 
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              data-testid="open-business-report-btn"
+              onClick={() => setBusinessReportOpen(true)}
+            >
+              <TrendingUp size={13} />
+              {isVi ? 'Báo cáo Kinh doanh' : 'Business Report'}
+            </button>
             {selectedStudioProduct.currentStatus !== 'archived' && (
               <button
                 type="button"
-                className={`btn btn-sm ${opsTeamForProd ? 'btn-secondary' : 'btn-primary'}`}
+                className={`btn btn-sm ${opsTeamForProd ? 'btn-secondary' : 'btn-outline'}`}
                 onClick={() => setStudioTab('operations')}
               >
                 <Bot size={13} />
@@ -264,7 +426,7 @@ export function ProductsScreen({
             {selectedStudioProduct.currentStatus !== 'archived' && onStartProductVersion && (
               <button
                 type="button"
-                className="btn btn-primary btn-sm"
+                className="btn btn-secondary btn-sm"
                 onClick={() => openUpgradeModal(selectedStudioProduct)}
               >
                 <RefreshCw size={13} />
@@ -406,242 +568,508 @@ export function ProductsScreen({
           const bm = selectedStudioProduct.businessMetrics;
           if (!bm) return null;
           const opCost = bm.dailyHostingCost + bm.dailyInfraCost + bm.dailyMaintenanceCost;
+          const activeModels = getActiveMonetizationModels(bm);
+          const modelValidation = validateMonetizationCombination(activeModels);
+          const conv =
+            bm.conversionBreakdown ??
+            computeConversionBreakdown({
+              dailyVisitors: bm.dailyVisitors,
+              dailySignups: bm.dailySignups ?? 0,
+              activeUsers: bm.activeUsers,
+              payingCustomers: bm.payingCustomers,
+              newPaidToday: 0,
+            });
+          const toggleModel = (m: ProductMonetizationModel) => {
+            if (!onUpdateMonetization) return;
+            const next = activeModels.includes(m)
+              ? activeModels.filter((x) => x !== m)
+              : [...activeModels.filter((x) => (m === 'none' ? false : x !== 'none')), m];
+            const finalModels: ProductMonetizationModel[] = next.length > 0 ? next : ['none'];
+            const check = validateMonetizationCombination(finalModels);
+            if (!check.valid) {
+              setMonetizationError(isVi ? check.conflictsVi[0] : check.conflictsEn[0]);
+              return;
+            }
+            setMonetizationError(null);
+            onUpdateMonetization(
+              selectedStudioProduct.productId,
+              finalModels[0],
+              bm.pricingUsd,
+              finalModels
+            );
+          };
+
+          const selectedCustomDef =
+            MARKETING_CAMPAIGNS.find((c) => c.id === customCampaignId) ?? MARKETING_CAMPAIGNS[0];
+          const customBudgetRatio = Math.max(0.25, customBudgetUsd / Math.max(10, selectedCustomDef.moneyCost));
+          const customScale = customBudgetRatio <= 1 ? customBudgetRatio : Math.pow(customBudgetRatio, 0.82);
+          const estReachMin = Math.round(selectedCustomDef.baseReachMin * customScale);
+          const estReachMax = Math.round(selectedCustomDef.baseReachMax * customScale);
+
           return (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div className="grid-2" style={{ gap: 12 }}>
-              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
-                    {isVi ? 'Kinh doanh, Phễu & Hòa vốn' : 'Business Funnel & Break-Even'}
-                  </h3>
-                  <span className="pill pill-teal mono" style={{ fontSize: 11 }}>
-                    {bm.daysLive} {d.products.daysLiveUnit}
-                  </span>
-                </div>
+              <div className="grid-2" style={{ gap: 12 }}>
+                <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
+                      {isVi ? 'Kinh doanh, Đa mô hình & Dòng tiền' : 'Monetization Stack & Cash Flow'}
+                    </h3>
+                    <span className="pill pill-teal mono" style={{ fontSize: 11 }}>
+                      {bm.daysLive} {d.products.daysLiveUnit}
+                    </span>
+                  </div>
 
-                <div className="grid-2" style={{ gap: 8 }}>
+                  {/* Phase 9: Multi-Monetization Stack Picker */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      {isVi ? 'Chọn 1 hoặc nhiều mô hình doanh thu song song:' : 'Select one or multiple simultaneous monetization models:'}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                      {(
+                        [
+                          ['freemium', 'Freemium'],
+                          ['subscription', isVi ? 'Thuê bao' : 'Subscription'],
+                          ['saas', 'SaaS'],
+                          ['one_time', isVi ? 'Mua 1 lần' : 'One-Time'],
+                          ['advertising', isVi ? 'Quảng cáo' : 'Ads'],
+                          ['b2b_service', 'B2B'],
+                          ['none', isVi ? 'Miễn phí' : 'None'],
+                        ] as const
+                      ).map(([mKey, label]) => {
+                        const checked = activeModels.includes(mKey);
+                        return (
+                          <button
+                            key={mKey}
+                            type="button"
+                            onClick={() => toggleModel(mKey)}
+                            className={checked ? 'btn-primary btn-xs' : 'btn-secondary btn-xs'}
+                          >
+                            {checked ? '✓ ' : '+ '}
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {monetizationError && (
+                      <div style={{ fontSize: 11, color: 'var(--status-danger-text)', fontWeight: 700 }}>
+                        ⚠ {monetizationError}
+                      </div>
+                    )}
+                    {(isVi ? modelValidation.warningsVi : modelValidation.warningsEn).map((w, i) => (
+                      <div key={i} style={{ fontSize: 11, color: 'var(--status-warning-text)' }}>
+                        ℹ {w}
+                      </div>
+                    ))}
+                  </div>
+
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5 }}>
-                    <strong>{isVi ? 'Mô hình Doanh thu' : 'Monetization Model'}</strong>
-                    <select
-                      value={bm.monetizationModel}
-                      disabled={!onUpdateMonetization}
-                      onChange={(e) =>
-                        onUpdateMonetization?.(
-                          selectedStudioProduct.productId,
-                          e.target.value as ProductMonetizationModel
-                        )
-                      }
-                      style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
-                    >
-                      <option value="none">{isVi ? 'Miễn phí (Demo)' : 'None (Free)'}</option>
-                      <option value="advertising">{isVi ? 'Quảng cáo' : 'Advertising'}</option>
-                      <option value="freemium">Freemium</option>
-                      <option value="subscription">{isVi ? 'Thuê bao' : 'Subscription'}</option>
-                      <option value="one_time">{isVi ? 'Mua 1 lần' : 'One-Time'}</option>
-                      <option value="saas">SaaS Recurring</option>
-                      <option value="b2b_service">{isVi ? 'Dịch vụ B2B' : 'B2B Service'}</option>
-                    </select>
-                  </label>
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5 }}>
-                    <strong>{isVi ? 'Mức giá ($ USD)' : 'Price ($ USD)'}</strong>
+                    <strong>
+                      {isVi
+                        ? `Đơn giá gói cơ sở (${formatCurrency(bm.pricingUsd, state.locale)}) — Nhập USD gốc:`
+                        : `Base Price (${formatCurrency(bm.pricingUsd, state.locale)}):`}
+                    </strong>
                     <input
                       type="number"
                       min={0}
                       step={1}
                       value={bm.pricingUsd}
-                      disabled={!onUpdateMonetization || bm.monetizationModel === 'none' || bm.monetizationModel === 'advertising'}
+                      disabled={!onUpdateMonetization || (activeModels.length === 1 && (activeModels[0] === 'none' || activeModels[0] === 'advertising'))}
                       onChange={(e) =>
                         onUpdateMonetization?.(
                           selectedStudioProduct.productId,
-                          bm.monetizationModel,
-                          Number(e.target.value) || 0
+                          activeModels[0],
+                          Number(e.target.value) || 0,
+                          activeModels
                         )
                       }
-                      style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
+                      style={{ padding: '6px 8px', borderRadius: 8 }}
                     />
                   </label>
-                </div>
 
-                <div className="inset-panel" style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isVi ? 'Nhận diện / Truy cập / Hoạt động:' : 'Awareness / Visitors / Active:'}</span>
-                    <strong className="mono">
-                      {bm.awarenessScore.toFixed(1)}% • {bm.dailyVisitors} • {bm.activeUsers}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isVi ? 'Khách trả phí & Chuyển đổi:' : 'Paying & Conversion:'}</span>
-                    <strong className="mono">
-                      {bm.payingCustomers} ({Math.round(bm.conversionRate * 100)}%)
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isVi ? 'Giữ chân / Rời bỏ:' : 'Retention / Churn:'}</span>
-                    <strong className="mono">
-                      {Math.round(bm.retentionRate * 100)}% / {Math.round(bm.churnRate * 100)}%
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isVi ? 'Doanh thu / Ngày:' : 'Daily Revenue:'}</span>
-                    <strong className="mono positive">
-                      +{formatCurrency(bm.dailyRevenue, state.locale)}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>{isVi ? 'Hosting + Infra/DB + Bảo trì:' : 'Hosting + Infra + Maint:'}</span>
-                    <strong className="mono negative">
-                      -{formatCurrency(opCost, state.locale)}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-soft)', paddingTop: 4, fontWeight: 800 }}>
-                    <span>{isVi ? 'Lãi/Lỗ ròng/Ngày:' : 'Daily Net Profit:'}</span>
-                    <span className={`mono ${bm.dailyNetProfit >= 0 ? 'positive' : 'negative'}`}>
-                      {formatSignedCurrency(bm.dailyNetProfit, state.locale)}
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ fontSize: 11.5 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <span>{isVi ? 'Tiến độ Hòa vốn:' : 'Break-Even Progress:'}</span>
-                    <strong className="mono">{Math.round(bm.breakEvenPct)}%</strong>
-                  </div>
-                  <div style={{ height: 7, borderRadius: 999, background: 'var(--border-soft)', overflow: 'hidden' }}>
-                    <div
-                      style={{
-                        width: `${Math.min(100, Math.max(2, bm.breakEvenPct))}%`,
-                        height: '100%',
-                        background: bm.breakEvenPct >= 100 ? 'var(--teal)' : 'var(--amber)',
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <div>
-                    <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
-                      <Megaphone size={14} style={{ marginRight: 5 }} />
-                      {isVi ? 'Chiến dịch Marketing Song song' : 'Parallel Marketing Campaigns'}
-                    </h3>
-                    <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
-                      {isVi
-                        ? `Đang chạy: ${mktCapacity.runningCount}/${mktCapacity.maxConcurrent} luồng song song`
-                        : `Active capacity: ${mktCapacity.runningCount}/${mktCapacity.maxConcurrent} parallel slots`}
-                    </div>
-                  </div>
-                  <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    <input
-                      type="checkbox"
-                      checked={aiAssistedMkt}
-                      onChange={(e) => setAiAssistedMkt(e.target.checked)}
-                    />
-                    AI Agent Assist (+20%)
-                  </label>
-                </div>
-
-                {/* Running Parallel Campaigns */}
-                {runningForProd.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {runningForProd.map((camp) => (
-                      <div key={camp.campaignId} className="inset-panel" style={{ background: '#f2fbfb', fontSize: 11.5 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                          <strong>{camp.title}</strong>
-                          <span className="pill pill-teal mono" style={{ fontSize: 10 }}>
-                            {camp.assignedAgentLabel} • {Math.round(camp.progress * 100)}%
+                  {(() => {
+                    const revTrace = buildProductRevenueTrace(bm);
+                    return (
+                      <div className="inset-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{isVi ? 'Nhận diện / Truy cập / Hoạt động:' : 'Awareness / Visitors / Active:'}</span>
+                          <strong className="mono">
+                            {bm.awarenessScore.toFixed(1)}% • {bm.dailyVisitors} • {bm.activeUsers}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{isVi ? 'Khách trả phí / Gói đang hoạt động:' : 'Paying Customers / Active Subs:'}</span>
+                          <strong className="mono" style={{ color: 'var(--status-success-fg)' }}>
+                            {revTrace.uniquePayingCustomers}
+                            {revTrace.hasRecurring
+                              ? ` (${revTrace.activePaidSubscriptions} ${isVi ? 'gói' : 'subs'}${
+                                  revTrace.pastDueSubscriptions > 0
+                                    ? `, ${revTrace.pastDueSubscriptions} ${isVi ? 'quá hạn' : 'past due'}`
+                                    : ''
+                                })`
+                              : ''}{' '}
+                            • {(conv.activeToPaidRate * 100).toFixed(1)}%
+                          </strong>
+                        </div>
+                        {revTrace.hasRecurring && (
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                            <span>{isVi ? 'MRR / Ghi nhận mỗi ngày (MRR ÷ 30):' : 'MRR / Recognized Daily (MRR ÷ 30):'}</span>
+                            <strong className="mono" style={{ color: 'var(--status-info-fg)' }}>
+                              {formatCurrency(revTrace.mrrUsd, state.locale)} / {formatCurrency(revTrace.dailyRecognizedRevenueUsd, state.locale)}
+                            </strong>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{isVi ? 'Tiền mặt thực thu hôm nay:' : 'Cash Collected Today:'}</span>
+                          <strong className="mono positive">
+                            +{formatCurrency(revTrace.cashCollectedTodayUsd, state.locale)}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span>{isVi ? 'Hosting + Infra/DB + Bảo trì:' : 'Hosting + Infra + Maint:'}</span>
+                          <strong className="mono negative">
+                            -{formatCurrency(opCost, state.locale)}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 5, fontWeight: 800 }}>
+                          <span>{isVi ? 'Lãi/Lỗ tiền mặt hôm nay:' : 'Daily Net Cash Flow:'}</span>
+                          <span className={`mono ${bm.dailyNetProfit >= 0 ? 'positive' : 'negative'}`}>
+                            {formatSignedCurrency(bm.dailyNetProfit, state.locale)}
                           </span>
                         </div>
-                        <div style={{ height: 5, borderRadius: 99, background: 'var(--border-soft)', overflow: 'hidden', marginTop: 4 }}>
-                          <div style={{ width: `${Math.max(4, camp.progress * 100)}%`, height: '100%', background: 'var(--teal)' }} />
-                        </div>
-                        <div className="mono" style={{ fontSize: 10, color: 'var(--ink-secondary)', marginTop: 3 }}>
-                          Reach ~{camp.metrics.reach} • Impr {camp.metrics.impressions} • Clicks {camp.metrics.clicks}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Launchable Campaign Types */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 310, overflowY: 'auto' }}>
-                  {MARKETING_CAMPAIGNS.map((camp) => {
-                    const locCamp =
-                      d.catalogs.marketing[camp.id as keyof typeof d.catalogs.marketing];
-                    const alreadyRunning = runningForProd.some((r) => r.defId === camp.id);
-                    const noSlots = mktCapacity.availableSlots <= 0;
-                    const noMoney = state.money < camp.moneyCost;
-                    const noRep = state.reputation < camp.minReputation;
-                    const canRun = !alreadyRunning && !noSlots && !noMoney && !noRep;
-                    const blockerText = alreadyRunning
-                      ? isVi ? 'Đang chạy' : 'Running'
-                      : noSlots
-                      ? isVi ? 'Hết luồng' : 'At Capacity'
-                      : noMoney
-                      ? isVi ? 'Thiếu tiền' : 'Low Funds'
-                      : noRep
-                      ? `Rep ${camp.minReputation}+`
-                      : null;
-
-                    return (
-                      <div
-                        key={camp.id}
-                        className="inset-panel"
-                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
-                      >
-                        <div style={{ fontSize: 11.5 }}>
-                          <strong>{locCamp?.title ?? camp.title}</strong>
-                          <div style={{ color: 'var(--ink-secondary)' }}>
-                            {formatCurrency(camp.moneyCost, state.locale)} •{' '}
-                            {formatHoursShort(camp.hoursCost, state.locale)} • +{camp.baseReachMin}..{camp.baseReachMax} reach
+                        {revTrace.hasRecurring && (
+                          <div
+                            style={{
+                              marginTop: 2,
+                              paddingTop: 6,
+                              borderTop: '1px dashed var(--border-subtle)',
+                              fontSize: 11,
+                              color: 'var(--text-secondary)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 3,
+                            }}
+                          >
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                              {isVi ? 'Giải trình tính doanh thu:' : 'Revenue Formula Breakdown:'}
+                            </div>
+                            {revTrace.cohortsBreakdown.length > 0 ? (
+                              revTrace.cohortsBreakdown.map((line, idx) => (
+                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                  <span>
+                                    {line.subscriberCount} {isVi ? 'gói' : 'subs'} ×{' '}
+                                    {formatCurrency(line.monthlyNormalizedPriceUsd, state.locale)}/{isVi ? 'tháng' : 'mo'}
+                                    {line.billingIntervalLabel === 'annual'
+                                      ? isVi
+                                        ? ` (gói năm ${formatCurrency(line.unitPriceUsd, state.locale)} ÷ 12)`
+                                        : ` (annual ${formatCurrency(line.unitPriceUsd, state.locale)} ÷ 12)`
+                                      : ''}
+                                  </span>
+                                  <span className="mono">{formatCurrency(line.mrrContributionUsd, state.locale)} MRR</span>
+                                </div>
+                              ))
+                            ) : (
+                              <div>
+                                {isVi
+                                  ? 'Chưa có nhóm thuê bao hoạt động.'
+                                  : 'No active subscription cohorts yet.'}
+                              </div>
+                            )}
+                            <div style={{ color: 'var(--text-muted)' }}>
+                              {isVi
+                                ? `Tiền mặt hôm nay = Mới (${formatCurrency(revTrace.newSubscriptionPaymentsTodayUsd, state.locale)}) + Gia hạn (${formatCurrency(revTrace.renewalPaymentsTodayUsd, state.locale)})${revTrace.adRevenueTodayUsd > 0 ? ` + QC (${formatCurrency(revTrace.adRevenueTodayUsd, state.locale)})` : ''}${revTrace.oneTimeRevenueTodayUsd > 0 ? ` + Mua lẻ (${formatCurrency(revTrace.oneTimeRevenueTodayUsd, state.locale)})` : ''}${revTrace.refundsTodayUsd > 0 ? ` − Hoàn tiền (${formatCurrency(revTrace.refundsTodayUsd, state.locale)})` : ''}`
+                                : `Cash Today = New (${formatCurrency(revTrace.newSubscriptionPaymentsTodayUsd, state.locale)}) + Renewals (${formatCurrency(revTrace.renewalPaymentsTodayUsd, state.locale)})${revTrace.adRevenueTodayUsd > 0 ? ` + Ads (${formatCurrency(revTrace.adRevenueTodayUsd, state.locale)})` : ''}${revTrace.oneTimeRevenueTodayUsd > 0 ? ` + One-Time (${formatCurrency(revTrace.oneTimeRevenueTodayUsd, state.locale)})` : ''}${revTrace.refundsTodayUsd > 0 ? ` − Refunds (${formatCurrency(revTrace.refundsTodayUsd, state.locale)})` : ''}`}
+                            </div>
                           </div>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-primary btn-sm"
-                          disabled={!canRun || !onLaunchStudioMarketing}
-                          onClick={() =>
-                            onLaunchStudioMarketing?.(
-                              selectedStudioProduct.productId,
-                              camp.id,
-                              aiAssistedMkt
-                            )
-                          }
-                        >
-                          {blockerText ?? (isVi ? 'Chạy' : 'Launch')}
-                        </button>
+                        )}
                       </div>
                     );
-                  })}
+                  })()}
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setBusinessReportOpen(true)}
+                  >
+                    <TrendingUp size={13} />
+                    {isVi ? 'Mở Báo cáo Kinh doanh & Mô phỏng Chiến lược →' : 'Open Full Business Report & Simulator →'}
+                  </button>
                 </div>
 
-                {/* Recent Completed Campaign Outcomes */}
-                {completedForProd.length > 0 && (
-                  <div style={{ borderTop: '1px solid var(--border-soft)', paddingTop: 6, fontSize: 11 }}>
-                    <strong>{isVi ? 'Kết quả chiến dịch gần đây:' : 'Completed Campaign Metrics:'}</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
-                      {completedForProd.slice(0, 4).map((c) => (
-                        <div key={c.campaignId} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                          <span>{c.title}</span>
-                          <span className="mono" style={{ color: 'var(--ink-secondary)' }}>
-                            +{c.metrics.visitors} vis • {c.metrics.leads} leads • ROI {c.metrics.roiPct}%
-                          </span>
-                        </div>
-                      ))}
+                {/* Phase 10: Split Marketing — Workflow Triggers vs Campaign Management */}
+                <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <div>
+                      <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
+                        <Megaphone size={14} style={{ marginRight: 5 }} />
+                        {isVi ? 'Trung tâm Marketing (11 Agent Chuyên trách)' : 'Marketing Hub (11 Specialist Agents)'}
+                      </h3>
+                      <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                        {isVi
+                          ? `Đang chạy: ${mktCapacity.runningCount}/${mktCapacity.maxConcurrent} luồng • Không tự chi tiền khi chưa duyệt`
+                          : `Running: ${mktCapacity.runningCount}/${mktCapacity.maxConcurrent} slots • Never spends without approval`}
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className={mktSubTab === 'campaigns' ? 'btn-primary btn-xs' : 'btn-secondary btn-xs'}
+                        onClick={() => setMktSubTab('campaigns')}
+                      >
+                        {isVi ? 'Quản lý Chiến dịch' : 'Campaigns'}
+                      </button>
+                      <button
+                        type="button"
+                        className={mktSubTab === 'triggers' ? 'btn-primary btn-xs' : 'btn-secondary btn-xs'}
+                        onClick={() => setMktSubTab('triggers')}
+                      >
+                        {isVi ? 'Workflow Triggers' : 'Workflow Triggers'}
+                      </button>
                     </div>
                   </div>
-                )}
+
+                  {mktSubTab === 'triggers' ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 12 }}>
+                      <div className="inset-panel" style={{ borderLeft: '3px solid var(--status-info)' }}>
+                        <strong>1. {isVi ? 'Kích hoạt Kế hoạch sau Release (Plan Only)' : 'Post-Release Marketing Brief Trigger'}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {isVi
+                            ? 'Tự động lập bản nháp chiến dịch & dự toán reach khi phát hành phiên bản mới. Chi phí: 0 ₫ (chỉ chạy thật khi Founder bấm duyệt).'
+                            : 'Auto-drafts a launch brief & reach forecast on version releases. Cost: $0 (never spends until Founder authorizes).'}
+                        </div>
+                      </div>
+                      <div className="inset-panel" style={{ borderLeft: '3px solid var(--primary-accent)' }}>
+                        <strong>2. {isVi ? 'Cảnh báo Sụt giảm Nhận diện (Awareness Watch)' : 'Awareness Decay Watch Trigger'}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {isVi
+                            ? 'Đội Marketing gửi đề xuất vào Group Chat khi nhận diện xuống dưới 15%. Không tự ý khấu trừ tiền mặt.'
+                            : 'Alerts Founder in Company Chat when awareness drops under 15%. Zero autonomous budget spending.'}
+                        </div>
+                      </div>
+                      <div className="inset-panel" style={{ borderLeft: '3px solid var(--accent-amber)' }}>
+                        <strong>3. {isVi ? 'Tổng hợp Dự báo vs Thực tế (Post-Mortem)' : 'Post-Campaign Forecast vs Actual Audit'}</strong>
+                        <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {isVi
+                            ? 'Đối chiếu CAC, lượt truy cập và ROI ngay khi chiến dịch hoàn tất.'
+                            : 'Compares predicted reach/CAC against actual delivered visitors upon completion.'}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Custom Budget & Duration Launcher */}
+                      <div className="inset-panel" style={{ display: 'flex', flexDirection: 'column', gap: 7, border: '1px solid var(--border-default)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11.5 }}>
+                          <strong style={{ color: 'var(--primary)' }}>
+                            {isVi ? 'Tùy chỉnh Ngân sách & Thời lượng' : 'Custom Budget & Duration Campaign'}
+                          </strong>
+                          <label style={{ fontSize: 11, display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <input
+                              type="checkbox"
+                              checked={aiAssistedMkt}
+                              onChange={(e) => setAiAssistedMkt(e.target.checked)}
+                            />
+                            AI Agent (+20%)
+                          </label>
+                        </div>
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 0.8fr)',
+                            gap: 6,
+                            width: '100%',
+                          }}
+                        >
+                          <select
+                            value={customCampaignId}
+                            onChange={(e) => {
+                              const cid = e.target.value;
+                              setCustomCampaignId(cid);
+                              const found = MARKETING_CAMPAIGNS.find((x) => x.id === cid);
+                              if (found) {
+                                setCustomBudgetUsd(found.moneyCost);
+                                setCustomDurationHours(found.hoursCost);
+                              }
+                            }}
+                            style={{
+                              width: '100%',
+                              minWidth: 0,
+                              boxSizing: 'border-box',
+                              padding: '5px 7px',
+                              borderRadius: 7,
+                              fontSize: 11.5,
+                            }}
+                          >
+                            {MARKETING_CAMPAIGNS.map((c) => {
+                              const loc = d.catalogs.marketing[c.id as keyof typeof d.catalogs.marketing];
+                              return (
+                                <option key={c.id} value={c.id}>
+                                  {loc?.title ?? c.title}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          <input
+                            type="number"
+                            min={10}
+                            step={50}
+                            value={customBudgetUsd}
+                            onChange={(e) => setCustomBudgetUsd(Math.max(10, Number(e.target.value) || 10))}
+                            title={isVi ? 'Ngân sách (USD gốc)' : 'Custom Budget (USD)'}
+                            style={{
+                              width: '100%',
+                              minWidth: 0,
+                              boxSizing: 'border-box',
+                              padding: '5px 7px',
+                              borderRadius: 7,
+                              fontSize: 11.5,
+                            }}
+                          />
+                          <input
+                            type="number"
+                            min={0.5}
+                            max={72}
+                            step={0.5}
+                            value={customDurationHours}
+                            onChange={(e) => setCustomDurationHours(Math.max(0.5, Number(e.target.value) || 1))}
+                            title={isVi ? 'Thời lượng (giờ)' : 'Duration (hours)'}
+                            style={{
+                              width: '100%',
+                              minWidth: 0,
+                              boxSizing: 'border-box',
+                              padding: '5px 7px',
+                              borderRadius: 7,
+                              fontSize: 11.5,
+                            }}
+                          />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, color: 'var(--text-secondary)', gap: 8, flexWrap: 'wrap' }}>
+                          <span className="mono">
+                            {isVi ? 'Dự báo:' : 'Forecast:'} {formatCurrency(customBudgetUsd, state.locale)} • {customDurationHours}h • +{estReachMin}–{estReachMax} reach
+                          </span>
+                          <button
+                            type="button"
+                            className="btn-primary btn-xs"
+                            disabled={
+                              !onLaunchStudioMarketing ||
+                              state.money < customBudgetUsd ||
+                              mktCapacity.availableSlots <= 0
+                            }
+                            onClick={() =>
+                              onLaunchStudioMarketing?.(
+                                selectedStudioProduct.productId,
+                                selectedCustomDef.id,
+                                aiAssistedMkt,
+                                {
+                                  budgetUsd: customBudgetUsd,
+                                  durationSimMinutes: Math.round(customDurationHours * 60),
+                                }
+                              )
+                            }
+                          >
+                            {isVi ? 'Phê duyệt & Chạy' : 'Authorize & Launch'}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Running Parallel Campaigns */}
+                      {runningForProd.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                          <div style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--primary)', textTransform: 'uppercase' }}>
+                            {isVi ? `Đang chạy (${runningForProd.length})` : `Running (${runningForProd.length})`}
+                          </div>
+                          {runningForProd.map((camp) => (
+                            <div key={camp.campaignId} className="inset-panel" style={{ fontSize: 11.5 }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                                <strong>{camp.title}</strong>
+                                <span className="pill pill-teal mono" style={{ fontSize: 10 }}>
+                                  {camp.assignedAgentLabel} • {Math.round(camp.progress * 100)}%
+                                </span>
+                              </div>
+                              <div style={{ height: 5, borderRadius: 99, background: 'var(--surface-recessed)', overflow: 'hidden', marginTop: 4 }}>
+                                <div style={{ width: `${Math.max(4, camp.progress * 100)}%`, height: '100%', background: 'var(--primary-accent)' }} />
+                              </div>
+                              <div className="mono" style={{ fontSize: 10, color: 'var(--text-secondary)', marginTop: 3 }}>
+                                {formatCurrency(camp.budget, state.locale)} • Reach ~{camp.metrics.reach} • Clicks {camp.metrics.clicks}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Preset 11 Campaign Agents Quick List */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
+                        {MARKETING_CAMPAIGNS.map((camp) => {
+                          const locCamp =
+                            d.catalogs.marketing[camp.id as keyof typeof d.catalogs.marketing];
+                          const alreadyRunning = runningForProd.some((r) => r.defId === camp.id);
+                          const noSlots = mktCapacity.availableSlots <= 0;
+                          const noMoney = state.money < camp.moneyCost;
+                          const noRep = state.reputation < camp.minReputation;
+                          const canRun = !alreadyRunning && !noSlots && !noMoney && !noRep;
+                          const blockerText = alreadyRunning
+                            ? isVi ? 'Đang chạy' : 'Running'
+                            : noSlots
+                            ? isVi ? 'Hết luồng' : 'At Capacity'
+                            : noMoney
+                            ? isVi ? 'Thiếu tiền' : 'Low Funds'
+                            : noRep
+                            ? `Rep ${camp.minReputation}+`
+                            : null;
+
+                          return (
+                            <div
+                              key={camp.id}
+                              className="inset-panel"
+                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                            >
+                              <div style={{ fontSize: 11.5 }}>
+                                <strong>{locCamp?.title ?? camp.title}</strong>
+                                <div style={{ color: 'var(--text-secondary)' }}>
+                                  {formatCurrency(camp.moneyCost, state.locale)} •{' '}
+                                  {formatHoursShort(camp.hoursCost, state.locale)} • +{camp.baseReachMin}..{camp.baseReachMax} reach
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="btn-primary btn-xs"
+                                disabled={!canRun || !onLaunchStudioMarketing}
+                                onClick={() =>
+                                  onLaunchStudioMarketing?.(
+                                    selectedStudioProduct.productId,
+                                    camp.id,
+                                    aiAssistedMkt
+                                  )
+                                }
+                              >
+                                {blockerText ?? (isVi ? 'Chạy' : 'Launch')}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Completed Campaigns (Forecast vs Actual) */}
+                      {completedForProd.length > 0 && (
+                        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 6, fontSize: 11 }}>
+                          <strong style={{ color: 'var(--status-info-text)' }}>
+                            {isVi ? `Đã hoàn tất (${completedForProd.length}) — Thực tế vs Chi phí:` : `Completed (${completedForProd.length}) — Actual Delivery:`}
+                          </strong>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+                            {completedForProd.slice(0, 5).map((c) => (
+                              <div key={c.campaignId} style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                                <span>{c.title} ({formatCurrency(c.budget, state.locale)})</span>
+                                <span className="mono" style={{ color: 'var(--status-success-text)' }}>
+                                  +{c.metrics.visitors} vis • {c.metrics.leads} leads • ROI {c.metrics.roiPct}%
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-            <BusinessStrategySimulatorPanel
-              product={selectedStudioProduct}
-              skills={state.skills}
-              reputation={state.reputation}
-              locale={state.locale}
-              onApplyStrategy={(pid, patch) => {
-                onApplyBusinessStrategy?.(pid, patch);
-              }}
-            />
             </div>
           );
         })()}
@@ -738,9 +1166,17 @@ export function ProductsScreen({
                       <div
                         key={comp.topic}
                         className="inset-panel"
-                        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, background: '#fffaf0' }}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          background: 'var(--surface-secondary)',
+                          borderColor: 'var(--border-soft)',
+                          borderLeft: '3px solid var(--status-warning)',
+                        }}
                       >
-                        <div style={{ fontSize: 12 }}>
+                        <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
                           <strong>{isVi ? comp.titleVi : comp.titleEn}</strong>{' '}
                           <span className="pill pill-amber mono" style={{ fontSize: 10 }}>
                             {comp.count}x
@@ -1339,11 +1775,16 @@ export function ProductsScreen({
               <article
                 key={sp.productId}
                 className="card card-interactive"
+                onClick={() => {
+                  onClearProductRoute?.();
+                  setSelectedStudioProdId(sp.productId);
+                }}
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   gap: 10,
+                  cursor: 'pointer',
                   opacity: sp.currentStatus === 'archived' ? 0.72 : 1,
                 }}
               >
@@ -1382,19 +1823,39 @@ export function ProductsScreen({
                       {formatCompactTokens(sp.totalTokenUsage, state.locale)} tok
                     </span>
                   </div>
-                  {sp.businessMetrics && (
-                    <div style={{ fontSize: 11.5, marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <span className="pill mono" style={{ fontSize: 10.5 }}>
-                        {sp.businessMetrics.monetizationModel}
-                      </span>
-                      <span className="pill pill-teal mono" style={{ fontSize: 10.5 }}>
-                        {sp.businessMetrics.activeUsers} users • {sp.businessMetrics.payingCustomers} paying
-                      </span>
-                      <span className={`pill mono ${sp.businessMetrics.dailyNetProfit >= 0 ? 'pill-teal' : 'pill-amber'}`} style={{ fontSize: 10.5 }}>
-                        {formatCurrency(sp.businessMetrics.dailyRevenue, state.locale)}/d ({formatSignedCurrency(sp.businessMetrics.dailyNetProfit, state.locale)} net)
-                      </span>
-                    </div>
-                  )}
+                  {sp.businessMetrics && (() => {
+                    const cardTrace = buildProductRevenueTrace(sp.businessMetrics);
+                    return (
+                      <div style={{ fontSize: 11.5, marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <span className="pill mono" style={{ fontSize: 10.5 }}>
+                          {sp.businessMetrics.monetizationModel}
+                        </span>
+                        <span className="pill pill-teal mono" style={{ fontSize: 10.5 }}>
+                          {sp.businessMetrics.activeUsers} {isVi ? 'users' : 'users'} • {cardTrace.uniquePayingCustomers} {isVi ? 'trả phí' : 'paying'}
+                        </span>
+                        {cardTrace.hasRecurring ? (
+                          <>
+                            <span className="pill pill-info mono" style={{ fontSize: 10.5 }}>
+                              MRR {formatCurrency(cardTrace.mrrUsd, state.locale)} ({formatCurrency(cardTrace.dailyRecognizedRevenueUsd, state.locale)}/{isVi ? 'ngày' : 'd'})
+                            </span>
+                            <span
+                              className={`pill mono ${sp.businessMetrics.dailyNetProfit >= 0 ? 'pill-teal' : 'pill-amber'}`}
+                              style={{ fontSize: 10.5 }}
+                            >
+                              {isVi ? 'Thu hôm nay' : 'Cash today'}: {formatCurrency(cardTrace.cashCollectedTodayUsd, state.locale)}
+                            </span>
+                          </>
+                        ) : (
+                          <span
+                            className={`pill mono ${sp.businessMetrics.dailyNetProfit >= 0 ? 'pill-teal' : 'pill-amber'}`}
+                            style={{ fontSize: 10.5 }}
+                          >
+                            {isVi ? 'Thu hôm nay' : 'Cash today'}: {formatCurrency(cardTrace.cashCollectedTodayUsd, state.locale)} ({formatSignedCurrency(sp.businessMetrics.dailyNetProfit, state.locale)} net)
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1447,7 +1908,8 @@ export function ProductsScreen({
               <article
                 key={product.id}
                 className="card card-interactive"
-                style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}
+                onClick={() => onSelectProduct(product.id)}
+                style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12, cursor: 'pointer' }}
               >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>

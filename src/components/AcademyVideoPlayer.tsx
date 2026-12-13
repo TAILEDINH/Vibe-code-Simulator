@@ -311,30 +311,30 @@ export function AcademyVideoPlayer({
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13.5, color: darkSurface ? '#e2e8f0' : '#0f172a' }}>
+            <strong style={{ fontSize: 13.5, color: darkSurface ? '#F8FAFC' : 'var(--text-primary)' }}>
               {isVi ? videoAsset.titleVi : videoAsset.titleEn}
             </strong>
             <span
               className="mono"
               style={{
                 fontSize: 10.5,
-                color: darkSurface ? '#5eead4' : '#0d9488',
-                background: darkSurface ? 'rgba(20, 184, 166, 0.16)' : '#f0fdfa',
+                color: darkSurface ? '#4ADE80' : 'var(--status-success-text)',
+                background: darkSurface ? 'rgba(22, 163, 74, 0.16)' : 'var(--status-success-bg)',
                 padding: '2px 8px',
                 borderRadius: 6,
-                border: darkSurface ? '1px solid rgba(45, 212, 191, 0.3)' : '1px solid #99f6e4',
+                border: `1px solid ${darkSurface ? 'rgba(34, 197, 94, 0.38)' : 'var(--status-success-border)'}`,
               }}
             >
-              EN Voice • {Math.round(duration)}s
-              {activeChapter ? ` • ${isVi ? activeChapter.titleVi : activeChapter.titleEn}` : ''}
+              EN Voice · {Math.round(duration)}s
+              {activeChapter ? ` · ${isVi ? activeChapter.titleVi : activeChapter.titleEn}` : ''}
             </span>
           </div>
         </div>
 
         {/* Subtitle Language Switcher */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-          <Captions size={14} color={darkSurface ? '#94a3b8' : '#475569'} />
-          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#cbd5e1' : '#475569' }}>
+          <Captions size={14} color={darkSurface ? '#94A3B8' : 'var(--text-muted)'} />
+          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
             {isVi ? 'Phụ đề động:' : 'Dynamic Subtitles:'}
           </span>
           {(
@@ -471,10 +471,11 @@ export function AcademyVideoPlayer({
         <div
           style={{
             fontSize: 11.5,
-            color: '#b45309',
-            padding: '6px 10px',
-            background: '#fffbeb',
-            borderRadius: 6,
+            color: darkSurface ? '#FDE68A' : 'var(--status-warning-text)',
+            padding: '7px 10px',
+            background: darkSurface ? 'rgba(245, 158, 11, 0.16)' : 'var(--status-warning-bg)',
+            border: `1px solid ${darkSurface ? 'rgba(245, 158, 11, 0.42)' : 'var(--status-warning-border)'}`,
+            borderRadius: 8,
           }}
         >
           {isVi
@@ -486,7 +487,7 @@ export function AcademyVideoPlayer({
       {/* Scene Chapter Pills */}
       {chapters.length > 0 && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#94a3b8' : '#475569' }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
             {isVi ? 'Cảnh:' : 'Scenes:'}
           </span>
           {chapters.map((ch) => {
@@ -560,7 +561,7 @@ export function AcademyVideoPlayer({
           style={{ flex: 1, minWidth: 110 }}
         />
 
-        <span className="mono" style={{ fontSize: 11.5, color: darkSurface ? '#cbd5e1' : '#475569' }}>
+        <span className="mono" style={{ fontSize: 11.5, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
 
@@ -642,11 +643,11 @@ export function AcademyVideoPlayer({
           style={{
             padding: '10px 12px',
             borderRadius: 8,
-            background: darkSurface ? '#1e293b' : '#ffffff',
-            border: `1px solid ${darkSurface ? '#334155' : '#e2e8f0'}`,
+            background: darkSurface ? '#1B2734' : 'var(--surface-panel)',
+            border: `1px solid ${darkSurface ? '#2F3F50' : 'var(--border-subtle)'}`,
             fontSize: 12,
             lineHeight: 1.55,
-            color: darkSurface ? '#e2e8f0' : '#1e293b',
+            color: darkSurface ? '#F8FAFC' : 'var(--text-primary)',
             maxHeight: 140,
             overflowY: 'auto',
           }}

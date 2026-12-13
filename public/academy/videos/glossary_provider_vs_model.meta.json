@@ -1,0 +1,1093 @@
+{
+  "videoId": "vid_glossary_provider_vs_model",
+  "lessonId": "glossary_provider_vs_model",
+  "slug": "glossary_provider_vs_model",
+  "contentVersion": 2,
+  "aspectRatio": "16:9",
+  "resolution": "1280x720",
+  "fps": 24,
+  "durationSec": 27.0,
+  "narrationLang": "en",
+  "subtitleLanguages": [
+    "en",
+    "vi"
+  ],
+  "chapters": [
+    {
+      "id": "s1_provider_platform",
+      "sceneNumber": 1,
+      "titleEn": "1. Providers Operate Accounts & Billing",
+      "titleVi": "1. Provider quản lý Tài khoản & Gói cước",
+      "startSec": 0.0,
+      "endSec": 9.0,
+      "learningPurposeEn": "Hosts API keys, plans & quotas",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "PROVIDER",
+        "ACCOUNT"
+      ]
+    },
+    {
+      "id": "s2_specialized_models",
+      "sceneNumber": 2,
+      "titleEn": "2. Models Are Specialized Engines Inside",
+      "titleVi": "2. Model là từng lõi xử lý chuyên biệt",
+      "startSec": 9.0,
+      "endSec": 18.0,
+      "learningPurposeEn": "Fast Core: Summaries & quick drafts",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "MODEL",
+        "ROUTING"
+      ]
+    },
+    {
+      "id": "s3_studio_rule",
+      "sceneNumber": 3,
+      "titleEn": "3. Pair Each Stage With the Right Engine",
+      "titleVi": "3. Chọn đúng Model theo từng giai đoạn",
+      "startSec": 18.0,
+      "endSec": 27.0,
+      "learningPurposeEn": "Never lock one model for every stage",
+      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "keyConcepts": [
+        "COST",
+        "QUALITY"
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1_provider_platform_seg_1",
+      "sceneId": "s1_provider_platform",
+      "startSec": 0.2,
+      "endSec": 4.4,
+      "placement": "bottom",
+      "en": {
+        "text": "A Provider is the cloud platform managing your account, billing plan, and rate limits.",
+        "words": [
+          {
+            "text": "A",
+            "startSec": 0.2,
+            "endSec": 0.316
+          },
+          {
+            "text": "Provider",
+            "startSec": 0.326,
+            "endSec": 0.79
+          },
+          {
+            "text": "is",
+            "startSec": 0.8,
+            "endSec": 0.916
+          },
+          {
+            "text": "the",
+            "startSec": 0.926,
+            "endSec": 1.1
+          },
+          {
+            "text": "cloud",
+            "startSec": 1.11,
+            "endSec": 1.401
+          },
+          {
+            "text": "platform",
+            "startSec": 1.411,
+            "endSec": 1.875
+          },
+          {
+            "text": "managing",
+            "startSec": 1.885,
+            "endSec": 2.349
+          },
+          {
+            "text": "your",
+            "startSec": 2.359,
+            "endSec": 2.591
+          },
+          {
+            "text": "account,",
+            "startSec": 2.601,
+            "endSec": 3.007
+          },
+          {
+            "text": "billing",
+            "startSec": 3.017,
+            "endSec": 3.424
+          },
+          {
+            "text": "plan,",
+            "startSec": 3.434,
+            "endSec": 3.666
+          },
+          {
+            "text": "and",
+            "startSec": 3.676,
+            "endSec": 3.85
+          },
+          {
+            "text": "rate",
+            "startSec": 3.86,
+            "endSec": 4.092
+          },
+          {
+            "text": "limits.",
+            "startSec": 4.102,
+            "endSec": 4.4
+          }
+        ]
+      },
+      "vi": {
+        "text": "Provider là nền tảng đám mây quản lý tài khoản, gói cước và hạn mức sử dụng của bạn.",
+        "words": [
+          {
+            "text": "Provider",
+            "startSec": 0.2,
+            "endSec": 0.715
+          },
+          {
+            "text": "là",
+            "startSec": 0.725,
+            "endSec": 0.854
+          },
+          {
+            "text": "nền",
+            "startSec": 0.864,
+            "endSec": 1.057
+          },
+          {
+            "text": "tảng",
+            "startSec": 1.067,
+            "endSec": 1.324
+          },
+          {
+            "text": "đám",
+            "startSec": 1.334,
+            "endSec": 1.528
+          },
+          {
+            "text": "mây",
+            "startSec": 1.538,
+            "endSec": 1.731
+          },
+          {
+            "text": "quản",
+            "startSec": 1.741,
+            "endSec": 1.998
+          },
+          {
+            "text": "lý",
+            "startSec": 2.008,
+            "endSec": 2.137
+          },
+          {
+            "text": "tài",
+            "startSec": 2.147,
+            "endSec": 2.34
+          },
+          {
+            "text": "khoản,",
+            "startSec": 2.35,
+            "endSec": 2.672
+          },
+          {
+            "text": "gói",
+            "startSec": 2.682,
+            "endSec": 2.875
+          },
+          {
+            "text": "cước",
+            "startSec": 2.885,
+            "endSec": 3.142
+          },
+          {
+            "text": "và",
+            "startSec": 3.152,
+            "endSec": 3.281
+          },
+          {
+            "text": "hạn",
+            "startSec": 3.291,
+            "endSec": 3.484
+          },
+          {
+            "text": "mức",
+            "startSec": 3.494,
+            "endSec": 3.687
+          },
+          {
+            "text": "sử",
+            "startSec": 3.697,
+            "endSec": 3.826
+          },
+          {
+            "text": "dụng",
+            "startSec": 3.836,
+            "endSec": 4.094
+          },
+          {
+            "text": "của",
+            "startSec": 4.104,
+            "endSec": 4.297
+          },
+          {
+            "text": "bạn.",
+            "startSec": 4.307,
+            "endSec": 4.4
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1_provider_platform_seg_2",
+      "sceneId": "s1_provider_platform",
+      "startSec": 4.6,
+      "endSec": 8.7,
+      "placement": "bottom",
+      "en": {
+        "text": "One provider account can power multiple studio projects within its concurrency budget.",
+        "words": [
+          {
+            "text": "One",
+            "startSec": 4.6,
+            "endSec": 4.763
+          },
+          {
+            "text": "provider",
+            "startSec": 4.773,
+            "endSec": 5.208
+          },
+          {
+            "text": "account",
+            "startSec": 5.218,
+            "endSec": 5.598
+          },
+          {
+            "text": "can",
+            "startSec": 5.608,
+            "endSec": 5.771
+          },
+          {
+            "text": "power",
+            "startSec": 5.781,
+            "endSec": 6.052
+          },
+          {
+            "text": "multiple",
+            "startSec": 6.062,
+            "endSec": 6.497
+          },
+          {
+            "text": "studio",
+            "startSec": 6.507,
+            "endSec": 6.833
+          },
+          {
+            "text": "projects",
+            "startSec": 6.843,
+            "endSec": 7.278
+          },
+          {
+            "text": "within",
+            "startSec": 7.288,
+            "endSec": 7.614
+          },
+          {
+            "text": "its",
+            "startSec": 7.624,
+            "endSec": 7.786
+          },
+          {
+            "text": "concurrency",
+            "startSec": 7.796,
+            "endSec": 8.394
+          },
+          {
+            "text": "budget.",
+            "startSec": 8.404,
+            "endSec": 8.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Một tài khoản Provider có thể cấp quyền cho nhiều dự án trong giới hạn chạy đồng thời.",
+        "words": [
+          {
+            "text": "Một",
+            "startSec": 4.6,
+            "endSec": 4.777
+          },
+          {
+            "text": "tài",
+            "startSec": 4.787,
+            "endSec": 4.965
+          },
+          {
+            "text": "khoản",
+            "startSec": 4.975,
+            "endSec": 5.27
+          },
+          {
+            "text": "Provider",
+            "startSec": 5.28,
+            "endSec": 5.753
+          },
+          {
+            "text": "có",
+            "startSec": 5.763,
+            "endSec": 5.881
+          },
+          {
+            "text": "thể",
+            "startSec": 5.891,
+            "endSec": 6.069
+          },
+          {
+            "text": "cấp",
+            "startSec": 6.079,
+            "endSec": 6.256
+          },
+          {
+            "text": "quyền",
+            "startSec": 6.266,
+            "endSec": 6.562
+          },
+          {
+            "text": "cho",
+            "startSec": 6.572,
+            "endSec": 6.749
+          },
+          {
+            "text": "nhiều",
+            "startSec": 6.759,
+            "endSec": 7.055
+          },
+          {
+            "text": "dự",
+            "startSec": 7.065,
+            "endSec": 7.183
+          },
+          {
+            "text": "án",
+            "startSec": 7.193,
+            "endSec": 7.311
+          },
+          {
+            "text": "trong",
+            "startSec": 7.321,
+            "endSec": 7.617
+          },
+          {
+            "text": "giới",
+            "startSec": 7.627,
+            "endSec": 7.863
+          },
+          {
+            "text": "hạn",
+            "startSec": 7.873,
+            "endSec": 8.051
+          },
+          {
+            "text": "chạy",
+            "startSec": 8.061,
+            "endSec": 8.297
+          },
+          {
+            "text": "đồng",
+            "startSec": 8.307,
+            "endSec": 8.544
+          },
+          {
+            "text": "thời.",
+            "startSec": 8.554,
+            "endSec": 8.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_specialized_models_seg_1",
+      "sceneId": "s2_specialized_models",
+      "startSec": 9.2,
+      "endSec": 13.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Inside each provider live distinct Models tuned for speed, coding, or deep reasoning.",
+        "words": [
+          {
+            "text": "Inside",
+            "startSec": 9.2,
+            "endSec": 9.562
+          },
+          {
+            "text": "each",
+            "startSec": 9.572,
+            "endSec": 9.813
+          },
+          {
+            "text": "provider",
+            "startSec": 9.823,
+            "endSec": 10.305
+          },
+          {
+            "text": "live",
+            "startSec": 10.315,
+            "endSec": 10.556
+          },
+          {
+            "text": "distinct",
+            "startSec": 10.566,
+            "endSec": 11.049
+          },
+          {
+            "text": "Models",
+            "startSec": 11.059,
+            "endSec": 11.42
+          },
+          {
+            "text": "tuned",
+            "startSec": 11.43,
+            "endSec": 11.732
+          },
+          {
+            "text": "for",
+            "startSec": 11.742,
+            "endSec": 11.923
+          },
+          {
+            "text": "speed,",
+            "startSec": 11.933,
+            "endSec": 12.234
+          },
+          {
+            "text": "coding,",
+            "startSec": 12.244,
+            "endSec": 12.606
+          },
+          {
+            "text": "or",
+            "startSec": 12.616,
+            "endSec": 12.736
+          },
+          {
+            "text": "deep",
+            "startSec": 12.746,
+            "endSec": 12.987
+          },
+          {
+            "text": "reasoning.",
+            "startSec": 12.997,
+            "endSec": 13.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Bên trong mỗi Provider có nhiều Model chuyên biệt cho tốc độ, lập trình hoặc suy luận sâu.",
+        "words": [
+          {
+            "text": "Bên",
+            "startSec": 9.2,
+            "endSec": 9.378
+          },
+          {
+            "text": "trong",
+            "startSec": 9.388,
+            "endSec": 9.685
+          },
+          {
+            "text": "mỗi",
+            "startSec": 9.695,
+            "endSec": 9.874
+          },
+          {
+            "text": "Provider",
+            "startSec": 9.884,
+            "endSec": 10.359
+          },
+          {
+            "text": "có",
+            "startSec": 10.369,
+            "endSec": 10.488
+          },
+          {
+            "text": "nhiều",
+            "startSec": 10.498,
+            "endSec": 10.795
+          },
+          {
+            "text": "Model",
+            "startSec": 10.805,
+            "endSec": 11.103
+          },
+          {
+            "text": "chuyên",
+            "startSec": 11.113,
+            "endSec": 11.469
+          },
+          {
+            "text": "biệt",
+            "startSec": 11.479,
+            "endSec": 11.717
+          },
+          {
+            "text": "cho",
+            "startSec": 11.727,
+            "endSec": 11.905
+          },
+          {
+            "text": "tốc",
+            "startSec": 11.915,
+            "endSec": 12.094
+          },
+          {
+            "text": "độ,",
+            "startSec": 12.104,
+            "endSec": 12.222
+          },
+          {
+            "text": "lập",
+            "startSec": 12.232,
+            "endSec": 12.411
+          },
+          {
+            "text": "trình",
+            "startSec": 12.421,
+            "endSec": 12.718
+          },
+          {
+            "text": "hoặc",
+            "startSec": 12.728,
+            "endSec": 12.966
+          },
+          {
+            "text": "suy",
+            "startSec": 12.976,
+            "endSec": 13.154
+          },
+          {
+            "text": "luận",
+            "startSec": 13.164,
+            "endSec": 13.402
+          },
+          {
+            "text": "sâu.",
+            "startSec": 13.412,
+            "endSec": 13.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2_specialized_models_seg_2",
+      "sceneId": "s2_specialized_models",
+      "startSec": 13.7,
+      "endSec": 17.7,
+      "placement": "bottom",
+      "en": {
+        "text": "Switching models changes intelligence and token cost without changing your provider account.",
+        "words": [
+          {
+            "text": "Switching",
+            "startSec": 13.7,
+            "endSec": 14.141
+          },
+          {
+            "text": "models",
+            "startSec": 14.151,
+            "endSec": 14.445
+          },
+          {
+            "text": "changes",
+            "startSec": 14.455,
+            "endSec": 14.798
+          },
+          {
+            "text": "intelligence",
+            "startSec": 14.808,
+            "endSec": 15.396
+          },
+          {
+            "text": "and",
+            "startSec": 15.406,
+            "endSec": 15.553
+          },
+          {
+            "text": "token",
+            "startSec": 15.563,
+            "endSec": 15.808
+          },
+          {
+            "text": "cost",
+            "startSec": 15.818,
+            "endSec": 16.014
+          },
+          {
+            "text": "without",
+            "startSec": 16.024,
+            "endSec": 16.367
+          },
+          {
+            "text": "changing",
+            "startSec": 16.377,
+            "endSec": 16.769
+          },
+          {
+            "text": "your",
+            "startSec": 16.779,
+            "endSec": 16.975
+          },
+          {
+            "text": "provider",
+            "startSec": 16.985,
+            "endSec": 17.377
+          },
+          {
+            "text": "account.",
+            "startSec": 17.387,
+            "endSec": 17.7
+          }
+        ]
+      },
+      "vi": {
+        "text": "Đổi Model thay đổi năng lực và chi phí token mà không cần đổi tài khoản Provider.",
+        "words": [
+          {
+            "text": "Đổi",
+            "startSec": 13.7,
+            "endSec": 13.884
+          },
+          {
+            "text": "Model",
+            "startSec": 13.894,
+            "endSec": 14.2
+          },
+          {
+            "text": "thay",
+            "startSec": 14.21,
+            "endSec": 14.455
+          },
+          {
+            "text": "đổi",
+            "startSec": 14.465,
+            "endSec": 14.649
+          },
+          {
+            "text": "năng",
+            "startSec": 14.659,
+            "endSec": 14.904
+          },
+          {
+            "text": "lực",
+            "startSec": 14.914,
+            "endSec": 15.097
+          },
+          {
+            "text": "và",
+            "startSec": 15.107,
+            "endSec": 15.23
+          },
+          {
+            "text": "chi",
+            "startSec": 15.24,
+            "endSec": 15.424
+          },
+          {
+            "text": "phí",
+            "startSec": 15.434,
+            "endSec": 15.617
+          },
+          {
+            "text": "token",
+            "startSec": 15.627,
+            "endSec": 15.934
+          },
+          {
+            "text": "mà",
+            "startSec": 15.944,
+            "endSec": 16.066
+          },
+          {
+            "text": "không",
+            "startSec": 16.076,
+            "endSec": 16.382
+          },
+          {
+            "text": "cần",
+            "startSec": 16.392,
+            "endSec": 16.576
+          },
+          {
+            "text": "đổi",
+            "startSec": 16.586,
+            "endSec": 16.77
+          },
+          {
+            "text": "tài",
+            "startSec": 16.78,
+            "endSec": 16.964
+          },
+          {
+            "text": "khoản",
+            "startSec": 16.974,
+            "endSec": 17.28
+          },
+          {
+            "text": "Provider.",
+            "startSec": 17.29,
+            "endSec": 17.7
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_rule_seg_1",
+      "sceneId": "s3_studio_rule",
+      "startSec": 18.2,
+      "endSec": 22.5,
+      "placement": "bottom",
+      "en": {
+        "text": "Match fast models to lightweight drafts and reserve frontier engines for complex architecture.",
+        "words": [
+          {
+            "text": "Match",
+            "startSec": 18.2,
+            "endSec": 18.46
+          },
+          {
+            "text": "fast",
+            "startSec": 18.47,
+            "endSec": 18.679
+          },
+          {
+            "text": "models",
+            "startSec": 18.689,
+            "endSec": 19.001
+          },
+          {
+            "text": "to",
+            "startSec": 19.011,
+            "endSec": 19.116
+          },
+          {
+            "text": "lightweight",
+            "startSec": 19.126,
+            "endSec": 19.699
+          },
+          {
+            "text": "drafts",
+            "startSec": 19.709,
+            "endSec": 20.021
+          },
+          {
+            "text": "and",
+            "startSec": 20.031,
+            "endSec": 20.188
+          },
+          {
+            "text": "reserve",
+            "startSec": 20.198,
+            "endSec": 20.562
+          },
+          {
+            "text": "frontier",
+            "startSec": 20.572,
+            "endSec": 20.989
+          },
+          {
+            "text": "engines",
+            "startSec": 20.999,
+            "endSec": 21.364
+          },
+          {
+            "text": "for",
+            "startSec": 21.374,
+            "endSec": 21.53
+          },
+          {
+            "text": "complex",
+            "startSec": 21.54,
+            "endSec": 21.905
+          },
+          {
+            "text": "architecture.",
+            "startSec": 21.915,
+            "endSec": 22.5
+          }
+        ]
+      },
+      "vi": {
+        "text": "Dùng model nhanh cho bản nháp nhẹ và dành model cao cấp cho kiến trúc và sửa lỗi khó.",
+        "words": [
+          {
+            "text": "Dùng",
+            "startSec": 18.2,
+            "endSec": 18.456
+          },
+          {
+            "text": "model",
+            "startSec": 18.466,
+            "endSec": 18.785
+          },
+          {
+            "text": "nhanh",
+            "startSec": 18.795,
+            "endSec": 19.115
+          },
+          {
+            "text": "cho",
+            "startSec": 19.125,
+            "endSec": 19.317
+          },
+          {
+            "text": "bản",
+            "startSec": 19.327,
+            "endSec": 19.519
+          },
+          {
+            "text": "nháp",
+            "startSec": 19.529,
+            "endSec": 19.785
+          },
+          {
+            "text": "nhẹ",
+            "startSec": 19.795,
+            "endSec": 19.986
+          },
+          {
+            "text": "và",
+            "startSec": 19.996,
+            "endSec": 20.124
+          },
+          {
+            "text": "dành",
+            "startSec": 20.134,
+            "endSec": 20.39
+          },
+          {
+            "text": "model",
+            "startSec": 20.4,
+            "endSec": 20.72
+          },
+          {
+            "text": "cao",
+            "startSec": 20.73,
+            "endSec": 20.922
+          },
+          {
+            "text": "cấp",
+            "startSec": 20.932,
+            "endSec": 21.123
+          },
+          {
+            "text": "cho",
+            "startSec": 21.133,
+            "endSec": 21.325
+          },
+          {
+            "text": "kiến",
+            "startSec": 21.335,
+            "endSec": 21.591
+          },
+          {
+            "text": "trúc",
+            "startSec": 21.601,
+            "endSec": 21.857
+          },
+          {
+            "text": "và",
+            "startSec": 21.867,
+            "endSec": 21.995
+          },
+          {
+            "text": "sửa",
+            "startSec": 22.005,
+            "endSec": 22.196
+          },
+          {
+            "text": "lỗi",
+            "startSec": 22.206,
+            "endSec": 22.398
+          },
+          {
+            "text": "khó.",
+            "startSec": 22.408,
+            "endSec": 22.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3_studio_rule_seg_2",
+      "sceneId": "s3_studio_rule",
+      "startSec": 22.7,
+      "endSec": 26.6,
+      "placement": "bottom",
+      "en": {
+        "text": "Separating Provider from Model gives your AI factory full cost and quality control.",
+        "words": [
+          {
+            "text": "Separating",
+            "startSec": 22.7,
+            "endSec": 23.246
+          },
+          {
+            "text": "Provider",
+            "startSec": 23.256,
+            "endSec": 23.692
+          },
+          {
+            "text": "from",
+            "startSec": 23.702,
+            "endSec": 23.921
+          },
+          {
+            "text": "Model",
+            "startSec": 23.931,
+            "endSec": 24.203
+          },
+          {
+            "text": "gives",
+            "startSec": 24.213,
+            "endSec": 24.486
+          },
+          {
+            "text": "your",
+            "startSec": 24.496,
+            "endSec": 24.715
+          },
+          {
+            "text": "AI",
+            "startSec": 24.725,
+            "endSec": 24.834
+          },
+          {
+            "text": "factory",
+            "startSec": 24.844,
+            "endSec": 25.226
+          },
+          {
+            "text": "full",
+            "startSec": 25.236,
+            "endSec": 25.454
+          },
+          {
+            "text": "cost",
+            "startSec": 25.464,
+            "endSec": 25.682
+          },
+          {
+            "text": "and",
+            "startSec": 25.692,
+            "endSec": 25.856
+          },
+          {
+            "text": "quality",
+            "startSec": 25.866,
+            "endSec": 26.248
+          },
+          {
+            "text": "control.",
+            "startSec": 26.258,
+            "endSec": 26.6
+          }
+        ]
+      },
+      "vi": {
+        "text": "Phân biệt rõ Provider và Model giúp studio làm chủ cả chi phí lẫn chất lượng sản phẩm.",
+        "words": [
+          {
+            "text": "Phân",
+            "startSec": 22.7,
+            "endSec": 22.925
+          },
+          {
+            "text": "biệt",
+            "startSec": 22.935,
+            "endSec": 23.159
+          },
+          {
+            "text": "rõ",
+            "startSec": 23.169,
+            "endSec": 23.282
+          },
+          {
+            "text": "Provider",
+            "startSec": 23.292,
+            "endSec": 23.741
+          },
+          {
+            "text": "và",
+            "startSec": 23.751,
+            "endSec": 23.864
+          },
+          {
+            "text": "Model",
+            "startSec": 23.874,
+            "endSec": 24.154
+          },
+          {
+            "text": "giúp",
+            "startSec": 24.164,
+            "endSec": 24.389
+          },
+          {
+            "text": "studio",
+            "startSec": 24.399,
+            "endSec": 24.736
+          },
+          {
+            "text": "làm",
+            "startSec": 24.746,
+            "endSec": 24.915
+          },
+          {
+            "text": "chủ",
+            "startSec": 24.925,
+            "endSec": 25.093
+          },
+          {
+            "text": "cả",
+            "startSec": 25.103,
+            "endSec": 25.216
+          },
+          {
+            "text": "chi",
+            "startSec": 25.226,
+            "endSec": 25.394
+          },
+          {
+            "text": "phí",
+            "startSec": 25.404,
+            "endSec": 25.573
+          },
+          {
+            "text": "lẫn",
+            "startSec": 25.583,
+            "endSec": 25.751
+          },
+          {
+            "text": "chất",
+            "startSec": 25.761,
+            "endSec": 25.986
+          },
+          {
+            "text": "lượng",
+            "startSec": 25.996,
+            "endSec": 26.277
+          },
+          {
+            "text": "sản",
+            "startSec": 26.287,
+            "endSec": 26.455
+          },
+          {
+            "text": "phẩm.",
+            "startSec": 26.465,
+            "endSec": 26.6
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -110,8 +110,8 @@ export const BALANCE = {
       baseHandoverFee: 680,
     },
     complex_fullstack: {
-      targetTokensMin: 50_000_000,
-      targetTokensMax: 150_000_000,
+      targetTokensMin: 120_000_000,
+      targetTokensMax: 450_000_000, // Unbounded in dynamic feature calculator; reference band only
       contextScale: 9.2,
       subAgentWaves: 6,
       subAgentsPerWave: 8,
@@ -119,6 +119,19 @@ export const BALANCE = {
       stageDurationScale: 3.1,
       baseHandoverFee: 920,
     },
+  },
+
+  // Dynamic Feature-Driven Token Economy & Technical Debt Multipliers (No 150M hard cap)
+  featureTokenModel: {
+    coreFeatureMinTokens: 50_000_000,
+    coreFeatureMaxTokens: 150_000_000,
+    standardFeatureMinTokens: 25_000_000,
+    standardFeatureMaxTokens: 50_000_000,
+    architectureOverheadRate: 0.14,
+    databaseOverheadRate: 0.08,
+    securityTestingOverheadRate: 0.12,
+    healthyUpdateMultiplier: 0.1,
+    breakingRewriteMultiplier: 1.5,
   },
 
   // Base stage durations in simulation minutes (multiplied by stageDurationScale)

@@ -8,6 +8,7 @@ import {
   Package,
 } from 'lucide-react';
 import { getActiveSubscriptions } from '../core/ai';
+import { getCanonicalAcademyProgress } from '../core/academy';
 import { isActiveDevelopmentProject } from '../core/projects';
 import { UPGRADES } from '../data/upgrades';
 import { getDict } from '../i18n';
@@ -25,66 +26,69 @@ export const BottomToolbar = memo(function BottomToolbar({
   state,
 }: BottomToolbarProps) {
   const d = getDict(state.locale);
+  const isVi = state.locale === 'vi';
 
   const activeDevCount = state.studioProjects.filter(isActiveDevelopmentProject).length;
+  const academyProgress = getCanonicalAcademyProgress(state.academy);
+  const totalProducts =
+    (state.productRegistry?.length ?? 0) + state.publishedProducts.length;
+  const needsAiPlan =
+    getActiveSubscriptions(state.aiCore).length === 0 && state.aiPlanId === 'none';
 
   const items: Array<{
     id: WindowId;
     label: string;
     icon: typeof Briefcase;
     badge?: string;
-    tealBadge?: boolean;
+    alert?: boolean;
   }> = [
-    { id: 'work', label: d.toolbar.work, icon: Briefcase },
+    {
+      id: 'work',
+      label: isVi ? 'Việc làm' : 'Jobs',
+      icon: Briefcase,
+    },
     {
       id: 'development',
-      label: d.toolbar.development,
+      label: isVi ? 'Dự án' : 'Build',
       icon: Laptop,
       badge: activeDevCount > 0 ? `${activeDevCount}` : undefined,
     },
     {
-      id: 'academy',
-      label: d.toolbar.academy,
-      icon: GraduationCap,
-      badge: state.activeCourse
-        ? `${state.activeCourse.modulesCompleted}/${state.activeCourse.modulesTotal}`
-        : undefined,
-      tealBadge: true,
-    },
-    {
       id: 'products',
-      label: d.toolbar.products,
+      label: isVi ? 'Sản phẩm' : 'Products',
       icon: Package,
-      badge:
-        (state.productRegistry?.length ?? 0) + state.publishedProducts.length > 0
-          ? `${(state.productRegistry?.length ?? 0) + state.publishedProducts.length}`
-          : undefined,
-      tealBadge: true,
+      badge: totalProducts > 0 ? `${totalProducts}` : undefined,
     },
     {
       id: 'ai_agents',
-      label: d.toolbar.aiAgents,
+      label: isVi ? 'AI & Ops' : 'AI & Ops',
       icon: Bot,
-      badge:
-        getActiveSubscriptions(state.aiCore).length === 0 &&
-        state.aiPlanId === 'none'
-          ? '!'
-          : undefined,
+      badge: needsAiPlan ? '!' : undefined,
+      alert: needsAiPlan,
     },
     {
       id: 'studio',
-      label: d.toolbar.studio,
+      label: isVi ? 'Studio' : 'Studio',
       icon: Building2,
       badge:
         state.ownedUpgrades.length > 0
           ? `${state.ownedUpgrades.length}/${UPGRADES.length}`
           : undefined,
-      tealBadge: true,
+    },
+    {
+      id: 'academy',
+      label: isVi ? 'Học viện' : 'Academy',
+      icon: GraduationCap,
+      badge: `${academyProgress.completedCount}/${academyProgress.totalLessons}`,
     },
   ];
 
   return (
-    <nav className="hud-bottom-toolbar hud-glass" aria-label={d.toolbar.development}>
+    <nav
+      className="hud-bottom-toolbar hud-glass"
+      data-testid="hud-bottom-dock"
+      aria-label={d.toolbar.development}
+    >
       {items.map((item) => {
         const Icon = item.icon;
         const active = activeWindow === item.id;
@@ -92,13 +96,17 @@ export const BottomToolbar = memo(function BottomToolbar({
           <button
             key={item.id}
             type="button"
+            data-testid={`nav-dock-${item.id}`}
+            aria-current={active ? 'page' : undefined}
             className={`toolbar-btn ${active ? 'active' : ''}`}
             onClick={() => onSelectWindow(item.id)}
           >
-            <Icon size={17} />
-            <span>{item.label}</span>
+            <Icon size={16} />
+            <span style={{ whiteSpace: 'nowrap' }}>{item.label}</span>
             {item.badge && (
-              <span className={`toolbar-badge ${item.tealBadge ? 'teal' : ''}`}>
+              <span
+                className={`toolbar-badge ${item.alert ? 'alert' : 'teal'}`}
+              >
                 {item.badge}
               </span>
             )}

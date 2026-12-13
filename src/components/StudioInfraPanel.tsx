@@ -103,7 +103,8 @@ export function StudioInfraPanel({
       <div
         className="card"
         style={{
-          background: 'linear-gradient(135deg, #f8fafc 0%, #f0fdfa 100%)',
+          background: 'var(--surface-secondary)',
+          borderColor: 'var(--border-soft)',
           padding: '11px 14px',
           display: 'flex',
           justifyContent: 'space-between',
@@ -113,13 +114,13 @@ export function StudioInfraPanel({
         }}
       >
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--teal-dark)' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-info)' }}>
             {isVi ? 'QUY MÔ HIỆN TẠI' : 'CURRENT FACILITY STAGE'} • Stage {currentStage.index}/7
           </div>
-          <strong style={{ fontSize: 15 }}>
+          <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>
             {isVi ? currentStage.nameVi : currentStage.nameEn}
           </strong>
-          <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
             {isVi ? currentStage.subtitleVi : currentStage.subtitleEn}
           </div>
         </div>
@@ -149,11 +150,6 @@ export function StudioInfraPanel({
         <button
           type="button"
           className={`btn btn-sm ${tab === 'virtual' ? 'btn-primary' : 'btn-outline'}`}
-          style={
-            tab === 'virtual'
-              ? { background: '#4f46e5', borderColor: '#4f46e5' }
-              : undefined
-          }
           onClick={() => setTab('virtual')}
         >
           <Cpu size={13} />
@@ -181,7 +177,7 @@ export function StudioInfraPanel({
       {tab === 'expansion' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {nextStage && (
-            <div className="card" style={{ borderColor: 'var(--teal)', background: '#fff' }}>
+            <div className="card" style={{ borderColor: 'var(--action-primary-border)', background: 'var(--surface-panel)' }}>
               {(() => {
                 const check = evaluateWorldStageUnlock(state, nextStage.id);
                 const unmet = isVi ? check.unmetReasonsVi : check.unmetReasonsEn;
@@ -192,7 +188,7 @@ export function StudioInfraPanel({
                         <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
                           {isVi ? 'MỤC TIÊU MỞ RỘNG KẾ TIẾP' : 'NEXT EXPANSION MILESTONE'}
                         </span>
-                        <h4 style={{ margin: '4px 0 0', fontSize: 14.5 }}>
+                        <h4 style={{ margin: '4px 0 0', fontSize: 14.5, color: 'var(--text-primary)' }}>
                           {isVi ? nextStage.nameVi : nextStage.nameEn}
                         </h4>
                       </div>
@@ -200,7 +196,7 @@ export function StudioInfraPanel({
                         {formatCurrency(nextStage.unlockCost, state.locale)}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
                       {isVi ? nextStage.descriptionVi : nextStage.descriptionEn}
                     </p>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -211,7 +207,16 @@ export function StudioInfraPanel({
                       ))}
                     </div>
                     {unmet.length > 0 && (
-                      <div className="inset-panel" style={{ padding: '7px 10px', fontSize: 11.5, background: '#fffbeb' }}>
+                      <div
+                        className="inset-panel"
+                        style={{
+                          padding: '7px 10px',
+                          fontSize: 11.5,
+                          background: 'var(--status-warning-bg)',
+                          borderColor: 'var(--status-warning-border)',
+                          color: 'var(--status-warning-text)',
+                        }}
+                      >
                         <strong>{isVi ? 'Điều kiện còn thiếu:' : 'Prerequisites remaining:'}</strong>{' '}
                         {unmet.join(' • ')}
                       </div>
@@ -247,9 +252,17 @@ export function StudioInfraPanel({
                   data-testid={`world-stage-${stage.index}`}
                   className="card"
                   style={{
-                    background: isCurrent ? '#f0fdfa' : isUnlocked ? 'var(--sage-soft)' : '#fff',
-                    borderColor: isCurrent ? 'var(--teal)' : undefined,
-                    opacity: isUnlocked || stage.index === currentStage.index + 1 ? 1 : 0.78,
+                    background: isCurrent
+                      ? 'var(--action-primary-soft)'
+                      : isUnlocked
+                      ? 'var(--surface-elevated)'
+                      : 'var(--surface-secondary)',
+                    borderColor: isCurrent
+                      ? 'var(--action-primary-border)'
+                      : isUnlocked
+                      ? 'var(--border-strong)'
+                      : 'var(--border-soft)',
+                    opacity: isUnlocked || stage.index === currentStage.index + 1 ? 1 : 0.85,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -276,17 +289,17 @@ export function StudioInfraPanel({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--teal-dark)', marginTop: 2 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-info-text)', marginTop: 2 }}>
                       {isVi ? stage.subtitleVi : stage.subtitleEn}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
                       {isVi
                         ? `Dự án song song: ${stage.maxConcurrentProjects} • +${stage.bonusAccountSlots} Slot AI • Thuê $${stage.weeklyRent}/tuần`
                         : `Concurrent: ${stage.maxConcurrentProjects} • +${stage.bonusAccountSlots} AI Slots • Rent $${stage.weeklyRent}/wk`}
                     </div>
                   </div>
                   {!isUnlocked && (
-                    <div style={{ fontSize: 10.5, color: check.canUnlock ? '#0f766e' : '#b45309' }}>
+                    <div style={{ fontSize: 10.5, color: check.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
                       {check.canUnlock ? (
                         <button
                           type="button"
@@ -317,8 +330,8 @@ export function StudioInfraPanel({
           <div
             className="card"
             style={{
-              background: 'linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)',
-              borderColor: '#c7d2fe',
+              background: 'var(--surface-secondary)',
+              borderColor: 'var(--border-strong)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -327,15 +340,15 @@ export function StudioInfraPanel({
             }}
           >
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, color: '#4338ca' }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--status-info)' }}>
                 {isVi
                   ? `TỔ CHỨC XƯỞNG ẢO AI • Virtual Stage ${currentVirtualStage.index}/3`
                   : `AI ORGANIZATION WORKSPACE • Virtual Stage ${currentVirtualStage.index}/3`}
               </div>
-              <strong style={{ fontSize: 14.5 }}>
+              <strong style={{ fontSize: 14.5, color: 'var(--text-primary)' }}>
                 {isVi ? currentVirtualStage.nameVi : currentVirtualStage.nameEn}
               </strong>
-              <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
                 <strong>{isVi ? 'Hệ thống Chỉ huy:' : 'Hierarchy:'}</strong>{' '}
                 {isVi ? currentVirtualStage.hierarchyLabelVi : currentVirtualStage.hierarchyLabelEn}
               </div>
@@ -344,7 +357,6 @@ export function StudioInfraPanel({
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
-                style={{ background: '#4f46e5', borderColor: '#4f46e5' }}
                 onClick={() => onSwitchSpace('virtual')}
               >
                 <Building2 size={13} />
@@ -354,7 +366,7 @@ export function StudioInfraPanel({
           </div>
 
           {nextVirtualStage && (
-            <div className="card" style={{ borderColor: '#818cf8', background: '#fff' }}>
+            <div className="card" style={{ borderColor: 'var(--action-primary-border)', background: 'var(--surface-panel)' }}>
               {(() => {
                 const vCheck = evaluateVirtualStageUnlock(state, nextVirtualStage.id);
                 const unmet = isVi ? vCheck.unmetReasonsVi : vCheck.unmetReasonsEn;
@@ -365,7 +377,7 @@ export function StudioInfraPanel({
                         <span className="pill pill-indigo" style={{ fontSize: 10.5 }}>
                           {isVi ? 'MỞ RỘNG XƯỞNG ẢO KẾ TIẾP' : 'NEXT VIRTUAL STUDIO STAGE'}
                         </span>
-                        <h4 style={{ margin: '4px 0 0', fontSize: 14.5 }}>
+                        <h4 style={{ margin: '4px 0 0', fontSize: 14.5, color: 'var(--text-primary)' }}>
                           {isVi ? nextVirtualStage.nameVi : nextVirtualStage.nameEn}
                         </h4>
                       </div>
@@ -373,7 +385,7 @@ export function StudioInfraPanel({
                         {formatCurrency(nextVirtualStage.unlockCost, state.locale)}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--ink-secondary)' }}>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
                       {isVi ? nextVirtualStage.descriptionVi : nextVirtualStage.descriptionEn}
                     </p>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -383,11 +395,12 @@ export function StudioInfraPanel({
                           style={{
                             fontSize: 11,
                             fontWeight: 700,
-                            padding: '3px 8px',
+                            padding: '3px 9px',
                             borderRadius: 6,
-                            background: '#f8fafc',
-                            border: `1.5px solid ${dept.accentHex}`,
-                            color: dept.accentHex,
+                            background: 'var(--surface-secondary)',
+                            border: '1px solid var(--border-soft)',
+                            borderLeft: `3px solid ${dept.accentHex}`,
+                            color: 'var(--text-primary)',
                           }}
                         >
                           {isVi ? dept.nameVi : dept.nameEn}
@@ -395,7 +408,16 @@ export function StudioInfraPanel({
                       ))}
                     </div>
                     {unmet.length > 0 && (
-                      <div className="inset-panel" style={{ padding: '7px 10px', fontSize: 11.5, background: '#fffbeb' }}>
+                      <div
+                        className="inset-panel"
+                        style={{
+                          padding: '7px 10px',
+                          fontSize: 11.5,
+                          background: 'var(--status-warning-bg)',
+                          borderColor: 'var(--status-warning-border)',
+                          color: 'var(--status-warning-text)',
+                        }}
+                      >
                         <strong>{isVi ? 'Điều kiện còn thiếu:' : 'Prerequisites remaining:'}</strong>{' '}
                         {unmet.join(' • ')}
                       </div>
@@ -404,7 +426,6 @@ export function StudioInfraPanel({
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        style={{ background: '#4f46e5', borderColor: '#4f46e5' }}
                         disabled={!vCheck.canUnlock}
                         onClick={() => onUpgradeVirtualStage?.(nextVirtualStage.id)}
                       >
@@ -434,19 +455,30 @@ export function StudioInfraPanel({
                   data-testid={`virtual-stage-${vStage.index}`}
                   className="inset-panel"
                   style={{
-                    borderColor: isCurrent ? '#4f46e5' : isUnlocked ? '#c7d2fe' : undefined,
-                    background: isCurrent ? '#eef2ff' : '#fff',
+                    borderColor: isCurrent
+                      ? 'var(--action-primary-border)'
+                      : isUnlocked
+                      ? 'var(--border-strong)'
+                      : 'var(--border-soft)',
+                    background: isCurrent
+                      ? 'var(--action-primary-soft)'
+                      : isUnlocked
+                      ? 'var(--surface-elevated)'
+                      : 'var(--surface-secondary)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     gap: 8,
+                    padding: 12,
                   }}
                 >
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontSize: 13 }}>{isVi ? vStage.nameVi : vStage.nameEn}</strong>
+                      <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
+                        {isVi ? vStage.nameVi : vStage.nameEn}
+                      </strong>
                       {isCurrent ? (
-                        <span className="pill pill-indigo" style={{ fontSize: 10 }}>
+                        <span className="pill pill-teal" style={{ fontSize: 10 }}>
                           {isVi ? 'Hiện tại' : 'Current'}
                         </span>
                       ) : isUnlocked ? (
@@ -459,27 +491,27 @@ export function StudioInfraPanel({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: '#4338ca', marginTop: 3 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--status-info-text)', marginTop: 4 }}>
                       {isVi ? vStage.subtitleVi : vStage.subtitleEn}
                     </div>
-                    <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 5, lineHeight: 1.45 }}>
                       {vStage.departments.map((dItem) => (isVi ? dItem.nameVi : dItem.nameEn)).join(' · ')}
                     </div>
                   </div>
                   {!isUnlocked && (
-                    <div style={{ fontSize: 10.5, color: vCheck.canUnlock ? '#4338ca' : '#b45309' }}>
+                    <div style={{ fontSize: 11, color: vCheck.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
                       {vCheck.canUnlock ? (
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
-                          style={{ width: '100%', background: '#4f46e5', borderColor: '#4f46e5' }}
+                          style={{ width: '100%' }}
                           onClick={() => onUpgradeVirtualStage?.(vStage.id)}
                         >
                           {isVi ? 'Mở khóa Xưởng Ảo' : 'Unlock Virtual Stage'}
                         </button>
                       ) : (
                         <>
-                          <Lock size={10} style={{ verticalAlign: 'middle', marginRight: 3 }} />
+                          <Lock size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
                           {(isVi ? vCheck.unmetReasonsVi : vCheck.unmetReasonsEn)[0] ?? ''}
                         </>
                       )}
@@ -504,16 +536,19 @@ export function StudioInfraPanel({
                 { id: 'department', vi: 'Phòng ban', en: 'Departments' },
                 { id: 'research', vi: 'Nghiên cứu AI', en: 'Research & Eval' },
               ] as const
-            ).map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                className={`btn btn-sm ${upgCategory === cat.id ? 'btn-secondary' : 'btn-outline'}`}
-                onClick={() => setUpgCategory(cat.id)}
-              >
-                {isVi ? cat.vi : cat.en}
-              </button>
-            ))}
+            ).map((cat) => {
+              const active = upgCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  className={`btn btn-sm ${active ? 'btn-primary' : 'btn-outline'}`}
+                  onClick={() => setUpgCategory(cat.id)}
+                >
+                  {isVi ? cat.vi : cat.en}
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid-2">
@@ -544,7 +579,8 @@ export function StudioInfraPanel({
                   key={upg.id}
                   className="card"
                   style={{
-                    background: owned ? 'var(--sage-soft)' : 'var(--paper)',
+                    background: owned ? 'var(--status-success-bg)' : 'var(--surface-panel)',
+                    borderColor: owned ? 'var(--status-success-border)' : undefined,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -559,12 +595,21 @@ export function StudioInfraPanel({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: 8,
-                        marginTop: 8,
+                        marginTop: 10,
                       }}
                     >
-                      <strong style={{ fontSize: 13.5 }}>{locUpg.name}</strong>
+                      <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>{locUpg.name}</strong>
                       {owned ? (
-                        <span className="pill pill-sage" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <span
+                          className="pill pill-sage"
+                          style={{
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                            background: 'var(--status-success-bg)',
+                            color: 'var(--status-success-text)',
+                            border: '1px solid var(--status-success-border)',
+                          }}
+                        >
                           <CheckCircle2 size={11} /> {d.life.owned}
                         </span>
                       ) : (
@@ -573,10 +618,10 @@ export function StudioInfraPanel({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--teal-dark)', marginTop: 4 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--status-success-text)', marginTop: 4 }}>
                       {locUpg.effect}
                     </div>
-                    <p style={{ fontSize: 11.5, color: 'var(--ink-secondary)', margin: '5px 0 0' }}>
+                    <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', margin: '5px 0 0', lineHeight: 1.45 }}>
                       {locUpg.desc}
                     </p>
                   </div>
@@ -584,7 +629,7 @@ export function StudioInfraPanel({
                   {!owned && (
                     <div>
                       {!unlocked && (
-                        <div style={{ fontSize: 11, color: 'var(--amber-dark)', marginBottom: 6 }}>
+                        <div style={{ fontSize: 11, color: 'var(--status-warning-text)', marginBottom: 6 }}>
                           {!stageMet && reqStage
                             ? `${isVi ? 'Cần' : 'Needs'} ${isVi ? reqStage.nameVi : reqStage.nameEn}`
                             : `${d.life.upgradeReqPrefix} ${upg.requiresReputation ?? 0}${

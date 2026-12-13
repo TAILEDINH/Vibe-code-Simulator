@@ -15,6 +15,10 @@ import {
   generateReviewsForUserCohort,
   summarizeProductReviews,
 } from './userReviews';
+import {
+  type ProductStrategyConfig,
+  evaluateProductMarketFit,
+} from './productStrategy';
 
 export type ProductLifecycleStatus = 'delivered' | 'updating' | 'archived';
 
@@ -77,6 +81,8 @@ export interface ProductRecord {
   totalEstimatedCost: number;
   deliveryNotes: string;
   businessMetrics?: ProductBusinessMetrics;
+  /** Structured Target Audience + Core Features + PMF configuration (undefined on legacy saves -> Not Configured) */
+  productStrategy?: ProductStrategyConfig;
   versions: ProductVersionSnapshot[];
 }
 
@@ -291,6 +297,28 @@ export function registerDeliveredProductFromProject(params: {
             knownIssuesCount: unresolvedIssues.length,
             developmentAiCost: breakdown.actualApiCostUsd || totalCost,
           }),
+      productStrategy: (() => {
+        const baseStrat = project.productStrategy?.configured
+          ? project.productStrategy
+          : targetExisting.productStrategy;
+        if (!baseStrat?.configured) return targetExisting.productStrategy;
+        const newlyDelivered = baseStrat.selectedFeatures.map((f) => f.featureId);
+        const mergedDelivered = Array.from(
+          new Set([...(targetExisting.productStrategy?.deliveredFeatureIds ?? []), ...newlyDelivered])
+        );
+        const nextStrat: ProductStrategyConfig = {
+          ...baseStrat,
+          deliveredFeatureIds: mergedDelivered,
+        };
+        const priceUsd = targetExisting.businessMetrics?.pricingUsd ?? 12;
+        nextStrat.lastPmfEvaluation = evaluateProductMarketFit({
+          strategy: nextStrat,
+          pricingUsd: priceUsd,
+          qualityScore: project.qualityScore,
+          usePlannedForPreview: false,
+        });
+        return nextStrat;
+      })(),
       versions: [...targetExisting.versions, snapshot],
     };
 
@@ -334,6 +362,29 @@ export function registerDeliveredProductFromProject(params: {
       `Delivered ${initialVersion} via ${project.providerId} (${project.mainModelId}).`,
   };
 
+  const deliveredStrategy: ProductStrategyConfig | undefined = project.productStrategy?.configured
+    ? (() => {
+        const deliveredIds = project.productStrategy!.selectedFeatures.map((f) => f.featureId);
+        const strat: ProductStrategyConfig = {
+          ...project.productStrategy!,
+          deliveredFeatureIds: deliveredIds,
+        };
+        const initPrice =
+          project.monetizationModel === 'none' || project.monetizationModel === 'advertising'
+            ? 0
+            : project.monetizationModel === 'b2b_service'
+            ? 120
+            : 12;
+        strat.lastPmfEvaluation = evaluateProductMarketFit({
+          strategy: strat,
+          pricingUsd: initPrice,
+          qualityScore: project.qualityScore,
+          usePlannedForPreview: false,
+        });
+        return strat;
+      })()
+    : undefined;
+
   const created: ProductRecord = {
     productId,
     sourceProjectId: project.id,
@@ -372,6 +423,7 @@ export function registerDeliveredProductFromProject(params: {
       knownIssuesCount: unresolvedIssues.length,
       developmentAiCost: breakdown.actualApiCostUsd || totalCost,
     }),
+    productStrategy: deliveredStrategy,
     versions: [snapshot],
   };
 
@@ -442,13 +494,57 @@ export function applyUserCohortReviewsToProduct(params: {
   maxToGenerate?: number;
 }): ProductRecord {
   const norm = normalizeProductRecord(params.product);
+  const pmfForReviews = norm.productStrategy?.configured
+    ? evaluateProductMarketFit({
+        strategy: norm.productStrategy,
+        pricingUsd: norm.businessMetrics?.pricingUsd ?? 12,
+        qualityScore: norm.qualityScore,
+        usePlannedForPreview: false,
+      })
+    : null;
+  const effectiveDims = pmfForReviews
+    ? {
+        ...norm.experienceDimensions,
+        expectationFit: Math.max(
+          12,
+          Math.min(
+            98,
+            Math.round(
+              norm.experienceDimensions.expectationFit * 0.45 +
+                pmfForReviews.factors.audienceFeatureAlignment * 0.55
+            )
+          )
+        ),
+        valueForMoney: Math.max(
+          10,
+          Math.min(
+            98,
+            Math.round(
+              norm.experienceDimensions.valueForMoney * 0.45 +
+                pmfForReviews.factors.pricingFit * 0.55
+            )
+          )
+        ),
+        featureCompleteness: Math.max(
+          12,
+          Math.min(
+            98,
+            Math.round(
+              norm.experienceDimensions.featureCompleteness * 0.5 +
+                pmfForReviews.factors.deliveryCompleteness * 0.5
+            )
+          )
+        ),
+      }
+    : norm.experienceDimensions;
+
   const newReviews = generateReviewsForUserCohort({
     productId: norm.productId,
     productTitle: norm.title,
     category: norm.category,
     productVersionId: norm.currentVersionId,
     versionNumber: norm.version,
-    experienceDimensions: norm.experienceDimensions,
+    experienceDimensions: effectiveDims,
     activeUsers: norm.businessMetrics?.activeUsers ?? norm.activeUsers ?? 0,
     cohortSize: params.cohortSize,
     acquisitionSource: params.acquisitionSource,

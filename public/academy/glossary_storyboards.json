@@ -1,0 +1,171 @@
+{
+  "version": 2,
+  "count": 15,
+  "entries": [
+    {
+      "conceptKey": "llm_core",
+      "slug": "ai_what_is_model",
+      "mp4Path": "./academy/videos/ai_what_is_model.mp4",
+      "metaPath": "./academy/videos/ai_what_is_model.meta.json",
+      "posterPath": "./academy/glossary/llm_core.png",
+      "posterTimestampSec": 3.6,
+      "durationSec": 22.46,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "tokens",
+      "slug": "ai_tokens_context",
+      "mp4Path": "./academy/videos/ai_tokens_context.mp4",
+      "metaPath": "./academy/videos/ai_tokens_context.meta.json",
+      "posterPath": "./academy/glossary/tokens.png",
+      "posterTimestampSec": 4.4,
+      "durationSec": 25.67,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "context_window",
+      "slug": "ai_context_window",
+      "mp4Path": "./academy/videos/ai_context_window.mp4",
+      "metaPath": "./academy/videos/ai_context_window.meta.json",
+      "posterPath": "./academy/glossary/context_window.png",
+      "posterTimestampSec": 4.2,
+      "durationSec": 24.08,
+      "chapterCount": 3,
+      "segmentCount": 5
+    },
+    {
+      "conceptKey": "prompt_blueprint",
+      "slug": "ai_prompt_engineering",
+      "mp4Path": "./academy/videos/ai_prompt_engineering.mp4",
+      "metaPath": "./academy/videos/ai_prompt_engineering.meta.json",
+      "posterPath": "./academy/glossary/prompt_blueprint.png",
+      "posterTimestampSec": 4.0,
+      "durationSec": 21.21,
+      "chapterCount": 3,
+      "segmentCount": 5
+    },
+    {
+      "conceptKey": "provider_vs_model",
+      "slug": "glossary_provider_vs_model",
+      "mp4Path": "./academy/videos/glossary_provider_vs_model.mp4",
+      "metaPath": "./academy/videos/glossary_provider_vs_model.meta.json",
+      "posterPath": "./academy/glossary/provider_vs_model.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "accounts_quota",
+      "slug": "glossary_accounts_quota",
+      "mp4Path": "./academy/videos/glossary_accounts_quota.mp4",
+      "metaPath": "./academy/videos/glossary_accounts_quota.meta.json",
+      "posterPath": "./academy/glossary/accounts_quota.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "api_link",
+      "slug": "tech_api_flow",
+      "mp4Path": "./academy/videos/tech_api_flow.mp4",
+      "metaPath": "./academy/videos/tech_api_flow.meta.json",
+      "posterPath": "./academy/glossary/api_link.png",
+      "posterTimestampSec": 4.2,
+      "durationSec": 25.83,
+      "chapterCount": 3,
+      "segmentCount": 5
+    },
+    {
+      "conceptKey": "agents_tools",
+      "slug": "ai_agents_tools",
+      "mp4Path": "./academy/videos/ai_agents_tools.mp4",
+      "metaPath": "./academy/videos/ai_agents_tools.meta.json",
+      "posterPath": "./academy/glossary/agents_tools.png",
+      "posterTimestampSec": 4.5,
+      "durationSec": 27.04,
+      "chapterCount": 3,
+      "segmentCount": 5
+    },
+    {
+      "conceptKey": "memory_archive",
+      "slug": "ai_rag_systems",
+      "mp4Path": "./academy/videos/ai_rag_systems.mp4",
+      "metaPath": "./academy/videos/ai_rag_systems.meta.json",
+      "posterPath": "./academy/glossary/memory_archive.png",
+      "posterTimestampSec": 4.2,
+      "durationSec": 24.26,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "orchestration",
+      "slug": "glossary_orchestration",
+      "mp4Path": "./academy/videos/glossary_orchestration.mp4",
+      "metaPath": "./academy/videos/glossary_orchestration.meta.json",
+      "posterPath": "./academy/glossary/orchestration.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "router_node",
+      "slug": "glossary_router_node",
+      "mp4Path": "./academy/videos/glossary_router_node.mp4",
+      "metaPath": "./academy/videos/glossary_router_node.meta.json",
+      "posterPath": "./academy/glossary/router_node.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "load_balancing",
+      "slug": "tech_load_balancing",
+      "mp4Path": "./academy/videos/tech_load_balancing.mp4",
+      "metaPath": "./academy/videos/tech_load_balancing.meta.json",
+      "posterPath": "./academy/glossary/load_balancing.png",
+      "posterTimestampSec": 4.2,
+      "durationSec": 29.46,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "hitl_gate",
+      "slug": "glossary_hitl_gate",
+      "mp4Path": "./academy/videos/glossary_hitl_gate.mp4",
+      "metaPath": "./academy/videos/glossary_hitl_gate.meta.json",
+      "posterPath": "./academy/glossary/hitl_gate.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "qa_station",
+      "slug": "glossary_qa_station",
+      "mp4Path": "./academy/videos/glossary_qa_station.mp4",
+      "metaPath": "./academy/videos/glossary_qa_station.meta.json",
+      "posterPath": "./academy/glossary/qa_station.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    },
+    {
+      "conceptKey": "agi_frontier",
+      "slug": "glossary_agi_frontier",
+      "mp4Path": "./academy/videos/glossary_agi_frontier.mp4",
+      "metaPath": "./academy/videos/glossary_agi_frontier.meta.json",
+      "posterPath": "./academy/glossary/agi_frontier.png",
+      "posterTimestampSec": 3.5,
+      "durationSec": 27.0,
+      "chapterCount": 3,
+      "segmentCount": 6
+    }
+  ]
+}

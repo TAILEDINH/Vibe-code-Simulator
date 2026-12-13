@@ -1,27 +1,36 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BatteryCharging,
   Building2,
   Cpu,
   DollarSign,
-  RotateCcw,
+  HelpCircle,
+  Menu,
+  Moon,
   Sparkles,
   Star,
+  Sun,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { getDict } from '../i18n';
 import { formatCompactTokens, formatCurrency, formatNumber } from '../i18n/format';
 import {
-  GAME_CLOCK_TIMEZONE,
   PROVIDER_REGISTRY,
   SUBSCRIPTION_PLAN_REGISTRY,
   formatResetDiagnostics,
-  getAccountQuotaStatus,
+  getAccountCanonicalStatus,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
+import type { GuideTopicId } from '../core/guide/types';
 import { Locale } from '../i18n/types';
 import { GameState } from '../types/game';
+
+interface CashGainPopup {
+  id: number;
+  amountUsd: number;
+}
 
 interface TopBarProps {
   state: GameState;
@@ -29,33 +38,59 @@ interface TopBarProps {
   onSelectAccount?: (accountId: string) => void;
   onToggleSound: () => void;
   onToggleLocale: (locale: Locale) => void;
-  onRequestReset: () => void;
+  onRequestReset?: () => void;
   onOpenAiQuota: () => void;
+  onOpenFinancialLedger?: () => void;
+  onOpenPauseMenu?: () => void;
+  onOpenGuide?: (topicId?: GuideTopicId) => void;
+  uiTheme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
 }
 
 export const TopBar = memo(function TopBar({
   state,
   selectedAccountId,
-  onSelectAccount,
   onToggleSound,
   onToggleLocale,
-  onRequestReset,
   onOpenAiQuota,
+  onOpenFinancialLedger,
+  onOpenPauseMenu,
+  onOpenGuide,
+  uiTheme = 'light',
+  onToggleTheme,
 }: TopBarProps) {
   const d = getDict(state.locale);
+  const isVi = state.locale === 'vi';
+  const prevMoneyRef = useRef<number>(state.money);
+  const popupSeqRef = useRef<number>(1);
+  const [cashPopups, setCashPopups] = useState<CashGainPopup[]>([]);
+
+  useEffect(() => {
+    const prev = prevMoneyRef.current;
+    const delta = Math.round((state.money - prev) * 100) / 100;
+    prevMoneyRef.current = state.money;
+    if (delta > 0.01) {
+      const id = popupSeqRef.current++;
+      setCashPopups((list) => [...list.slice(-3), { id, amountUsd: delta }]);
+      const timer = window.setTimeout(() => {
+        setCashPopups((list) => list.filter((p) => p.id !== id));
+      }, 1450);
+      return () => window.clearTimeout(timer);
+    }
+  }, [state.money]);
+
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock?.simEpochMs ?? Date.UTC(2026, 5, 1, 8, 0)
   );
-  const _tz = GAME_CLOCK_TIMEZONE;
-  void _tz;
   const activeAccounts = Object.values(state.aiCore?.accounts ?? {}).filter(
     (a) => !a.removedAt && a.status === 'active' && a.subscriptionActive
   );
   const selectedAccount =
     activeAccounts.find((a) => a.id === selectedAccountId) ?? activeAccounts[0] ?? null;
-  const acctQuota = selectedAccount
-    ? getAccountQuotaStatus(state.aiCore, selectedAccount.id, quotaNowMs)
+
+  const canonical = selectedAccount
+    ? getAccountCanonicalStatus(state.aiCore, selectedAccount.id, quotaNowMs)
     : null;
   const activeSub =
     selectedAccount?.subscriptionInstanceId
@@ -67,178 +102,210 @@ export const TopBar = memo(function TopBar({
   const planName = activeSub
     ? SUBSCRIPTION_PLAN_REGISTRY[activeSub.planId]?.name ?? activeSub.planId
     : '';
-  const modelName = activeSub?.selectedModelId ?? '--';
 
-  const sessRemaining = acctQuota?.fiveHour.quotaRemaining ?? 0;
-  const sessUnconsumed = acctQuota?.fiveHour.quotaUnconsumed ?? sessRemaining;
-  const sessReserved = acctQuota?.fiveHour.quotaReserved ?? 0;
-  const sessLimit = acctQuota?.fiveHour.quotaTotal ?? 0;
-  const sessStatus = acctQuota?.fiveHour.status ?? 'healthy';
-  const sessReset = acctQuota?.fiveHour.resetAt ?? null;
-  const wkRemaining = acctQuota?.weekly.quotaRemaining ?? 0;
-  const wkUnconsumed = acctQuota?.weekly.quotaUnconsumed ?? wkRemaining;
-  const wkReserved = acctQuota?.weekly.quotaReserved ?? 0;
-  const wkLimit = acctQuota?.weekly.quotaTotal ?? 0;
-  const wkStatus = acctQuota?.weekly.status ?? 'healthy';
-  const wkReset = acctQuota?.weekly.resetAt ?? null;
-
+  const sessRemaining = canonical?.quota.sessionRemainingTokens ?? 0;
+  const sessTotal = canonical?.quota.sessionTotalTokens ?? 0;
+  const wkRemaining = canonical?.quota.weeklyRemainingTokens ?? 0;
+  const wkTotal = canonical?.quota.weeklyTotalTokens ?? 0;
+  const sessPct = sessTotal > 0 ? Math.round((sessRemaining / sessTotal) * 100) : 0;
+  const sessReset = canonical?.quota.sessionResetAt ?? null;
   const sessDiag =
     sessReset && sessReset > quotaNowMs
       ? formatResetDiagnostics(sessReset, quotaNowMs, state.locale)
       : null;
-  const wkDiag =
-    wkReset && wkReset > quotaNowMs
-      ? formatResetDiagnostics(wkReset, quotaNowMs, state.locale)
-      : null;
+
+  const isAiBlocked = Boolean(canonical && !canonical.eligible);
+  const isAiWarn = Boolean(
+    canonical &&
+      canonical.eligible &&
+      (sessPct <= 20 || canonical.credit.creditStatus === 'low')
+  );
+
+  const aiTooltip = selectedAccount && canonical
+    ? [
+        `${providerName} · ${selectedAccount.displayName} (${planName})`,
+        `5h: ${formatNumber(sessRemaining, state.locale)} / ${formatNumber(sessTotal, state.locale)}${sessDiag ? ` (↻ ${sessDiag.countdownLabel})` : ''}`,
+        `Weekly: ${formatNumber(wkRemaining, state.locale)} / ${formatNumber(wkTotal, state.locale)}`,
+        canonical.credit.isPaygApi
+          ? `API Credit: $${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(2)}${
+              canonical.restrictions.monthlySpendingCapUsd !== null
+                ? ` · Cap $${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${canonical.restrictions.monthlySpendingCapUsd}`
+                : ''
+            }`
+          : null,
+        isAiBlocked
+          ? `${isVi ? 'Chặn' : 'Blocked'}: ${isVi ? canonical.statusBadgeVi : canonical.statusBadgeEn}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : isVi
+    ? 'Mở Quản lý Tài khoản & Mô hình AI'
+    : 'Open AI Accounts & Models';
+
+  const energyPct = Math.max(0, Math.min(100, state.calendar.energy));
+  const energyLow = energyPct < 25;
 
   return (
-    <header className="hud-top-bar hud-glass">
-      {/* Studio Identity & Tier */}
+    <header className="hud-top-bar hud-glass" data-testid="hud-top-bar">
+      {/* Zone 1: Compact Studio Identity */}
       <div className="brand-cluster">
         <div className="brand-mark" aria-hidden="true">
-          <Sparkles size={15} />
+          <Sparkles size={14} />
         </div>
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div className="brand-title">{state.studioName}</div>
           <div className="brand-sub-row">
-            <Building2 size={10} color="var(--sage-dark)" />
+            <Building2 size={10} color="var(--text-muted)" />
             <span>{d.tiers[state.studioTier]}</span>
-            <span>•</span>
-            <Star size={10} color="var(--amber-dark)" />
+            <span aria-hidden="true">·</span>
+            <Star size={10} color="#F59E0B" />
             <span className="mono">{state.reputation}</span>
           </div>
         </div>
       </div>
 
-      {/* Essential Survival & Studio Resources */}
+      {/* Zone 2: Consolidated Core Macro Metrics (Cash · AI Capacity · Energy) */}
       <div className="hud-resource-group">
-        <div className="resource-chip">
-          <DollarSign size={13} color="var(--teal-dark)" />
-          <div>
-            <div className="resource-label">{d.hud.balance}</div>
-            <div className="resource-value mono">
-              {formatCurrency(state.money, state.locale)}
-            </div>
-          </div>
-        </div>
-
-        {/* Active Selected Account + Synchronized Quota Pools */}
-        {selectedAccount ? (
-          <>
-            {activeAccounts.length > 1 && (
-              <div className="resource-chip" style={{ padding: '3px 7px' }}>
-                <select
-                  aria-label={state.locale === 'vi' ? 'Chọn tài khoản AI' : 'Select AI Account'}
-                  value={selectedAccount.id}
-                  onChange={(e) => onSelectAccount?.(e.target.value)}
-                  style={{
-                    border: 'none',
-                    background: 'transparent',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    color: 'var(--ink-primary)',
-                    maxWidth: 148,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {activeAccounts.map((acc) => {
-                    const pName = PROVIDER_REGISTRY[acc.providerId]?.name ?? acc.providerId;
-                    return (
-                      <option key={acc.id} value={acc.id}>
-                        {pName} • {acc.displayName}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            )}
-
-            <button
-              type="button"
-              className="resource-chip resource-chip-btn"
-              onClick={onOpenAiQuota}
-              title={`${providerName} • ${selectedAccount.displayName} (${planName}) • Model: ${modelName}\n${d.aiCore.sessionPanelTitle}: ${formatNumber(sessUnconsumed, state.locale)} / ${formatNumber(sessLimit, state.locale)}${sessReserved > 0 ? ` (${state.locale === 'vi' ? 'Đang giữ chỗ' : 'Reserved'}: ${formatNumber(sessReserved, state.locale)})` : ''}${sessDiag ? ` (${d.aiCore.sessionResetAtLabel} ${sessDiag.nextResetLabel} • ${sessDiag.countdownLabel})` : ''}`}
-            >
-              <Cpu
-                size={13}
-                color={sessStatus === 'exhausted' ? 'var(--danger)' : 'var(--teal-dark)'}
-              />
-              <div style={{ textAlign: 'left' }}>
-                <div className="resource-label" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                  <span>
-                    {d.aiCore.sessionQuotaLabel} ({providerName})
-                  </span>
-                </div>
-                <div className="resource-value mono" style={{ fontSize: 11.5 }}>
-                  {state.locale === 'vi' ? 'Còn ' : 'Rem '}
-                  {formatCompactTokens(sessUnconsumed, state.locale)}/
-                  {formatCompactTokens(sessLimit, state.locale)}
-                  {sessReserved > 0 && (
-                    <span style={{ fontSize: 10, color: 'var(--amber-dark)', marginLeft: 3 }}>
-                      ({state.locale === 'vi' ? 'giữ' : 'res'} {formatCompactTokens(sessReserved, state.locale)})
-                    </span>
-                  )}
-                  {sessDiag && (
-                    <span style={{ fontSize: 10, color: 'var(--ink-secondary)', marginLeft: 4 }}>
-                      ↻{sessDiag.clockOnlyLabel} ({sessDiag.countdownLabel})
-                    </span>
-                  )}
-                </div>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              className="resource-chip resource-chip-btn"
-              onClick={onOpenAiQuota}
-              title={`${providerName} • ${selectedAccount.displayName} • ${modelName}\n${d.aiCore.weeklyPanelTitle}: ${formatNumber(wkUnconsumed, state.locale)} / ${formatNumber(wkLimit, state.locale)}${wkReserved > 0 ? ` (${state.locale === 'vi' ? 'Đang giữ chỗ' : 'Reserved'}: ${formatNumber(wkReserved, state.locale)})` : ''}${wkDiag ? ` (${d.aiCore.weeklyResetAtLabel} ${wkDiag.nextResetLabel} • ${wkDiag.countdownLabel})` : ''}`}
-            >
-              <Cpu
-                size={13}
-                color={wkStatus === 'exhausted' ? 'var(--danger)' : 'var(--amber-dark)'}
-              />
-              <div style={{ textAlign: 'left' }}>
-                <div className="resource-label">
-                  {d.aiCore.weeklyTokenQuotaLabel} ({modelName.split('/').pop()})
-                </div>
-                <div className="resource-value mono" style={{ fontSize: 11.5 }}>
-                  {state.locale === 'vi' ? 'Còn ' : 'Rem '}
-                  {formatCompactTokens(wkUnconsumed, state.locale)}/
-                  {formatCompactTokens(wkLimit, state.locale)}
-                </div>
-              </div>
-            </button>
-          </>
-        ) : (
+        {/* Cash Balance */}
+        <div style={{ position: 'relative' }}>
           <button
             type="button"
+            data-testid="hud-balance-btn"
             className="resource-chip resource-chip-btn"
-            onClick={onOpenAiQuota}
+            onClick={onOpenFinancialLedger}
+            title={
+              isVi
+                ? 'Mở Sổ cái Tài chính & Báo cáo Dòng tiền'
+                : 'Open Financial Ledger & Cash Flow'
+            }
           >
-            <Cpu size={13} color="var(--amber-dark)" />
+            <DollarSign size={13} color="#4ADE80" />
             <div style={{ textAlign: 'left' }}>
-              <div className="resource-label">AI Provider</div>
-              <div className="resource-value" style={{ fontSize: 11.5, color: 'var(--amber-dark)' }}>
-                {state.locale === 'vi' ? 'Chưa có gói AI' : 'No Active Plan'}
+              <div className="resource-label">{d.hud.balance}</div>
+              <div className="resource-value mono">
+                {formatCurrency(state.money, state.locale)}
               </div>
             </div>
           </button>
-        )}
 
-        <div className="resource-chip">
-          <BatteryCharging
-            size={13}
-            color={state.calendar.energy < 25 ? 'var(--danger)' : 'var(--sage-dark)'}
-          />
-          <div>
-            <div className="resource-label">{d.hud.energy}</div>
-            <div className="resource-value mono">{state.calendar.energy}/100</div>
+          {cashPopups.length > 0 && (
+            <div className="cash-gain-stack" aria-live="polite">
+              {cashPopups.map((popup) => (
+                <span key={popup.id} className="cash-gain-fx mono">
+                  +{formatCurrency(popup.amountUsd, state.locale)}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Single Unified AI Capacity Indicator (detailed breakdown on hover / click) */}
+        <button
+          type="button"
+          data-testid="hud-ai-capacity-btn"
+          className="resource-chip resource-chip-btn"
+          onClick={onOpenAiQuota}
+          title={aiTooltip}
+          style={
+            isAiBlocked
+              ? {
+                  borderColor: 'var(--status-danger-border)',
+                  background: 'var(--status-danger-bg)',
+                }
+              : undefined
+          }
+        >
+          {isAiBlocked ? (
+            <AlertTriangle size={13} color="var(--status-danger)" />
+          ) : (
+            <Cpu size={13} color={isAiWarn ? 'var(--status-warning)' : 'var(--status-info)'} />
+          )}
+          <div style={{ textAlign: 'left' }}>
+            <div className="resource-label">
+              {selectedAccount
+                ? `AI · ${providerName}${activeAccounts.length > 1 ? ` (${activeAccounts.length})` : ''}`
+                : 'AI Capacity'}
+            </div>
+            <div
+              className="resource-value mono"
+              style={{
+                fontSize: 11.5,
+                color: isAiBlocked
+                  ? 'var(--status-danger-text)'
+                  : isAiWarn
+                  ? 'var(--status-warning-text)'
+                  : 'var(--text-primary)',
+              }}
+            >
+              {!selectedAccount || !canonical
+                ? isVi
+                  ? 'Chưa kích hoạt'
+                  : 'No Plan'
+                : isAiBlocked
+                ? isVi
+                  ? canonical.statusBadgeVi
+                  : canonical.statusBadgeEn
+                : `${formatCompactTokens(sessRemaining, state.locale)}/${formatCompactTokens(sessTotal, state.locale)}${
+                    canonical.credit.isPaygApi
+                      ? ` · $${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(0)}`
+                      : ` · ${sessPct}%`
+                  }`}
+            </div>
+          </div>
+        </button>
+
+        {/* Energy Meter with compact visual bar */}
+        <div
+          className="resource-chip"
+          title={isVi ? 'Năng lượng cá nhân (hồi phục khi nghỉ hoặc ngủ)' : 'Personal Energy (restored by resting or sleeping)'}
+        >
+          <BatteryCharging size={13} color={energyLow ? 'var(--status-danger)' : 'var(--primary-accent)'} />
+          <div style={{ minWidth: 62 }}>
+            <div className="resource-label" style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+              <span>{d.hud.energy}</span>
+              <span className="mono" style={{ color: energyLow ? 'var(--status-danger-text)' : 'var(--text-primary)', fontWeight: 700 }}>
+                {energyPct}%
+              </span>
+            </div>
+            <div
+              style={{
+                height: 4,
+                borderRadius: 99,
+                background: 'var(--surface-recessed)',
+                overflow: 'hidden',
+                marginTop: 3,
+              }}
+            >
+              <div
+                style={{
+                  width: `${energyPct}%`,
+                  height: '100%',
+                  background: energyLow ? 'var(--status-danger)' : 'var(--primary-accent)',
+                  borderRadius: 99,
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Compact Utility Controls */}
+      {/* Zone 3: Clean Utility Controls (Guide · Language · Audio · Menu) */}
       <div className="hud-mini-actions">
+        {onOpenGuide && (
+          <button
+            type="button"
+            data-testid="hud-guide-btn"
+            className="btn btn-outline btn-sm"
+            onClick={() => onOpenGuide()}
+            title={isVi ? 'Mở Trung tâm Hướng dẫn & Chế độ Cầm tay chỉ việc' : 'Open Guide Center & Interactive Walkthroughs'}
+            style={{ height: 30, padding: '0 10px', gap: 5, fontSize: 11.5 }}
+          >
+            <HelpCircle size={13} color="var(--status-info)" />
+            <span>{isVi ? 'Hướng dẫn' : 'Guide'}</span>
+          </button>
+        )}
+
         <div className="speed-group" role="group" aria-label="Language">
           {(['vi', 'en'] as const).map((loc) => (
             <button
@@ -262,15 +329,47 @@ export const TopBar = memo(function TopBar({
           {state.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
         </button>
 
-        <button
-          type="button"
-          className="btn-icon danger-icon"
-          onClick={onRequestReset}
-          aria-label={d.hud.resetGame}
-          title={d.hud.resetGame}
-        >
-          <RotateCcw size={13} />
-        </button>
+        {onToggleTheme && (
+          <button
+            type="button"
+            className="btn-icon"
+            data-testid="hud-theme-toggle-btn"
+            onClick={onToggleTheme}
+            aria-label={
+              uiTheme === 'dark'
+                ? isVi
+                  ? 'Chuyển sang giao diện Sáng'
+                  : 'Switch to Light Mode'
+                : isVi
+                ? 'Chuyển sang giao diện Tối'
+                : 'Switch to Dark Mode'
+            }
+            title={
+              uiTheme === 'dark'
+                ? isVi
+                  ? 'Giao diện Tối · Bấm để chuyển sang Sáng'
+                  : 'Dark Mode · Click for Light Mode'
+                : isVi
+                ? 'Giao diện Sáng · Bấm để chuyển sang Tối'
+                : 'Light Mode · Click for Dark Mode'
+            }
+          >
+            {uiTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+        )}
+
+        {onOpenPauseMenu && (
+          <button
+            type="button"
+            className="btn-icon"
+            data-testid="hud-pause-menu-btn"
+            onClick={onOpenPauseMenu}
+            aria-label={isVi ? 'Menu Tạm Dừng (Esc)' : 'Pause Menu (Esc)'}
+            title={isVi ? 'Menu Tạm Dừng (Esc)' : 'Pause Menu (Esc)'}
+          >
+            <Menu size={14} />
+          </button>
+        )}
       </div>
     </header>
   );

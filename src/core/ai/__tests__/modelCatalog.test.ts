@@ -46,7 +46,7 @@ describe('Broad Data-Driven AI Model Catalog (Section 6.6 Acceptance Tests)', ()
     expect(visionModels.length).toBeGreaterThanOrEqual(15);
     expect(visionModels.every((m) => m.capabilities?.vision === true)).toBe(true);
 
-    const searched = listCatalogModels(FULL_DEFAULT_MODEL_CATALOG, { search: 'deepseek' });
+    const searched = listCatalogModels(FULL_DEFAULT_MODEL_CATALOG, { search: 'kestrel' });
     expect(searched.length).toBeGreaterThanOrEqual(5);
 
     const compared = compareModels(FULL_DEFAULT_MODEL_CATALOG, [

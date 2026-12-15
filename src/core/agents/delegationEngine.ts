@@ -1,4 +1,4 @@
-import { selectAndExecuteRoute } from '../ai';
+import { getAccountDisplayName, getModelDisplayName, selectAndExecuteRoute } from '../ai';
 import type { AiCoreState, TaskCategory } from '../ai/types';
 import { scheduleActivity } from '../clock';
 import type { GameClockState, ScheduledActivity } from '../clock';
@@ -894,7 +894,7 @@ export function processCompletedDelegationActivity(params: {
       ? 'node_budget_exceeded'
       : undefined,
     outputSummary: routeRes.accepted
-      ? `${node.name} finished via ${routeRes.decision.selectedAccountId}/${routeRes.decision.selectedModelId} (${reqTokens} tok). Tools: ${toolLogs.map((t) => t.toolId).join(', ')}.`
+      ? `${node.name} finished via ${routeRes.decision.selectedAccountName ?? getAccountDisplayName(routeRes.decision.selectedAccountId)}/${getModelDisplayName(routeRes.decision.selectedModelId)} (${reqTokens} tok). Tools: ${toolLogs.map((t) => t.toolId).join(', ')}.`
       : `Failed (${routeRes.rejectionReason}): fallback exhausted.`,
   };
 

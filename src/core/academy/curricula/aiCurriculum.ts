@@ -21,11 +21,11 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Separate Provider (platform & billing), Model (weights/intelligence), and AI Application',
     ],
     familiarProblemVi:
-      'Nhiều người mới nhầm lẫn "ChatGPT là toàn bộ trí tuệ nhân tạo", hoặc tưởng cứ mở 1 tài khoản ở một hãng là chạy được mọi Model của các hãng khác miễn phí.',
+      'Nhiều người mới nhầm lẫn "AetherMind Chat là toàn bộ trí tuệ nhân tạo", hoặc tưởng cứ mở 1 tài khoản ở một hãng là chạy được mọi Model của các hãng khác miễn phí.',
     familiarProblemEn:
       'Beginners often confuse a chat app (an Application) with the underlying Model or assume one Provider account unlocks every developer’s Models.',
     analogyVi:
-      'Ví dụ đời thường: Model giống động cơ phản lực; Provider là hãng phân phối & trạm tiếp nhiên liệu (OpenAI, Google, Anthropic); còn AI Application là chiếc xe hoàn chỉnh bạn lái hàng ngày.',
+      'Ví dụ đời thường: Model giống động cơ phản lực; Provider là hãng phân phối & trạm tiếp nhiên liệu (AetherMind, Solstice, Veridian); còn AI Application là chiếc xe hoàn chỉnh bạn lái hàng ngày.',
     analogyEn:
       'Analogy: The Model is the engine, the Provider is the platform/billing operator supplying fuel/access, and the AI App is the full vehicle users interact with.',
     formalMechanismVi:
@@ -39,7 +39,7 @@ export const AI_LESSONS: AcademyLesson[] = [
     visualCaptionEn:
       'Hierarchy linking AI App -> Provider Account & Plan -> Permitted Models.',
     transcriptVi:
-      'Chọn Provider (OpenAI, Anthropic, Google...) quyết định ví & hạn mức của bạn; chọn Model trong gói quyết định năng lực suy luận và giá token.',
+      'Chọn Provider (AetherMind, Veridian, Solstice...) quyết định ví & hạn mức của bạn; chọn Model trong gói quyết định năng lực suy luận và giá token.',
     transcriptEn:
       'Providers own accounts and billing pools; Models live inside those accounts with distinct capabilities and token prices.',
     definitionVi:
@@ -47,9 +47,9 @@ export const AI_LESSONS: AcademyLesson[] = [
     definitionEn:
       'LLMs are neural sequence models served by Providers that enforce account quotas, pricing, and entitlements.',
     exampleVi:
-      'Trong AI Factory, Google Gemini Account không thể chạy Anthropic Claude Model; bạn phải mua tài khoản tương ứng hoặc dùng Gateway hợp lệ.',
+      'Trong Vibe Studio, Solstice Prism Account không thể chạy Veridian Quill Model; bạn phải mua tài khoản tương ứng hoặc dùng Gateway hợp lệ.',
     exampleEn:
-      'An Anthropic Claude model cannot execute inside a Google account — entitlements follow the Provider plan.',
+      'An Veridian Quill model cannot execute inside a Solstice account — entitlements follow the Provider plan.',
     misconceptionVi:
       'Ngộ nhận: "Mọi công cụ phần mềm tự động hóa đều là AI thông minh." Phần mềm truyền thống chạy theo luật if/else cố định, không phải mô hình học từ dữ liệu.',
     misconceptionEn:
@@ -58,7 +58,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Mở khóa Cấp 2 & Cấp 3 của Học viện AI và hiểu cấu trúc chọn Provider -> Account -> Model.',
     gameplayBenefitEn:
       'Unlocks deeper AI Academy tiers and clarifies Provider -> Account -> Model selection.',
-    sourceReference: 'OpenAI Platform & Billing Architecture',
+    sourceReference: 'AetherMind Platform & Billing Architecture',
     externalReferences: [VERIFIED_MEDIA_CATALOG.openai_billing_separation],
     lastReviewedDate: '2026-12-07',
   },
@@ -118,7 +118,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Mở khóa Cấp 3 Prompt Engineering và cải thiện quyết định chọn Model cho dự án.',
     gameplayBenefitEn:
       'Improves model allocation decisions and unlocks Prompt Engineering tier.',
-    sourceReference: 'OpenAI & Anthropic Model Capability Guides',
+    sourceReference: 'AetherMind & Veridian Model Capability Guides',
     externalReferences: [VERIFIED_MEDIA_CATALOG.openai_token_counting],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['ai_foundations'],
@@ -179,7 +179,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Giảm tỷ lệ Agent hiểu nhầm và cắt giảm vòng chỉnh sửa (rework) tốn kém Token.',
     gameplayBenefitEn:
       'Lowers ambiguous requirement rework across planning and build stages.',
-    sourceReference: 'Anthropic Prompt Engineering Overview',
+    sourceReference: 'Veridian Prompt Engineering Overview',
     externalReferences: [VERIFIED_MEDIA_CATALOG.anthropic_prompt_eng],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['understanding_models'],
@@ -240,7 +240,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Hiểu Tokens giúp giảm Context dư thừa và chi phí USD khi chạy dự án nhiều vòng.',
     gameplayBenefitEn:
       'Mastering token accounting helps trim bloated context across project iterations.',
-    sourceReference: 'OpenAI Tokenizer & Token Counting Docs',
+    sourceReference: 'AetherMind Tokenizer & Token Counting Docs',
     externalReferences: [
       VERIFIED_MEDIA_CATALOG.openai_tokenizer,
       VERIFIED_MEDIA_CATALOG.openai_token_counting,
@@ -300,7 +300,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Giảm hệ số phình ngữ cảnh (contextBloatFactor) khi chạy Coder & QA Agents.',
     gameplayBenefitEn:
       'Reduces context bloat factor during multi-stage Studio Projects.',
-    sourceReference: 'OpenAI Token Counting & Google Gemini Context Docs',
+    sourceReference: 'AetherMind Token Counting & Solstice Prism Context Docs',
     externalReferences: [VERIFIED_MEDIA_CATALOG.openai_token_counting],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['tokens'],
@@ -357,7 +357,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Giảm rủi ro sai lệch đặc tả trong giai đoạn Discovery & Research.',
     gameplayBenefitEn:
       'Reduces specification mistakes during Discovery & Research.',
-    sourceReference: 'Anthropic & OpenAI Reliability Engineering',
+    sourceReference: 'Veridian & AetherMind Reliability Engineering',
     externalReferences: [VERIFIED_MEDIA_CATALOG.anthropic_prompt_eng],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['context_window'],
@@ -369,7 +369,7 @@ export const AI_LESSONS: AcademyLesson[] = [
     pathId: 'path_3_agents',
     level: 3,
     conceptId: 'rag_memory',
-    linkedSkill: 'technical',
+    linkedSkill: 'aiPrompting',
     titleVi: 'Cấp 5 & 6 — AI Agents, Tool Calling, Memory & Truy xuất Tri thức (RAG)',
     titleEn: 'Levels 5 & 6 — AI Agents, Function Calling, Memory & RAG Pipelines',
     learningObjectivesVi: [
@@ -418,7 +418,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Cải thiện độ chính xác kỹ thuật cho Architect & Coder Agents và mở khóa cấp Orchestration.',
     gameplayBenefitEn:
       'Boosts technical precision for Research, Architect & Coder Agents.',
-    sourceReference: 'Google Gemini RAG & Anthropic Tool Use Docs',
+    sourceReference: 'Solstice Prism RAG & Veridian Tool Use Docs',
     externalReferences: [VERIFIED_MEDIA_CATALOG.google_gemini_rag],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['hallucination'],
@@ -430,7 +430,7 @@ export const AI_LESSONS: AcademyLesson[] = [
     pathId: 'path_4_workflows',
     level: 4,
     conceptId: 'agent_orchestration',
-    linkedSkill: 'business',
+    linkedSkill: 'aiPrompting',
     titleVi: 'Cấp 7 — Quy trình Đa Agent (Agentic Workflows): Song song, Phụ thuộc & HITL',
     titleEn: 'Level 7 — Agentic Workflows: Parallelism, Dependencies, Retries & HITL',
     learningObjectivesVi: [
@@ -487,7 +487,7 @@ export const AI_LESSONS: AcademyLesson[] = [
     pathId: 'path_5_ops',
     level: 5,
     conceptId: 'router_ops',
-    linkedSkill: 'business',
+    linkedSkill: 'aiPrompting',
     titleVi: 'Cấp 8A — Hệ thống & Vận hành AI: Quota 5h/Tuần, Rate Limit, Router & Fallback',
     titleEn: 'Level 8A — AI Systems Operations: Quotas, API Billing, Rate Limits & Router',
     learningObjectivesVi: [
@@ -532,7 +532,7 @@ export const AI_LESSONS: AcademyLesson[] = [
       'Giảm gián đoạn dự án và tận dụng hiệu quả danh mục đa tài khoản AI.',
     gameplayBenefitEn:
       'Minimizes quota deadlocks and optimizes multi-provider resource allocation.',
-    sourceReference: 'OpenAI Billing & Gemini Rate Limits Architecture',
+    sourceReference: 'AetherMind Billing & Prism Rate Limits Architecture',
     externalReferences: [VERIFIED_MEDIA_CATALOG.openai_billing_separation],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['agent_orchestration'],
@@ -544,12 +544,12 @@ export const AI_LESSONS: AcademyLesson[] = [
     pathId: 'path_8_factory',
     level: 8,
     conceptId: 'factory_management',
-    linkedSkill: 'business',
-    titleVi: 'Cấp 8B — Quản trị AI Factory Đa Dự án, Bảo mật & Đánh giá Quy mô',
-    titleEn: 'Level 8B — AI Factory Governance, Security & Multi-Project Scaling',
+    linkedSkill: 'aiPrompting',
+    titleVi: 'Cấp 8B — Quản trị Vibe Studio Đa Dự án, Bảo mật & Đánh giá Quy mô',
+    titleEn: 'Level 8B — Vibe Studio Governance, Security & Multi-Project Scaling',
     learningObjectivesVi: [
       'Cân bằng nhiều dự án song song trên nhiều tài khoản & mô hình không làm nghẽn Quota',
-      'Thực hiện Giám sát Ledger, Đánh giá An toàn AI (Governance) và tách biệt AI Factory với khái niệm AGI',
+      'Thực hiện Giám sát Ledger, Đánh giá An toàn AI (Governance) và tách biệt Vibe Studio với khái niệm AGI',
     ],
     learningObjectivesEn: [
       'Allocate limited quotas across simultaneous projects without starving critical releases',
@@ -560,7 +560,7 @@ export const AI_LESSONS: AcademyLesson[] = [
     familiarProblemEn:
       'Routing four concurrent builds onto a single account causes concurrency bottlenecks, RPM throttling, and total weekly exhaustion in one day.',
     formalMechanismVi:
-      'Quản trị AI Factory phân bổ tải dựa trên ưu tiên sản phẩm, tách tài khoản cho các dự án song song, kết hợp model tiết kiệm ở khâu nháp/nghiên cứu với model mạnh ở khâu kiến trúc/QA, đồng thời ghi sổ cái kiểm toán toàn diện.',
+      'Quản trị Vibe Studio phân bổ tải dựa trên ưu tiên sản phẩm, tách tài khoản cho các dự án song song, kết hợp model tiết kiệm ở khâu nháp/nghiên cứu với model mạnh ở khâu kiến trúc/QA, đồng thời ghi sổ cái kiểm toán toàn diện.',
     formalMechanismEn:
       'Enterprise AI operations balance workload scheduling across accounts, match model tiers per stage, monitor immutable ledgers, and enforce security/governance reviews.',
     visualType: 'agi_frontier',
@@ -574,19 +574,19 @@ export const AI_LESSONS: AcademyLesson[] = [
     transcriptEn:
       'Separating workloads across accounts and matching model weight to task complexity doubles delivery throughput safely.',
     definitionVi:
-      'Vận hành AI Factory đa dự án đòi hỏi phân bổ tài khoản thông minh, giám sát sổ cái chi phí, đánh giá đầu ra liên tục và quản trị rủi ro an toàn.',
+      'Vận hành Vibe Studio đa dự án đòi hỏi phân bổ tài khoản thông minh, giám sát sổ cái chi phí, đánh giá đầu ra liên tục và quản trị rủi ro an toàn.',
     definitionEn:
-      'Scaling an AI Factory means orchestrating accounts, quotas, ledger audits, quality evaluation, and governance cleanly.',
+      'Scaling an Vibe Studio means orchestrating accounts, quotas, ledger audits, quality evaluation, and governance cleanly.',
     exampleVi:
-      'Chia 2 dự án lớn chạy trên Google & Anthropic riêng biệt giúp tránh nghẽn 5h Pool và luôn giữ dự phòng cho bản sửa lỗi khẩn cấp.',
+      'Chia 2 dự án lớn chạy trên Solstice & Veridian riêng biệt giúp tránh nghẽn 5h Pool và luôn giữ dự phòng cho bản sửa lỗi khẩn cấp.',
     exampleEn:
-      'Splitting active projects across separate Google and Anthropic accounts avoids pool exhaustion.',
+      'Splitting active projects across separate Solstice and Veridian accounts avoids pool exhaustion.',
     misconceptionVi:
-      'Ngộ nhận: "Chạy nhiều Agent cùng lúc chính là tạo ra AGI." Điều phối AI Factory là hệ thống kỹ thuật chuyên biệt có kiểm soát chặt chẽ, khác biệt hoàn toàn với nghiên cứu AGI.',
+      'Ngộ nhận: "Chạy nhiều Agent cùng lúc chính là tạo ra AGI." Điều phối Vibe Studio là hệ thống kỹ thuật chuyên biệt có kiểm soát chặt chẽ, khác biệt hoàn toàn với nghiên cứu AGI.',
     misconceptionEn:
       'Misconception: "Running many agents equals AGI." Multi-agent orchestration is specialized systems engineering, distinct from AGI.',
     gameplayBenefitVi:
-      'Mở khóa năng lực quản trị Tổ hợp AI Factory Campus đa dự án bền vững.',
+      'Mở khóa năng lực quản trị Tổ hợp Vibe Studio Campus đa dự án bền vững.',
     gameplayBenefitEn:
       'Maximizes multi-project throughput and governance reliability.',
     sourceReference: 'AI Systems Operations & Governance Best Practices',
@@ -613,13 +613,13 @@ export const AI_QUESTIONS: AcademyQuestion[] = [
     questionEn: 'Level 1 Challenge: Match each item cleanly to its accurate category (AI Model, AI Application, or Ordinary Software):',
     visualAsset: 'provider_vs_model',
     matchPairs: [
-      { leftId: 'm', leftVi: 'GPT-5 / Claude 4.5 / Gemini 2.5', leftEn: 'GPT-5 / Claude 4.5 / Gemini 2.5', rightId: 'r_m', rightVi: 'AI Model (mô hình học sâu sinh văn bản)', rightEn: 'AI Model (underlying trained weights)' },
+      { leftId: 'm', leftVi: 'Helix 5 / Quill 4.5 / Prism 2.5', leftEn: 'Helix 5 / Quill 4.5 / Prism 2.5', rightId: 'r_m', rightVi: 'AI Model (mô hình học sâu sinh văn bản)', rightEn: 'AI Model (underlying trained weights)' },
       { leftId: 'app', leftVi: 'Trợ lý viết code IDE tích hợp giao diện', leftEn: 'Interactive IDE Coding Assistant App', rightId: 'r_app', rightVi: 'AI Application (ứng dụng gọi Model + UI)', rightEn: 'AI Application (UI + workflow calling Models)' },
       { leftId: 'calc', leftVi: 'Hàm cộng thuế VAT 10% cố định', leftEn: 'Deterministic 10% VAT Invoice Formula', rightId: 'r_calc', rightVi: 'Phần mềm truyền thống (luật cố định)', rightEn: 'Ordinary Deterministic Software' },
     ],
     options: [],
     correctAnswer: ['m:r_m', 'app:r_app', 'calc:r_calc'],
-    explanationVi: 'Phân biệt đúng Model (trí tuệ lõi), Application (sản phẩm hoàn chỉnh) và Phần mềm truyền thống (công thức cố định) là nền tảng để thiết kế AI Factory.',
+    explanationVi: 'Phân biệt đúng Model (trí tuệ lõi), Application (sản phẩm hoàn chỉnh) và Phần mềm truyền thống (công thức cố định) là nền tảng để thiết kế Vibe Studio.',
     explanationEn: 'Distinguishing underlying Models, user-facing AI Applications, and deterministic software anchors all AI engineering.',
     learningObjectiveVi: 'Phân biệt AI Model, AI App và phần mềm thường.',
     learningObjectiveEn: 'Classify AI Models, AI Applications, and ordinary software.',
@@ -998,8 +998,8 @@ export const AI_QUESTIONS: AcademyQuestion[] = [
     conceptId: 'router_ops',
     kind: 'scenario_decision',
     difficulty: 'applied',
-    questionVi: 'Trong Chế độ Thủ công (Router chưa mở khóa), Account Google #1 vừa cạn 5h Quota giữa chừng dù bạn có Account OpenAI #2. Game sẽ xử lý thế nào?',
-    questionEn: 'In Manual Mode (Router locked), Google Account #1 exhausts its 5h quota mid-project while OpenAI #2 has quota. What happens?',
+    questionVi: 'Trong Chế độ Thủ công (Router chưa mở khóa), Account Solstice #1 vừa cạn 5h Quota giữa chừng dù bạn có Account AetherMind #2. Game sẽ xử lý thế nào?',
+    questionEn: 'In Manual Mode (Router locked), Solstice Account #1 exhausts its 5h quota mid-project while AetherMind #2 has quota. What happens?',
     visualAsset: 'router_node',
     options: [
       {
@@ -1009,8 +1009,8 @@ export const AI_QUESTIONS: AcademyQuestion[] = [
       },
       {
         id: 'b',
-        labelVi: 'Tự động âm thầm trừ tiền từ OpenAI #2 mà không báo cho bạn',
-        labelEn: 'Silently switches to OpenAI #2 without telling you',
+        labelVi: 'Tự động âm thầm trừ tiền từ AetherMind #2 mà không báo cho bạn',
+        labelEn: 'Silently switches to AetherMind #2 without telling you',
         distractorExplanationVi: 'Chế độ Thủ công nghiêm cấm tự ý chuyển ngầm tài khoản; phải mở khóa Router cho tính năng tự động.',
         distractorExplanationEn: 'Manual Mode strictly locks the project account until explicit switch or Router unlock.',
       },
@@ -1029,8 +1029,8 @@ export const AI_QUESTIONS: AcademyQuestion[] = [
     conceptId: 'router_ops',
     kind: 'true_false',
     difficulty: 'foundational',
-    questionVi: 'Đúng hay Sai: Gói AI Provider khác nhau có danh sách model được phép và quy tắc giới hạn riêng; không thể gán model Claude cho tài khoản Google.',
-    questionEn: 'True or False: Each Provider plan unlocks specific permitted models; you cannot run an Anthropic Claude model inside a Google account.',
+    questionVi: 'Đúng hay Sai: Gói AI Provider khác nhau có danh sách model được phép và quy tắc giới hạn riêng; không thể gán model Quill cho tài khoản Solstice.',
+    questionEn: 'True or False: Each Provider plan unlocks specific permitted models; you cannot run an Veridian Quill model inside a Solstice account.',
     visualAsset: 'provider_vs_model',
     options: [
       { id: 'true', labelVi: 'Đúng — Model phải thuộc quyền hạn của gói Tài khoản đó', labelEn: 'True — Models must match Account subscription entitlements' },
@@ -1062,7 +1062,7 @@ export const AI_QUESTIONS: AcademyQuestion[] = [
     explanationEn: 'AI Factories automate bounded specialized pipelines; AGI remains a separate frontier research topic.',
     learningObjectiveVi: 'Phân biệt chính xác Agent Factory với AGI.',
     learningObjectiveEn: 'Distinguish narrow multi-agent systems from AGI.',
-    gameplayTipVi: 'Quản trị AI Factory giỏi tập trung vào chi phí, chất lượng, quota và tính ổn định thực tế.',
+    gameplayTipVi: 'Quản trị Vibe Studio giỏi tập trung vào chi phí, chất lượng, quota và tính ổn định thực tế.',
     gameplayTipEn: 'Effective factory management optimizes real quotas, costs, and product quality.',
   },
 ];

@@ -1,3 +1,4 @@
+import { getModelDisplayName, getProviderDisplayName } from '../ai/displayFormat';
 import { UsageRecord } from '../ai/types';
 import { StudioIdeaCategory } from '../projects/ideaCatalog';
 import { ProjectDefect, ProjectUsageBreakdown, computeProjectUsageBreakdown } from '../projects/tokenEconomy';
@@ -157,8 +158,8 @@ export function registerDeliveredProductFromProject(params: {
   const unresolvedIssues = (project.defects ?? []).filter((d) => !d.resolved);
   const stack = Array.from(
     new Set([
-      `${project.providerId}`,
-      `${project.mainModelId}`,
+      getProviderDisplayName(project.providerId),
+      getModelDisplayName(project.mainModelId),
       'TypeScript',
       '2.5D Cozy Studio Architecture',
     ])
@@ -359,7 +360,7 @@ export function registerDeliveredProductFromProject(params: {
     artifactReferences: fileRefs,
     deliveryNotes:
       project.deliverableSummary ??
-      `Delivered ${initialVersion} via ${project.providerId} (${project.mainModelId}).`,
+      `Delivered ${initialVersion} via ${getProviderDisplayName(project.providerId)} (${getModelDisplayName(project.mainModelId)}).`,
   };
 
   const deliveredStrategy: ProductStrategyConfig | undefined = project.productStrategy?.configured

@@ -46,7 +46,7 @@
       "id": "s3_studio_rule",
       "sceneNumber": 3,
       "titleEn": "Keep Context Lean in Projects",
-      "titleVi": "Quy tắc Vàng Trong Xưởng AI",
+      "titleVi": "Quy tắc Vàng Trong Vibe Studio",
       "startSec": 16.958,
       "endSec": 24.083,
       "learningPurposeEn": "Connect curated context directly to fewer hallucinations and lower token cost.",

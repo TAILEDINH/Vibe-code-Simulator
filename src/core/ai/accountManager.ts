@@ -87,13 +87,41 @@ function makeMarketplaceEntry(
 }
 
 export const ACCOUNT_MARKETPLACE_PLANS: Record<string, MarketplaceAccountPlan> = {
-  openai_plus_seat: makeMarketplaceEntry('openai_plus_seat', 'openai_pro', 'OpenAI Pro Dev Account'),
-  anthropic_pro_seat: makeMarketplaceEntry('anthropic_pro_seat', 'anthropic_pro', 'Anthropic Claude Max Account'),
-  google_ai_ultra: makeMarketplaceEntry('google_ai_ultra', 'google_pro', 'Google Gemini Pro Workspace'),
-  deepseek_value_pool: makeMarketplaceEntry('deepseek_value_pool', 'deepseek_pro', 'DeepSeek Efficiency Pool'),
-  openrouter_gateway: makeMarketplaceEntry('openrouter_gateway', 'openrouter_enterprise', 'OpenRouter Multi-Model Gateway'),
-  open_labs_cluster: makeMarketplaceEntry('open_labs_cluster', 'llama_pro', 'Meta Llama Fast Cluster'),
+  openai_plus_seat: makeMarketplaceEntry('openai_plus_seat', 'openai_pro', 'AetherMind Pro Dev Account'),
+  anthropic_pro_seat: makeMarketplaceEntry('anthropic_pro_seat', 'anthropic_pro', 'Veridian Quill Max Account'),
+  google_ai_ultra: makeMarketplaceEntry('google_ai_ultra', 'google_pro', 'Solstice Prism Pro Workspace'),
+  deepseek_value_pool: makeMarketplaceEntry('deepseek_value_pool', 'deepseek_pro', 'Kestrel Efficiency Pool'),
+  openrouter_gateway: makeMarketplaceEntry('openrouter_gateway', 'openrouter_enterprise', 'Switchboard Multi-Model Gateway'),
+  open_labs_cluster: makeMarketplaceEntry('open_labs_cluster', 'llama_pro', 'OpenHerd Fast Cluster'),
 };
+
+const LEGACY_ACCOUNT_BRAND_PATTERN =
+  /\b(openai|anthropic|google|gemini|claude|gpt|deepseek|xai|grok|mistral|codestral|alibaba|qwen|moonshot|kimi|zhipu|glm|minimax|meta|llama|cohere|command|openrouter|chatgpt)\b/i;
+
+/**
+ * Rewrites legacy real-world provider/model account display names from older saves
+ * into the new fictional provider/plan display names while preserving account numbering
+ * and leaving custom player-named accounts untouched.
+ */
+export function rebrandLegacyAccountDisplayName(
+  displayName: string,
+  providerId: string,
+  planId?: string
+): string {
+  if (!displayName || !LEGACY_ACCOUNT_BRAND_PATTERN.test(displayName)) {
+    return displayName;
+  }
+  const provName = PROVIDER_REGISTRY[providerId]?.name ?? 'AI Provider';
+  const planName = planId ? SUBSCRIPTION_PLAN_REGISTRY[planId]?.name : undefined;
+  const numMatch = displayName.match(/#\s*(\d+)/);
+  if (numMatch) {
+    return `${provName} — Account #${numMatch[1]}`;
+  }
+  if (planName) {
+    return planName;
+  }
+  return provName;
+}
 
 export const MARKETPLACE_PLAN_LIST = Object.values(ACCOUNT_MARKETPLACE_PLANS);
 
@@ -2246,6 +2274,11 @@ export function migrateAndDeduplicateAiCore(
       ...acct,
       providerId: migratedProviderId,
       servingPlatformId: migratedPlatformId,
+      displayName: rebrandLegacyAccountDisplayName(
+        acct.displayName,
+        migratedProviderId,
+        migratedPlanId
+      ),
       planKey: migratedPlanId,
       monthlyRecurringCost: monthlyPrice,
       weeklyRecurringCost: 0,

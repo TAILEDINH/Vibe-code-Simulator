@@ -421,6 +421,7 @@ export interface PedestrianNavGraph {
   nodes: PedGraphNode[];
   nodeById: Map<string, PedGraphNode>;
   adj: Map<string, PedGraphEdge[]>;
+  edgeByPair: Map<string, PedGraphEdge>;
   perimeterEntryIds: string[];
   destinationIds: string[];
 }
@@ -1059,6 +1060,7 @@ export function getPhysicalPedestrianNavGraph(
   const nodes: PedGraphNode[] = [];
   const nodeById = new Map<string, PedGraphNode>();
   const adj = new Map<string, PedGraphEdge[]>();
+  const edgeByPair = new Map<string, PedGraphEdge>();
   const perimeterEntryIds: string[] = [];
   const destinationIds: string[] = [];
 
@@ -1088,11 +1090,15 @@ export function getPhysicalPedestrianNavGraph(
     const cost = Math.max(0.1, dist * mult);
     const listA = adj.get(aId)!;
     if (!listA.some((e) => e.to === bId)) {
-      listA.push({ to: bId, cost, kind, crosswalkId });
+      const edgeA: PedGraphEdge = { to: bId, cost, kind, crosswalkId };
+      listA.push(edgeA);
+      edgeByPair.set(`${aId}|${bId}`, edgeA);
     }
     const listB = adj.get(bId)!;
     if (!listB.some((e) => e.to === aId)) {
-      listB.push({ to: aId, cost, kind, crosswalkId });
+      const edgeB: PedGraphEdge = { to: aId, cost, kind, crosswalkId };
+      listB.push(edgeB);
+      edgeByPair.set(`${bId}|${aId}`, edgeB);
     }
   };
 
@@ -1479,6 +1485,7 @@ export function getPhysicalPedestrianNavGraph(
     nodes,
     nodeById,
     adj,
+    edgeByPair,
     perimeterEntryIds,
     destinationIds,
   };
@@ -1672,9 +1679,20 @@ export class PhysicalAmbientSimulation {
   /** Set of crosswalkIds currently occupied by at least one crossing pedestrian */
   private activeCrosswalks = new Set<string>();
 
-  /** Pre-allocated render snapshot arrays reused across frames to avoid GC churn */
+  /** Pre-allocated render snapshot arrays & reusable collections to eliminate GC churn */
   private renderVehicles: InterpolatedVehicle[] = [];
   private renderPedestrians: InterpolatedPedestrian[] = [];
+  private readonly renderSnapshotWrapper: AmbientRenderSnapshot = {
+    vehicles: this.renderVehicles,
+    pedestrians: this.renderPedestrians,
+  };
+  private readonly pedToRemove = new Set<string>();
+  private readonly vehToRemove = new Set<string>();
+  private readonly pedById = new Map<string, AmbientPedestrian>();
+  private readonly pedSpatialBuckets = new Map<number, AmbientPedestrian[]>();
+  private readonly pedSpatialPool: AmbientPedestrian[][] = [];
+  private readonly pedSpatialUsedKeys: number[] = [];
+  private cafeRoutePtsCache: Array<{ x: number; y: number }> | null = null;
 
   constructor(
     layout: PhysicalNeighborhoodLayout,
@@ -2056,6 +2074,7 @@ export class PhysicalAmbientSimulation {
       this.currentHourOfDay = d.getUTCHours() + d.getUTCMinutes() / 60;
       const jumpedForwardMs =
         this.lastSimEpochMs !== null ? simEpochMs - this.lastSimEpochMs : 0;
+      const isInitialEpochSync = this.lastSimEpochMs === null;
       this.lastSimEpochMs = simEpochMs;
 
       this.currentTargets = computeDailyTrafficTargets(
@@ -2063,6 +2082,15 @@ export class PhysicalAmbientSimulation {
         this.config.maxVehicles,
         this.config.maxPedestrians
       );
+
+      // Sync initial seeded population if a late-night save is loaded at startup
+      if (
+        isInitialEpochSync &&
+        (!this.currentTargets.allowNewSpawns || this.currentTargets.phase === 'overnight_quiet')
+      ) {
+        this.vehicles = this.vehicles.slice(0, this.currentTargets.targetVehicles);
+        this.pedestrians = this.pedestrians.slice(0, this.currentTargets.targetPedestrians);
+      }
 
       // Clean population re-sync on sleep/time-skip jumps (e.g., sleeping 23:00 -> 08:00 next morning)
       if (jumpedForwardMs >= 30 * 60_000) {
@@ -2233,14 +2261,50 @@ export class PhysicalAmbientSimulation {
     return true;
   }
 
+  private rebuildPedSpatialGrid(): void {
+    for (let i = 0; i < this.pedSpatialUsedKeys.length; i++) {
+      const k = this.pedSpatialUsedKeys[i]!;
+      const bucket = this.pedSpatialBuckets.get(k);
+      if (bucket) {
+        bucket.length = 0;
+        this.pedSpatialPool.push(bucket);
+      }
+    }
+    this.pedSpatialBuckets.clear();
+    this.pedSpatialUsedKeys.length = 0;
+
+    const invCell = 1 / 2.5;
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      const p = this.pedestrians[i]!;
+      const cx = Math.floor(p.x * invCell);
+      const cy = Math.floor(p.y * invCell);
+      const key = ((cx + 512) << 12) | (cy + 512);
+      let bucket = this.pedSpatialBuckets.get(key);
+      if (!bucket) {
+        bucket = this.pedSpatialPool.pop() ?? [];
+        this.pedSpatialBuckets.set(key, bucket);
+        this.pedSpatialUsedKeys.push(key);
+      }
+      bucket.push(p);
+    }
+  }
+
   private stepPedestrians(dt: number): void {
     const PED_ACCEL = 2.6;
     const PED_DECEL = 3.8;
+    const PED_EMERGENCY_DECEL = 11.0;
     const STRIDE_RAD_PER_TILE = 7.8;
 
-    const toRemove = new Set<string>();
-    const pedById = new Map<string, AmbientPedestrian>();
-    for (const p of this.pedestrians) pedById.set(p.id, p);
+    this.pedToRemove.clear();
+    this.pedById.clear();
+    for (let i = 0; i < this.pedestrians.length; i++) {
+      const p = this.pedestrians[i]!;
+      this.pedById.set(p.id, p);
+    }
+    this.rebuildPedSpatialGrid();
+    const toRemove = this.pedToRemove;
+    const pedById = this.pedById;
+    const invCell = 1 / 2.5;
 
     for (const p of this.pedestrians) {
       // Keep unwrapped walkPhase bounded without creating any interpolation discontinuity
@@ -2304,7 +2368,7 @@ export class PhysicalAmbientSimulation {
       const toId = p.path[p.pathIdx + 1]!;
       const nA = this.pedGraph.nodeById.get(fromId)!;
       const nB = this.pedGraph.nodeById.get(toId)!;
-      const edge = (this.pedGraph.adj.get(fromId) ?? []).find((e) => e.to === toId);
+      const edge = this.pedGraph.edgeByPair.get(`${fromId}|${toId}`);
       const isCrosswalkEdge = edge?.kind === 'crosswalk' && Boolean(edge.crosswalkId);
 
       const segDx = nB.x - nA.x;
@@ -2352,7 +2416,7 @@ export class PhysicalAmbientSimulation {
       if (p.pathIdx === p.path.length - 2 && distLeftCur < 0.45) {
         targetSpeed = Math.min(targetSpeed, Math.max(0.28, p.baseSpeed * (distLeftCur / 0.45)));
       } else if (!isCrosswalkEdge && p.pathIdx + 2 < p.path.length && distLeftCur < 0.5) {
-        const nextEdge = (this.pedGraph.adj.get(toId) ?? []).find((e) => e.to === p.path[p.pathIdx + 2]);
+        const nextEdge = this.pedGraph.edgeByPair.get(`${toId}|${p.path[p.pathIdx + 2]}`);
         if (nextEdge?.kind === 'crosswalk' && nextEdge.crosswalkId) {
           if (!this.isCrosswalkSafeForPedestrian(nextEdge.crosswalkId, false)) {
             targetSpeed = Math.min(targetSpeed, Math.max(0.22, p.baseSpeed * (distLeftCur / 0.5)));
@@ -2360,20 +2424,32 @@ export class PhysicalAmbientSimulation {
         }
       }
 
-      // Paired companion pace synchronization (smoothly tracks leader without abrupt stops)
+      // Paired companion pace synchronization (path-continuous across 90° corners without rubber-banding)
       if (p.pairRole === 'companion' && leader && p.state !== 'crossing') {
         if (leader.state === 'waiting_crosswalk' || leader.state === 'pausing') {
           if (Math.hypot(leader.x - p.x, leader.y - p.y) < 0.72) {
             targetSpeed = 0;
           }
         } else {
-          const ahead = (leader.x - p.x) * ux + (leader.y - p.y) * uy;
+          let ahead = (leader.x - p.x) * ux + (leader.y - p.y) * uy;
+          if (
+            leader.pathVersion === p.pathVersion &&
+            leader.pathIdx === p.pathIdx + 1 &&
+            leader.pathIdx + 1 < leader.path.length
+          ) {
+            const lA = this.pedGraph.nodeById.get(leader.path[leader.pathIdx]!);
+            const lB = this.pedGraph.nodeById.get(leader.path[leader.pathIdx + 1]!);
+            if (lA && lB) {
+              const lLen = Math.max(0.08, Math.hypot(lB.x - lA.x, lB.y - lA.y));
+              ahead = distLeftCur + leader.segProgress * lLen;
+            }
+          }
           const gapError = ahead - 0.22;
           targetSpeed = Math.max(0.35, Math.min(leader.baseSpeed * 1.18, leader.baseSpeed + gapError * 0.6));
         }
       }
 
-      // Oscillation-free pedestrian-to-pedestrian steering & passing avoidance
+      // Oscillation-free pedestrian-to-pedestrian steering & passing avoidance (O(1) spatial hash query)
       let wantLat = 0;
       if (p.pairRole === 'leader') {
         wantLat = isCrosswalkEdge ? -0.14 : edge?.kind === 'walkway' ? -0.07 : -0.13;
@@ -2386,33 +2462,42 @@ export class PhysicalAmbientSimulation {
         let blockingLat = 0;
         let crossingYield = false;
 
-        for (const other of this.pedestrians) {
-          if (other.id === p.id) continue;
-          const odx = other.x - p.x;
-          const ody = other.y - p.y;
-          if (Math.abs(odx) > 1.95 || Math.abs(ody) > 1.95) continue;
-          const dist = Math.hypot(odx, ody);
-          if (dist > 1.9) continue;
+        const baseCx = Math.floor(p.x * invCell);
+        const baseCy = Math.floor(p.y * invCell);
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const bucket = this.pedSpatialBuckets.get(((baseCx + ox + 512) << 12) | (baseCy + oy + 512));
+            if (!bucket) continue;
+            for (let bi = 0; bi < bucket.length; bi++) {
+              const other = bucket[bi]!;
+              if (other.id === p.id) continue;
+              const odx = other.x - p.x;
+              const ody = other.y - p.y;
+              if (Math.abs(odx) > 1.95 || Math.abs(ody) > 1.95) continue;
+              const dist = Math.hypot(odx, ody);
+              if (dist > 1.9) continue;
 
-          const fwd = odx * ux + ody * uy;
-          const lat = odx * rx + ody * ry;
-          if (fwd < -0.25 || Math.abs(lat) > 0.55) continue;
+              const fwd = odx * ux + ody * uy;
+              const lat = odx * rx + ody * ry;
+              if (fwd < -0.25 || Math.abs(lat) > 0.55) continue;
 
-          const oux = Math.cos(other.headingRad);
-          const ouy = Math.sin(other.headingRad);
-          const dirDot = ux * oux + uy * ouy;
+              const oux = Math.cos(other.headingRad);
+              const ouy = Math.sin(other.headingRad);
+              const dirDot = ux * oux + uy * ouy;
 
-          if (dirDot < -0.35 && fwd < 1.85) {
-            oncomingAhead = true;
-          } else if (dirDot > 0.35 && fwd > 0.05 && fwd < 1.25 && Math.abs(lat) < 0.28) {
-            if (fwd < blockingFwd) {
-              blockingFwd = fwd;
-              blockingOther = other;
-              blockingLat = lat;
+              if (dirDot < -0.35 && fwd < 1.85) {
+                oncomingAhead = true;
+              } else if (dirDot > 0.35 && fwd > 0.05 && fwd < 1.25 && Math.abs(lat) < 0.28) {
+                if (fwd < blockingFwd) {
+                  blockingFwd = fwd;
+                  blockingOther = other;
+                  blockingLat = lat;
+                }
+              } else if (Math.abs(dirDot) <= 0.35 && fwd > 0.05 && fwd < 0.75 && Math.abs(lat) < 0.45) {
+                // Deterministic tie-breaker avoids mutual hesitation at sidewalk intersections
+                if (p.id > other.id) crossingYield = true;
+              }
             }
-          } else if (Math.abs(dirDot) <= 0.35 && fwd > 0.05 && fwd < 0.75 && Math.abs(lat) < 0.45) {
-            // Deterministic tie-breaker avoids mutual hesitation at sidewalk intersections
-            if (p.id > other.id) crossingYield = true;
           }
         }
 
@@ -2421,12 +2506,16 @@ export class PhysicalAmbientSimulation {
           p.avoidanceDir = 1;
           p.avoidanceHoldSec = 0.5;
         } else if (blockingOther) {
-          if (p.baseSpeed > blockingOther.baseSpeed + 0.05) {
+          if (p.baseSpeed > blockingOther.baseSpeed + 0.05 || blockingOther.speed < 0.15) {
             p.avoidanceDir = blockingLat >= 0 ? -1 : 1;
-            p.avoidanceHoldSec = 0.55;
+            p.avoidanceHoldSec = 0.6;
           }
           if (blockingFwd < 0.58) {
-            targetSpeed = Math.min(targetSpeed, Math.max(0.3, blockingOther.speed * 0.95));
+            const minFollow =
+              blockingFwd < 0.4 && Math.abs(blockingLat) < 0.18 && blockingOther.speed < 0.15
+                ? 0
+                : 0.25;
+            targetSpeed = Math.min(targetSpeed, Math.max(minFollow, blockingOther.speed * 0.92));
           }
         } else {
           p.avoidanceHoldSec = Math.max(0, p.avoidanceHoldSec - dt);
@@ -2447,6 +2536,7 @@ export class PhysicalAmbientSimulation {
 
       // Guard against stepping physically into any vehicle while on/entering a crosswalk
       let emergencyStop = false;
+      let criticalStop = false;
       if (isCrosswalkEdge && targetSpeed > 0) {
         const probeDist = Math.min(segLen, targetSpeed * dt + 0.35);
         const probeT = Math.min(1, p.segProgress + probeDist / segLen);
@@ -2455,14 +2545,19 @@ export class PhysicalAmbientSimulation {
         if (this.wouldCollideWithAnyVehicle(probeX, probeY, p.x, p.y)) {
           targetSpeed = 0;
           emergencyStop = true;
+          if (this.wouldCollideWithAnyVehicle(p.x, p.y, p.x, p.y)) {
+            criticalStop = true;
+          }
         }
       }
 
       // Smooth acceleration & deceleration (no abrupt speed discontinuities)
       p.desiredVx = ux * targetSpeed;
       p.desiredVy = uy * targetSpeed;
-      if (emergencyStop) {
+      if (criticalStop) {
         p.speed = 0;
+      } else if (emergencyStop) {
+        p.speed = Math.max(0, p.speed - PED_EMERGENCY_DECEL * dt);
       } else if (targetSpeed > p.speed) {
         p.speed = Math.min(targetSpeed, p.speed + PED_ACCEL * dt);
       } else {
@@ -2514,7 +2609,7 @@ export class PhysicalAmbientSimulation {
           remainingDist = 0;
           break;
         }
-        const nextEdge = (this.pedGraph.adj.get(nextFromId) ?? []).find((e) => e.to === nextToId);
+        const nextEdge = this.pedGraph.edgeByPair.get(`${nextFromId}|${nextToId}`);
         const nextIsCrosswalk = nextEdge?.kind === 'crosswalk' && Boolean(nextEdge.crosswalkId);
 
         curNodeA = nextA;
@@ -2735,7 +2830,8 @@ export class PhysicalAmbientSimulation {
   }
 
   private stepVehicles(dt: number): void {
-    const toRemove = new Set<string>();
+    this.vehToRemove.clear();
+    const toRemove = this.vehToRemove;
 
     for (const v of this.vehicles) {
       v.prevX = v.x;
@@ -3116,25 +3212,43 @@ export class PhysicalAmbientSimulation {
     const vehAlpha = Math.max(0, Math.min(1, this.accumulatorSec / this.config.fixedStepSec));
     const pedAlpha = Math.max(0, Math.min(1, this.pedAccumulatorSec / this.pedFixedStepSec));
 
-    this.renderVehicles.length = 0;
-    for (let i = 0; i < this.vehicles.length; i++) {
+    const vLen = this.vehicles.length;
+    for (let i = 0; i < vLen; i++) {
       const v = this.vehicles[i]!;
-      this.renderVehicles.push({
-        id: v.id,
-        style: v.style,
-        x: v.prevX + (v.x - v.prevX) * vehAlpha,
-        y: v.prevY + (v.y - v.prevY) * vehAlpha,
-        headingRad: lerpAngle(v.prevHeadingRad, v.headingRad, vehAlpha),
-        speed: v.speed,
-        braking: v.braking,
-        state: v.state,
-        phase: v.phase,
-        depthBucket: v.depthBucket,
-      });
+      const x = v.prevX + (v.x - v.prevX) * vehAlpha;
+      const y = v.prevY + (v.y - v.prevY) * vehAlpha;
+      const headingRad = lerpAngle(v.prevHeadingRad, v.headingRad, vehAlpha);
+      const slot = this.renderVehicles[i];
+      if (slot) {
+        slot.id = v.id;
+        slot.style = v.style;
+        slot.x = x;
+        slot.y = y;
+        slot.headingRad = headingRad;
+        slot.speed = v.speed;
+        slot.braking = v.braking;
+        slot.state = v.state;
+        slot.phase = v.phase;
+        slot.depthBucket = v.depthBucket;
+      } else {
+        this.renderVehicles.push({
+          id: v.id,
+          style: v.style,
+          x,
+          y,
+          headingRad,
+          speed: v.speed,
+          braking: v.braking,
+          state: v.state,
+          phase: v.phase,
+          depthBucket: v.depthBucket,
+        });
+      }
     }
+    this.renderVehicles.length = vLen;
 
-    this.renderPedestrians.length = 0;
-    for (let i = 0; i < this.pedestrians.length; i++) {
+    const pLen = this.pedestrians.length;
+    for (let i = 0; i < pLen; i++) {
       const p = this.pedestrians[i]!;
       const interpSpeed = p.prevSpeed + (p.speed - p.prevSpeed) * pedAlpha;
       const actualVelMag = Math.hypot(p.vx, p.vy);
@@ -3142,27 +3256,95 @@ export class PhysicalAmbientSimulation {
         p.state === 'pausing' || p.state === 'waiting_crosswalk'
           ? Math.min(interpSpeed, actualVelMag)
           : interpSpeed;
-      this.renderPedestrians.push({
-        id: p.id,
-        appearance: p.appearance,
-        x: p.prevX + (p.x - p.prevX) * pedAlpha,
-        y: p.prevY + (p.y - p.prevY) * pedAlpha,
-        vx: p.vx,
-        vy: p.vy,
-        moveSpeed,
-        headingRad: lerpAngle(p.prevHeadingRad, p.headingRad, pedAlpha),
-        facingDir: p.facingDir,
-        walkPhase: p.prevWalkPhase + (p.walkPhase - p.prevWalkPhase) * pedAlpha,
-        state: p.state,
-        elevatedCurb: p.elevatedCurb,
-        depthBucket: p.depthBucket,
-      });
+      const x = p.prevX + (p.x - p.prevX) * pedAlpha;
+      const y = p.prevY + (p.y - p.prevY) * pedAlpha;
+      const headingRad = lerpAngle(p.prevHeadingRad, p.headingRad, pedAlpha);
+      const walkPhase = p.prevWalkPhase + (p.walkPhase - p.prevWalkPhase) * pedAlpha;
+      const slot = this.renderPedestrians[i];
+      if (slot) {
+        slot.id = p.id;
+        slot.appearance = p.appearance;
+        slot.x = x;
+        slot.y = y;
+        slot.vx = p.vx;
+        slot.vy = p.vy;
+        slot.moveSpeed = moveSpeed;
+        slot.headingRad = headingRad;
+        slot.facingDir = p.facingDir;
+        slot.walkPhase = walkPhase;
+        slot.state = p.state;
+        slot.elevatedCurb = p.elevatedCurb;
+        slot.depthBucket = p.depthBucket;
+      } else {
+        this.renderPedestrians.push({
+          id: p.id,
+          appearance: p.appearance,
+          x,
+          y,
+          vx: p.vx,
+          vy: p.vy,
+          moveSpeed,
+          headingRad,
+          facingDir: p.facingDir,
+          walkPhase,
+          state: p.state,
+          elevatedCurb: p.elevatedCurb,
+          depthBucket: p.depthBucket,
+        });
+      }
+    }
+    this.renderPedestrians.length = pLen;
+
+    return this.renderSnapshotWrapper;
+  }
+
+  /**
+   * Returns the cached Corner Café walk polyline (computed once lazily via A* rather than every frame).
+   */
+  getOrBuildCafeRoutePts(): Array<{ x: number; y: number }> {
+    if (this.cafeRoutePtsCache) return this.cafeRoutePtsCache;
+    const pb = this.layout.playerParcelBounds;
+    const playerCx = (pb.minX + pb.maxX) * 0.5;
+    const playerCy = (pb.minY + pb.maxY) * 0.5;
+    const cafeBldg =
+      this.layout.buildings
+        .filter((b) => b.archetype === 'corner_shophouse' && b.palette.name === 'warm_ochre_cafe')
+        .sort(
+          (a, b) =>
+            Math.hypot(a.gx + a.w * 0.5 - playerCx, a.gy + a.h * 0.5 - playerCy) -
+            Math.hypot(b.gx + b.w * 0.5 - playerCx, b.gy + b.h * 0.5 - playerCy)
+        )[0] ?? this.layout.buildings[0];
+
+    const homeStartId = this.pedGraph.nodeById.has('dest_player_apartment_entry')
+      ? 'dest_player_apartment_entry'
+      : this.pedGraph.destinationIds[0]!;
+    const cafeEntranceX = cafeBldg ? cafeBldg.entrance.doorX : pb.minX - 4;
+    const cafeEntranceY = cafeBldg ? cafeBldg.entrance.doorY : pb.minY - 4;
+
+    let cafeNodeId = this.pedGraph.destinationIds[0]!;
+    let bestDist = Infinity;
+    for (const id of this.pedGraph.destinationIds) {
+      const n = this.pedGraph.nodeById.get(id);
+      if (!n) continue;
+      const d = Math.hypot(n.x - cafeEntranceX, n.y - cafeEntranceY);
+      if (d < bestDist) {
+        bestDist = d;
+        cafeNodeId = id;
+      }
     }
 
-    return {
-      vehicles: this.renderVehicles,
-      pedestrians: this.renderPedestrians,
-    };
+    const pathIds = findPedestrianPath(this.pedGraph, homeStartId, cafeNodeId);
+    this.cafeRoutePtsCache =
+      pathIds.length >= 2
+        ? pathIds.map((id) => {
+            const n = this.pedGraph.nodeById.get(id)!;
+            return { x: n.x, y: n.y };
+          })
+        : [
+            { x: pb.minX + (pb.maxX - pb.minX) * 0.5, y: pb.maxY + 0.8 },
+            { x: cafeEntranceX, y: cafeEntranceY + 0.6 },
+          ];
+    return this.cafeRoutePtsCache;
   }
 
   /**
@@ -3370,50 +3552,7 @@ export function computeOutdoorWorkVisualState(
   const layout = sim.layout;
 
   if (mode === 'cafe') {
-    // Locate the real Corner Café shophouse building nearest the player's apartment (NW block col=1, row=1)
-    const pb = layout.playerParcelBounds;
-    const playerCx = (pb.minX + pb.maxX) * 0.5;
-    const playerCy = (pb.minY + pb.maxY) * 0.5;
-    const cafeBldg =
-      layout.buildings
-        .filter((b) => b.archetype === 'corner_shophouse' && b.palette.name === 'warm_ochre_cafe')
-        .sort(
-          (a, b) =>
-            Math.hypot(a.gx + a.w * 0.5 - playerCx, a.gy + a.h * 0.5 - playerCy) -
-            Math.hypot(b.gx + b.w * 0.5 - playerCx, b.gy + b.h * 0.5 - playerCy)
-        )[0] ?? layout.buildings[0];
-
-    // Find sidewalk navigation nodes nearest player apartment entrance and Corner Café entrance
-    const homeStartId =
-      sim.pedGraph.nodeById.has('dest_player_apartment_entry')
-        ? 'dest_player_apartment_entry'
-        : sim.pedGraph.destinationIds[0]!;
-    const cafeEntranceX = cafeBldg ? cafeBldg.entrance.doorX : pb.minX - 4;
-    const cafeEntranceY = cafeBldg ? cafeBldg.entrance.doorY : pb.minY - 4;
-
-    let cafeNodeId = sim.pedGraph.destinationIds[0]!;
-    let bestDist = Infinity;
-    for (const id of sim.pedGraph.destinationIds) {
-      const n = sim.pedGraph.nodeById.get(id);
-      if (!n) continue;
-      const d = Math.hypot(n.x - cafeEntranceX, n.y - cafeEntranceY);
-      if (d < bestDist) {
-        bestDist = d;
-        cafeNodeId = id;
-      }
-    }
-
-    const pathIds = findPedestrianPath(sim.pedGraph, homeStartId, cafeNodeId);
-    const pts =
-      pathIds.length >= 2
-        ? pathIds.map((id) => {
-            const n = sim.pedGraph.nodeById.get(id)!;
-            return { x: n.x, y: n.y };
-          })
-        : [
-            { x: pb.minX + (pb.maxX - pb.minX) * 0.5, y: pb.maxY + 0.8 },
-            { x: cafeEntranceX, y: cafeEntranceY + 0.6 },
-          ];
+    const pts = sim.getOrBuildCafeRoutePts();
 
     if (progress < 0.16) {
       const s = samplePolyline(pts, progress / 0.16);

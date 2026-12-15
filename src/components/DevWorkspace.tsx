@@ -16,6 +16,7 @@ import { BALANCE } from '../config/balance';
 import {
   PROVIDER_LIST,
   PROVIDER_REGISTRY,
+  getAccountDisplayName,
   getAccountQuotaStatus,
   getActiveSubscriptions,
   getAggregateQuotaSummary,
@@ -438,7 +439,7 @@ export function DevWorkspace({
                   <div className="inset-panel" style={{ fontSize: 12.5, background: 'var(--amber-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span>
                       {state.locale === 'vi'
-                        ? 'Bạn chưa sở hữu tài khoản AI nào. Hãy mở Cửa hàng Nhà cung cấp để mua tài khoản (Google, OpenAI, Anthropic...).'
+                        ? 'Bạn chưa sở hữu tài khoản AI nào. Hãy mở Cửa hàng Nhà cung cấp để mua tài khoản (AetherMind Labs, Veridian Research, Solstice AI...).'
                         : 'No AI accounts owned yet. Open the Provider Store to purchase an account.'}
                     </span>
                     <button
@@ -505,11 +506,10 @@ export function DevWorkspace({
                         style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)', background: 'white' }}
                       >
                         {(accountsForProvider.length > 0 ? accountsForProvider : activeSubs).map((s) => {
-                          const a = state.aiCore.accounts[s.accountId];
                           const wk = state.aiCore.weeklyPools[s.weeklyPoolId];
                           return (
                             <option key={s.id} value={s.accountId}>
-                              {a?.displayName ?? s.accountId} ({formatCompactTokens(wk?.remainingTokens ?? 0, state.locale)})
+                              {getAccountDisplayName(s.accountId, state.aiCore.accounts)} ({formatCompactTokens(wk?.remainingTokens ?? 0, state.locale)})
                             </option>
                           );
                         })}
@@ -532,7 +532,7 @@ export function DevWorkspace({
                       >
                         {permittedModels.map((m) => (
                           <option key={m.id} value={m.id}>
-                            {m.officialName} ({m.id})
+                            {m.officialName}
                           </option>
                         ))}
                       </select>

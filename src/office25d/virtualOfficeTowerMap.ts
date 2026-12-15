@@ -185,7 +185,7 @@ function drawArchitecturalFacadeWindows(
   }
 
   // Vertical curtain-wall mullions for glass towers (adds genuine architectural scale)
-  if (!punched && zoom >= 0.34) {
+  if (!punched) {
     ctx.strokeStyle = mullionColor;
     ctx.lineWidth = Math.max(0.55, 0.8 * zoom);
     const swCols = Math.max(3, Math.min(8, Math.round(w * 0.85)));
@@ -753,6 +753,54 @@ function drawUrbanParcelBlock(
  * LAYER 1: High-Altitude Daylight Sky, Distant Horizon Skyline, Connected Street Network at Z = 0,
  * Raised Urban Parcels, Pocket Parks, and Depth-Sorted Behind-HQ Grounded City Towers.
  */
+export function drawVirtualTowerSkyBackdropOnly(params: {
+  ctx: CanvasRenderingContext2D;
+  viewportW: number;
+  viewportH: number;
+  originX: number;
+  originY: number;
+  zoom: number;
+}): void {
+  const { ctx, viewportW, viewportH, originX, originY, zoom } = params;
+  ctx.save();
+  // 1A. Open High-Altitude Daylight Sky & Atmospheric Horizon
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, viewportH);
+  skyGrad.addColorStop(0, '#85b8e3');
+  skyGrad.addColorStop(0.26, '#b4d6f0');
+  skyGrad.addColorStop(0.58, '#d6e7f5');
+  skyGrad.addColorStop(1, '#bcceda');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, viewportW, viewportH);
+
+  // Soft sunlit high-altitude cirrus cloud bands
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.30)';
+  ctx.beginPath();
+  ctx.ellipse(viewportW * 0.2, viewportH * 0.08, viewportW * 0.25, 16, -0.04, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(viewportW * 0.76, viewportH * 0.06, viewportW * 0.28, 18, 0.03, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Distant metropolitan horizon silhouette along the far northern rim (atmospheric perspective)
+  const horizonPt = projectWorld3D(-10, -54, 180, originX, originY, zoom);
+  const horizonY = Math.max(viewportH * 0.12, Math.min(viewportH * 0.4, horizonPt.sy));
+  const hGrad = ctx.createLinearGradient(0, horizonY - 80, 0, horizonY + 80);
+  hGrad.addColorStop(0, 'rgba(136, 168, 198, 0.46)');
+  hGrad.addColorStop(0.6, 'rgba(166, 194, 218, 0.30)');
+  hGrad.addColorStop(1, 'rgba(196, 216, 232, 0)');
+  ctx.fillStyle = hGrad;
+  const specs = [
+    [0.02, 22, 36], [0.05, 16, 58], [0.09, 26, 32], [0.13, 18, 72], [0.17, 24, 44],
+    [0.22, 16, 54], [0.27, 26, 40], [0.32, 20, 82], [0.37, 18, 48], [0.42, 28, 36],
+    [0.47, 18, 66], [0.52, 22, 88], [0.57, 18, 50], [0.62, 26, 42], [0.67, 18, 70],
+    [0.72, 22, 54], [0.78, 28, 38], [0.83, 18, 76], [0.88, 24, 46], [0.93, 18, 62],
+  ];
+  for (const [fx, wPx, hPx] of specs) {
+    ctx.fillRect(viewportW * fx, horizonY - hPx, wPx, hPx + 65);
+  }
+  ctx.restore();
+}
+
 export function drawVirtualTowerSkyContext(params: {
   ctx: CanvasRenderingContext2D;
   viewportW: number;
@@ -1011,7 +1059,8 @@ function drawContinuousHQTowerShaft(
   lb: FloorplateRect,
   originX: number,
   originY: number,
-  zoom: number
+  zoom: number,
+  viewportHOverride?: number
 ): void {
   const zGround = GROUND_ELEVATION_Z + 3; // Flush on top of HQ_TOWER_PARCEL raised granite plaza
   const zFloor42 = OFFICE_ELEVATION_Z;
@@ -1083,7 +1132,7 @@ function drawContinuousHQTowerShaft(
   // 4. Reusable Repeating Curtain-Wall Floor Modules (Floor 41 down to Floor 4)
   //    Upper floors (F41..F34): crisp detailed glass + subtle warm interior office glow + F35 mechanical sky-deck
   //    Lower floors (F33..F4): clean LOD repeating spandrel + glass modules fading naturally with altitude
-  const viewportH = ctx.canvas.height / (window.devicePixelRatio || 1);
+  const viewportH = viewportHOverride ?? ctx.canvas.height / (window.devicePixelRatio || 1);
   for (let floorIdx = OFFICE_FLOOR_INDEX - 1; floorIdx >= 3; floorIdx--) {
     const fBotZ = floorsToWorldZ(floorIdx);
     const fTopZ = floorsToWorldZ(floorIdx + 1);
@@ -1182,7 +1231,6 @@ function drawContinuousHQTowerShaft(
   // 5. Continuous Vertical Structural Columns & Curtain-Wall Mullions descending down the shaft
   for (let i = 0; i <= gridW; i += 1) {
     const isPier = i === 0 || i === gridW || i % 8 === 0;
-    if (!isPier && zoom < 0.36) continue;
     const topPt = projectWorld3D(i, gridH, shaftTopZ, originX, originY, zoom);
     const botPt = projectWorld3D(i, gridH, shaftBotZ, originX, originY, zoom);
     ctx.strokeStyle = isPier ? '#e2e9f0' : 'rgba(30, 41, 59, 0.36)';
@@ -1194,7 +1242,6 @@ function drawContinuousHQTowerShaft(
   }
   for (let j = 0; j <= gridH; j += 1) {
     const isPier = j === 0 || j === gridH || j % 8 === 0;
-    if (!isPier && zoom < 0.36) continue;
     const topPt = projectWorld3D(gridW, j, shaftTopZ, originX, originY, zoom);
     const botPt = projectWorld3D(gridW, j, shaftBotZ, originX, originY, zoom);
     ctx.strokeStyle = isPier ? '#b8c6d4' : 'rgba(20, 32, 46, 0.38)';
@@ -1215,7 +1262,7 @@ function drawContinuousHQTowerShaft(
     stroke: '#1e293b',
   });
   // Vertical express-lift architectural shadow reveals along the descending elevator core
-  if (zoom >= 0.3) {
+  {
     for (let k = 1; k <= 4; k++) {
       const gx = lb.minX + (lW * k) / 5;
       const a = projectWorld3D(gx, lb.maxY, zFloor42 - 14, originX, originY, zoom);
@@ -1269,14 +1316,16 @@ export function drawVirtualOfficeFloorMap(params: {
   originY: number;
   zoom: number;
   buildMode?: boolean;
+  viewportW?: number;
+  viewportH?: number;
 }): void {
   const { ctx, gridW, gridH, unlockedBounds, originX, originY, zoom, buildMode = false } = params;
   const metrics = getVirtualTowerMapMetrics(gridW, gridH, zoom);
   const lb = metrics.elevatorLobbyBounds;
   const tb = metrics.skyTerraceBounds;
 
-  const viewportW = ctx.canvas.width / (window.devicePixelRatio || 1);
-  const viewportH = ctx.canvas.height / (window.devicePixelRatio || 1);
+  const viewportW = params.viewportW ?? ctx.canvas.width / (window.devicePixelRatio || 1);
+  const viewportH = params.viewportH ?? ctx.canvas.height / (window.devicePixelRatio || 1);
 
   // Exterior structural envelope extends 1.25 tiles outside North & West for perimeter gallery,
   // structural columns & ceiling soffits while keeping the canonical playable 0..32 x 0..32 grid 100% exact!
@@ -1518,7 +1567,6 @@ export function drawVirtualOfficeFloorMap(params: {
   for (let i = 0; i <= gridW; i += 1) {
     const pt = gridToScreen(i, -apron, originX, originY, zoom);
     const isCol = i === 0 || i === gridW || i % 8 === 0;
-    if (!isCol && zoom < 0.34) continue;
     ctx.strokeStyle = isCol ? '#1e293b' : 'rgba(51, 65, 85, 0.36)';
     ctx.lineWidth = isCol ? Math.max(2.2, 3.6 * zoom) : Math.max(0.65, 1.0 * zoom);
     ctx.beginPath();
@@ -1538,7 +1586,6 @@ export function drawVirtualOfficeFloorMap(params: {
   for (let j = 0; j <= gridH; j += 1) {
     const pt = gridToScreen(-apron, j, originX, originY, zoom);
     const isCol = j === 0 || j === gridH || j % 8 === 0;
-    if (!isCol && zoom < 0.34) continue;
     ctx.strokeStyle = isCol ? '#1e293b' : 'rgba(51, 65, 85, 0.36)';
     ctx.lineWidth = isCol ? Math.max(2.2, 3.6 * zoom) : Math.max(0.65, 1.0 * zoom);
     ctx.beginPath();
@@ -1748,7 +1795,7 @@ export function drawVirtualOfficeFloorMap(params: {
   // =========================================================================
   // EXACT 1:1 32×32 CONSTRUCTION GRID RENDERING (1,024 INDIVIDUAL LOGICAL CELLS)
   // =========================================================================
-  if (zoom >= 0.34) {
+  {
     ctx.fillStyle = buildMode ? 'rgba(15, 118, 110, 0.05)' : 'rgba(71, 62, 52, 0.028)';
     ctx.beginPath();
     for (let gy = 0; gy < gridH; gy += 1) {
@@ -1935,6 +1982,761 @@ export function drawVirtualOfficeForegroundCutaway(params: {
   }
 
   ctx.restore();
+}
+
+interface VirtualCityWorldCache {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  bakeOriginX: number;
+  bakeOriginY: number;
+  bakeZoom: number;
+  gridW: number;
+  gridH: number;
+}
+
+interface VirtualFloor42WorldCache {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  bakeOriginX: number;
+  bakeOriginY: number;
+  bakeZoom: number;
+  gridW: number;
+  gridH: number;
+  ubKey: string;
+  buildMode: boolean;
+}
+
+let virtualCityWorldCache: VirtualCityWorldCache | null = null;
+let virtualFloor42WorldCache: VirtualFloor42WorldCache | null = null;
+
+function ensureVirtualCityWorldCache(gridW: number, gridH: number): VirtualCityWorldCache | null {
+  if (
+    virtualCityWorldCache &&
+    virtualCityWorldCache.gridW === gridW &&
+    virtualCityWorldCache.gridH === gridH
+  ) {
+    return virtualCityWorldCache;
+  }
+
+  const bakeZoom = 0.36;
+  const width = 3276;
+  const height = 2110;
+  const bakeOriginX = 4550 * bakeZoom;
+  const bakeOriginY = 2020 * bakeZoom;
+
+  const canvas = virtualCityWorldCache?.canvas ?? document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const octx = canvas.getContext('2d');
+  if (!octx) return null;
+
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.clearRect(0, 0, width, height);
+
+  const env = URBAN_WORLD_BOUNDS;
+  const envW = env.maxX - env.minX;
+  const envH = env.maxY - env.minY;
+  const noClipW = 100_000;
+  const noClipH = 100_000;
+
+  // Urban ground plane at Z = 0
+  pathWorldIsoRectAtZ(octx, env.minX, env.minY, envW, envH, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+  octx.fillStyle = '#535f6d';
+  octx.fill();
+
+  // Road corridors & lane markings
+  for (const rx of URBAN_ROAD_AXES_X) {
+    pathWorldIsoRectAtZ(octx, rx.asphaltMin, env.minY, rx.asphaltMax - rx.asphaltMin, envH, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.fillStyle = rx.kind === 'avenue' ? '#3f4b57' : '#4a5765';
+    octx.fill();
+    const midX = (rx.asphaltMin + rx.asphaltMax) * 0.5;
+    const a = projectWorld3D(midX, env.minY + 1, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    const b = projectWorld3D(midX, env.maxY - 1, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.save();
+    octx.strokeStyle = rx.kind === 'avenue' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(226, 232, 240, 0.35)';
+    octx.lineWidth = Math.max(0.8, (rx.kind === 'avenue' ? 1.4 : 0.9) * bakeZoom);
+    octx.setLineDash([7 * bakeZoom, 7 * bakeZoom]);
+    octx.beginPath();
+    octx.moveTo(a.sx, a.sy);
+    octx.lineTo(b.sx, b.sy);
+    octx.stroke();
+    octx.restore();
+  }
+  for (const ry of URBAN_ROAD_AXES_Y) {
+    pathWorldIsoRectAtZ(octx, env.minX, ry.asphaltMin, envW, ry.asphaltMax - ry.asphaltMin, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.fillStyle = ry.kind === 'avenue' ? '#3f4b57' : '#4a5765';
+    octx.fill();
+    const midY = (ry.asphaltMin + ry.asphaltMax) * 0.5;
+    const a = projectWorld3D(env.minX + 1, midY, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    const b = projectWorld3D(env.maxX - 1, midY, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.save();
+    octx.strokeStyle = ry.kind === 'avenue' ? 'rgba(250, 204, 21, 0.55)' : 'rgba(226, 232, 240, 0.35)';
+    octx.lineWidth = Math.max(0.8, (ry.kind === 'avenue' ? 1.4 : 0.9) * bakeZoom);
+    octx.setLineDash([7 * bakeZoom, 7 * bakeZoom]);
+    octx.beginPath();
+    octx.moveTo(a.sx, a.sy);
+    octx.lineTo(b.sx, b.sy);
+    octx.stroke();
+    octx.restore();
+  }
+
+  // Intersection crosswalks
+  for (const ix of URBAN_INTERSECTIONS) {
+    const iw = ix.maxX - ix.minX;
+    const ih = ix.maxY - ix.minY;
+    pathWorldIsoRectAtZ(octx, ix.minX, ix.minY, iw, ih, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.fillStyle = '#38434f';
+    octx.fill();
+    if (ix.hasCrosswalk) {
+      octx.strokeStyle = 'rgba(241, 245, 249, 0.52)';
+      octx.lineWidth = Math.max(0.8, 1.3 * bakeZoom);
+      for (let k = 0.18; k <= 0.82; k += 0.21) {
+        const cx = ix.minX + iw * k;
+        const cy = ix.minY + ih * k;
+        for (const [y0, y1] of [[ix.minY + 0.15, ix.minY + 1.05], [ix.maxY - 1.05, ix.maxY - 0.15]]) {
+          const p0 = projectWorld3D(cx, y0, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+          const p1 = projectWorld3D(cx, y1, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+          octx.beginPath();
+          octx.moveTo(p0.sx, p0.sy);
+          octx.lineTo(p1.sx, p1.sy);
+          octx.stroke();
+        }
+        for (const [x0, x1] of [[ix.minX + 0.15, ix.minX + 1.05], [ix.maxX - 1.05, ix.maxX - 0.15]]) {
+          const p0 = projectWorld3D(x0, cy, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+          const p1 = projectWorld3D(x1, cy, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+          octx.beginPath();
+          octx.moveTo(p0.sx, p0.sy);
+          octx.lineTo(p1.sx, p1.sy);
+          octx.stroke();
+        }
+      }
+    }
+  }
+
+  // City block parcels
+  const sortedParcels = [...URBAN_PARCELS].sort(
+    (a, b) =>
+      (a.bounds.minX + a.bounds.maxX + a.bounds.minY + a.bounds.maxY) -
+      (b.bounds.minX + b.bounds.maxX + b.bounds.minY + b.bounds.maxY)
+  );
+  for (const parcel of sortedParcels) {
+    drawUrbanParcelBlock(octx, parcel, bakeOriginX, bakeOriginY, bakeZoom, noClipW, noClipH);
+  }
+
+  // Back/Mid city buildings & trees
+  const backOps: Array<{ depth: number; draw: () => void }> = [];
+  for (const b of URBAN_BUILDINGS) {
+    if (b.depthBucket !== 'behind_hq') continue;
+    backOps.push({
+      depth: b.gx + b.w * 0.5 + b.gy + b.h * 0.5,
+      draw: () => drawGroundedUrbanBuilding(octx, b, bakeOriginX, bakeOriginY, bakeZoom, noClipW, noClipH),
+    });
+  }
+  for (const t of URBAN_TREES) {
+    if (t.gy >= 36.5 || (t.gx >= 35.5 && t.gy >= -3.5)) continue;
+    backOps.push({
+      depth: t.gx + t.gy,
+      draw: () => drawGroundedTree(octx, t, bakeOriginX, bakeOriginY, bakeZoom, noClipW, noClipH),
+    });
+  }
+  backOps.sort((a, b) => a.depth - b.depth);
+  for (const op of backOps) op.draw();
+
+  // Subtle world-space atmospheric tint over the distant urban district
+  octx.save();
+  pathWorldIsoRectAtZ(octx, env.minX, env.minY, envW, envH, GROUND_ELEVATION_Z, bakeOriginX, bakeOriginY, bakeZoom);
+  octx.fillStyle = 'rgba(196, 218, 236, 0.14)';
+  octx.fill();
+  octx.restore();
+
+  // Full 42-story HQ Tower structural shaft + foreground city
+  const metrics = getVirtualTowerMapMetrics(gridW, gridH, bakeZoom);
+  drawContinuousHQTowerShaft(octx, gridW, gridH, 1.25, metrics.elevatorLobbyBounds, bakeOriginX, bakeOriginY, bakeZoom, noClipH);
+  drawForegroundCityInFrontOfTowerShaft(octx, bakeOriginX, bakeOriginY, bakeZoom, noClipW, noClipH);
+
+  virtualCityWorldCache = {
+    canvas,
+    width,
+    height,
+    bakeOriginX,
+    bakeOriginY,
+    bakeZoom,
+    gridW,
+    gridH,
+  };
+  return virtualCityWorldCache;
+}
+
+function ensureVirtualFloor42WorldCache(params: {
+  gridW: number;
+  gridH: number;
+  unlockedBounds: FloorplateRect;
+  buildMode: boolean;
+}): VirtualFloor42WorldCache | null {
+  const { gridW, gridH, unlockedBounds, buildMode } = params;
+  const ubKey = `${unlockedBounds.minX},${unlockedBounds.minY},${unlockedBounds.maxX},${unlockedBounds.maxY}`;
+  if (
+    virtualFloor42WorldCache &&
+    virtualFloor42WorldCache.gridW === gridW &&
+    virtualFloor42WorldCache.gridH === gridH &&
+    virtualFloor42WorldCache.ubKey === ubKey &&
+    virtualFloor42WorldCache.buildMode === buildMode
+  ) {
+    return virtualFloor42WorldCache;
+  }
+
+  const bakeZoom = 1.0;
+  const metrics = getVirtualTowerMapMetrics(gridW, gridH, bakeZoom);
+  const lb = metrics.elevatorLobbyBounds;
+  const tb = metrics.skyTerraceBounds;
+  const apron = 1.25;
+
+  const corners = [
+    gridToScreen(-apron, -apron, 0, 0, bakeZoom),
+    gridToScreen(gridW + apron, -apron, 0, 0, bakeZoom),
+    gridToScreen(gridW + apron, gridH + apron, 0, 0, bakeZoom),
+    gridToScreen(-apron, gridH + apron, 0, 0, bakeZoom),
+    gridToScreen(lb.minX, lb.maxY, 0, 0, bakeZoom),
+    gridToScreen(lb.maxX, lb.maxY, 0, 0, bakeZoom),
+    gridToScreen(tb.maxX, tb.minY, 0, 0, bakeZoom),
+    gridToScreen(tb.maxX, tb.maxY, 0, 0, bakeZoom),
+  ];
+  let minSx = Infinity;
+  let maxSx = -Infinity;
+  let minSy = Infinity;
+  let maxSy = -Infinity;
+  for (const pt of corners) {
+    if (pt.sx < minSx) minSx = pt.sx;
+    if (pt.sx > maxSx) maxSx = pt.sx;
+    if (pt.sy < minSy) minSy = pt.sy;
+    if (pt.sy > maxSy) maxSy = pt.sy;
+  }
+  const sidePad = 96;
+  const topPad = 180;
+  const bottomPad = 96;
+  const minX = Math.floor(minSx - sidePad);
+  const minY = Math.floor(minSy - topPad);
+  const width = Math.max(16, Math.ceil(maxSx + sidePad) - minX);
+  const height = Math.max(16, Math.ceil(maxSy + bottomPad) - minY);
+  const bakeOriginX = -minX;
+  const bakeOriginY = -minY;
+
+  const canvas = virtualFloor42WorldCache?.canvas ?? document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const octx = canvas.getContext('2d');
+  if (!octx) return null;
+
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.clearRect(0, 0, width, height);
+
+  const pOuterN = gridToScreen(-apron, -apron, bakeOriginX, bakeOriginY, bakeZoom);
+  const pOuterE = gridToScreen(gridW, -apron, bakeOriginX, bakeOriginY, bakeZoom);
+  const pOuterW = gridToScreen(-apron, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+  const pN = gridToScreen(0, 0, bakeOriginX, bakeOriginY, bakeZoom);
+  const pS = gridToScreen(gridW, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+  const slabH = 14 * bakeZoom;
+  const backCurtainH = 98 * bakeZoom;
+  const soffitDepth = 16 * bakeZoom;
+
+  octx.save();
+
+  // Sky Loggia
+  {
+    const tW = tb.maxX - tb.minX;
+    const tH = tb.maxY - tb.minY;
+    drawWorldPrismZ(octx, tb.minX, tb.minY, tW, tH, OFFICE_ELEVATION_Z - 14, 14, bakeOriginX, bakeOriginY, bakeZoom, {
+      top: '#d4b894',
+      sw: '#94a3b8',
+      se: '#64748b',
+      stroke: '#334155',
+    });
+    octx.strokeStyle = 'rgba(104, 68, 36, 0.28)';
+    octx.lineWidth = Math.max(0.55, 0.85 * bakeZoom);
+    for (let y = tb.minY + 0.5; y < tb.maxY; y += 0.5) {
+      const a = gridToScreen(tb.minX, y, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(tb.maxX, y, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.beginPath();
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+      octx.stroke();
+    }
+    for (const py of [tb.minY + 0.8, tb.minY + 4.8, tb.minY + 10.2, tb.maxY - 2.2]) {
+      drawWorldPrismZ(octx, tb.maxX - 1.1, py, 0.85, 1.35, OFFICE_ELEVATION_Z, 8, bakeOriginX, bakeOriginY, bakeZoom, {
+        top: '#84cc16',
+        sw: '#4d7c0f',
+        se: '#3f6212',
+        stroke: '#1e293b',
+      });
+    }
+  }
+
+  // Elevator Lobby & Stair Core
+  {
+    const lW = lb.maxX - lb.minX;
+    const lH = lb.maxY - lb.minY;
+    drawWorldPrismZ(octx, lb.minX, lb.minY, lW, lH, OFFICE_ELEVATION_Z - 14, 14, bakeOriginX, bakeOriginY, bakeZoom, {
+      top: '#ede8df',
+      sw: '#94a3b8',
+      se: '#64748b',
+      stroke: '#334155',
+    });
+    const lobbyWallH = 44 * bakeZoom;
+    const lbNW = gridToScreen(lb.minX, lb.minY, bakeOriginX, bakeOriginY, bakeZoom);
+    const lbSW = gridToScreen(lb.minX, lb.maxY, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.beginPath();
+    octx.moveTo(lbNW.sx, lbNW.sy);
+    octx.lineTo(lbSW.sx, lbSW.sy);
+    octx.lineTo(lbSW.sx, lbSW.sy - lobbyWallH);
+    octx.lineTo(lbNW.sx, lbNW.sy - lobbyWallH);
+    octx.closePath();
+    octx.fillStyle = 'rgba(203, 213, 225, 0.9)';
+    octx.fill();
+    octx.strokeStyle = '#334155';
+    octx.lineWidth = Math.max(0.9, 1.2 * bakeZoom);
+    octx.stroke();
+
+    const liftXs = [lb.minX + 1.4, lb.minX + 3.4, lb.minX + 5.6, lb.minX + 7.6];
+    for (const lx of liftXs) {
+      drawWorldPrismZ(octx, lx, lb.maxY - 1.35, 1.4, 1.0, OFFICE_ELEVATION_Z, 38, bakeOriginX, bakeOriginY, bakeZoom, {
+        top: '#cbd5e1',
+        sw: '#64748b',
+        se: '#334155',
+        stroke: '#0f172a',
+      });
+      const doorBase = gridToScreen(lx + 0.7, lb.maxY - 1.35, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.fillStyle = '#94a3b8';
+      octx.fillRect(doorBase.sx - 10 * bakeZoom, doorBase.sy - 28 * bakeZoom, 20 * bakeZoom, 26 * bakeZoom);
+      octx.strokeStyle = '#1e293b';
+      octx.lineWidth = Math.max(0.8, 1.1 * bakeZoom);
+      octx.strokeRect(doorBase.sx - 10 * bakeZoom, doorBase.sy - 28 * bakeZoom, 20 * bakeZoom, 26 * bakeZoom);
+    }
+
+    const stairX = lb.maxX - 2.4;
+    for (let step = 0; step < 5; step++) {
+      drawWorldPrismZ(octx, stairX, lb.minY + 0.7 + step * 0.5, 1.8, 0.45, OFFICE_ELEVATION_Z, 2 + step * 2.5, bakeOriginX, bakeOriginY, bakeZoom, {
+        top: '#cbd5e1',
+        sw: '#94a3b8',
+        se: '#64748b',
+        stroke: '#475569',
+      });
+    }
+    for (const px of [lb.minX + 0.2, lb.maxX - 4.1]) {
+      drawWorldPrismZ(octx, px, lb.minY + 0.2, 0.9, 0.9, OFFICE_ELEVATION_Z, 9, bakeOriginX, bakeOriginY, bakeZoom, {
+        top: '#4ade80',
+        sw: '#15803d',
+        se: '#166534',
+        stroke: '#1e293b',
+      });
+    }
+  }
+
+  // Back Curtain Wall & Mullions
+  {
+    octx.beginPath();
+    octx.moveTo(pOuterW.sx, pOuterW.sy);
+    octx.lineTo(pOuterN.sx, pOuterN.sy);
+    octx.lineTo(pOuterN.sx, pOuterN.sy - backCurtainH);
+    octx.lineTo(pOuterW.sx, pOuterW.sy - backCurtainH);
+    octx.closePath();
+    octx.fillStyle = 'rgba(219, 238, 250, 0.56)';
+    octx.fill();
+    octx.strokeStyle = '#1e293b';
+    octx.lineWidth = Math.max(1.2, 1.8 * bakeZoom);
+    octx.stroke();
+
+    octx.beginPath();
+    octx.moveTo(pOuterN.sx, pOuterN.sy);
+    octx.lineTo(pOuterE.sx, pOuterE.sy);
+    octx.lineTo(pOuterE.sx, pOuterE.sy - backCurtainH);
+    octx.lineTo(pOuterN.sx, pOuterN.sy - backCurtainH);
+    octx.closePath();
+    octx.fillStyle = 'rgba(186, 224, 245, 0.46)';
+    octx.fill();
+    octx.stroke();
+
+    const glassGrad = octx.createLinearGradient(0, pOuterN.sy - backCurtainH, 0, pOuterW.sy);
+    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+    glassGrad.addColorStop(0.6, 'rgba(255, 255, 255, 0.08)');
+    glassGrad.addColorStop(1, 'rgba(148, 163, 184, 0.14)');
+    octx.fillStyle = glassGrad;
+    octx.fill();
+
+    for (const frac of [0.32, 0.76]) {
+      const th = backCurtainH * frac;
+      octx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      octx.lineWidth = Math.max(0.8, 1.3 * bakeZoom);
+      octx.beginPath();
+      octx.moveTo(pOuterW.sx, pOuterW.sy - th);
+      octx.lineTo(pOuterN.sx, pOuterN.sy - th);
+      octx.lineTo(pOuterE.sx, pOuterE.sy - th);
+      octx.stroke();
+    }
+
+    for (let i = 0; i <= gridW; i += 1) {
+      const pt = gridToScreen(i, -apron, bakeOriginX, bakeOriginY, bakeZoom);
+      const isCol = i === 0 || i === gridW || i % 8 === 0;
+      octx.strokeStyle = isCol ? '#1e293b' : 'rgba(51, 65, 85, 0.36)';
+      octx.lineWidth = isCol ? Math.max(2.2, 3.6 * bakeZoom) : Math.max(0.65, 1.0 * bakeZoom);
+      octx.beginPath();
+      octx.moveTo(pt.sx, pt.sy);
+      octx.lineTo(pt.sx, pt.sy - backCurtainH);
+      octx.stroke();
+      if (isCol && i > 0 && i < gridW) {
+        drawWorldPrismZ(octx, i - 0.42, -apron + 0.14, 0.84, 0.84, OFFICE_ELEVATION_Z, 98, bakeOriginX, bakeOriginY, bakeZoom, {
+          top: '#f1f5f9',
+          sw: '#d4dbe4',
+          se: '#aeb9c7',
+          stroke: '#334155',
+        });
+      }
+    }
+    for (let j = 0; j <= gridH; j += 1) {
+      const pt = gridToScreen(-apron, j, bakeOriginX, bakeOriginY, bakeZoom);
+      const isCol = j === 0 || j === gridH || j % 8 === 0;
+      octx.strokeStyle = isCol ? '#1e293b' : 'rgba(51, 65, 85, 0.36)';
+      octx.lineWidth = isCol ? Math.max(2.2, 3.6 * bakeZoom) : Math.max(0.65, 1.0 * bakeZoom);
+      octx.beginPath();
+      octx.moveTo(pt.sx, pt.sy);
+      octx.lineTo(pt.sx, pt.sy - backCurtainH);
+      octx.stroke();
+      if (isCol && j > 0 && j < gridH) {
+        drawWorldPrismZ(octx, -apron + 0.14, j - 0.42, 0.84, 0.84, OFFICE_ELEVATION_Z, 98, bakeOriginX, bakeOriginY, bakeZoom, {
+          top: '#f1f5f9',
+          sw: '#d4dbe4',
+          se: '#aeb9c7',
+          stroke: '#334155',
+        });
+      }
+    }
+
+    const pSoffitInN = gridToScreen(0, 0, bakeOriginX, bakeOriginY, bakeZoom);
+    const pSoffitInW = gridToScreen(0, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+    const pSoffitInE = gridToScreen(gridW, 0, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.beginPath();
+    octx.moveTo(pOuterW.sx, pOuterW.sy - backCurtainH);
+    octx.lineTo(pOuterN.sx, pOuterN.sy - backCurtainH);
+    octx.lineTo(pOuterE.sx, pOuterE.sy - backCurtainH);
+    octx.lineTo(pSoffitInE.sx, pSoffitInE.sy - backCurtainH + soffitDepth);
+    octx.lineTo(pSoffitInN.sx, pSoffitInN.sy - backCurtainH + soffitDepth);
+    octx.lineTo(pSoffitInW.sx, pSoffitInW.sy - backCurtainH + soffitDepth);
+    octx.closePath();
+    octx.fillStyle = '#e2e8f0';
+    octx.fill();
+    octx.strokeStyle = '#1e293b';
+    octx.lineWidth = Math.max(1.2, 1.7 * bakeZoom);
+    octx.stroke();
+  }
+
+  // Perimeter Gallery & Main Floorplate Slab
+  {
+    octx.beginPath();
+    octx.moveTo(pOuterN.sx, pOuterN.sy);
+    octx.lineTo(pOuterE.sx, pOuterE.sy);
+    octx.lineTo(pS.sx, pS.sy);
+    octx.lineTo(pOuterW.sx, pOuterW.sy);
+    octx.closePath();
+    octx.fillStyle = '#d7cfc2';
+    octx.fill();
+    octx.strokeStyle = '#64748b';
+    octx.lineWidth = Math.max(1, 1.3 * bakeZoom);
+    octx.stroke();
+
+    pathIsoDiamond(octx, 0, 0, gridW, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+    const baseGrad = octx.createLinearGradient(pN.sx, pN.sy, pS.sx, pS.sy);
+    baseGrad.addColorStop(0, '#eeeae2');
+    baseGrad.addColorStop(0.5, '#e6e1d7');
+    baseGrad.addColorStop(1, '#ddd7cb');
+    octx.fillStyle = baseGrad;
+    octx.fill();
+    octx.strokeStyle = '#475569';
+    octx.lineWidth = Math.max(1.0, 1.4 * bakeZoom);
+    octx.stroke();
+
+    const wingInlays: Array<{ x: number; y: number; w: number; h: number; fill: string }> = [
+      { x: 1, y: 1, w: 13, h: 13, fill: 'rgba(203, 213, 225, 0.22)' },
+      { x: 18, y: 1, w: 13, h: 13, fill: 'rgba(186, 230, 253, 0.18)' },
+      { x: 1, y: 18, w: 13, h: 13, fill: 'rgba(253, 230, 138, 0.16)' },
+      { x: 18, y: 18, w: 13, h: 13, fill: 'rgba(167, 243, 208, 0.18)' },
+    ];
+    for (const inlay of wingInlays) {
+      pathIsoDiamond(octx, inlay.x, inlay.y, inlay.w, inlay.h, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.fillStyle = inlay.fill;
+      octx.fill();
+    }
+
+    const spineMinX = Math.floor(gridW * 0.5) - 1;
+    const spineMinY = Math.floor(gridH * 0.5) - 1;
+    pathIsoDiamond(octx, spineMinX, 0, 2, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    octx.fill();
+    pathIsoDiamond(octx, 0, spineMinY, gridW, 2, bakeOriginX, bakeOriginY, bakeZoom);
+    octx.fill();
+
+    octx.strokeStyle = 'rgba(148, 163, 184, 0.36)';
+    octx.lineWidth = Math.max(0.7, 1.0 * bakeZoom);
+    for (const xEdge of [spineMinX, spineMinX + 2]) {
+      const a = gridToScreen(xEdge, 0, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(xEdge, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.beginPath();
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+      octx.stroke();
+    }
+    for (const yEdge of [spineMinY, spineMinY + 2]) {
+      const a = gridToScreen(0, yEdge, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(gridW, yEdge, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.beginPath();
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+      octx.stroke();
+    }
+
+    for (const [hx, hy] of [
+      [Math.floor(gridW * 0.5), Math.floor(gridH * 0.5)],
+      [8, 8],
+      [24, 8],
+      [8, 24],
+      [24, 24],
+    ]) {
+      const pt = gridToScreen(hx, hy, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.fillStyle = 'rgba(15, 118, 110, 0.14)';
+      octx.beginPath();
+      octx.ellipse(pt.sx, pt.sy, 14 * bakeZoom, 7 * bakeZoom, 0, 0, Math.PI * 2);
+      octx.fill();
+    }
+
+    const ubW = unlockedBounds.maxX - unlockedBounds.minX;
+    const ubH = unlockedBounds.maxY - unlockedBounds.minY;
+    const ubN = gridToScreen(unlockedBounds.minX, unlockedBounds.minY, bakeOriginX, bakeOriginY, bakeZoom);
+    const ubS = gridToScreen(unlockedBounds.maxX, unlockedBounds.maxY, bakeOriginX, bakeOriginY, bakeZoom);
+    pathIsoDiamond(octx, unlockedBounds.minX, unlockedBounds.minY, ubW, ubH, bakeOriginX, bakeOriginY, bakeZoom);
+    const activeGrad = octx.createLinearGradient(ubN.sx, ubN.sy, ubS.sx, ubS.sy);
+    activeGrad.addColorStop(0, '#faf8f4');
+    activeGrad.addColorStop(0.5, '#f5f2ec');
+    activeGrad.addColorStop(1, '#eee9e0');
+    octx.fillStyle = activeGrad;
+    octx.fill();
+
+    // 32x32 checkerboard & crisp grid lines
+    octx.fillStyle = buildMode ? 'rgba(15, 118, 110, 0.05)' : 'rgba(71, 62, 52, 0.028)';
+    octx.beginPath();
+    for (let gy = 0; gy < gridH; gy += 1) {
+      for (let gx = 0; gx < gridW; gx += 1) {
+        if ((gx + gy) % 2 !== 0) continue;
+        const tN = gridToScreen(gx, gy, bakeOriginX, bakeOriginY, bakeZoom);
+        const tE = gridToScreen(gx + 1, gy, bakeOriginX, bakeOriginY, bakeZoom);
+        const tS = gridToScreen(gx + 1, gy + 1, bakeOriginX, bakeOriginY, bakeZoom);
+        const tW = gridToScreen(gx, gy + 1, bakeOriginX, bakeOriginY, bakeZoom);
+        octx.moveTo(tN.sx, tN.sy);
+        octx.lineTo(tE.sx, tE.sy);
+        octx.lineTo(tS.sx, tS.sy);
+        octx.lineTo(tW.sx, tW.sy);
+        octx.closePath();
+      }
+    }
+    octx.fill();
+
+    octx.strokeStyle = buildMode ? 'rgba(15, 118, 110, 0.32)' : 'rgba(87, 83, 78, 0.26)';
+    octx.lineWidth = Math.max(0.6, 0.85 * bakeZoom);
+    octx.beginPath();
+    for (let gx = 0; gx <= gridW; gx += 1) {
+      const a = gridToScreen(gx, 0, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(gx, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+    }
+    for (let gy = 0; gy <= gridH; gy += 1) {
+      const a = gridToScreen(0, gy, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(gridW, gy, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+    }
+    octx.stroke();
+
+    octx.strokeStyle = buildMode ? 'rgba(15, 118, 110, 0.42)' : 'rgba(68, 64, 60, 0.32)';
+    octx.lineWidth = Math.max(1.0, 1.35 * bakeZoom);
+    octx.beginPath();
+    for (let gx = 0; gx <= gridW; gx += 8) {
+      const a = gridToScreen(gx, 0, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(gx, gridH, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+    }
+    for (let gy = 0; gy <= gridH; gy += 8) {
+      const a = gridToScreen(0, gy, bakeOriginX, bakeOriginY, bakeZoom);
+      const b = gridToScreen(gridW, gy, bakeOriginX, bakeOriginY, bakeZoom);
+      octx.moveTo(a.sx, a.sy);
+      octx.lineTo(b.sx, b.sy);
+    }
+    octx.stroke();
+
+    // Structural Concrete Floor Slab Rim
+    octx.beginPath();
+    octx.moveTo(pOuterW.sx, pOuterW.sy);
+    octx.lineTo(pS.sx, pS.sy);
+    octx.lineTo(pS.sx, pS.sy + slabH);
+    octx.lineTo(pOuterW.sx, pOuterW.sy + slabH);
+    octx.closePath();
+    octx.fillStyle = '#e5e9ee';
+    octx.fill();
+    octx.strokeStyle = '#1e293b';
+    octx.lineWidth = Math.max(1, 1.4 * bakeZoom);
+    octx.stroke();
+
+    octx.beginPath();
+    octx.moveTo(pS.sx, pS.sy);
+    octx.lineTo(pOuterE.sx, pOuterE.sy);
+    octx.lineTo(pOuterE.sx, pOuterE.sy + slabH);
+    octx.lineTo(pS.sx, pS.sy + slabH);
+    octx.closePath();
+    octx.fillStyle = '#bcc6d2';
+    octx.fill();
+    octx.stroke();
+  }
+
+  octx.restore();
+
+  virtualFloor42WorldCache = {
+    canvas,
+    width,
+    height,
+    bakeOriginX,
+    bakeOriginY,
+    bakeZoom,
+    gridW,
+    gridH,
+    ubKey,
+    buildMode,
+  };
+  return virtualFloor42WorldCache;
+}
+
+/**
+ * Draws the complete Virtual Studio sky, surrounding city towers, and Floor-42 floorplate
+ * using permanent full-world static caches (zero viewport clipping, zero progressive loading,
+ * zero cache rebuilds during zoom or pan).
+ */
+export function drawCachedVirtualTowerBackdrop(params: {
+  ctx: CanvasRenderingContext2D;
+  canvasW: number;
+  canvasH: number;
+  cssW: number;
+  cssH: number;
+  gridW: number;
+  gridH: number;
+  unlockedBounds: FloorplateRect;
+  originX: number;
+  originY: number;
+  zoom: number;
+  buildMode: boolean;
+  isCameraMoving: boolean;
+}): void {
+  const {
+    ctx,
+    cssW,
+    cssH,
+    gridW,
+    gridH,
+    unlockedBounds,
+    originX,
+    originY,
+    zoom,
+    buildMode,
+  } = params;
+
+  // 1. Live full-viewport daylight sky & horizon gradient
+  drawVirtualTowerSkyBackdropOnly({
+    ctx,
+    viewportW: cssW,
+    viewportH: cssH,
+    originX,
+    originY,
+    zoom,
+  });
+
+  // 2. Complete full-world City + 42F HQ Shaft (single drawImage, zero rebuilds on zoom/pan)
+  const cityCache = ensureVirtualCityWorldCache(gridW, gridH);
+  if (cityCache) {
+    const cityScale = zoom / cityCache.bakeZoom;
+    const cityDx = originX - cityCache.bakeOriginX * cityScale;
+    const cityDy = originY - cityCache.bakeOriginY * cityScale;
+    ctx.drawImage(
+      cityCache.canvas,
+      cityDx,
+      cityDy,
+      cityCache.width * cityScale,
+      cityCache.height * cityScale
+    );
+  } else {
+    drawVirtualTowerSkyContext({
+      ctx,
+      viewportW: cssW,
+      viewportH: cssH,
+      gridW,
+      gridH,
+      originX,
+      originY,
+      zoom,
+    });
+  }
+
+  // 3. Complete full-world Floor-42 Architectural Deck & 32x32 Grid (single drawImage)
+  const floorCache = ensureVirtualFloor42WorldCache({
+    gridW,
+    gridH,
+    unlockedBounds,
+    buildMode,
+  });
+  if (floorCache) {
+    const floorScale = zoom / floorCache.bakeZoom;
+    const floorDx = originX - floorCache.bakeOriginX * floorScale;
+    const floorDy = originY - floorCache.bakeOriginY * floorScale;
+    ctx.drawImage(
+      floorCache.canvas,
+      floorDx,
+      floorDy,
+      floorCache.width * floorScale,
+      floorCache.height * floorScale
+    );
+
+    // Keep 32x32 grid lines razor-sharp when zoomed in past 1.0x
+    if (zoom > 1.02) {
+      ctx.save();
+      ctx.strokeStyle = buildMode ? 'rgba(15, 118, 110, 0.32)' : 'rgba(87, 83, 78, 0.28)';
+      ctx.lineWidth = Math.max(0.7, 0.85 * zoom);
+      ctx.beginPath();
+      for (let gx = 0; gx <= gridW; gx += 1) {
+        const a = gridToScreen(gx, 0, originX, originY, zoom);
+        const b = gridToScreen(gx, gridH, originX, originY, zoom);
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+      }
+      for (let gy = 0; gy <= gridH; gy += 1) {
+        const a = gridToScreen(0, gy, originX, originY, zoom);
+        const b = gridToScreen(gridW, gy, originX, originY, zoom);
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  } else {
+    drawVirtualOfficeFloorMap({
+      ctx,
+      gridW,
+      gridH,
+      unlockedBounds,
+      originX,
+      originY,
+      zoom,
+      buildMode,
+      viewportW: cssW,
+      viewportH: cssH,
+    });
+  }
 }
 
 export { HQ_TOWER_PARCEL, ISO_TILE_H, ISO_TILE_W };

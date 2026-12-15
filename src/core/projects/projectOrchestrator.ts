@@ -10,6 +10,8 @@ import {
   formatRoutingRejectionReason,
   getAccountCanonicalStatus,
   getAccountQuotaStatus,
+  getModelDisplayName,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
   isRouterAutomatic,
   reconcileAllPools,
@@ -321,11 +323,11 @@ function buildRouterSwitchEvent(params: {
   const whyVi = formatRoutingRejectionReason(params.reasonCode, 'vi');
   const messageEn =
     params.fromAccountId === params.toAccountId && params.fromModelId !== params.toModelId
-      ? `Router switched "${params.project.title}" to ${params.toModelId} on ${toName} because ${params.fromModelId} ${whyEn}.`
+      ? `Router switched "${params.project.title}" to ${getModelDisplayName(params.toModelId, params.core.models)} on ${toName} because ${getModelDisplayName(params.fromModelId, params.core.models)} ${whyEn}.`
       : `Router switched "${params.project.title}" to ${toName} because ${fromName} ${whyEn}.`;
   const messageVi =
     params.fromAccountId === params.toAccountId && params.fromModelId !== params.toModelId
-      ? `Router đã chuyển "${params.project.title}" sang model ${params.toModelId} trên ${toName} vì ${params.fromModelId} ${whyVi}.`
+      ? `Router đã chuyển "${params.project.title}" sang model ${getModelDisplayName(params.toModelId, params.core.models)} trên ${toName} vì ${getModelDisplayName(params.fromModelId, params.core.models)} ${whyVi}.`
       : `Router đã tự động chuyển "${params.project.title}" sang ${toName} vì ${fromName} ${whyVi}.`;
   return {
     projectId: params.project.id,
@@ -2819,7 +2821,7 @@ function executeProjectRequestOnCore(params: {
     tokensUsed: acceptedTokens,
     costUsd: roundedCost,
     status: 'completed',
-    resultSummary: `${taskName} (${turns} turns) on ${lastAcceptedModelId ?? project.mainModelId} (${acceptedTokens.toLocaleString()} tok, in ${lastInputTokens.toLocaleString()}, cached ${lastCachedTokens.toLocaleString()}, $${roundedCost.toFixed(4)})`,
+    resultSummary: `${taskName} (${turns} turns) on ${getModelDisplayName(lastAcceptedModelId ?? project.mainModelId, stepCore.models)} (${acceptedTokens.toLocaleString()} tok, in ${lastInputTokens.toLocaleString()}, cached ${lastCachedTokens.toLocaleString()}, $${roundedCost.toFixed(4)})`,
   };
 
   return {
@@ -4231,7 +4233,7 @@ export function submitHumanGateDecisionOnProject(params: {
           revenueEarned,
           netProfit,
           settledToEconomy: true,
-          deliverableSummary: `Delivered "${nextProj.title}" (${nextProj.visualDirection}) via ${nextProj.providerId} (${nextProj.mainModelId}) • Quality ${nextProj.qualityScore}/100 • ${nextProj.totalTokensUsed.toLocaleString()} tokens${revenueEarned > 0 ? ` • Client Fee +$${revenueEarned}` : ' • Launched to My Products ($0/day initial traction)'}.`,
+          deliverableSummary: `Delivered "${nextProj.title}" (${nextProj.visualDirection}) via ${getProviderDisplayName(nextProj.providerId)} (${getModelDisplayName(nextProj.mainModelId)}) • Quality ${nextProj.qualityScore}/100 • ${nextProj.totalTokensUsed.toLocaleString()} tokens${revenueEarned > 0 ? ` • Client Fee +$${revenueEarned}` : ' • Launched to My Products ($0/day initial traction)'}.`,
         },
         {
           events: [

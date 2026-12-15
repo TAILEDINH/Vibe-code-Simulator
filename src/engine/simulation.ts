@@ -126,10 +126,14 @@ import {
   createDefaultAiCoreState,
   deactivateAndRemoveAccount,
   getAccountCanonicalStatus,
+  getAccountDisplayName,
   getActiveSubscriptions,
   getEarliestUpcomingQuotaResetMs,
   getEarliestUpcomingSubscriptionBillingMs,
   getEffectiveQuotaClockMs,
+  getModelDisplayName,
+  getPlanDisplayName,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
   isRouterAutomatic,
   processApiAutoRecharges,
@@ -217,6 +221,13 @@ import {
   formatHours,
   formatWeekday,
 } from '../i18n/format';
+import {
+  computeStudioProjectDeliveryXp,
+  computeStudioProjectStageXp,
+  createInitialSkillLedger,
+  formatSkillXpSummary,
+  recordSkillXpRewards,
+} from '../core/skills';
 import { Locale } from '../i18n/types';
 import {
   AIPlanId,
@@ -232,7 +243,9 @@ import {
   ProjectStage,
   PublishedProduct,
   SkillId,
+  SkillProgressionLedger,
   SkillState,
+  SkillXpSourceSystem,
   StudioTier,
   ToastMessage,
   UpgradeId,
@@ -438,6 +451,7 @@ export function createInitialState(
     companyChat: createInitialCompanyChatState(),
     academy: createInitialAcademyState(),
     skills: makeStarterSkills(),
+    skillLedger: createInitialSkillLedger(gameClock.simEpochMs),
     ideas: STARTER_IDEAS.map((i) => ({ ...i })),
     activeProject: null,
     activeCourse: null,
@@ -508,6 +522,47 @@ function grantSkills(
     }
   }
   return { nextSkills, levelUps };
+}
+
+function grantSkillRewardsWithLedger(
+  state: GameState,
+  params: {
+    eventKeyPrefix: string;
+    grants: Partial<Record<SkillId, number>>;
+    bucket: 'project' | 'course';
+    sourceSystem: SkillXpSourceSystem;
+    sourceActivityId: string;
+    labelEn: string;
+    labelVi: string;
+    projectId?: string;
+    productId?: string;
+    dailyCapKey?: string;
+    dailyCapMaxXpPerSkill?: number;
+  }
+): {
+  nextSkills: Record<SkillId, SkillState>;
+  nextLedger: SkillProgressionLedger;
+  grantedBySkill: Partial<Record<SkillId, number>>;
+  totalGranted: number;
+  levelUps: string[];
+} {
+  return recordSkillXpRewards({
+    skills: state.skills,
+    ledger: state.skillLedger,
+    eventKeyPrefix: params.eventKeyPrefix,
+    grants: params.grants,
+    bucket: params.bucket,
+    sourceSystem: params.sourceSystem,
+    sourceActivityId: params.sourceActivityId,
+    simEpochMs: state.gameClock.simEpochMs,
+    labelEn: params.labelEn,
+    labelVi: params.labelVi,
+    locale: state.locale,
+    projectId: params.projectId,
+    productId: params.productId,
+    dailyCapKey: params.dailyCapKey,
+    dailyCapMaxXpPerSkill: params.dailyCapMaxXpPerSkill,
+  });
 }
 
 function computeStudioTier(state: GameState): StudioTier {
@@ -2148,8 +2203,8 @@ export function beginDevelopmentStage(
         buildLog: [
           ...project.buildLog,
           state.locale === 'vi'
-            ? `Chuyển sang Giai đoạn 2: Thiết kế UI/UX (${scopeName} với ${project.selectedModelId ?? 'Chế độ thủ công'}).`
-            : `Entered Stage 2: UI/UX Design (${scopeName} with ${project.selectedModelId ?? 'Manual mode'}).`,
+            ? `Chuyển sang Giai đoạn 2: Thiết kế UI/UX (${scopeName} với ${project.selectedModelId ? getModelDisplayName(project.selectedModelId) : 'Chế độ thủ công'}).`
+            : `Entered Stage 2: UI/UX Design (${scopeName} with ${project.selectedModelId ? getModelDisplayName(project.selectedModelId) : 'Manual mode'}).`,
         ],
       },
       nextIdCounter: state.nextIdCounter + 1,
@@ -3208,14 +3263,28 @@ export function applyBusinessStrategyAction(
         }
       : p
   );
+  const bizDayKey = getSimDayKey(state.gameClock.simEpochMs);
+  const bizStratXp = grantSkillRewardsWithLedger(baseRes.state, {
+    eventKeyPrefix: `biz_strategy_${productId}_${bizDayKey}`,
+    grants: { business: 18, product: 12 },
+    bucket: 'project',
+    sourceSystem: 'business_strategy',
+    sourceActivityId: productId,
+    productId,
+    labelEn: `Business Strategy updated: ${existing.title}`,
+    labelVi: `Chiến lược kinh doanh: ${existing.title}`,
+  });
+  const xpNote = formatSkillXpSummary(bizStratXp.grantedBySkill, state.locale);
   const msg =
     state.locale === 'vi'
-      ? `Đã áp dụng Chiến lược Kinh doanh mới cho "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)}).`
-      : `Applied Business Strategy to "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)}).`;
+      ? `Đã áp dụng Chiến lược Kinh doanh mới cho "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)})${xpNote ? ` • ${xpNote}` : ''}.`
+      : `Applied Business Strategy to "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)})${xpNote ? ` • ${xpNote}` : ''}.`;
 
   return {
     state: {
       ...baseRes.state,
+      skills: bizStratXp.nextSkills,
+      skillLedger: bizStratXp.nextLedger,
       productRegistry: nextRegistry,
       nextIdCounter: baseRes.state.nextIdCounter + 1,
       activityLog: appendLog(baseRes.state, msg, 'success', now),
@@ -3562,12 +3631,33 @@ function completeMarketingActivity(
   const campTitle =
     d.catalogs.marketing[campaign.id as keyof typeof d.catalogs.marketing]?.title ??
     campaign.title;
-  const { nextSkills, levelUps } = grantSkills(
-    state.skills,
-    { business: 14, product: 6 },
-    'project',
-    state.locale
-  );
+  const mktDayKey = getSimDayKey(state.gameClock.simEpochMs);
+  const mktCountKey = `mkt_count_${mktDayKey}`;
+  const prevMktCountToday = state.skillLedger?.dailyCategoryXp?.[mktCountKey] ?? 0;
+  const mktScale = prevMktCountToday < 3 ? 1.0 : prevMktCountToday < 6 ? 0.5 : 0.2;
+  const mktXpRes = grantSkillRewardsWithLedger(state, {
+    eventKeyPrefix: `mkt_complete_${campaignRecordId}`,
+    grants: {
+      business: Math.max(2, Math.round(16 * mktScale)),
+      product: Math.max(1, Math.round(8 * mktScale)),
+      ...(aiAssisted ? { ai: Math.max(1, Math.round(8 * mktScale)) } : {}),
+    },
+    bucket: 'project',
+    sourceSystem: 'marketing',
+    sourceActivityId: campaignRecordId,
+    productId,
+    labelEn: `Marketing campaign: ${campTitle}`,
+    labelVi: `Chiến dịch Marketing: ${campTitle}`,
+  });
+  const nextSkills = mktXpRes.nextSkills;
+  const nextSkillLedger: SkillProgressionLedger = {
+    ...mktXpRes.nextLedger,
+    dailyCategoryXp: {
+      ...(mktXpRes.nextLedger.dailyCategoryXp ?? {}),
+      [mktCountKey]: prevMktCountToday + 1,
+    },
+  };
+  const levelUps = mktXpRes.levelUps;
   const lvNote = levelUps.length > 0 ? ` (${levelUps.join(', ')})` : '';
 
   const studioProd = (state.productRegistry ?? []).find(
@@ -3695,6 +3785,7 @@ function completeMarketingActivity(
       nextState: {
         ...state,
         skills: nextSkills,
+        skillLedger: nextSkillLedger,
         productRegistry: nextRegistry,
         marketingCampaigns: nextCampaigns,
         nextIdCounter: state.nextIdCounter + 1,
@@ -3756,6 +3847,7 @@ function completeMarketingActivity(
     nextState: {
       ...state,
       skills: nextSkills,
+      skillLedger: nextSkillLedger,
       publishedProducts: nextProducts,
       marketingCampaigns: nextCampaignsLegacy,
       nextIdCounter: state.nextIdCounter + 1,
@@ -4864,6 +4956,27 @@ export function fastForwardGameSimulation(
           financialLedger: cur.financialLedger,
           dayKey: getSimDayKey(act.completesAtSimMs),
         });
+        const opsDayKey = getSimDayKey(act.completesAtSimMs);
+        const opsRole = String(act.payload?.role ?? act.payload?.agentRole ?? '');
+        const opsRoleGrants: Partial<Record<SkillId, number>> =
+          opsRole === 'marketing_agent' || opsRole === 'business_agent'
+            ? { business: 3, product: 2 }
+            : opsRole === 'design_agent'
+            ? { design: 3, product: 2 }
+            : opsRole === 'qa_agent' || opsRole === 'support_agent'
+            ? { technical: 3, product: 2 }
+            : { business: 2, technical: 2, ai: 2 };
+        const opsXp = grantSkillRewardsWithLedger(cur, {
+          eventKeyPrefix: `ops_task_xp_${act.id}`,
+          grants: opsRoleGrants,
+          bucket: 'project',
+          sourceSystem: 'product_ops',
+          sourceActivityId: String(act.payload.opsTaskId),
+          labelEn: `Product Operations task: ${act.title ?? act.payload.opsTaskId}`,
+          labelVi: `Tác vụ Vận hành Sản phẩm: ${act.title ?? act.payload.opsTaskId}`,
+          dailyCapKey: `ops_${opsDayKey}`,
+          dailyCapMaxXpPerSkill: 36,
+        });
         cur = {
           ...cur,
           money: opsDone.moneyUsd,
@@ -4872,6 +4985,8 @@ export function fastForwardGameSimulation(
           productRegistry: opsDone.products,
           aiCore: opsDone.aiCore,
           gameClock: opsDone.clock,
+          skills: opsXp.nextSkills,
+          skillLedger: opsXp.nextLedger,
         };
         for (const n of opsDone.notifications) {
           cur = {
@@ -4890,6 +5005,9 @@ export function fastForwardGameSimulation(
         const prevProjects = cur.studioProjects ?? [];
         const prevHintsByProj = new Map(
           prevProjects.map((p) => [p.id, (p.learningHintsTriggered ?? []).length])
+        );
+        const prevStateByProj = new Map(
+          prevProjects.map((p) => [p.id, p.state])
         );
         // 1) Check if this activity belongs to a Multi-Project HITL Orchestrator project
         const projStep = processCompletedProjectActivity({
@@ -4962,6 +5080,46 @@ export function fastForwardGameSimulation(
             gameClock: nextClockAfterRecharge,
             academy: nextAcademy,
           };
+
+          // Award stage-milestone XP when a project advances cleanly out of an active discipline stage
+          const STAGE_XP_ELIGIBLE = new Set([
+            'planning',
+            'research',
+            'design',
+            'architecture',
+            'implementation',
+            'qa',
+          ]);
+          for (const proj of nextProjectsAfterRecharge) {
+            const prevStage = prevStateByProj.get(proj.id);
+            if (
+              prevStage &&
+              prevStage !== proj.state &&
+              STAGE_XP_ELIGIBLE.has(prevStage) &&
+              proj.state !== 'failed' &&
+              proj.state !== 'cancelled' &&
+              proj.state !== 'waiting_for_resources' &&
+              proj.state !== 'paused'
+            ) {
+              const stageGrants = computeStudioProjectStageXp(proj, prevStage);
+              const stageXp = grantSkillRewardsWithLedger(cur, {
+                eventKeyPrefix: `proj_stage_${proj.id}_${prevStage}`,
+                grants: stageGrants,
+                bucket: 'project',
+                sourceSystem: 'studio_project_stage',
+                sourceActivityId: `${proj.id}:${prevStage}`,
+                projectId: proj.id,
+                ...(proj.targetProductId ? { productId: proj.targetProductId } : {}),
+                labelEn: `${proj.title} — ${prevStage} stage completed`,
+                labelVi: `${proj.title} — hoàn tất giai đoạn ${prevStage}`,
+              });
+              cur = {
+                ...cur,
+                skills: stageXp.nextSkills,
+                skillLedger: stageXp.nextLedger,
+              };
+            }
+          }
           for (const sw of projStep.routerSwitchEvents ?? []) {
             const msg = cur.locale === 'vi' ? sw.messageVi : sw.messageEn;
             cur = {
@@ -5023,12 +5181,27 @@ export function fastForwardGameSimulation(
               descriptionVi: `Hoàn tất hợp đồng AI: ${rew.title}`,
               source: 'agent_auto',
             });
+            const contractXp = grantSkillRewardsWithLedger(cur, {
+              eventKeyPrefix: `contract_xp_${act.id}`,
+              grants: { ai: 40, technical: 30, business: 25, product: 15 },
+              bucket: 'project',
+              sourceSystem: 'ai_contract',
+              sourceActivityId: act.id,
+              labelEn: `AI Contract delivered: ${rew.title}`,
+              labelVi: `Hoàn tất hợp đồng AI: ${rew.title}`,
+            });
+            const contractXpNote = formatSkillXpSummary(
+              contractXp.grantedBySkill,
+              cur.locale
+            );
             const summaryMsg =
               cur.locale === 'vi'
-                ? `Hợp đồng AI "${rew.title}" hoàn tất! Doanh thu +${formatCurrency(rew.rewardMoney, cur.locale)}`
-                : `AI Contract "${rew.title}" completed! Revenue +${formatCurrency(rew.rewardMoney, cur.locale)}`;
+                ? `Hợp đồng AI "${rew.title}" hoàn tất! Doanh thu +${formatCurrency(rew.rewardMoney, cur.locale)}${contractXpNote ? ` • ${contractXpNote}` : ''}`
+                : `AI Contract "${rew.title}" completed! Revenue +${formatCurrency(rew.rewardMoney, cur.locale)}${contractXpNote ? ` • ${contractXpNote}` : ''}`;
             cur = {
               ...cur,
+              skills: contractXp.nextSkills,
+              skillLedger: contractXp.nextLedger,
               money: rewEv.nextMoneyUsd,
               financialLedger: rewEv.nextLedger,
               reputation: cur.reputation + 2,
@@ -5037,7 +5210,7 @@ export function fastForwardGameSimulation(
             };
             lastToast = {
               id: `toast_contract_${realNowMs}_${cur.nextIdCounter}`,
-              title: cur.locale === 'vi' ? 'Hoàn thành Hợp đồng AI Factory!' : 'AI Contract Delivered!',
+              title: cur.locale === 'vi' ? 'Hoàn thành Hợp đồng Vibe Studio!' : 'AI Contract Delivered!',
               detail: summaryMsg,
               tone: 'success',
             };
@@ -5556,8 +5729,8 @@ export function deleteAiAccountWithReassignmentAction(
   const summaryMsg =
     resolution.mode === 'transfer'
       ? isVi
-        ? `Đã chuyển toàn bộ dự án & đội vận hành sang ${state.aiCore.accounts[resolution.targetAccountId]?.displayName ?? resolution.targetAccountId} và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
-        : `Transferred all dependent projects & ops teams to ${state.aiCore.accounts[resolution.targetAccountId]?.displayName ?? resolution.targetAccountId} and removed ${acct.displayName}. Historical usage ledger preserved.`
+        ? `Đã chuyển toàn bộ dự án & đội vận hành sang ${getAccountDisplayName(resolution.targetAccountId, state.aiCore.accounts)} và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
+        : `Transferred all dependent projects & ops teams to ${getAccountDisplayName(resolution.targetAccountId, state.aiCore.accounts)} and removed ${acct.displayName}. Historical usage ledger preserved.`
       : isVi
       ? `Đã tạm dừng an toàn các dự án/vận hành phụ thuộc và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
       : `Safely paused dependent workloads and removed ${acct.displayName}. Historical usage ledger preserved.`;
@@ -5681,8 +5854,8 @@ export function buyProviderSubscriptionAction(
       state,
       error:
         state.locale === 'vi'
-          ? `Cần ${formatCurrency(res.cost, state.locale)} để đăng ký gói ${res.subscription.planId}.`
-          : `Need ${formatCurrency(res.cost, state.locale)} to purchase ${res.subscription.planId}.`,
+          ? `Cần ${formatCurrency(res.cost, state.locale)} để đăng ký gói ${getPlanDisplayName(res.subscription.planId)}.`
+          : `Need ${formatCurrency(res.cost, state.locale)} to purchase ${getPlanDisplayName(res.subscription.planId)}.`,
     };
   }
   const isPaygInitialCredit =
@@ -5812,8 +5985,8 @@ export function launchStudioProjectAction(
 
   const msg =
     state.locale === 'vi'
-      ? `Khởi tạo dự án "${res.project.title}" qua ${res.project.providerId} (${res.project.mainModelId}).`
-      : `Launched studio project "${res.project.title}" via ${res.project.providerId} (${res.project.mainModelId}).`;
+      ? `Khởi tạo dự án "${res.project.title}" qua ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`
+      : `Launched studio project "${res.project.title}" via ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`;
 
   const syncedState = syncCompanyChatWithSimulation({
     ...state,
@@ -5856,13 +6029,15 @@ export function submitProjectHumanGateAction(
   let nextRep = state.reputation;
   let nextRegistry = state.productRegistry ?? [];
   let nextAcademy = state.academy ?? createInitialAcademyState();
+  let nextSkills = state.skills;
+  let nextSkillLedger = state.skillLedger;
   let logText =
     state.locale === 'vi'
       ? `Đã phê duyệt cổng quyết định (${decisionId}) cho dự án.`
       : `Submitted human gate decision (${decisionId}).`;
   let toast: ToastMessage | undefined;
 
-  if (res.completedProject) {
+  if (res.completedProject && res.completedProject.state === 'completed') {
     const done = res.completedProject;
     const reg = registerDeliveredProductFromProject({
       registry: nextRegistry,
@@ -5884,6 +6059,35 @@ export function submitProjectHumanGateAction(
       ],
       res.nextClock.simEpochMs
     );
+
+    const isUpgrade = Boolean(done.upgradeMeta || done.targetProductId);
+    const deliveryGrants = computeStudioProjectDeliveryXp(done);
+    const deliveryXp = recordSkillXpRewards({
+      skills: nextSkills,
+      ledger: nextSkillLedger,
+      eventKeyPrefix: `proj_deliver_${done.id}`,
+      grants: deliveryGrants,
+      bucket: 'project',
+      sourceSystem: isUpgrade ? 'product_upgrade' : 'studio_project_delivery',
+      sourceActivityId: done.id,
+      projectId: done.id,
+      ...(reg.product?.productId ? { productId: reg.product.productId } : {}),
+      simEpochMs: res.nextClock.simEpochMs,
+      labelEn: isUpgrade
+        ? `Product Upgrade delivered: ${done.title} (${reg.product?.version ?? ''})`
+        : `Product delivered: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
+      labelVi: isUpgrade
+        ? `Hoàn tất Nâng cấp Sản phẩm: ${done.title} (${reg.product?.version ?? ''})`
+        : `Bàn giao Sản phẩm mới: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
+      locale: state.locale,
+    });
+    nextSkills = deliveryXp.nextSkills;
+    nextSkillLedger = deliveryXp.nextLedger;
+    const deliveryXpNote = formatSkillXpSummary(
+      deliveryXp.grantedBySkill,
+      state.locale
+    );
+
     if (done.revenueEarned > 0.005) {
       const delEv = recordCanonicalFinancialEvent({
         moneyUsd: nextMoney,
@@ -5906,8 +6110,8 @@ export function submitProjectHumanGateAction(
     nextRep += done.qualityScore >= 88 ? 4 : 2;
     logText =
       state.locale === 'vi'
-        ? `Bàn giao "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Chất lượng ${done.qualityScore}/100) vào Sản phẩm của tôi.`
-        : `Delivered "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Quality ${done.qualityScore}/100) to My Products.`;
+        ? `Bàn giao "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Chất lượng ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`
+        : `Delivered "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Quality ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`;
     toast = {
       id: `toast_done_proj_${realNowMs}_${state.nextIdCounter}`,
       title: state.locale === 'vi' ? 'Hoàn thành & Bàn giao Dự án!' : 'Project Delivered!',
@@ -5968,6 +6172,8 @@ export function submitProjectHumanGateAction(
       money: nextOpsMoney,
       financialLedger: nextLedger,
       reputation: nextRep,
+      skills: nextSkills,
+      skillLedger: nextSkillLedger,
       studioProjects: res.nextProjects,
       productRegistry: nextRegistry,
       aiFactory:
@@ -6075,8 +6281,8 @@ export function topUpApiAccountCreditsAction(
     type: 'expense',
     category: 'ai_prepaid_credit',
     amountUsd: amt,
-    descriptionEn: `API Prepaid Credit top-up: ${acct?.displayName ?? accountId}`,
-    descriptionVi: `Nạp tín dụng API trả trước: ${acct?.displayName ?? accountId}`,
+    descriptionEn: `API Prepaid Credit top-up: ${getAccountDisplayName(accountId, state.aiCore.accounts)}`,
+    descriptionVi: `Nạp tín dụng API trả trước: ${getAccountDisplayName(accountId, state.aiCore.accounts)}`,
     accountId,
     source: 'manual',
     allowOverdraft: false,
@@ -6084,8 +6290,8 @@ export function topUpApiAccountCreditsAction(
 
   const msg =
     state.locale === 'vi'
-      ? `Đã nạp +${formatCurrency(amt, state.locale)} vào ${acct?.displayName ?? accountId} (Số dư API: ${formatCurrency(newBal, state.locale)}).${resumedNote}`
-      : `Added +${formatCurrency(amt, state.locale)} prepaid API credits to ${acct?.displayName ?? accountId} (Balance: ${formatCurrency(newBal, state.locale)}).${resumedNote}`;
+      ? `Đã nạp +${formatCurrency(amt, state.locale)} vào ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Số dư API: ${formatCurrency(newBal, state.locale)}).${resumedNote}`
+      : `Added +${formatCurrency(amt, state.locale)} prepaid API credits to ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Balance: ${formatCurrency(newBal, state.locale)}).${resumedNote}`;
   return {
     state: {
       ...state,
@@ -6250,8 +6456,8 @@ export function renewOrUpgradeSubscriptionAction(
   });
   const msg =
     state.locale === 'vi'
-      ? `Đã cập nhật gói ${newPlanId} (-${formatCurrency(res.cost, state.locale)}).`
-      : `Updated subscription plan to ${newPlanId} (-${formatCurrency(res.cost, state.locale)}).`;
+      ? `Đã cập nhật gói ${getPlanDisplayName(newPlanId)} (-${formatCurrency(res.cost, state.locale)}).`
+      : `Updated subscription plan to ${getPlanDisplayName(newPlanId)} (-${formatCurrency(res.cost, state.locale)}).`;
   return {
     state: {
       ...state,
@@ -6317,8 +6523,8 @@ export function switchProjectAccountAction(
   const targetAcct = interrupted.nextAiCore.accounts[targetAccountId];
   const msg =
     state.locale === 'vi'
-      ? `Đã chuyển dự án sang ${targetAcct?.displayName ?? targetAccountId} và tiếp tục chạy.`
-      : `Switched project to ${targetAcct?.displayName ?? targetAccountId} and resumed execution.`;
+      ? `Đã chuyển dự án sang ${getAccountDisplayName(targetAccountId, state.aiCore.accounts)} và tiếp tục chạy.`
+      : `Switched project to ${getAccountDisplayName(targetAccountId, state.aiCore.accounts)} and resumed execution.`;
 
   return {
     state: {
@@ -7293,36 +7499,46 @@ export function submitAcademyQuizAnswerAction(
   const res = submitAcademyAnswer({
     academy: state.academy ?? createInitialAcademyState(),
     skills: state.skills,
+    skillLedger: state.skillLedger,
+    locale: state.locale,
     questionId,
     submittedAnswer,
     simEpochMs: state.gameClock.simEpochMs,
   });
 
+  const xpBreakdown = formatSkillXpSummary(res.grantedBySkill, state.locale);
+  const xpDisplay = xpBreakdown || `+${res.xpAwarded} XP`;
+
   const msg = res.trackJustCompleted
     ? state.locale === 'vi'
-      ? `Chúc mừng! Bạn đã hoàn thành 100% khóa học và nhận Chứng nhận (+${res.xpAwarded} XP kỹ năng).`
-      : `Congratulations! Course 100% completed & Certificate awarded (+${res.xpAwarded} Skill XP).`
+      ? `Chúc mừng! Bạn đã hoàn thành 100% khóa học và nhận Chứng nhận (${xpDisplay}).`
+      : `Congratulations! Course 100% completed & Certificate awarded (${xpDisplay}).`
     : res.lessonJustCompleted
     ? state.locale === 'vi'
-      ? `Hoàn thành bài học & nhận thưởng kỹ năng (+${res.xpAwarded} XP)!`
-      : `Lesson completed & skill reward granted (+${res.xpAwarded} XP)!`
+      ? `Hoàn thành bài học & nhận thưởng kỹ năng (${xpDisplay})!`
+      : `Lesson completed & skill reward granted (${xpDisplay})!`
     : res.evaluation.isCorrect
     ? state.locale === 'vi'
       ? res.xpAwarded > 0
-        ? `Trả lời đúng câu hỏi Học viện (+${res.xpAwarded} XP).`
+        ? `Trả lời đúng câu hỏi Học viện (${xpDisplay}).`
         : 'Trả lời đúng! (Đã ghi nhận thưởng trước đó).'
       : res.xpAwarded > 0
-      ? `Answered Academy challenge correctly (+${res.xpAwarded} XP).`
+      ? `Answered Academy challenge correctly (${xpDisplay}).`
       : 'Correct! (Reward already claimed previously).'
     : state.locale === 'vi'
-    ? `Chưa chính xác (+${res.xpAwarded} XP ôn tập). Xem giải thích và thử lại nhé!`
-    : `Not quite right (+${res.xpAwarded} review XP). Check feedback and try again!`;
+    ? res.xpAwarded > 0
+      ? `Chưa chính xác (+${res.xpAwarded} XP ôn tập). Xem giải thích và thử lại nhé!`
+      : 'Chưa chính xác. Xem giải thích và thử lại nhé!'
+    : res.xpAwarded > 0
+    ? `Not quite right (+${res.xpAwarded} review XP). Check feedback and try again!`
+    : 'Not quite right. Check feedback and try again!';
 
   return {
     state: {
       ...state,
       academy: res.nextAcademy,
       skills: res.nextSkills,
+      skillLedger: res.nextSkillLedger,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
@@ -7391,21 +7607,73 @@ export function saveAcademyLessonStepAction(
   };
 }
 
-export function completeAcademyLessonAction(
+export function completeAcademyLessonWithResultAction(
   state: GameState,
-  lessonId: string
-): GameState {
+  lessonId: string,
+  realNowMs = Date.now()
+): ActionResult {
   const curAcademy = state.academy ?? createInitialAcademyState();
   const res = completeAcademyLesson(
     curAcademy,
     lessonId,
-    state.gameClock.simEpochMs
+    state.gameClock.simEpochMs,
+    state.skills,
+    state.skillLedger,
+    state.locale
   );
-  if (!res.newlyCompleted && res.nextAcademy === curAcademy) return state;
-  return {
+  if (
+    !res.newlyCompleted &&
+    res.nextAcademy === curAcademy &&
+    res.xpAwarded === 0
+  ) {
+    return { state };
+  }
+  const xpSummary = formatSkillXpSummary(res.grantedBySkill, state.locale);
+  const nextState: GameState = {
     ...state,
     academy: res.nextAcademy,
+    ...(res.nextSkills ? { skills: res.nextSkills } : {}),
+    ...(res.nextSkillLedger ? { skillLedger: res.nextSkillLedger } : {}),
+    ...(res.xpAwarded > 0
+      ? {
+          nextIdCounter: state.nextIdCounter + 1,
+          activityLog: appendLog(
+            state,
+            state.locale === 'vi'
+              ? `Hoàn thành bài học Học viện${xpSummary ? ` (${xpSummary})` : ''}.`
+              : `Completed Academy lesson${xpSummary ? ` (${xpSummary})` : ''}.`,
+            'success',
+            realNowMs
+          ),
+        }
+      : {}),
   };
+  return {
+    state: nextState,
+    ...(res.xpAwarded > 0
+      ? {
+          toast: {
+            id: `toast_acad_done_${realNowMs}_${state.nextIdCounter}`,
+            title: res.trackJustCompleted
+              ? state.locale === 'vi'
+                ? 'Hoàn thành 100% Học viện!'
+                : 'Academy Track Completed!'
+              : state.locale === 'vi'
+              ? 'Hoàn thành Bài học!'
+              : 'Lesson Completed!',
+            detail: xpSummary || `+${res.xpAwarded} XP`,
+            tone: 'success',
+          },
+        }
+      : {}),
+  };
+}
+
+export function completeAcademyLessonAction(
+  state: GameState,
+  lessonId: string
+): GameState {
+  return completeAcademyLessonWithResultAction(state, lessonId).state;
 }
 
 export function getCompanyOperationalCounters(state: GameState): {
@@ -8623,8 +8891,8 @@ export function submitBossChatInstructionAction(
       agentId: 'agent_planner',
       messageType: 'approval_request',
       content: isVi
-        ? `Tác vụ này dự kiến dùng ~${Math.round(interp.estimate.estimatedTokens / 1000)}k tokens (${estCostText}) qua ${interp.estimate.modelId}. Founder hãy xác nhận để nhóm thực thi.`
-        : `This work will use ~${Math.round(interp.estimate.estimatedTokens / 1000)}k tokens (${estCostText}) on ${interp.estimate.modelId}. Please confirm to launch execution.`,
+        ? `Tác vụ này dự kiến dùng ~${Math.round(interp.estimate.estimatedTokens / 1000)}k tokens (${estCostText}) qua ${getModelDisplayName(interp.estimate.modelId, state.aiCore.models)}. Founder hãy xác nhận để nhóm thực thi.`
+        : `This work will use ~${Math.round(interp.estimate.estimatedTokens / 1000)}k tokens (${estCostText}) on ${getModelDisplayName(interp.estimate.modelId, state.aiCore.models)}. Please confirm to launch execution.`,
       createdAt: simMs + 1,
       suffix: `conf_${curState.nextIdCounter}`,
       status: 'pending',

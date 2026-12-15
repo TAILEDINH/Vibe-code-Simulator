@@ -803,8 +803,10 @@ export function applyMarketingCampaignToProduct(params: {
 
   const roll = deterministicFloat(params.seed + m.daysLive * 13 + m.awarenessScore);
   const luckMult = 0.65 + roll * 0.75; // 0.65x..1.40x probabilistic market response
+  const bizEff = Math.min(100, params.skills.business.level) + Math.max(0, params.skills.business.level - 100) * 0.25;
+  const prodEff = Math.min(100, params.skills.product.level) + Math.max(0, params.skills.product.level - 100) * 0.25;
   const skillBonus =
-    1 + params.skills.business.level * 0.01 + params.skills.product.level * 0.006;
+    1 + bizEff * 0.01 + prodEff * 0.006;
   const repBonus = 1 + Math.min(0.45, params.reputation * 0.015);
   const qualityGate =
     params.qualityScore >= 85
@@ -1006,7 +1008,8 @@ export function simulateProductBusinessDay(params: {
     (params.qualityScore >= 86 ? 1.25 : params.qualityScore >= 74 ? 0.85 : 0.3) *
     userConversionMult *
     pmfSignupToPaidMult;
-  const businessSkillMult = 1 + params.skills.business.level * 0.008;
+  const bizEffRev = Math.min(100, params.skills.business.level) + Math.max(0, params.skills.business.level - 100) * 0.25;
+  const businessSkillMult = 1 + bizEffRev * 0.008;
 
   // Revenue streams (strict cash collection basis)
   let adRevenueUsd = 0;

@@ -47,7 +47,7 @@
       "id": "s3_studio_impact",
       "sceneNumber": 3,
       "titleEn": "From One Model to Studio Agents",
-      "titleVi": "Một Nền tảng cho Toàn Xưởng AI",
+      "titleVi": "Một Nền tảng cho Toàn Vibe Studio",
       "startSec": 15.75,
       "endSec": 23.292,
       "learningPurposeEn": "Connect foundational AI pattern matching to Designer, Coder, and QA roles in game.",
@@ -546,7 +546,7 @@
         ]
       },
       "vi": {
-        "text": "Trong Xưởng AI,",
+        "text": "Trong Vibe Studio,",
         "words": [
           {
             "text": "Trong",
@@ -735,6 +735,6 @@
     }
   ],
   "references": [
-    "AI Factory AI Curriculum — Level 1 Foundations"
+    "Vibe Studio AI Curriculum — Level 1 Foundations"
   ]
 }

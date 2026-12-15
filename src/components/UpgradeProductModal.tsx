@@ -9,7 +9,9 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getAccountDisplayName,
   getActiveSubscriptions,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
 } from '../core/ai';
 import {
@@ -463,7 +465,7 @@ export function UpgradeProductModal({
                       : '';
                     return (
                       <option key={s.id} value={s.id}>
-                        {s.providerId.toUpperCase()} • {acct?.displayName ?? s.accountId}
+                        {getProviderDisplayName(s.providerId)} • {getAccountDisplayName(s.accountId, state.aiCore.accounts)}
                         {creditTag}
                       </option>
                     );

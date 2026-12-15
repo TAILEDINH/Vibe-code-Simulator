@@ -122,7 +122,7 @@ export function resolveStudioTargetEntities(
   const displayTitle =
     product?.title ??
     activeProj?.title ??
-    (state.locale === 'vi' ? 'AI Factory Studio' : 'AI Factory Studio');
+    (state.locale === 'vi' ? 'Vibe Code Studio' : 'Vibe Code Studio');
 
   return {
     product,

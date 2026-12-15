@@ -13,14 +13,18 @@ import { ProviderEmblem } from './visuals';
 
 export function getShortModelLabel(model: Pick<CoreModelSpec, 'id' | 'officialName'>): string {
   const cleaned = model.officialName
-    .replace(/^OpenAI\s+/i, '')
-    .replace(/^Anthropic\s+/i, '')
-    .replace(/^Google\s+/i, '')
-    .replace(/^Alibaba\s+/i, '')
-    .replace(/^Moonshot\s+/i, '')
-    .replace(/^Zhipu\s+/i, '')
-    .replace(/^Mistral\s+/i, '')
-    .replace(/^Meta\s+/i, '')
+    .replace(/^AetherMind\s+/i, '')
+    .replace(/^Veridian\s+/i, '')
+    .replace(/^Solstice\s+/i, '')
+    .replace(/^Kestrel\s+/i, '')
+    .replace(/^Valkyrie\s+/i, '')
+    .replace(/^Boreal\s+/i, '')
+    .replace(/^Cinder\s+/i, '')
+    .replace(/^Nocturne\s+/i, '')
+    .replace(/^JadeMatrix\s+/i, '')
+    .replace(/^Polyrhythm\s+/i, '')
+    .replace(/^OpenHerd\s+/i, '')
+    .replace(/^Tessera\s+/i, '')
     .trim();
   if (cleaned.length <= 20) return cleaned;
   return `${cleaned.slice(0, 18)}…`;
@@ -525,7 +529,7 @@ export function CompactAiSelectionBar({
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                       <strong>
-                        {inspectedModel.officialName} <span className="mono">({inspectedModel.id})</span>
+                        {inspectedModel.officialName} <span className="mono">({inspectedModel.displaySlug ?? inspectedModel.family})</span>
                       </strong>
                       <button
                         type="button"

@@ -924,71 +924,71 @@
       "endSec": 26.6,
       "placement": "bottom",
       "en": {
-        "text": "Separating Provider from Model gives your AI factory full cost and quality control.",
+        "text": "Separating Provider from Model gives your Vibe Studio full cost and quality control.",
         "words": [
           {
             "text": "Separating",
             "startSec": 22.7,
-            "endSec": 23.246
+            "endSec": 23.238
           },
           {
             "text": "Provider",
-            "startSec": 23.256,
-            "endSec": 23.692
+            "startSec": 23.248,
+            "endSec": 23.678
           },
           {
             "text": "from",
-            "startSec": 23.702,
-            "endSec": 23.921
+            "startSec": 23.688,
+            "endSec": 23.904
           },
           {
             "text": "Model",
-            "startSec": 23.931,
-            "endSec": 24.203
+            "startSec": 23.914,
+            "endSec": 24.183
           },
           {
             "text": "gives",
-            "startSec": 24.213,
-            "endSec": 24.486
+            "startSec": 24.193,
+            "endSec": 24.462
           },
           {
             "text": "your",
-            "startSec": 24.496,
-            "endSec": 24.715
+            "startSec": 24.472,
+            "endSec": 24.687
           },
           {
-            "text": "AI",
-            "startSec": 24.725,
-            "endSec": 24.834
+            "text": "Vibe",
+            "startSec": 24.697,
+            "endSec": 24.912
           },
           {
-            "text": "factory",
-            "startSec": 24.844,
-            "endSec": 25.226
+            "text": "Studio",
+            "startSec": 24.922,
+            "endSec": 25.245
           },
           {
             "text": "full",
-            "startSec": 25.236,
-            "endSec": 25.454
+            "startSec": 25.255,
+            "endSec": 25.47
           },
           {
             "text": "cost",
-            "startSec": 25.464,
-            "endSec": 25.682
+            "startSec": 25.48,
+            "endSec": 25.695
           },
           {
             "text": "and",
-            "startSec": 25.692,
-            "endSec": 25.856
+            "startSec": 25.705,
+            "endSec": 25.867
           },
           {
             "text": "quality",
-            "startSec": 25.866,
-            "endSec": 26.248
+            "startSec": 25.877,
+            "endSec": 26.253
           },
           {
             "text": "control.",
-            "startSec": 26.258,
+            "startSec": 26.263,
             "endSec": 26.6
           }
         ]

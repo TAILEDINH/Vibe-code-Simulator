@@ -1,5 +1,5 @@
 """
-24fps Virtual-Camera Cinematic Educational Video Engine for AI Factory Simulator.
+24fps Virtual-Camera Cinematic Educational Video Engine for Vibe Code Simulator.
 
 Pipeline:
 1. Synthesizes English narration per scene via Edge-TTS with exact WordBoundary timings.

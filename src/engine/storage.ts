@@ -4,6 +4,7 @@ import {
   getUnlockedAiAcademyLevels,
 } from '../core/academy';
 import { createInitialAgentFactoryState } from '../core/agents';
+import { reconcileSkillProgressionOnLoad } from '../core/skills';
 import {
   getActiveProductStudio,
   migrateVirtualOfficeToV2,
@@ -26,6 +27,7 @@ import {
   createDefaultRouterState,
   getEffectiveQuotaClockMs,
   migrateAndDeduplicateAiCore,
+  sanitizeLegacyBrandText,
   syncAccountWithPlan,
 } from '../core/ai';
 import { reconcileAndRecoverPausedProjects } from '../core/projects';
@@ -550,7 +552,20 @@ export function parseAndApplyOffline(
       autoResumeEligible: false,
     });
     hydratedAiCore = loadReconciled.nextAiCore;
-    const hydratedStudioProjects = loadReconciled.nextProjects;
+    const hydratedStudioProjects = loadReconciled.nextProjects.map((proj) => ({
+      ...proj,
+      deliverableSummary: proj.deliverableSummary
+        ? sanitizeLegacyBrandText(proj.deliverableSummary)
+        : proj.deliverableSummary,
+      timeline: Array.isArray(proj.timeline)
+        ? proj.timeline.map((e) => ({
+            ...e,
+            resultSummary: e.resultSummary
+              ? sanitizeLegacyBrandText(e.resultSummary)
+              : e.resultSummary,
+          }))
+        : proj.timeline,
+    }));
     const rawProductRegistry = Array.isArray(parsed.productRegistry)
       ? parsed.productRegistry
       : [];
@@ -559,7 +574,24 @@ export function parseAndApplyOffline(
       hydratedStudioProjects,
       hydratedAiCore.ledger
     ).map((prod) => {
-      if (!prod.businessMetrics) return prod;
+      const sanitizedVersions = Array.isArray(prod.versions)
+        ? prod.versions.map((vh) => ({
+            ...vh,
+            deliveryNotes: vh.deliveryNotes
+              ? sanitizeLegacyBrandText(vh.deliveryNotes)
+              : vh.deliveryNotes,
+          }))
+        : prod.versions;
+      const sanitizedStack = Array.isArray(prod.technologyStack)
+        ? prod.technologyStack.map((s) => sanitizeLegacyBrandText(s))
+        : prod.technologyStack;
+      if (!prod.businessMetrics) {
+        return {
+          ...prod,
+          versions: sanitizedVersions,
+          technologyStack: sanitizedStack,
+        };
+      }
       const models = getActiveMonetizationModels(prod.businessMetrics);
       const cohorts = ensureSubscriptionCohorts(
         prod.businessMetrics,
@@ -567,6 +599,8 @@ export function parseAndApplyOffline(
       );
       return {
         ...prod,
+        versions: sanitizedVersions,
+        technologyStack: sanitizedStack,
         businessMetrics: {
           ...prod.businessMetrics,
           monetizationModels: models,
@@ -637,6 +671,18 @@ export function parseAndApplyOffline(
         ? Math.round((parsed.money + voMigrated.creditCompensationUsd) * 100) / 100
         : base.money;
 
+    const reconciledSkills = reconcileSkillProgressionOnLoad({
+      skills: {
+        ...base.skills,
+        ...parsed.skills,
+      },
+      ledger: parsed.skillLedger,
+      academy: hydratedAcademy,
+      studioProjects: hydratedStudioProjects,
+      simEpochMs: hydratedClock.simEpochMs,
+      locale,
+    });
+
     let hydrated: GameState = {
       ...base,
       ...parsed,
@@ -703,10 +749,8 @@ export function parseAndApplyOffline(
           getDailyResetDayKey(hydratedClock.simEpochMs, BALANCE.dailyResetHour),
         dailyActivityCounts: parsed.calendar.dailyActivityCounts ?? {},
       },
-      skills: {
-        ...base.skills,
-        ...parsed.skills,
-      },
+      skills: reconciledSkills.nextSkills,
+      skillLedger: reconciledSkills.nextLedger,
       ideas:
         Array.isArray(parsed.ideas) && parsed.ideas.length > 0
           ? parsed.ideas

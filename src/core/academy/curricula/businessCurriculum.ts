@@ -282,7 +282,7 @@ export const BUSINESS_LESSONS: AcademyLesson[] = [
     misconceptionEn:
       'Misconception: "Paid ads always beat organic channels." Early-stage startups typically earn far higher ROI from targeted community and content.',
     gameplayBenefitVi:
-      'Tăng hiệu suất Marketing Reach & ROI% cho mọi chiến dịch trong AI Factory.',
+      'Tăng hiệu suất Marketing Reach & ROI% cho mọi chiến dịch trong Vibe Studio.',
     gameplayBenefitEn:
       'Increases Marketing Campaign Reach & Conversion ROI% across products.',
     sourceReference: 'YC Startup School — How to Get Your First Customers',
@@ -399,7 +399,7 @@ export const BUSINESS_LESSONS: AcademyLesson[] = [
       'Tối ưu ngân sách Provider Plan/API và mở khóa điều kiện tài chính nâng cấp Xưởng.',
     gameplayBenefitEn:
       'Improves Provider budget allocation and Business prerequisites for late-game expansion.',
-    sourceReference: 'OpenAI Billing & YC Runway Management',
+    sourceReference: 'AetherMind Billing & YC Runway Management',
     externalReferences: [
       VERIFIED_MEDIA_CATALOG.openai_billing_separation,
       VERIFIED_MEDIA_CATALOG.yc_startup_library,
@@ -438,7 +438,7 @@ export const BUSINESS_LESSONS: AcademyLesson[] = [
     visualCaptionVi:
       'Vòng lặp tăng trưởng kép từ Sản phẩm tốt -> Lãi ròng -> Hạ tầng Xưởng -> Danh mục Đa sản phẩm.',
     visualCaptionEn:
-      'Compounding growth flywheel linking product quality, net profit, and AI Factory scaling.',
+      'Compounding growth flywheel linking product quality, net profit, and Vibe Studio scaling.',
     transcriptVi:
       'Đưa sản phẩm đầu tay đạt lãi ròng ổn định trước rồi tái đầu tư vào Nhà xưởng, nâng cấp Cloud Auto-Scaler và đội ngũ song song.',
     transcriptEn:
@@ -448,23 +448,23 @@ export const BUSINESS_LESSONS: AcademyLesson[] = [
     definitionEn:
       'Sustainable growth scales multi-product revenue upon high retention, healthy margins, and scalable infrastructure.',
     exampleVi:
-      'Từ Phòng trọ nhỏ -> Startup Studio -> AI Factory Campus với danh mục 3+ sản phẩm đều có dòng tiền dương.',
+      'Từ Phòng trọ nhỏ -> Startup Studio -> Vibe Studio Campus với danh mục 3+ sản phẩm đều có dòng tiền dương.',
     exampleEn:
-      'Evolving from a tiny rented room to an AI Factory Campus powered by profitable live products.',
+      'Evolving from a tiny rented room to an Vibe Studio Campus powered by profitable live products.',
     misconceptionVi:
       'Ngộ nhận: "Tăng trưởng nhanh bằng mọi giá quan trọng hơn lợi nhuận đơn vị." Mô hình âm vốn trên mỗi khách hàng càng mở rộng càng sập nhanh.',
     misconceptionEn:
       'Misconception: "Growth at all costs always works out later." Scaling negative unit economics only accelerates insolvency.',
     gameplayBenefitVi:
-      'Đáp ứng điều kiện Business cấp cao để mở các giai đoạn AI Factory Campus.',
+      'Đáp ứng điều kiện Business cấp cao để mở các giai đoạn Vibe Studio Campus.',
     gameplayBenefitEn:
-      'Satisfies Business skill prerequisites for late-game AI Factory expansion.',
+      'Satisfies Business skill prerequisites for late-game Vibe Studio expansion.',
     sourceReference: 'Y Combinator — Sustainable Startup Growth',
     externalReferences: [VERIFIED_MEDIA_CATALOG.yc_startup_library],
     lastReviewedDate: '2026-12-07',
     prerequisites: ['financial_planning', 'market_competition'],
-    unlocksCapabilityVi: 'Điều kiện Kinh doanh mở Tổ hợp AI Factory Campus',
-    unlocksCapabilityEn: 'Business Prerequisite for AI Factory Campus',
+    unlocksCapabilityVi: 'Điều kiện Kinh doanh mở Tổ hợp Vibe Studio Campus',
+    unlocksCapabilityEn: 'Business Prerequisite for Vibe Studio Campus',
   },
 ];
 
@@ -663,7 +663,7 @@ export const BUSINESS_QUESTIONS: AcademyQuestion[] = [
     explanationEn: 'Reinvesting profit into unit-cost reductions and parallel capacity builds compounding factory scale.',
     learningObjectiveVi: 'Kết hợp tăng trưởng sản phẩm và mở rộng hạ tầng.',
     learningObjectiveEn: 'Connect portfolio profits to facility scaling.',
-    gameplayTipVi: 'Đây là con đường chuẩn lên Stage 4–7 AI Factory Campus.',
+    gameplayTipVi: 'Đây là con đường chuẩn lên Stage 4–7 Vibe Studio Campus.',
     gameplayTipEn: 'Drives healthy progression through Facility Stages 4–7.',
   },
   {

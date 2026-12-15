@@ -236,7 +236,7 @@ export function AccountVisualCard({
         >
           {allowedModels.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.name} ({m.id})
+              {m.name}
             </option>
           ))}
         </select>

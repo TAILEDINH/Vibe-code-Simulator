@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { GraduationCap, PlayCircle } from 'lucide-react';
-import { SKILL_ORDER } from '../data/skills';
+import { SKILL_DEFINITIONS, SKILL_ORDER } from '../data/skills';
 import { getDict } from '../i18n';
 import { GameState, SkillId } from '../types/game';
 import type { AcademyTrackId, QuizSubmissionEvaluation } from '../core/academy/types';
 import { getCanonicalAcademyProgress } from '../core/academy';
+import { getSkillProgressSnapshot } from '../core/skills';
 import { GLOSSARY_VIDEO_CATALOG } from '../core/academy/glossaryVideoCatalog';
 import { AcademyQuizPanel } from './AcademyQuizPanel';
 import { GlossaryVideoModal } from './GlossaryVideoModal';
@@ -40,6 +41,72 @@ interface SkillAcademyProps {
   onSaveLessonStep?: (lessonId: string, step: number) => void;
   onCompleteLesson?: (lessonId: string) => void;
 }
+
+const PRIMARY_SKILL_ACTIVITIES: Record<
+  SkillId,
+  { vi: string[]; en: string[] }
+> = {
+  design: {
+    vi: [
+      'Học viện Thiết kế UI/UX (8 bài học + chứng chỉ)',
+      'Giai đoạn Thiết kế giao diện khi tạo Sản phẩm mới',
+      'Nâng cấp Sản phẩm hạng mục Cải thiện UI/UX',
+    ],
+    en: [
+      'Design Skills Academy (8 lessons + track bonus)',
+      'UI/UX Design stage during New Product Creation',
+      'Product Upgrades focused on UI/UX Redesign',
+    ],
+  },
+  technical: {
+    vi: [
+      'Học viện Kỹ thuật (8 bài học + chứng chỉ)',
+      'Giai đoạn Kiến trúc, Lập trình & Kiểm thử QA khi tạo Sản phẩm',
+      'Nâng cấp Tính năng mới, Sửa lỗi, Tái cấu trúc, Hiệu năng & Bảo mật',
+    ],
+    en: [
+      'Technical Skills Academy (8 lessons + track bonus)',
+      'Architecture, Implementation & QA stages on New Products',
+      'Product Upgrades: New Features, Bug Fixes, Refactoring, Performance & Security',
+    ],
+  },
+  product: {
+    vi: [
+      'Học viện Sản phẩm (8 bài học + chứng chỉ)',
+      'Lập kế hoạch, Nghiên cứu, Đánh giá & Bàn giao Sản phẩm',
+      'Nâng cấp Tính năng mới, Chiến lược & Nghiên cứu Thị trường',
+    ],
+    en: [
+      'Product Skills Academy (8 lessons + track bonus)',
+      'Planning, Discovery & Product Delivery milestones',
+      'Product Upgrades (Features & Strategy) + Business Strategy',
+    ],
+  },
+  business: {
+    vi: [
+      'Học viện Kinh doanh (8 bài học + chứng chỉ)',
+      'Chiến dịch Marketing & Áp dụng Chiến lược Định giá/Mô hình doanh thu',
+      'Nâng cấp Nội dung & Mô hình Kinh doanh + Bàn giao Sản phẩm',
+    ],
+    en: [
+      'Business Skills Academy (8 lessons + track bonus)',
+      'Marketing Campaigns & Business Strategy / Pricing updates',
+      'Content & Business Upgrades + Product Delivery',
+    ],
+  },
+  ai: {
+    vi: [
+      'Học viện Điều phối AI (10 bài học + chứng chỉ)',
+      'Điều phối Agent qua các giai đoạn Thiết kế, Kiến trúc, Code & QA',
+      'Hoàn thành Hợp đồng Vibe Studio & Nâng cấp quy trình AI',
+    ],
+    en: [
+      'AI Skills Academy (10 lessons + track bonus)',
+      'Steering AI Agents across Design, Architecture, Coding & QA',
+      'Vibe Studio Client Contracts & AI-assisted Product Upgrades',
+    ],
+  },
+};
 
 export function SkillAcademy({
   state,
@@ -177,6 +244,131 @@ export function SkillAcademy({
             >
               {isVi ? 'Vào 5 Học viện Thực hành' : 'Open 5 Practical Academies'}
             </button>
+          </div>
+
+          {/* Primary Activities & Recent Authoritative XP Ledger */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+              gap: 12,
+            }}
+          >
+            <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: 13 }}>
+                  {isVi ? 'Hoạt động Rèn luyện Chính' : 'Primary XP Activities'}
+                </strong>
+                {selectedSkill !== 'all' && (
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-outline"
+                    onClick={() => setSelectedSkill('all')}
+                  >
+                    {isVi ? 'Xem tất cả 5' : 'Show all 5'}
+                  </button>
+                )}
+              </div>
+              {(selectedSkill === 'all' ? SKILL_ORDER : [selectedSkill]).map((sk) => {
+                const def = SKILL_DEFINITIONS[sk];
+                const snap = getSkillProgressSnapshot(state.skills[sk]);
+                const acts = isVi
+                  ? PRIMARY_SKILL_ACTIVITIES[sk].vi
+                  : PRIMARY_SKILL_ACTIVITIES[sk].en;
+                return (
+                  <div
+                    key={sk}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      borderLeft: `3px solid ${def.color}`,
+                      background: 'var(--bg-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700 }}>
+                      <span>{d.skills[sk].name}</span>
+                      <span className="mono">
+                        Lv.{snap.level} ({snap.currentXp}/{snap.xpForNextLevel} XP)
+                      </span>
+                    </div>
+                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                      {acts.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <strong style={{ fontSize: 13 }}>
+                {isVi ? 'Nhật ký XP Gần đây (Sổ cái Chuẩn)' : 'Recent XP Gains (Authoritative Ledger)'}
+              </strong>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  maxHeight: 340,
+                  overflowY: 'auto',
+                }}
+              >
+                {(state.skillLedger?.recentEvents ?? [])
+                  .filter((ev) => selectedSkill === 'all' || ev.skillId === selectedSkill)
+                  .slice(0, 18)
+                  .map((ev) => {
+                    const def = SKILL_DEFINITIONS[ev.skillId];
+                    return (
+                      <div
+                        key={ev.eventId}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 9px',
+                          borderRadius: 8,
+                          background: 'var(--bg-subtle)',
+                          fontSize: 11.5,
+                        }}
+                      >
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+                          <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                            {isVi ? ev.labelVi : ev.labelEn}
+                          </span>
+                          <span style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>
+                            {d.skills[ev.skillId].shortName} • {ev.sourceSystem}
+                          </span>
+                        </div>
+                        <span
+                          className="pill mono"
+                          style={{
+                            borderColor: def.color,
+                            color: 'var(--text-primary)',
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          +{ev.xpAwarded} XP
+                        </span>
+                      </div>
+                    );
+                  })}
+                {(state.skillLedger?.recentEvents ?? []).filter(
+                  (ev) => selectedSkill === 'all' || ev.skillId === selectedSkill
+                ).length === 0 && (
+                  <div style={{ fontSize: 12, color: 'var(--ink-secondary)', padding: 8 }}>
+                    {isVi
+                      ? 'Hoàn thành bài học Học viện, tạo Sản phẩm mới hoặc Nâng cấp Sản phẩm để ghi nhận XP.'
+                      : 'Complete Academy lessons, create products, or ship upgrades to record XP gains.'}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

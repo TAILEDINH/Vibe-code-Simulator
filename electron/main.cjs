@@ -10,18 +10,57 @@ const {
   shell,
 } = require('electron');
 
-app.setName('AI Factory Simulator');
+app.setName('Vibe Code Simulator');
+
+function migrateLegacyUserDataIfNeeded() {
+  try {
+    const newUserData = app.getPath('userData');
+    const legacyUserData = path.join(app.getPath('appData'), 'AI Factory Simulator');
+    if (
+      !legacyUserData ||
+      path.resolve(legacyUserData) === path.resolve(newUserData) ||
+      !fs.existsSync(legacyUserData)
+    ) {
+      return;
+    }
+    const newHasSaves =
+      fs.existsSync(path.join(newUserData, 'saves')) ||
+      fs.existsSync(path.join(newUserData, 'save_v2.json'));
+    if (newHasSaves) return;
+
+    fs.mkdirSync(newUserData, { recursive: true });
+    for (const entry of ['saves', 'save_v2.json', 'save_v2.json.bak', 'settings.json']) {
+      const src = path.join(legacyUserData, entry);
+      const dst = path.join(newUserData, entry);
+      if (fs.existsSync(src) && !fs.existsSync(dst)) {
+        fs.cpSync(src, dst, { recursive: true });
+      }
+    }
+  } catch (err) {
+    console.warn('Legacy userData migration skipped:', err?.message || err);
+  }
+}
 
 const smokeArgEarly = process.argv.find((a) => a.startsWith('--smoke-test='));
 const smokeReportEarly = smokeArgEarly ? smokeArgEarly.slice('--smoke-test='.length) : null;
+const perfArgEarly = process.argv.find((a) => a.startsWith('--perf-audit='));
+const perfReportEarly = perfArgEarly ? perfArgEarly.slice('--perf-audit='.length) : null;
+const physPerfArgEarly = process.argv.find((a) => a.startsWith('--physical-perf-audit='));
+const physPerfReportEarly = physPerfArgEarly ? physPerfArgEarly.slice('--physical-perf-audit='.length) : null;
 if (process.env.AIFACTORY_USER_DATA_DIR) {
   app.setPath('userData', path.resolve(process.env.AIFACTORY_USER_DATA_DIR));
 } else if (smokeReportEarly) {
   app.setPath('userData', path.join(path.dirname(path.resolve(smokeReportEarly)), 'smoke_userdata'));
+} else if (perfReportEarly) {
+  app.setPath('userData', path.join(path.dirname(path.resolve(perfReportEarly)), 'perf_userdata'));
+} else if (physPerfReportEarly) {
+  app.setPath('userData', path.join(path.dirname(path.resolve(physPerfReportEarly)), 'phys_perf_userdata'));
+} else {
+  migrateLegacyUserDataIfNeeded();
 }
 
 // Enforce single running instance unless isolated test directory is explicitly requested
-const isIsolatedTest = Boolean(process.env.AIFACTORY_USER_DATA_DIR || smokeReportEarly);
+const isIsolatedTest = Boolean(process.env.AIFACTORY_USER_DATA_DIR || smokeReportEarly || perfReportEarly || physPerfReportEarly);
 const gotLock = isIsolatedTest ? true : app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -228,8 +267,660 @@ function parseSmokeArgs() {
   const reportPath = smokeArg ? smokeArg.slice('--smoke-test='.length) : null;
   const roomAuditArg = process.argv.find((a) => a.startsWith('--room-audit='));
   const roomAuditDir = roomAuditArg ? roomAuditArg.slice('--room-audit='.length) : null;
+  const perfAuditArg = process.argv.find((a) => a.startsWith('--perf-audit='));
+  const perfAuditPath = perfAuditArg ? perfAuditArg.slice('--perf-audit='.length) : null;
+  const physPerfAuditArg = process.argv.find((a) => a.startsWith('--physical-perf-audit='));
+  const physPerfAuditPath = physPerfAuditArg ? physPerfAuditArg.slice('--physical-perf-audit='.length) : null;
   const offline = process.argv.includes('--offline');
-  return { reportPath, roomAuditDir, offline };
+  return { reportPath, roomAuditDir, perfAuditPath, physPerfAuditPath, offline };
+}
+
+async function runPerfAudit(win, perfAuditPath, offline) {
+  const consoleErrors = [];
+  win.webContents.on('console-message', (_e, level, message) => {
+    if (level >= 3) consoleErrors.push(message);
+  });
+  if (offline) {
+    try {
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Network.enable');
+      await win.webContents.debugger.sendCommand('Network.emulateNetworkConditions', {
+        offline: true,
+        latency: 0,
+        downloadThroughput: 0,
+        uploadThroughput: 0,
+      });
+    } catch (err) {
+      consoleErrors.push('offline-emulation-error: ' + err.message);
+    }
+  }
+
+  await new Promise((resolve) => {
+    if (!win.webContents.isLoading()) resolve();
+    else win.webContents.once('did-finish-load', resolve);
+  });
+  await new Promise((r) => setTimeout(r, 1200));
+
+  const outDir = path.dirname(path.resolve(perfAuditPath));
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const measureHelper = `
+    const measureFrames = (frameCount, onTick) => new Promise((resolve) => {
+      const deltas = [];
+      let prev = performance.now();
+      let idx = 0;
+      const step = (now) => {
+        try {
+          if (idx > 0) deltas.push(now - prev);
+          prev = now;
+          if (onTick) onTick(idx);
+          idx += 1;
+          if (idx <= frameCount) {
+            requestAnimationFrame(step);
+          } else {
+            const sorted = [...deltas].sort((a, b) => a - b);
+            const sum = deltas.reduce((s, x) => s + x, 0);
+            const avgMs = deltas.length ? sum / deltas.length : 0;
+            const p50Ms = sorted[Math.floor(sorted.length * 0.50)] || 0;
+            const p95Ms = sorted[Math.floor(sorted.length * 0.95)] || 0;
+            const p99Ms = sorted[Math.floor(sorted.length * 0.99)] || 0;
+            const top1PctCount = Math.max(1, Math.ceil(sorted.length * 0.01));
+            const worstSlice = sorted.slice(-top1PctCount);
+            const worstAvgMs = worstSlice.reduce((s, x) => s + x, 0) / worstSlice.length;
+            const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null;
+            resolve({
+              frames: deltas.length,
+              avgMs: Number(avgMs.toFixed(2)),
+              avgFps: avgMs > 0 ? Number((1000 / avgMs).toFixed(1)) : 0,
+              p50Ms: Number(p50Ms.toFixed(2)),
+              p95Ms: Number(p95Ms.toFixed(2)),
+              p99Ms: Number(p99Ms.toFixed(2)),
+              onePercentLowFps: worstAvgMs > 0 ? Number((1000 / worstAvgMs).toFixed(1)) : 0,
+              longFrames33ms: deltas.filter((d) => d > 33.4).length,
+              longFrames50ms: deltas.filter((d) => d > 50).length,
+              heapUsedMb: mem,
+            });
+          }
+        } catch (err) {
+          resolve({ error: err && err.message ? err.message : String(err), frames: deltas.length });
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  `;
+
+  // 1. Main Menu FPS
+  const mainMenuPerf = await win.webContents.executeJavaScript(`
+    (async () => {
+      ${measureHelper}
+      const stats = await measureFrames(120);
+      return { screen: 'main_menu', dpr: window.devicePixelRatio, innerW: window.innerWidth, innerH: window.innerHeight, ...stats };
+    })();
+  `);
+
+  // 2. Enter New Game -> Physical Space FPS
+  const physicalPerf = await win.webContents.executeJavaScript(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const newBtn = document.querySelector('[data-testid="menu-new-game-btn"]');
+      if (newBtn) newBtn.click();
+      await wait(250);
+      const confirmBtn = document.querySelector('[data-testid="new-game-confirm-btn"]');
+      if (confirmBtn) confirmBtn.click();
+      await wait(900);
+      ${measureHelper}
+      const hasPhys = Boolean(document.querySelector('[data-testid="physical-space-25d-canvas"]'));
+      const stats = await measureFrames(120);
+      return { screen: 'physical_space', hasPhys, ...stats };
+    })();
+  `);
+
+  // 3. Switch to Virtual Studio -> Product Studio -> Build Studio
+  const buildEntry = await win.webContents.executeJavaScript(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const vBtn = document.querySelector('[data-testid="space-btn-virtual"]');
+      if (vBtn) vBtn.click();
+      await wait(450);
+      const openInd = document.querySelector('[data-testid="open-industry-software_saas"]') || document.querySelector('[data-testid^="open-industry-"]');
+      if (openInd) openInd.click();
+      await wait(450);
+      const openStudio = document.querySelector('[data-testid="open-product-studio-btn"]') || document.querySelector('[data-testid^="open-studio-"]');
+      if (openStudio) openStudio.click();
+      await wait(700);
+      ${measureHelper}
+      const studioIdle = await measureFrames(120);
+      const buildBtn = document.querySelector('[data-testid="office-build-mode-btn"]');
+      if (buildBtn) buildBtn.click();
+      await wait(450);
+      const buildIdle = await measureFrames(90);
+      return {
+        hasVirtualCanvas: Boolean(document.querySelector('[data-testid="virtual-office-25d-canvas"]')),
+        hasBuildToolbar: Boolean(document.querySelector('[data-testid="office-build-toolbar"]')),
+        studioIdle,
+        buildIdle,
+      };
+    })();
+  `);
+
+  // 4. Build Studio Hover Sweep + Wheel Zoom Stress + Alignment Telemetry
+  const buildInteraction = await win.webContents.executeJavaScript(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const furnNav = document.querySelector('[data-testid="build-nav-furniture"]') || document.querySelector('[data-testid="build-cat-furniture"]');
+      if (furnNav) furnNav.click();
+      await wait(250);
+      const deskItem = document.querySelector('[data-testid="build-item-desk_executive"]') || document.querySelector('[data-testid="build-item-desk_simple"]');
+      if (deskItem) deskItem.click();
+      await wait(250);
+
+      const canvas = document.querySelector('[data-testid="virtual-office-25d-canvas"]');
+      if (!canvas) return { error: 'no_canvas' };
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.56;
+      const cy = rect.top + rect.height * 0.48;
+
+      ${measureHelper}
+      const hoverSweep = await measureFrames(120, (idx) => {
+        const ang = idx * 0.12;
+        const mx = cx + Math.cos(ang) * 140;
+        const my = cy + Math.sin(ang) * 90;
+        canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: mx, clientY: my, bubbles: true }));
+      });
+
+      // Position pointer off-center and run 10 wheel zoom-in + 10 wheel zoom-out steps
+      const zx = rect.left + rect.width * 0.64;
+      const zy = rect.top + rect.height * 0.40;
+      canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: zx, clientY: zy, bubbles: true }));
+      await wait(120);
+      const dbgBefore = window.__virtualOfficeDebug ? window.__virtualOfficeDebug() : null;
+
+      const zoomStats = await measureFrames(90, (idx) => {
+        if (idx < 10) {
+          canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+        } else if (idx >= 40 && idx < 50) {
+          canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+        }
+      });
+      await wait(220);
+      const dbgAfter = window.__virtualOfficeDebug ? window.__virtualOfficeDebug() : null;
+
+      // Zoom in 4 ticks at off-center pointer and measure world coordinate stability
+      for (let i = 0; i < 4; i++) {
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+      }
+      await wait(320);
+      const dbgZoomed = window.__virtualOfficeDebug ? window.__virtualOfficeDebug() : null;
+
+      // Single-tick immediate 1st-frame response check
+      const zBefore1 = window.__virtualOfficeDebug().camera.zoom;
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+      await new Promise((r) => requestAnimationFrame(r));
+      const zAfter1Frame = window.__virtualOfficeDebug().camera.zoom;
+      await wait(240);
+
+      // Rapid alternating zoom in/out stress test
+      const rapidAlternatingStats = await measureFrames(60, (idx) => {
+        const dy = idx % 2 === 0 ? -120 : 120;
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+      });
+      await wait(200);
+
+      // Edge-of-viewport zoom anchor invariance check
+      const ex = rect.left + rect.width * 0.85;
+      const ey = rect.top + rect.height * 0.24;
+      canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: ex, clientY: ey, bubbles: true }));
+      await wait(60);
+      const edgeBefore = window.__virtualOfficeDebug().pointerGridFloat;
+      for (let i = 0; i < 6; i++) {
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: ex, clientY: ey, bubbles: true, cancelable: true }));
+      }
+      await wait(260);
+      const edgeAfter = window.__virtualOfficeDebug().pointerGridFloat;
+
+      // Panned-camera zoom anchor invariance check
+      window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 110, panY: -70, zoom: 0.62 } }));
+      await wait(120);
+      const panBefore = window.__virtualOfficeDebug().pointerGridFloat;
+      for (let i = 0; i < 5; i++) {
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: ex, clientY: ey, bubbles: true, cancelable: true }));
+      }
+      await wait(260);
+      const panAfter = window.__virtualOfficeDebug().pointerGridFloat;
+
+      return {
+        hoverSweep,
+        zoomStats,
+        rapidAlternatingStats,
+        singleTickFirstFrameDelta: zAfter1Frame - zBefore1,
+        edgeGridDrift: Math.hypot(edgeAfter.gx - edgeBefore.gx, edgeAfter.gy - edgeBefore.gy),
+        panGridDrift: Math.hypot(panAfter.gx - panBefore.gx, panAfter.gy - panBefore.gy),
+        dbgBefore,
+        dbgAfter,
+        dbgZoomed,
+      };
+    })();
+  `);
+
+  // Capture Build Studio alignment & full zoom-range transition screenshots
+  const captureShot = async (name) => {
+    const png = await win.webContents.capturePage();
+    const p = path.join(outDir, name);
+    fs.writeFileSync(p, png.toPNG());
+    return p;
+  };
+  await win.webContents.executeJavaScript(`
+    window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.62 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotDesk = await captureShot('build_desk_2x1.png');
+  const shotZoomMid = await captureShot('zoom_mid_062.png');
+
+  await win.webContents.executeJavaScript(`
+    window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.26 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 180));
+  const shotZoomFar = await captureShot('zoom_far_026.png');
+
+  await win.webContents.executeJavaScript(`
+    window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 0, panY: 0, zoom: 1.30 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 180));
+  const shotZoomIn = await captureShot('zoom_in_130.png');
+
+  await win.webContents.executeJavaScript(`
+    window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 0, panY: 0, zoom: 2.00 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 180));
+  const shotZoomClose = await captureShot('zoom_close_200.png');
+
+  await win.webContents.executeJavaScript(`
+    window.dispatchEvent(new CustomEvent('virtual-office-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.62 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+
+  await win.webContents.executeJavaScript(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const rotBtn = document.querySelector('[data-testid="build-rotate-btn"]');
+      if (rotBtn) rotBtn.click();
+      await wait(200);
+    })();
+  `);
+  const shotDeskRot = await captureShot('build_desk_1x2_rot.png');
+
+  await win.webContents.executeJavaScript(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const tblItem = document.querySelector('[data-testid="build-item-table_meeting"]');
+      if (tblItem) tblItem.click();
+      await wait(200);
+      const canvas = document.querySelector('[data-testid="virtual-office-25d-canvas"]');
+      if (canvas) {
+        const rect = canvas.getBoundingClientRect();
+        canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: rect.left + rect.width * 0.52, clientY: rect.top + rect.height * 0.50, bubbles: true }));
+      }
+      await wait(180);
+    })();
+  `);
+  const shotTable = await captureShot('build_table_2x2.png');
+
+  const report = {
+    ok: consoleErrors.length === 0 && Boolean(physicalPerf.hasPhys) && Boolean(buildEntry.hasVirtualCanvas),
+    consoleErrors,
+    mainMenuPerf,
+    physicalPerf,
+    buildEntry,
+    buildInteraction,
+    screenshots: { shotDesk, shotDeskRot, shotTable, shotZoomFar, shotZoomMid, shotZoomIn, shotZoomClose },
+  };
+  fs.writeFileSync(perfAuditPath, JSON.stringify(report, null, 2), 'utf8');
+  app.quit();
+}
+
+async function runPhysicalPerfAudit(win, physPerfAuditPath, offline) {
+  const consoleErrors = [];
+  win.webContents.on('console-message', (_e, level, message) => {
+    if (level >= 3) consoleErrors.push(message);
+  });
+  if (offline) {
+    try {
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('Network.enable');
+      await win.webContents.debugger.sendCommand('Network.emulateNetworkConditions', {
+        offline: true,
+        latency: 0,
+        downloadThroughput: 0,
+        uploadThroughput: 0,
+      });
+    } catch (err) {
+      consoleErrors.push('offline-emulation-error: ' + err.message);
+    }
+  }
+
+  // Clear isolated save so New Game starts cleanly every audit run
+  clearSaveSafe();
+
+  await new Promise((resolve) => {
+    if (!win.webContents.isLoading()) resolve();
+    else win.webContents.once('did-finish-load', resolve);
+  });
+  await new Promise((r) => setTimeout(r, 1200));
+
+  const outDir = path.dirname(path.resolve(physPerfAuditPath));
+  const shotsDir = path.join(outDir, 'phys_shots');
+  fs.mkdirSync(shotsDir, { recursive: true });
+  const prefix = path.basename(physPerfAuditPath, path.extname(physPerfAuditPath));
+
+  const captureShot = async (name) => {
+    const png = await win.webContents.capturePage();
+    const p = path.join(shotsDir, `${prefix}_${name}.png`);
+    fs.writeFileSync(p, png.toPNG());
+    return p;
+  };
+
+  const measureHelper = `
+    const measureFrames = (frameCount, onTick) => new Promise((resolve) => {
+      const deltas = [];
+      let prev = performance.now();
+      let idx = 0;
+      const step = (now) => {
+        try {
+          if (idx > 0) deltas.push(now - prev);
+          prev = now;
+          if (onTick) onTick(idx);
+          idx += 1;
+          if (idx <= frameCount) {
+            requestAnimationFrame(step);
+          } else {
+            const sorted = [...deltas].sort((a, b) => a - b);
+            const sum = deltas.reduce((s, x) => s + x, 0);
+            const avgMs = deltas.length ? sum / deltas.length : 0;
+            const p50Ms = sorted[Math.floor(sorted.length * 0.50)] || 0;
+            const p95Ms = sorted[Math.floor(sorted.length * 0.95)] || 0;
+            const p99Ms = sorted[Math.floor(sorted.length * 0.99)] || 0;
+            const top1PctCount = Math.max(1, Math.ceil(sorted.length * 0.01));
+            const worstSlice = sorted.slice(-top1PctCount);
+            const worstAvgMs = worstSlice.reduce((s, x) => s + x, 0) / worstSlice.length;
+            const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10 : null;
+            resolve({
+              frames: deltas.length,
+              avgMs: Number(avgMs.toFixed(2)),
+              avgFps: avgMs > 0 ? Number((1000 / avgMs).toFixed(1)) : 0,
+              p50Ms: Number(p50Ms.toFixed(2)),
+              p95Ms: Number(p95Ms.toFixed(2)),
+              p99Ms: Number(p99Ms.toFixed(2)),
+              onePercentLowFps: worstAvgMs > 0 ? Number((1000 / worstAvgMs).toFixed(1)) : 0,
+              longFrames33ms: deltas.filter((d) => d > 33.4).length,
+              longFrames50ms: deltas.filter((d) => d > 50).length,
+              heapUsedMb: mem,
+            });
+          }
+        } catch (err) {
+          resolve({ error: err && err.message ? err.message : String(err), frames: deltas.length });
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  `;
+
+  const evalWithTimeout = (stage, code, timeoutMs = 30000) =>
+    Promise.race([
+      win.webContents.executeJavaScript(code),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error(`[${stage}] executeJavaScript timed out after ${timeoutMs}ms`)), timeoutMs)
+      ),
+    ]);
+
+  // Enter New Game -> Physical Space
+  const enterResult = await evalWithTimeout('enter', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const newBtn = document.querySelector('[data-testid="menu-new-game-btn"]');
+      if (newBtn) newBtn.click();
+      await wait(300);
+      const confirmBtn = document.querySelector('[data-testid="new-game-confirm-btn"]');
+      if (confirmBtn) confirmBtn.click();
+      await wait(1100);
+      return {
+        hasPhys: Boolean(document.querySelector('[data-testid="physical-space-25d-canvas"]')),
+        hasDebug: typeof window.__physicalSpaceDebug === 'function',
+        dpr: window.devicePixelRatio,
+        innerW: window.innerWidth,
+        innerH: window.innerHeight,
+      };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioA');
+
+  // Scenario A: Quiet / Idle + Smooth Drag-Pan
+  const scenarioA = await evalWithTimeout('scenarioA', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      ${measureHelper}
+      const canvas = document.querySelector('[data-testid="physical-space-25d-canvas"]');
+      if (!canvas) return { error: 'no_canvas' };
+      const rect = canvas.getBoundingClientRect();
+      const dbgStart = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+      const idle = await measureFrames(120);
+
+      // Smooth drag-pan across neighborhood
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: cx, clientY: cy, button: 0, bubbles: true }));
+      const panSweep = await measureFrames(120, (idx) => {
+        const ang = idx * 0.08;
+        const mx = cx + Math.sin(ang) * 180;
+        const my = cy + Math.cos(ang) * 110;
+        canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: mx, clientY: my, bubbles: true }));
+      });
+      canvas.dispatchEvent(new MouseEvent('mouseup', { clientX: cx, clientY: cy, button: 0, bubbles: true }));
+      await wait(200);
+      const dbgEnd = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+      return { idle, panSweep, dbgStart, dbgEnd };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioB');
+
+  // Scenario B: Normal Daytime Pan + Continuous Wheel Zoom (0.48x <-> 1.90x)
+  const scenarioB = await evalWithTimeout('scenarioB', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      ${measureHelper}
+      const canvas = document.querySelector('[data-testid="physical-space-25d-canvas"]');
+      if (!canvas) return { error: 'no_canvas' };
+      const rect = canvas.getBoundingClientRect();
+      const zx = rect.left + rect.width * 0.58;
+      const zy = rect.top + rect.height * 0.46;
+      const dbgBefore = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+
+      // Wheel zoom out then zoom in continuously
+      const wheelZoom = await measureFrames(60, (idx) => {
+        if (idx < 14) {
+          canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 110, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+        } else if (idx >= 24 && idx < 42) {
+          canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+        }
+      });
+      await wait(150);
+
+      // Rapid alternating zoom + pan
+      canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: zx, clientY: zy, button: 0, bubbles: true }));
+      const rapidZoomPan = await measureFrames(45, (idx) => {
+        const dy = idx % 2 === 0 ? -120 : 120;
+        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, deltaMode: 0, clientX: zx, clientY: zy, bubbles: true, cancelable: true }));
+        canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: zx + Math.sin(idx * 0.15) * 90, clientY: zy + Math.cos(idx * 0.15) * 60, bubbles: true }));
+      });
+      canvas.dispatchEvent(new MouseEvent('mouseup', { clientX: zx, clientY: zy, button: 0, bubbles: true }));
+      await wait(200);
+      const dbgAfter = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+      return { wheelZoom, rapidZoomPan, dbgBefore, dbgAfter };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioC');
+
+  // Scenario C: Busy Neighborhood + Pedestrian Continuity Tracking
+  const scenarioC = await evalWithTimeout('scenarioC', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      ${measureHelper}
+      window.dispatchEvent(new CustomEvent('physical-space-sim-control', {
+        detail: { maxPedestrians: 36, maxVehicles: 14, spawnWarmupTicks: 16, simHour: 10.5 }
+      }));
+      await wait(350);
+
+      const canvas = document.querySelector('[data-testid="physical-space-25d-canvas"]');
+      const rect = canvas.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const prevPeds = new Map();
+      let backwardSnaps = 0;
+      let largeJumps = 0;
+      let samples = 0;
+
+      canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: cx, clientY: cy, button: 0, bubbles: true }));
+      const busyPerf = await measureFrames(120, (idx) => {
+        if (idx % 3 === 0) {
+          const mx = cx + Math.sin(idx * 0.09) * 140;
+          const my = cy + Math.cos(idx * 0.09) * 85;
+          canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: mx, clientY: my, bubbles: true }));
+        }
+        if (window.__physicalSpaceDebug) {
+          const dbg = window.__physicalSpaceDebug();
+          samples++;
+          for (const p of dbg.pedestrians || []) {
+            const pr = prevPeds.get(p.id);
+            if (pr) {
+              const dx = p.x - pr.x;
+              const dy = p.y - pr.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > 0.16) largeJumps++;
+              const prevDist = Math.hypot(pr.dx, pr.dy);
+              if (prevDist > 0.004 && dist > 0.008) {
+                const dot = (dx * pr.dx + dy * pr.dy) / (dist * prevDist);
+                if (dot < -0.5 && dist > 0.04) backwardSnaps++;
+              }
+              prevPeds.set(p.id, { x: p.x, y: p.y, dx, dy });
+            } else {
+              prevPeds.set(p.id, { x: p.x, y: p.y, dx: 0, dy: 0 });
+            }
+          }
+        }
+      });
+      canvas.dispatchEvent(new MouseEvent('mouseup', { clientX: cx, clientY: cy, button: 0, bubbles: true }));
+      const dbgBusyEnd = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+      return { busyPerf, samples, backwardSnaps, largeJumps, dbgBusyEnd };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioD');
+
+  // Scenario D: Extended Run & Leak Check (2 chunks x 180 frames)
+  const scenarioD = await evalWithTimeout('scenarioD', `
+    (async () => {
+      ${measureHelper}
+      const chunk1 = await measureFrames(180);
+      const chunk2 = await measureFrames(180);
+      return {
+        chunk1,
+        chunk2,
+        heapDeltaMb: (chunk1.heapUsedMb !== null && chunk2.heapUsedMb !== null)
+          ? Number((chunk2.heapUsedMb - chunk1.heapUsedMb).toFixed(2))
+          : null,
+      };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioE');
+
+  // Scenario E: Full 24h Day / Evening / Night / Dawn Cycle
+  const scenarioE = await evalWithTimeout('scenarioE', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const phases = [];
+      for (const hour of [10.0, 19.5, 23.25, 2.5, 7.25, 10.5]) {
+        window.dispatchEvent(new CustomEvent('physical-space-sim-control', {
+          detail: { simHour: hour, spawnWarmupTicks: 10 }
+        }));
+        await wait(120);
+        const dbg = window.__physicalSpaceDebug ? window.__physicalSpaceDebug() : null;
+        phases.push({
+          hour,
+          dailyPhase: dbg ? dbg.dailyPhase : null,
+          pedCount: dbg ? dbg.counts.pedestrians : null,
+          vehCount: dbg ? dbg.counts.vehicles : null,
+          valid: dbg ? dbg.validation.valid : null,
+        });
+      }
+      return { phases };
+    })();
+  `);
+
+  console.log('[phys-audit] starting scenarioF & screenshots');
+
+  // Scenario F: Save & Load Check
+  const saveCheck = await evalWithTimeout('scenarioF', `
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      window.dispatchEvent(new CustomEvent('aifactory-save-now'));
+      await wait(450);
+      return { localStorageKeys: Object.keys(localStorage).length };
+    })();
+  `);
+  const savedFileExists = Boolean(readSaveSafe());
+
+  // Visual Evidence Screenshots captured at end (matching proven runPerfAudit pattern)
+  await evalWithTimeout('shots', `
+    window.dispatchEvent(new CustomEvent('physical-space-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.98 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotDefault = await captureShot('default');
+
+  await evalWithTimeout('shots', `
+    window.dispatchEvent(new CustomEvent('physical-space-set-camera', { detail: { panX: 160, panY: -90, zoom: 0.98 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotPanned = await captureShot('panned');
+
+  await evalWithTimeout('shots', `
+    window.dispatchEvent(new CustomEvent('physical-space-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.50 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotZoomOut = await captureShot('zoom_out');
+
+  await evalWithTimeout('shots', `
+    window.dispatchEvent(new CustomEvent('physical-space-set-camera', { detail: { panX: 0, panY: 0, zoom: 1.65 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotZoomIn = await captureShot('zoom_in');
+
+  await evalWithTimeout('shots', `
+    window.dispatchEvent(new CustomEvent('physical-space-set-camera', { detail: { panX: 0, panY: 0, zoom: 0.98 } }));
+  `);
+  await new Promise((r) => setTimeout(r, 150));
+  const shotBusy1 = await captureShot('busy_1');
+  await new Promise((r) => setTimeout(r, 400));
+  const shotBusy2 = await captureShot('busy_2');
+  await new Promise((r) => setTimeout(r, 400));
+  const shotBusy3 = await captureShot('busy_3');
+
+  const report = {
+    ok: consoleErrors.length === 0 && Boolean(enterResult.hasPhys),
+    consoleErrors,
+    enterResult,
+    scenarioA,
+    scenarioB,
+    scenarioC,
+    scenarioD,
+    scenarioE,
+    scenarioF: { ...saveCheck, savedFileExists },
+    screenshots: { shotDefault, shotPanned, shotZoomOut, shotZoomIn, shotBusy1, shotBusy2, shotBusy3 },
+  };
+  fs.writeFileSync(physPerfAuditPath, JSON.stringify(report, null, 2), 'utf8');
+  app.quit();
 }
 
 async function runRoomAuditGallery(win, roomAuditDir, offline) {
@@ -1039,7 +1730,7 @@ function createMainWindow() {
     height: initialHeight,
     minWidth: 1024,
     minHeight: 680,
-    title: 'AI Factory Simulator',
+    title: 'Vibe Code Simulator',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
     backgroundColor: isDarkTheme ? '#0D1524' : '#F3E9D4',
     show: false,
@@ -1152,7 +1843,7 @@ function createMainWindow() {
 
   win.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     dialog.showErrorBox(
-      'AI Factory Simulator — Load Error',
+      'Vibe Code Simulator — Load Error',
       `Failed to load packaged application resources (${errorCode}): ${errorDescription}`
     );
   });
@@ -1162,7 +1853,7 @@ function createMainWindow() {
       type: 'error',
       buttons: ['Reload Application', 'Exit'],
       defaultId: 0,
-      title: 'AI Factory Simulator',
+      title: 'Vibe Code Simulator',
       message: 'The application renderer encountered an unexpected error.',
       detail: `Reason: ${details.reason}. Your saved studio data remains safe on disk.`,
     });
@@ -1298,9 +1989,9 @@ app.whenReady().then(() => {
   ipcMain.handle('slots:export-dialog', async (_event, defaultFileName, jsonContent) => {
     try {
       const res = await dialog.showSaveDialog(mainWindow || undefined, {
-        title: 'Export AI Factory Simulator Save',
-        defaultPath: path.join(app.getPath('documents'), String(defaultFileName || 'save.aifs.json')),
-        filters: [{ name: 'AI Factory Save (*.aifs.json, *.json)', extensions: ['json'] }],
+        title: 'Export Vibe Code Simulator Save',
+        defaultPath: path.join(app.getPath('documents'), String(defaultFileName || 'vibe-code-simulator-save.aifs.json')),
+        filters: [{ name: 'Vibe Code Simulator Save (*.aifs.json, *.json)', extensions: ['json'] }],
       });
       if (res.canceled || !res.filePath) return { ok: false, canceled: true };
       fs.writeFileSync(res.filePath, String(jsonContent || ''), 'utf8');
@@ -1312,9 +2003,9 @@ app.whenReady().then(() => {
   ipcMain.handle('slots:import-dialog', async () => {
     try {
       const res = await dialog.showOpenDialog(mainWindow || undefined, {
-        title: 'Import AI Factory Simulator Save',
+        title: 'Import Vibe Code Simulator Save',
         properties: ['openFile'],
-        filters: [{ name: 'AI Factory Save (*.aifs.json, *.json)', extensions: ['json'] }],
+        filters: [{ name: 'Vibe Code Simulator Save (*.aifs.json, *.json)', extensions: ['json'] }],
       });
       if (res.canceled || !res.filePaths || res.filePaths.length === 0) {
         return { ok: false, canceled: true };
@@ -1365,8 +2056,34 @@ app.whenReady().then(() => {
   });
 
   const win = createMainWindow();
-  const { reportPath, roomAuditDir, offline } = parseSmokeArgs();
-  if (roomAuditDir) {
+  const { reportPath, roomAuditDir, perfAuditPath, physPerfAuditPath, offline } = parseSmokeArgs();
+  if (physPerfAuditPath) {
+    runPhysicalPerfAudit(win, physPerfAuditPath, offline).catch((err) => {
+      try {
+        fs.mkdirSync(path.dirname(physPerfAuditPath), { recursive: true });
+        fs.writeFileSync(
+          physPerfAuditPath,
+          JSON.stringify({ ok: false, error: err?.message || String(err) }, null, 2)
+        );
+      } catch {
+        // Ignore
+      }
+      app.quit();
+    });
+  } else if (perfAuditPath) {
+    runPerfAudit(win, perfAuditPath, offline).catch((err) => {
+      try {
+        fs.mkdirSync(path.dirname(perfAuditPath), { recursive: true });
+        fs.writeFileSync(
+          perfAuditPath,
+          JSON.stringify({ ok: false, error: err?.message || String(err) }, null, 2)
+        );
+      } catch {
+        // Ignore
+      }
+      app.quit();
+    });
+  } else if (roomAuditDir) {
     runRoomAuditGallery(win, roomAuditDir, offline).catch((err) => {
       try {
         fs.mkdirSync(roomAuditDir, { recursive: true });

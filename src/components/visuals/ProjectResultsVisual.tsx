@@ -1,3 +1,4 @@
+import { getProviderDisplayName } from '../../core/ai';
 import { StudioProject } from '../../core/projects';
 import { formatCompactTokens, formatCurrency, formatUsdCost } from '../../i18n/format';
 import { Locale } from '../../i18n/types';
@@ -63,7 +64,7 @@ export function ProjectResultsVisual({
 
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-            <ProviderEmblem providerId={project.providerId} size={24} title={project.providerId} />
+            <ProviderEmblem providerId={project.providerId} size={24} title={getProviderDisplayName(project.providerId)} />
             <strong style={{ fontSize: 15 }}>{project.title}</strong>
             <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
               <GameIcon name="milestone" size={11} /> {isVi ? 'Bàn giao Thành công' : 'Delivered'}

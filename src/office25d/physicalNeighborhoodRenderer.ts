@@ -15,7 +15,11 @@ import {
   ResidentialBuilding,
   getPhysicalNeighborhoodLayout,
 } from './physicalNeighborhoodLayout';
-import type { AmbientRenderSnapshot } from './physicalAmbientSim';
+import type {
+  AmbientRenderSnapshot,
+  InterpolatedPedestrian,
+  InterpolatedVehicle,
+} from './physicalAmbientSim';
 import {
   drawAmbientPedestrian,
   drawAmbientVehicle,
@@ -1002,6 +1006,500 @@ function drawFenceSegment(
  * Helper to draw all depth-sorted 3D outdoor entities (buildings, trees, props, fences)
  * belonging to a specific depth bucket ('behind_apt' or 'front_apt').
  */
+interface PackedBuildingEntry {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  minX: number;
+  minY: number;
+  cssW: number;
+  cssH: number;
+}
+
+interface BuildingAtlasCache {
+  key: string;
+  bakeZoom: number;
+  canvas: HTMLCanvasElement;
+  entries: Map<string, PackedBuildingEntry>;
+}
+
+interface TreeAtlasEntry {
+  sx: number;
+  sy: number;
+  sw: number;
+  sh: number;
+  minX: number;
+  minY: number;
+  cssW: number;
+  cssH: number;
+  anchorZ: number;
+}
+
+interface TreeAtlasCache {
+  key: string;
+  bakeZoom: number;
+  canvas: HTMLCanvasElement;
+  entries: Map<string, TreeAtlasEntry>;
+}
+
+let buildingAtlasCache: BuildingAtlasCache | null = null;
+let treeAtlasCache: TreeAtlasCache | null = null;
+let groundRebuilds = 0;
+let buildingAtlasRebuilds = 0;
+let treeAtlasRebuilds = 0;
+
+export function getPhysicalNeighborhoodRenderStats(): {
+  groundRebuilds: number;
+  buildingAtlasRebuilds: number;
+  treeAtlasRebuilds: number;
+} {
+  return {
+    groundRebuilds,
+    buildingAtlasRebuilds,
+    treeAtlasRebuilds,
+  };
+}
+
+const BUILDING_ATLAS_BAKE_ZOOM = 1.0;
+const TREE_ATLAS_BAKE_ZOOM = 1.0;
+
+function treeTemplateKey(tr: NeighborhoodTree): string {
+  return `${tr.kind}_${tr.canopyRadiusTiles.toFixed(2)}_${tr.heightZ}`;
+}
+
+function ensureBuildingAtlas(
+  buildings: ResidentialBuilding[],
+  anchorZ: number
+): BuildingAtlasCache | null {
+  const bakeZoom = BUILDING_ATLAS_BAKE_ZOOM;
+  const dpr = Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+  const dprKey = Math.round(dpr * 100);
+  const key = `${anchorZ}_${dprKey}_${buildings.length}`;
+  if (buildingAtlasCache && buildingAtlasCache.key === key) {
+    return buildingAtlasCache;
+  }
+
+  const measured: Array<{
+    b: ResidentialBuilding;
+    minX: number;
+    minY: number;
+    cssW: number;
+    cssH: number;
+  }> = [];
+
+  for (const b of buildings) {
+    const zMax = GROUND_ELEVATION_Z + 2.6 + PHYSICAL_APARTMENT_PLINTH_PX + b.heightZ + 28;
+    const pts = [
+      projectWorld3D(b.gx, b.gy, GROUND_ELEVATION_Z, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx + b.w, b.gy, GROUND_ELEVATION_Z, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx + b.w, b.gy + b.h, GROUND_ELEVATION_Z, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx, b.gy + b.h, GROUND_ELEVATION_Z, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx, b.gy, zMax, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx + b.w, b.gy, zMax, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx + b.w, b.gy + b.h, zMax, 0, 0, bakeZoom, anchorZ),
+      projectWorld3D(b.gx, b.gy + b.h, zMax, 0, 0, bakeZoom, anchorZ),
+    ];
+    let minSx = Infinity;
+    let maxSx = -Infinity;
+    let minSy = Infinity;
+    let maxSy = -Infinity;
+    for (const p of pts) {
+      if (p.sx < minSx) minSx = p.sx;
+      if (p.sx > maxSx) maxSx = p.sx;
+      if (p.sy < minSy) minSy = p.sy;
+      if (p.sy > maxSy) maxSy = p.sy;
+    }
+    const padX = Math.ceil(28 * bakeZoom + 12);
+    const padY = Math.ceil(24 * bakeZoom + 12);
+    const minX = Math.floor(minSx - padX);
+    const minY = Math.floor(minSy - padY);
+    const cssW = Math.max(8, Math.ceil(maxSx + padX) - minX);
+    const cssH = Math.max(8, Math.ceil(maxSy + padY) - minY);
+    measured.push({ b, minX, minY, cssW, cssH });
+  }
+
+  const maxRowW = 2048;
+  let curX = 0;
+  let curY = 0;
+  let rowH = 0;
+  let totalW = 0;
+  const placements: Array<{
+    item: (typeof measured)[number];
+    ax: number;
+    ay: number;
+  }> = [];
+
+  for (const item of measured) {
+    if (curX > 0 && curX + item.cssW > maxRowW) {
+      curX = 0;
+      curY += rowH + 2;
+      rowH = 0;
+    }
+    placements.push({ item, ax: curX, ay: curY });
+    curX += item.cssW + 2;
+    if (curX > totalW) totalW = curX;
+    if (item.cssH > rowH) rowH = item.cssH;
+  }
+  const totalH = Math.max(8, curY + rowH);
+  totalW = Math.max(8, totalW);
+
+  const canvas = buildingAtlasCache?.canvas ?? document.createElement('canvas');
+  canvas.width = Math.max(8, Math.round(totalW * dpr));
+  canvas.height = Math.max(8, Math.round(totalH * dpr));
+  const octx = canvas.getContext('2d');
+  if (!octx) return null;
+
+  const scaleX = canvas.width / totalW;
+  const scaleY = canvas.height / totalH;
+  octx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  octx.clearRect(0, 0, totalW, totalH);
+
+  const entries = new Map<string, PackedBuildingEntry>();
+  for (const { item, ax, ay } of placements) {
+    octx.save();
+    octx.beginPath();
+    octx.rect(ax, ay, item.cssW, item.cssH);
+    octx.clip();
+    drawResidentialBuilding(
+      octx,
+      item.b,
+      ax - item.minX,
+      ay - item.minY,
+      bakeZoom,
+      anchorZ
+    );
+    octx.restore();
+    entries.set(item.b.id, {
+      sx: ax * scaleX,
+      sy: ay * scaleY,
+      sw: item.cssW * scaleX,
+      sh: item.cssH * scaleY,
+      minX: item.minX,
+      minY: item.minY,
+      cssW: item.cssW,
+      cssH: item.cssH,
+    });
+  }
+
+  buildingAtlasRebuilds += 1;
+  buildingAtlasCache = { key, bakeZoom, canvas, entries };
+  return buildingAtlasCache;
+}
+
+function ensureTreeAtlas(
+  trees: NeighborhoodTree[],
+  anchorZ: number
+): TreeAtlasCache | null {
+  const bakeZoom = TREE_ATLAS_BAKE_ZOOM;
+  const dpr = Math.min(1.5, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+  const dprKey = Math.round(dpr * 100);
+  const templates = new Map<string, NeighborhoodTree>();
+  for (const tr of trees) {
+    const tk = treeTemplateKey(tr);
+    if (!templates.has(tk)) templates.set(tk, tr);
+  }
+  const key = `${anchorZ}_${dprKey}_${templates.size}`;
+  if (treeAtlasCache && treeAtlasCache.key === key) {
+    return treeAtlasCache;
+  }
+
+  const measured: Array<{
+    tk: string;
+    tr: NeighborhoodTree;
+    minX: number;
+    minY: number;
+    cssW: number;
+    cssH: number;
+  }> = [];
+
+  for (const [tk, tr] of templates) {
+    const base = projectWorld3D(0, 0, GROUND_ELEVATION_Z, 0, 0, bakeZoom, anchorZ);
+    const top = projectWorld3D(0, 0, GROUND_ELEVATION_Z + tr.heightZ, 0, 0, bakeZoom, anchorZ);
+    const r = tr.canopyRadiusTiles * 25.5 * bakeZoom;
+    const minX = Math.floor(-r * 1.45 - 6);
+    const maxX = Math.ceil(r * 1.45 + 6);
+    const minY = Math.floor(top.sy - r * 1.15 - 6);
+    const maxY = Math.ceil(base.sy + r * 0.65 + 6);
+    measured.push({
+      tk,
+      tr,
+      minX,
+      minY,
+      cssW: Math.max(8, maxX - minX),
+      cssH: Math.max(8, maxY - minY),
+    });
+  }
+
+  let curX = 0;
+  let curY = 0;
+  let rowH = 0;
+  let totalW = 0;
+  const maxRowW = 1024;
+  const placements: Array<{ item: (typeof measured)[number]; ax: number; ay: number }> = [];
+  for (const item of measured) {
+    if (curX > 0 && curX + item.cssW > maxRowW) {
+      curX = 0;
+      curY += rowH + 2;
+      rowH = 0;
+    }
+    placements.push({ item, ax: curX, ay: curY });
+    curX += item.cssW + 2;
+    if (curX > totalW) totalW = curX;
+    if (item.cssH > rowH) rowH = item.cssH;
+  }
+  totalW = Math.max(8, totalW);
+  const totalH = Math.max(8, curY + rowH);
+
+  const canvas = treeAtlasCache?.canvas ?? document.createElement('canvas');
+  canvas.width = Math.max(8, Math.round(totalW * dpr));
+  canvas.height = Math.max(8, Math.round(totalH * dpr));
+  const octx = canvas.getContext('2d');
+  if (!octx) return null;
+
+  const scaleX = canvas.width / totalW;
+  const scaleY = canvas.height / totalH;
+  octx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  octx.clearRect(0, 0, totalW, totalH);
+
+  const entries = new Map<string, TreeAtlasEntry>();
+  for (const { item, ax, ay } of placements) {
+    const pseudo: NeighborhoodTree = { ...item.tr, gx: 0, gy: 0 };
+    octx.save();
+    octx.beginPath();
+    octx.rect(ax, ay, item.cssW, item.cssH);
+    octx.clip();
+    drawGroundedTree(octx, pseudo, ax - item.minX, ay - item.minY, bakeZoom, anchorZ);
+    octx.restore();
+    entries.set(item.tk, {
+      sx: ax * scaleX,
+      sy: ay * scaleY,
+      sw: item.cssW * scaleX,
+      sh: item.cssH * scaleY,
+      minX: item.minX,
+      minY: item.minY,
+      cssW: item.cssW,
+      cssH: item.cssH,
+      anchorZ,
+    });
+  }
+
+  treeAtlasRebuilds += 1;
+  treeAtlasCache = { key, bakeZoom, canvas, entries };
+  return treeAtlasCache;
+}
+
+function drawCachedResidentialBuilding(
+  ctx: CanvasRenderingContext2D,
+  b: ResidentialBuilding,
+  atlas: BuildingAtlasCache | null,
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number,
+  viewportW?: number,
+  viewportH?: number
+): void {
+  const entry = atlas?.entries.get(b.id);
+  if (!entry || !atlas) {
+    drawResidentialBuilding(ctx, b, originX, originY, zoom, anchorZ);
+    return;
+  }
+  const scale = zoom / atlas.bakeZoom;
+  const dx = originX + entry.minX * scale;
+  const dy = originY + entry.minY * scale;
+  const dw = entry.cssW * scale;
+  const dh = entry.cssH * scale;
+  if (
+    viewportW !== undefined &&
+    viewportH !== undefined &&
+    (dx + dw < -24 || dx > viewportW + 24 || dy + dh < -24 || dy > viewportH + 24)
+  ) {
+    return;
+  }
+  ctx.drawImage(
+    atlas.canvas,
+    entry.sx,
+    entry.sy,
+    entry.sw,
+    entry.sh,
+    dx,
+    dy,
+    dw,
+    dh
+  );
+}
+
+function drawCachedTree(
+  ctx: CanvasRenderingContext2D,
+  tr: NeighborhoodTree,
+  atlas: TreeAtlasCache | null,
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number,
+  viewportW?: number,
+  viewportH?: number
+): void {
+  const entry = atlas?.entries.get(treeTemplateKey(tr));
+  if (!entry || !atlas) {
+    drawGroundedTree(ctx, tr, originX, originY, zoom, anchorZ);
+    return;
+  }
+  const scale = zoom / atlas.bakeZoom;
+  const pt = projectWorld3D(tr.gx, tr.gy, GROUND_ELEVATION_Z, originX, originY, zoom, anchorZ);
+  const dx = pt.sx + entry.minX * scale;
+  const dy = pt.sy + (entry.minY - entry.anchorZ) * scale;
+  const dw = entry.cssW * scale;
+  const dh = entry.cssH * scale;
+  if (
+    viewportW !== undefined &&
+    viewportH !== undefined &&
+    (dx + dw < -24 || dx > viewportW + 24 || dy + dh < -24 || dy > viewportH + 24)
+  ) {
+    return;
+  }
+  ctx.drawImage(
+    atlas.canvas,
+    entry.sx,
+    entry.sy,
+    entry.sw,
+    entry.sh,
+    dx,
+    dy,
+    dw,
+    dh
+  );
+}
+
+type StaticOutdoorItem =
+  | { kind: 'fence'; depth: number; tie: number; f: NeighborhoodFenceSegment }
+  | { kind: 'building'; depth: number; tie: number; b: ResidentialBuilding }
+  | { kind: 'prop'; depth: number; tie: number; p: NeighborhoodProp }
+  | { kind: 'tree'; depth: number; tie: number; tr: NeighborhoodTree };
+
+type DynamicOutdoorItem =
+  | { kind: 'vehicle'; depth: number; tie: number; v: InterpolatedVehicle }
+  | { kind: 'ped'; depth: number; tie: number; ped: InterpolatedPedestrian };
+
+const staticOutdoorListCache = new Map<string, StaticOutdoorItem[]>();
+const dynamicOutdoorScratch: DynamicOutdoorItem[] = [];
+
+function getSortedStaticOutdoorItems(
+  layout: PhysicalNeighborhoodLayout,
+  bucket: 'behind_apt' | 'front_apt'
+): StaticOutdoorItem[] {
+  const key = `${layout.roomW}x${layout.roomH}_${layout.isHighRiseStage ? 'hq' : 'res'}_${bucket}`;
+  const cached = staticOutdoorListCache.get(key);
+  if (cached) return cached;
+
+  const items: StaticOutdoorItem[] = [];
+  for (const f of layout.fences) {
+    if (f.depthBucket !== bucket) continue;
+    items.push({
+      kind: 'fence',
+      depth: (f.x1 + f.x2) * 0.5 + (f.y1 + f.y2) * 0.5,
+      tie: 0,
+      f,
+    });
+  }
+  for (const b of layout.buildings) {
+    if (b.depthBucket !== bucket) continue;
+    items.push({
+      kind: 'building',
+      depth: b.gx + b.w * 0.65 + (b.gy + b.h * 0.65),
+      tie: 1,
+      b,
+    });
+  }
+  for (const p of layout.props) {
+    if (p.depthBucket !== bucket) continue;
+    items.push({
+      kind: 'prop',
+      depth: p.gx + p.w * 0.5 + (p.gy + p.h * 0.5),
+      tie: 2,
+      p,
+    });
+  }
+  for (const tr of layout.trees) {
+    if (tr.depthBucket !== bucket) continue;
+    items.push({
+      kind: 'tree',
+      depth: tr.gx + tr.gy,
+      tie: 3,
+      tr,
+    });
+  }
+  items.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
+  staticOutdoorListCache.set(key, items);
+  return items;
+}
+
+function drawStaticOutdoorItem(
+  ctx: CanvasRenderingContext2D,
+  item: StaticOutdoorItem,
+  bldgAtlas: BuildingAtlasCache | null,
+  treeAtlas: TreeAtlasCache | null,
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number,
+  viewportW?: number,
+  viewportH?: number
+): void {
+  if (item.kind === 'building') {
+    drawCachedResidentialBuilding(ctx, item.b, bldgAtlas, originX, originY, zoom, anchorZ, viewportW, viewportH);
+    return;
+  }
+  if (item.kind === 'tree') {
+    drawCachedTree(ctx, item.tr, treeAtlas, originX, originY, zoom, anchorZ, viewportW, viewportH);
+    return;
+  }
+  if (item.kind === 'prop') {
+    if (viewportW !== undefined && viewportH !== undefined) {
+      const pt = projectWorld3D(item.p.gx + item.p.w * 0.5, item.p.gy + item.p.h * 0.5, GROUND_ELEVATION_Z, originX, originY, zoom, anchorZ);
+      const pad = 96 * zoom;
+      if (pt.sx < -pad || pt.sx > viewportW + pad || pt.sy < -pad || pt.sy > viewportH + pad) {
+        return;
+      }
+    }
+    drawGroundedProp(ctx, item.p, originX, originY, zoom, anchorZ);
+    return;
+  }
+  drawFenceSegment(ctx, item.f, originX, originY, zoom, anchorZ);
+}
+
+function drawDynamicOutdoorItem(
+  ctx: CanvasRenderingContext2D,
+  item: DynamicOutdoorItem,
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number,
+  viewportW?: number,
+  viewportH?: number
+): void {
+  if (item.kind === 'vehicle') {
+    if (viewportW !== undefined && viewportH !== undefined) {
+      const pt = projectWorld3D(item.v.x, item.v.y, GROUND_ELEVATION_Z, originX, originY, zoom, anchorZ);
+      const pad = 96 * zoom;
+      if (pt.sx < -pad || pt.sx > viewportW + pad || pt.sy < -pad || pt.sy > viewportH + pad) {
+        return;
+      }
+    }
+    drawAmbientVehicle(ctx, item.v, originX, originY, zoom, anchorZ);
+    return;
+  }
+  if (viewportW !== undefined && viewportH !== undefined) {
+    const pt = projectWorld3D(item.ped.x, item.ped.y, GROUND_ELEVATION_Z, originX, originY, zoom, anchorZ);
+    const pad = 72 * zoom;
+    if (pt.sx < -pad || pt.sx > viewportW + pad || pt.sy < -pad || pt.sy > viewportH + pad) {
+      return;
+    }
+  }
+  drawAmbientPedestrian(ctx, item.ped, originX, originY, zoom, anchorZ);
+}
+
 function drawOutdoorEntitiesForBucket(
   ctx: CanvasRenderingContext2D,
   layout: PhysicalNeighborhoodLayout,
@@ -1009,102 +1507,174 @@ function drawOutdoorEntitiesForBucket(
   originX: number,
   originY: number,
   zoom: number,
-  ambientSnapshot?: AmbientRenderSnapshot | null
+  ambientSnapshot?: AmbientRenderSnapshot | null,
+  viewportW?: number,
+  viewportH?: number
 ): void {
   const anchorZ = layout.anchorElevationZ;
-  const ops: Array<{ depth: number; tie: number; draw: () => void }> = [];
+  const bldgAtlas = ensureBuildingAtlas(layout.buildings, anchorZ);
+  const treeAtlas = ensureTreeAtlas(layout.trees, anchorZ);
+  const staticItems = getSortedStaticOutdoorItems(layout, bucket);
 
-  for (const f of layout.fences) {
-    if (f.depthBucket !== bucket) continue;
-    const depth = (f.x1 + f.x2) * 0.5 + (f.y1 + f.y2) * 0.5;
-    ops.push({
-      depth,
-      tie: 0,
-      draw: () => drawFenceSegment(ctx, f, originX, originY, zoom, anchorZ),
-    });
-  }
-
-  for (const b of layout.buildings) {
-    if (b.depthBucket !== bucket) continue;
-    // Sort by SE-SW footprint center + slight bias to front corner for clean multi-building overlap
-    const depth = b.gx + b.w * 0.65 + (b.gy + b.h * 0.65);
-    ops.push({
-      depth,
-      tie: 1,
-      draw: () => drawResidentialBuilding(ctx, b, originX, originY, zoom, anchorZ),
-    });
-  }
-
-  for (const p of layout.props) {
-    if (p.depthBucket !== bucket) continue;
-    const depth = p.gx + p.w * 0.5 + (p.gy + p.h * 0.5);
-    ops.push({
-      depth,
-      tie: 2,
-      draw: () => drawGroundedProp(ctx, p, originX, originY, zoom, anchorZ),
-    });
-  }
-
+  dynamicOutdoorScratch.length = 0;
   if (ambientSnapshot) {
-    for (const v of ambientSnapshot.vehicles) {
+    for (let i = 0; i < ambientSnapshot.vehicles.length; i++) {
+      const v = ambientSnapshot.vehicles[i]!;
       if (v.depthBucket !== bucket) continue;
-      ops.push({
+      dynamicOutdoorScratch.push({
+        kind: 'vehicle',
         depth: v.x + v.y + 0.12,
         tie: 2.4,
-        draw: () => drawAmbientVehicle(ctx, v, originX, originY, zoom, anchorZ),
+        v,
       });
     }
-    for (const ped of ambientSnapshot.pedestrians) {
+    for (let i = 0; i < ambientSnapshot.pedestrians.length; i++) {
+      const ped = ambientSnapshot.pedestrians[i]!;
       if (ped.depthBucket !== bucket) continue;
-      ops.push({
+      dynamicOutdoorScratch.push({
+        kind: 'ped',
         depth: ped.x + ped.y + 0.08,
         tie: 2.7,
-        draw: () => drawAmbientPedestrian(ctx, ped, originX, originY, zoom, anchorZ),
+        ped,
       });
     }
   }
-
-  for (const tr of layout.trees) {
-    if (tr.depthBucket !== bucket) continue;
-    const depth = tr.gx + tr.gy;
-    ops.push({
-      depth,
-      tie: 3,
-      draw: () => drawGroundedTree(ctx, tr, originX, originY, zoom, anchorZ),
-    });
+  if (dynamicOutdoorScratch.length > 1) {
+    dynamicOutdoorScratch.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
   }
 
-  ops.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
-  for (const op of ops) op.draw();
+  // O(S + D) two-pointer merge of pre-sorted static items and dynamic traffic/pedestrians
+  let si = 0;
+  let di = 0;
+  while (si < staticItems.length && di < dynamicOutdoorScratch.length) {
+    const sItem = staticItems[si]!;
+    const dItem = dynamicOutdoorScratch[di]!;
+    if (sItem.depth < dItem.depth || (sItem.depth === dItem.depth && sItem.tie <= dItem.tie)) {
+      drawStaticOutdoorItem(ctx, sItem, bldgAtlas, treeAtlas, originX, originY, zoom, anchorZ, viewportW, viewportH);
+      si++;
+    } else {
+      drawDynamicOutdoorItem(ctx, dItem, originX, originY, zoom, anchorZ, viewportW, viewportH);
+      di++;
+    }
+  }
+  while (si < staticItems.length) {
+    drawStaticOutdoorItem(ctx, staticItems[si]!, bldgAtlas, treeAtlas, originX, originY, zoom, anchorZ, viewportW, viewportH);
+    si++;
+  }
+  while (di < dynamicOutdoorScratch.length) {
+    drawDynamicOutdoorItem(ctx, dynamicOutdoorScratch[di]!, originX, originY, zoom, anchorZ, viewportW, viewportH);
+    di++;
+  }
 }
 
 /**
- * LAYER 1 (Background Pass): Full Ground-Plane Neighborhood Masterplan + Back-Sorted Buildings, Parks & Trees.
+ * LAYER 1 (Background Pass): Permanent Full-World Ground-Plane Neighborhood Masterplan
+ * + Back-Sorted Buildings, Parks & Trees.
  * Drawn BEFORE the player's 4-story apartment building shaft & cutaway interior.
  */
-export function drawPhysicalNeighborhoodBackdrop(params: {
+interface PhysWorldGroundCache {
+  key: string;
+  canvas: HTMLCanvasElement;
+  bakeZoom: number;
+  bakeOriginX: number;
+  bakeOriginY: number;
+  cssW: number;
+  cssH: number;
+}
+
+let physWorldGroundCache: PhysWorldGroundCache | null = null;
+
+function ensurePhysicalWorldGroundCache(
+  layout: PhysicalNeighborhoodLayout
+): PhysWorldGroundCache | null {
+  const key = `${layout.roomW}_${layout.roomH}_${layout.isHighRiseStage ? 'hq' : 'res'}`;
+  if (physWorldGroundCache && physWorldGroundCache.key === key) {
+    return physWorldGroundCache;
+  }
+
+  const wb = layout.worldBounds;
+  const anchorZ = layout.anchorElevationZ;
+  const pts = [
+    projectWorld3D(wb.minX, wb.minY, GROUND_ELEVATION_Z, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.maxX, wb.minY, GROUND_ELEVATION_Z, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.maxX, wb.maxY, GROUND_ELEVATION_Z, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.minX, wb.maxY, GROUND_ELEVATION_Z, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.minX, wb.minY, GROUND_ELEVATION_Z + 2.6, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.maxX, wb.minY, GROUND_ELEVATION_Z + 2.6, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.maxX, wb.maxY, GROUND_ELEVATION_Z + 2.6, 0, 0, 1.0, anchorZ),
+    projectWorld3D(wb.minX, wb.maxY, GROUND_ELEVATION_Z + 2.6, 0, 0, 1.0, anchorZ),
+  ];
+  let minSx = Infinity;
+  let maxSx = -Infinity;
+  let minSy = Infinity;
+  let maxSy = -Infinity;
+  for (const p of pts) {
+    if (p.sx < minSx) minSx = p.sx;
+    if (p.sx > maxSx) maxSx = p.sx;
+    if (p.sy < minSy) minSy = p.sy;
+    if (p.sy > maxSy) maxSy = p.sy;
+  }
+  const pad = 96;
+  const worldMinX = minSx - pad;
+  const worldMinY = minSy - pad;
+  const spanW = Math.max(16, maxSx + pad - worldMinX);
+  const spanH = Math.max(16, maxSy + pad - worldMinY);
+
+  const MAX_GROUND_CANVAS_PX = 4096;
+  const bakeZoom = Math.min(0.85, MAX_GROUND_CANVAS_PX / Math.max(spanW, spanH));
+  const cssW = Math.max(16, Math.ceil(spanW * bakeZoom));
+  const cssH = Math.max(16, Math.ceil(spanH * bakeZoom));
+  const bakeOriginX = -worldMinX * bakeZoom;
+  const bakeOriginY = -worldMinY * bakeZoom;
+
+  const canvas = physWorldGroundCache?.canvas ?? document.createElement('canvas');
+  canvas.width = cssW;
+  canvas.height = cssH;
+  const octx = canvas.getContext('2d');
+  if (!octx) return null;
+
+  octx.setTransform(1, 0, 0, 1, 0, 0);
+  octx.clearRect(0, 0, cssW, cssH);
+  drawPhysicalNeighborhoodStaticGround({
+    ctx: octx,
+    roomW: layout.roomW,
+    roomH: layout.roomH,
+    originX: bakeOriginX,
+    originY: bakeOriginY,
+    zoom: bakeZoom,
+    isHighRiseStage: layout.isHighRiseStage,
+  });
+
+  groundRebuilds += 1;
+  physWorldGroundCache = {
+    key,
+    canvas,
+    bakeZoom,
+    bakeOriginX,
+    bakeOriginY,
+    cssW,
+    cssH,
+  };
+  return physWorldGroundCache;
+}
+
+function drawPhysicalNeighborhoodStaticGround(params: {
   ctx: CanvasRenderingContext2D;
-  viewportW: number;
-  viewportH: number;
   roomW: number;
   roomH: number;
   originX: number;
   originY: number;
   zoom: number;
   isHighRiseStage: boolean;
-  ambientSnapshot?: AmbientRenderSnapshot | null;
 }): void {
   const {
     ctx,
-    viewportW,
-    viewportH,
     roomW,
     roomH,
     originX,
     originY,
     zoom,
     isHighRiseStage,
-    ambientSnapshot,
   } = params;
   const layout = getPhysicalNeighborhoodLayout(roomW, roomH, isHighRiseStage);
   const anchorZ = layout.anchorElevationZ;
@@ -1112,30 +1682,7 @@ export function drawPhysicalNeighborhoodBackdrop(params: {
 
   ctx.save();
 
-  // 1. Soft morning neighborhood sky fill behind horizon edges
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, viewportH);
-  skyGrad.addColorStop(0, isHighRiseStage ? '#c4d8ea' : '#cfe0ea');
-  skyGrad.addColorStop(0.55, isHighRiseStage ? '#dae7f2' : '#e4e7e2');
-  skyGrad.addColorStop(1, isHighRiseStage ? '#cbd6e0' : '#d5dad1');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(0, 0, viewportW, viewportH);
-
-  // 2. Continuous Outer Greenbelt Verge Skirt + Grounded World Asphalt Base covering the expanded neighborhood (Z = 0)
-  pathWorldIsoRectAtZ(
-    ctx,
-    wb.minX - 24,
-    wb.minY - 24,
-    wb.maxX - wb.minX + 48,
-    wb.maxY - wb.minY + 48,
-    GROUND_ELEVATION_Z,
-    originX,
-    originY,
-    zoom,
-    anchorZ
-  );
-  ctx.fillStyle = '#c5ccba';
-  ctx.fill();
-
+  // 1. Continuous World Asphalt Base covering the expanded neighborhood (Z = 0)
   pathWorldIsoRectAtZ(
     ctx,
     wb.minX,
@@ -1414,9 +1961,93 @@ export function drawPhysicalNeighborhoodBackdrop(params: {
     PHYSICAL_FLOOR_HEIGHT_PX
   );
 
-  // 9. Back-Sorted Grounded 3D Neighborhood Buildings, Trees, Fences, Props, Vehicles & Pedestrians ('behind_apt')
-  drawOutdoorEntitiesForBucket(ctx, layout, 'behind_apt', originX, originY, zoom, ambientSnapshot);
+  ctx.restore();
+}
 
+/**
+ * LAYER 1 (Background Pass): Full Ground-Plane Neighborhood Masterplan + Back-Sorted Buildings, Parks & Trees.
+ * Drawn BEFORE the player's 4-story apartment building shaft & cutaway interior.
+ */
+export function drawPhysicalNeighborhoodBackdrop(params: {
+  ctx: CanvasRenderingContext2D;
+  viewportW: number;
+  viewportH: number;
+  roomW: number;
+  roomH: number;
+  originX: number;
+  originY: number;
+  zoom: number;
+  isHighRiseStage: boolean;
+  ambientSnapshot?: AmbientRenderSnapshot | null;
+  isCameraMoving?: boolean;
+}): void {
+  const {
+    ctx,
+    viewportW,
+    viewportH,
+    roomW,
+    roomH,
+    originX,
+    originY,
+    zoom,
+    isHighRiseStage,
+    ambientSnapshot,
+    isCameraMoving = false,
+  } = params;
+  const layout = getPhysicalNeighborhoodLayout(roomW, roomH, isHighRiseStage);
+  const wb = layout.worldBounds;
+  const anchorZ = layout.anchorElevationZ;
+
+  // 1. Soft morning neighborhood sky fill + outer greenbelt verge skirt (always covers full viewport at any pan/zoom)
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, viewportH);
+  skyGrad.addColorStop(0, isHighRiseStage ? '#c4d8ea' : '#cfe0ea');
+  skyGrad.addColorStop(0.55, isHighRiseStage ? '#dae7f2' : '#e4e7e2');
+  skyGrad.addColorStop(1, isHighRiseStage ? '#cbd6e0' : '#d5dad1');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, viewportW, viewportH);
+
+  pathWorldIsoRectAtZ(
+    ctx,
+    wb.minX - 24,
+    wb.minY - 24,
+    wb.maxX - wb.minX + 48,
+    wb.maxY - wb.minY + 48,
+    GROUND_ELEVATION_Z,
+    originX,
+    originY,
+    zoom,
+    anchorZ
+  );
+  ctx.fillStyle = '#c5ccba';
+  ctx.fill();
+
+  // 2. Blit permanent full-world ground cache (0 rebuilds on pan or zoom!)
+  void isCameraMoving;
+  const wg = ensurePhysicalWorldGroundCache(layout);
+  if (wg) {
+    const scale = zoom / wg.bakeZoom;
+    ctx.drawImage(
+      wg.canvas,
+      originX - wg.bakeOriginX * scale,
+      originY - wg.bakeOriginY * scale,
+      wg.cssW * scale,
+      wg.cssH * scale
+    );
+  } else {
+    drawPhysicalNeighborhoodStaticGround({
+      ctx,
+      roomW,
+      roomH,
+      originX,
+      originY,
+      zoom,
+      isHighRiseStage,
+    });
+  }
+
+  ctx.save();
+  // 9. Back-Sorted Grounded 3D Neighborhood Buildings, Trees, Fences, Props, Vehicles & Pedestrians ('behind_apt')
+  drawOutdoorEntitiesForBucket(ctx, layout, 'behind_apt', originX, originY, zoom, ambientSnapshot, viewportW, viewportH);
   ctx.restore();
 }
 
@@ -1426,6 +2057,8 @@ export function drawPhysicalNeighborhoodBackdrop(params: {
  */
 export function drawPhysicalNeighborhoodForeground(params: {
   ctx: CanvasRenderingContext2D;
+  viewportW?: number;
+  viewportH?: number;
   roomW: number;
   roomH: number;
   originX: number;
@@ -1434,11 +2067,11 @@ export function drawPhysicalNeighborhoodForeground(params: {
   isHighRiseStage: boolean;
   ambientSnapshot?: AmbientRenderSnapshot | null;
 }): void {
-  const { ctx, roomW, roomH, originX, originY, zoom, isHighRiseStage, ambientSnapshot } = params;
+  const { ctx, viewportW, viewportH, roomW, roomH, originX, originY, zoom, isHighRiseStage, ambientSnapshot } = params;
   const layout = getPhysicalNeighborhoodLayout(roomW, roomH, isHighRiseStage);
 
   ctx.save();
-  drawOutdoorEntitiesForBucket(ctx, layout, 'front_apt', originX, originY, zoom, ambientSnapshot);
+  drawOutdoorEntitiesForBucket(ctx, layout, 'front_apt', originX, originY, zoom, ambientSnapshot, viewportW, viewportH);
   ctx.restore();
 }
 

@@ -110,10 +110,47 @@ export type DevView = 'project' | 'ideas' | 'studio_ideas' | 'studio_projects';
 export type SimSpeed = 0 | 0.25 | 0.5 | 1 | 2 | 4;
 
 export interface SkillState {
-  level: number; // 0 to 100
+  level: number; // 1+, uncapped progressive scale
   xp: number;
   totalXpFromProjects: number;
   totalXpFromCourses: number;
+}
+
+export type SkillXpSourceSystem =
+  | 'academy'
+  | 'studio_project_stage'
+  | 'studio_project_delivery'
+  | 'product_upgrade'
+  | 'marketing'
+  | 'business_strategy'
+  | 'work_shift'
+  | 'research'
+  | 'personal_project'
+  | 'ai_contract'
+  | 'product_ops'
+  | 'migration_recovery';
+
+export interface SkillXpEvent {
+  eventId: string;
+  sourceSystem: SkillXpSourceSystem;
+  sourceActivityId: string;
+  projectId?: string;
+  productId?: string;
+  skillId: SkillId;
+  xpAwarded: number;
+  completionStatus: 'completed' | 'partial' | 'recovered';
+  timestampSimMs: number;
+  processed: true;
+  labelEn: string;
+  labelVi: string;
+}
+
+export interface SkillProgressionLedger {
+  schemaVersion: number;
+  processedEventIds: string[];
+  recentEvents: SkillXpEvent[];
+  dailyCategoryXp?: Record<string, number>;
+  reconciledV2AtSimMs?: number;
 }
 
 export interface SkillDomainDef {
@@ -621,6 +658,7 @@ export interface GameState {
   pendingDailySummary?: DailyFinancialSummary | null;
   academy: PlayerAcademyState;
   skills: Record<SkillId, SkillState>;
+  skillLedger?: SkillProgressionLedger;
   ideas: ProductIdea[];
   activeProject: ActivePersonalProject | null;
   activeCourse: ActiveCourseProgress | null;

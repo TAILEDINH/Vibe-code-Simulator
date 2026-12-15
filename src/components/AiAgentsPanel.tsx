@@ -29,6 +29,7 @@ import {
   PROVIDER_LIST,
   PROVIDER_REGISTRY,
   ROUTER_UNLOCK_COST,
+  SERVING_PLATFORMS,
   SUBSCRIPTION_PLAN_LIST,
   SUBSCRIPTION_PLAN_REGISTRY,
   aggregateUsageRecords,
@@ -40,6 +41,7 @@ import {
   formatResetDiagnostics,
   formatSimDayAndTime,
   getAccountCanonicalStatus,
+  getAccountDisplayName,
   getAccountIndividualUsageStats,
   getAccountQuotaStatus,
   getAccountsByProvider,
@@ -47,7 +49,10 @@ import {
   getActiveSubscriptions,
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
+  getModelDisplayName,
+  getPlanDisplayName,
   getPlansForProvider,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
   listCatalogModels,
 } from '../core/ai';
@@ -293,8 +298,8 @@ export function AiAgentsPanel({
 
             <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
               {isVi
-                ? `Tài khoản "${state.aiCore.accounts[deleteTargetAccountId]?.displayName ?? deleteTargetAccountId}". Lịch sử sử dụng token và chi phí trong sổ cái sẽ luôn được bảo toàn nguyên vẹn.`
-                : `Account "${state.aiCore.accounts[deleteTargetAccountId]?.displayName ?? deleteTargetAccountId}". Historical token & cost usage records in the ledger are strictly preserved.`}
+                ? `Tài khoản "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". Lịch sử sử dụng token và chi phí trong sổ cái sẽ luôn được bảo toàn nguyên vẹn.`
+                : `Account "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". Historical token & cost usage records in the ledger are strictly preserved.`}
             </div>
 
             {deleteDeps.hasDependencies ? (
@@ -343,7 +348,7 @@ export function AiAgentsPanel({
                     >
                       {deleteDeps.eligibleTargetAccounts.map((t) => (
                         <option key={t.accountId} value={t.accountId}>
-                          {t.displayName} ({t.providerId} • {t.defaultModelId})
+                          {t.displayName} ({getProviderDisplayName(t.providerId)} • {getModelDisplayName(t.defaultModelId, state.aiCore.models)})
                         </option>
                       ))}
                     </select>
@@ -794,7 +799,7 @@ export function AiAgentsPanel({
                               </div>
                             )}
                             <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                              {planDef?.name ?? sub?.planId ?? acct.planKey} •{' '}
+                              {planDef?.name ?? getPlanDisplayName(sub?.planId ?? acct.planKey)} •{' '}
                               {isPayg ? (isVi ? 'API Trả theo lượt (Prepaid)' : 'API Pay-as-you-go (Prepaid)') : isVi ? 'Thuê bao Tháng' : 'Monthly Subscription'}
                             </div>
                           </div>
@@ -1112,7 +1117,7 @@ export function AiAgentsPanel({
                       {diagReport && (
                         <div className="card" style={{ padding: 8, fontSize: 11, background: 'var(--bg-elevated)' }}>
                           <div>
-                            <strong>Account:</strong> <span className="mono">{acct.id}</span> •{' '}
+                            <strong>Account:</strong> <span className="mono">{acct.displayName}</span> •{' '}
                             <strong>Reasons:</strong> <span className="mono">{diagReport.reasons.join(', ')}</span>
                           </div>
                           {sessDiag && (
@@ -1359,10 +1364,10 @@ export function AiAgentsPanel({
                             {formatResetDateTime(rec.timestamp, tz, state.locale)}
                           </td>
                           <td className="mono" style={{ padding: '6px 6px', fontSize: 11 }}>
-                            {rec.accountId}
+                            {getAccountDisplayName(rec.accountId, state.aiCore.accounts)}
                           </td>
                           <td style={{ padding: '6px 6px' }}>{rec.requestType}</td>
-                          <td className="mono" style={{ padding: '6px 6px' }}>{rec.modelId}</td>
+                          <td className="mono" style={{ padding: '6px 6px' }}>{getModelDisplayName(rec.modelId, state.aiCore.models)}</td>
                           <td className="mono" style={{ padding: '6px 6px', whiteSpace: 'nowrap' }}>
                             {formatNumber(rec.usage.inputTokens, state.locale)} /{' '}
                             {formatNumber(rec.usage.cachedInputTokens, state.locale)} /{' '}
@@ -1740,7 +1745,7 @@ export function AiAgentsPanel({
                             {formatResetDateTime(dec.timestamp, tz, state.locale)}
                           </td>
                           <td style={{ padding: '6px', whiteSpace: 'nowrap' }}>{stratLabel}</td>
-                          <td className="mono" style={{ padding: '6px' }}>{dec.requestedModelOrAlias}</td>
+                          <td className="mono" style={{ padding: '6px' }}>{getModelDisplayName(dec.requestedModelOrAlias, state.aiCore.models)}</td>
                           <td style={{ padding: '6px' }}>
                             <strong>{selAcctName}</strong> → <span className="mono">{selModelName}</span>
                           </td>
@@ -1870,7 +1875,10 @@ export function AiAgentsPanel({
                     {comparedModels.map((m) => (
                       <tr key={m.id} style={{ borderBottom: '1px solid var(--border-soft)' }}>
                         <td style={{ padding: '4px 6px' }}><strong>{m.officialName}</strong></td>
-                        <td className="mono" style={{ padding: '4px 6px' }}>{m.developerId ?? m.originId} / {m.servingPlatformId}</td>
+                        <td className="mono" style={{ padding: '4px 6px' }}>
+                          {MODEL_DEVELOPERS[m.developerId ?? m.originId]?.name ?? 'AI Lab'} /{' '}
+                          {SERVING_PLATFORMS[m.servingPlatformId]?.name ?? 'Direct API'}
+                        </td>
                         <td className="mono" style={{ padding: '4px 6px' }}>{formatCompactTokens(m.contextWindow, state.locale)} / {formatCompactTokens(m.maxOutputTokens, state.locale)}</td>
                         <td className="mono" style={{ padding: '4px 6px' }}>
                           {m.pricing.pricingStatus === 'unknown'

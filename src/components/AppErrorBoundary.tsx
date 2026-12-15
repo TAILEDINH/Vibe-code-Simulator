@@ -42,7 +42,7 @@ export class AppErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('AI Factory Simulator ErrorBoundary:', error, info);
+    console.error('Vibe Code Simulator ErrorBoundary:', error, info);
   }
 
   private handleReload = () => {
@@ -89,8 +89,8 @@ export class AppErrorBoundary extends Component<
         >
           <h2 style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--text-primary, #3A2B1D)' }}>
             {isVi
-              ? 'AI Factory Simulator gặp sự cố hiển thị'
-              : 'AI Factory Simulator Encountered an Unexpected Error'}
+              ? 'Vibe Code Simulator gặp sự cố hiển thị'
+              : 'Vibe Code Simulator Encountered an Unexpected Error'}
           </h2>
           <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5, color: 'var(--text-secondary, #624D38)' }}>
             {isVi

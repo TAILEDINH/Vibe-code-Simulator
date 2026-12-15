@@ -1,4 +1,8 @@
 import { BALANCE } from '../config/balance';
+import {
+  applyXpToSkillState,
+  xpRequiredForNextLevel as coreXpRequiredForNextLevel,
+} from '../core/skills/skillProgression';
 import { AI_PLANS } from '../data/aiPlans';
 import { DISTRIBUTION_CHANNELS } from '../data/channels';
 import { MVP_SCOPES } from '../data/ideas';
@@ -31,7 +35,7 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function xpRequiredForNextLevel(level: number): number {
-  return Math.round(22 + level * 1.6);
+  return coreXpRequiredForNextLevel(level);
 }
 
 export function addSkillXp(
@@ -39,7 +43,6 @@ export function addSkillXp(
   amount: number,
   source: 'project' | 'course'
 ): { nextSkill: SkillState; levelsGained: number } {
-  let level = skill.level;
   const scaledAmount = Math.max(
     0,
     Math.round(
@@ -49,36 +52,17 @@ export function addSkillXp(
           : BALANCE.courseXpMultiplier)
     )
   );
-  let xp = skill.xp + scaledAmount;
-  let levelsGained = 0;
+  const { nextSkill, levelsGained } = applyXpToSkillState(
+    skill,
+    scaledAmount,
+    source
+  );
+  return { nextSkill, levelsGained };
+}
 
-  while (level < 100) {
-    const needed = xpRequiredForNextLevel(level);
-    if (xp >= needed) {
-      xp -= needed;
-      level += 1;
-      levelsGained += 1;
-    } else {
-      break;
-    }
-  }
-
-  if (level >= 100) {
-    level = 100;
-    xp = 0;
-  }
-
-  return {
-    nextSkill: {
-      level,
-      xp,
-      totalXpFromProjects:
-        skill.totalXpFromProjects + (source === 'project' ? scaledAmount : 0),
-      totalXpFromCourses:
-        skill.totalXpFromCourses + (source === 'course' ? scaledAmount : 0),
-    },
-    levelsGained,
-  };
+function effectiveSkillLevel(level: number): number {
+  const clamped = Math.max(1, level);
+  return clamped <= 100 ? clamped : 100 + (clamped - 100) * 0.25;
 }
 
 export function computeRequirementsClarity(params: {
@@ -93,8 +77,8 @@ export function computeRequirementsClarity(params: {
   const researchBonus = idea.researchLevel * 6;
   const base =
     22 +
-    0.42 * skills.product.level +
-    0.28 * skills.ai.level +
+    0.42 * Math.min(100, skills.product.level) +
+    0.28 * Math.min(100, skills.ai.level) +
     approach.clarityBonus +
     prepBonus +
     researchBonus -
@@ -153,10 +137,10 @@ export function computeIncidentProbability(params: {
 }): number {
   const { idea, approach, skills, clarity, ownedUpgrades } = params;
   const avgCoreSkill =
-    (skills.design.level +
-      skills.technical.level +
-      skills.product.level +
-      skills.ai.level) /
+    (Math.min(100, skills.design.level) +
+      Math.min(100, skills.technical.level) +
+      Math.min(100, skills.product.level) +
+      Math.min(100, skills.ai.level)) /
     4;
   const qaDiscount = ownedUpgrades.includes('qa_sandbox') ? 0.75 : 1.0;
 
@@ -185,11 +169,11 @@ export function getRelevantSkillForMetric(
   metric: QualityMetricId,
   skills: Record<SkillId, SkillState>
 ): { score: number; primarySkill: SkillId } {
-  const d = skills.design.level;
-  const t = skills.technical.level;
-  const p = skills.product.level;
-  const b = skills.business.level;
-  const a = skills.ai.level;
+  const d = effectiveSkillLevel(skills.design.level);
+  const t = effectiveSkillLevel(skills.technical.level);
+  const p = effectiveSkillLevel(skills.product.level);
+  const b = effectiveSkillLevel(skills.business.level);
+  const a = effectiveSkillLevel(skills.ai.level);
 
   switch (metric) {
     case 'visualDesign':
@@ -409,7 +393,7 @@ export function computeMarketingAcquisition(
   skills: Record<SkillId, SkillState>,
   seedNum: number
 ): { newUsers: number; retentionShift: number } {
-  const businessBoost = 1 + skills.business.level * 0.018;
+  const businessBoost = 1 + Math.min(115, effectiveSkillLevel(skills.business.level)) * 0.018;
   const marketFitFactor = 0.65 + (product.report.metrics.marketFit / 100) * 0.7;
   const competitionDrag = 1 - (product.competitorPressure / 100) * 0.25;
   const channelDiscovery = DISTRIBUTION_CHANNELS[product.channelId].discoveryBonus;
@@ -487,7 +471,7 @@ export function simulateProductDay(
   const nextActiveUsers = Math.max(0, retainedUsers + organicNew);
   const nextTotalUsers = product.totalUsers + organicNew;
 
-  const businessMult = 1 + skills.business.level * 0.008;
+  const businessMult = 1 + Math.min(115, effectiveSkillLevel(skills.business.level)) * 0.008;
   const studioMult = studioTier === 'micro_studio' ? 1.15 : 1.0;
   const dailyRevenue =
     Math.round(

@@ -843,7 +843,7 @@ export function validateImportedSaveJson(
 
   return {
     ok: false,
-    error: 'Unrecognized file: not a valid AI Factory Simulator save file.',
+    error: 'Unrecognized file: not a valid Vibe Code Simulator save file.',
   };
 }
 

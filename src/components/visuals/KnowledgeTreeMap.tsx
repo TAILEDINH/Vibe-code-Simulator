@@ -1,6 +1,8 @@
-import { CheckCircle2, Lock, Sparkles } from 'lucide-react';
-import { COURSES } from '../../data/courses';
-import { SKILL_DEFINITIONS, SKILL_ORDER } from '../../data/skills';
+import { CheckCircle2 } from 'lucide-react';
+import { getCanonicalAcademyProgress } from '../../core/academy';
+import type { AcademyTrackId } from '../../core/academy/types';
+import { getSkillProgressSnapshot } from '../../core/skills';
+import { SKILL_DEFINITIONS, SKILL_ORDER, getSkillRankLabel } from '../../data/skills';
 import { getDict } from '../../i18n';
 import { GameState, SkillId } from '../../types/game';
 import { GameIcon } from './GameIcon';
@@ -12,8 +14,8 @@ interface KnowledgeTreeMapProps {
 }
 
 /**
- * Interactive visual progression tree across all 5 studio skill domains
- * showing Locked -> Available -> Active -> Mastered progression states.
+ * Authoritative 5-Skill progression overview showing current level, XP progress bar
+ * toward next level, rank, Practical vs Academy XP split, and 5-Academy lesson mastery.
  */
 export function KnowledgeTreeMap({
   state,
@@ -22,6 +24,10 @@ export function KnowledgeTreeMap({
 }: KnowledgeTreeMapProps) {
   const isVi = state.locale === 'vi';
   const d = getDict(state.locale);
+  const canonicalProgress = getCanonicalAcademyProgress(state.academy);
+  const completedTracksCount = SKILL_ORDER.filter(
+    (id) => canonicalProgress.byTrack[id as AcademyTrackId]?.progressPct === 100
+  ).length;
 
   return (
     <div
@@ -35,30 +41,50 @@ export function KnowledgeTreeMap({
         gap: 10,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 13.5 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontWeight: 800,
+            fontSize: 13.5,
+          }}
+        >
           <GameIcon name="skills" size={16} color="var(--teal-dark)" />
-          {isVi ? 'Bản đồ Cây Tri thức Xưởng AI' : 'AI Studio Knowledge Progression Tree'}
+          {isVi
+            ? 'Bản đồ Kỹ năng & Tiến độ Học viện'
+            : 'Studio Skill Progression & Academy Mastery'}
         </span>
         <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-          {state.completedCourseIds.length}/{COURSES.length} {isVi ? 'chứng chỉ' : 'mastered'}
+          {canonicalProgress.completedCount}/{canonicalProgress.totalLessons}{' '}
+          {isVi ? 'bài học' : 'lessons'} • {completedTracksCount}/{SKILL_ORDER.length}{' '}
+          {isVi ? 'học viện' : 'academies'}
         </span>
       </div>
 
-      {/* Connected Skill Branches */}
+      {/* 5 Skill Progression Cards */}
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
           gap: 9,
         }}
       >
         {SKILL_ORDER.map((skillId) => {
           const def = SKILL_DEFINITIONS[skillId];
-          const sk = state.skills[skillId];
-          const domainCourses = COURSES.filter((c) => c.skillId === skillId).sort(
-            (a, b) => a.tier - b.tier
-          );
+          const snap = getSkillProgressSnapshot(state.skills[skillId]);
+          const rankLabel = getSkillRankLabel(snap.level);
+          const trackProg = canonicalProgress.byTrack[skillId as AcademyTrackId];
+          const trackDone = trackProg?.progressPct === 100;
           const isSelected = selectedSkill === skillId;
 
           return (
@@ -66,12 +92,15 @@ export function KnowledgeTreeMap({
               key={skillId}
               type="button"
               onClick={() => onSelectSkill(skillId)}
+              data-testid={`skill-profile-card-${skillId}`}
               style={{
                 textAlign: 'left',
                 cursor: 'pointer',
                 padding: 10,
                 borderRadius: 12,
-                background: isSelected ? 'var(--surface-elevated)' : 'var(--surface-secondary)',
+                background: isSelected
+                  ? 'var(--surface-elevated)'
+                  : 'var(--surface-secondary)',
                 border: `1.5px solid ${isSelected ? def.color : 'var(--border-soft)'}`,
                 borderLeft: `4px solid ${def.color}`,
                 display: 'flex',
@@ -80,74 +109,96 @@ export function KnowledgeTreeMap({
                 boxShadow: isSelected ? 'var(--shadow-card)' : undefined,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 5 }}>
-                <span style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--text-primary)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <span
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 12.5,
+                    color: 'var(--text-primary)',
+                  }}
+                >
                   {d.skills[skillId].shortName}
                 </span>
-                <span className="pill mono" style={{ fontSize: 10.5, padding: '1px 6px' }}>
-                  Lv.{sk.level}
+                <span
+                  className="pill mono"
+                  style={{ fontSize: 11, padding: '1px 7px', fontWeight: 700 }}
+                >
+                  Lv.{snap.level}
                 </span>
               </div>
 
-              {/* Connected Course Tier Nodes */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                {domainCourses.map((c, idx) => {
-                  const done = state.completedCourseIds.includes(c.id);
-                  const active = state.activeCourse?.courseId === c.id;
-                  const unlocked = sk.level >= c.requiredLevel;
-                  const locCourse = d.catalogs.courses[c.id as keyof typeof d.catalogs.courses];
+              {/* XP Progress Bar toward next level */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    fontSize: 10.5,
+                    color: 'var(--ink-secondary)',
+                  }}
+                >
+                  <span>{rankLabel}</span>
+                  <span className="mono">
+                    {snap.currentXp}/{snap.xpForNextLevel} XP
+                  </span>
+                </div>
+                <div
+                  style={{
+                    width: '100%',
+                    height: 6,
+                    borderRadius: 999,
+                    background: 'var(--bg-subtle)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${snap.progressPct}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      background: def.color,
+                      transition: 'width 200ms ease',
+                    }}
+                  />
+                </div>
+              </div>
 
-                  const badgeBg = done
-                    ? 'var(--teal)'
-                    : active
-                    ? 'var(--amber)'
-                    : unlocked
-                    ? 'var(--paper)'
-                    : 'var(--bg-subtle)';
-                  const badgeColor = done || active ? '#fff' : unlocked ? 'var(--ink-primary)' : 'var(--ink-muted)';
-
-                  return (
-                    <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 1 }}>
-                      <span
-                        title={`${locCourse?.title ?? c.title} (${
-                          done ? 'Mastered' : active ? 'Active' : unlocked ? 'Available' : 'Locked'
-                        })`}
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 7,
-                          background: badgeBg,
-                          color: badgeColor,
-                          border: `1.5px solid ${done ? 'var(--teal-dark)' : unlocked ? def.color : 'var(--border-strong)'}`,
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: 10,
-                          fontWeight: 800,
-                        }}
-                      >
-                        {done ? (
-                          <CheckCircle2 size={12} />
-                        ) : active ? (
-                          <Sparkles size={12} />
-                        ) : unlocked ? (
-                          `T${c.tier}`
-                        ) : (
-                          <Lock size={11} />
-                        )}
-                      </span>
-                      {idx < domainCourses.length - 1 && (
-                        <span
-                          style={{
-                            flex: 1,
-                            height: 2,
-                            background: done ? 'var(--teal)' : 'var(--border-strong)',
-                          }}
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+              {/* Academy mastery + Practical/Course XP split */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 10.5,
+                  color: 'var(--ink-secondary)',
+                }}
+              >
+                <span
+                  className="mono"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                    color: trackDone ? 'var(--teal-dark)' : 'var(--ink-secondary)',
+                    fontWeight: trackDone ? 700 : 500,
+                  }}
+                >
+                  {trackDone && <CheckCircle2 size={11} />}
+                  {trackProg?.completedLessons ?? 0}/{trackProg?.totalLessons ?? 0}{' '}
+                  {isVi ? 'bài' : 'lessons'}
+                </span>
+                <span className="mono">
+                  {snap.totalXpFromProjects}P / {snap.totalXpFromCourses}C
+                </span>
               </div>
             </button>
           );

@@ -3,6 +3,8 @@ import { getPhysicalNeighborhoodLayout } from '../physicalNeighborhoodLayout';
 import {
   DEFAULT_PHYSICAL_AMBIENT_CONFIG,
   PhysicalAmbientSimulation,
+  computeDailyTrafficTargets,
+  computeOutdoorWorkVisualState,
   findPedestrianPath,
   getPhysicalPedestrianNavGraph,
   getPhysicalRoadNetworkGraph,
@@ -187,6 +189,54 @@ describe('Physical Space Ambient Vehicle Traffic & Pedestrian Simulation', () =>
     for (const d of distances) {
       expect(Math.abs(d - baseDist)).toBeLessThan(0.03);
     }
+  });
+
+  it('follows the 24-hour day/evening/night/dawn schedule, handles sleep jumps, and trims night-load startup', () => {
+    const layout = getPhysicalNeighborhoodLayout(6, 5, false);
+
+    // 1. Schedule target curve checks
+    const day = computeDailyTrafficTargets(11, 12, 22);
+    const eve = computeDailyTrafficTargets(19.5, 12, 22);
+    const windDown = computeDailyTrafficTargets(23, 12, 22);
+    const night = computeDailyTrafficTargets(2.5, 12, 22);
+    const dawn = computeDailyTrafficTargets(7.5, 12, 22);
+    expect(day.phase).toBe('daytime_peak');
+    expect(eve.phase).toBe('evening_taper');
+    expect(eve.targetPedestrians).toBeLessThan(day.targetPedestrians);
+    expect(windDown.phase).toBe('late_wind_down');
+    expect(windDown.allowNewSpawns).toBe(false);
+    expect(night.phase).toBe('overnight_quiet');
+    expect(night.targetVehicles).toBeLessThanOrEqual(1);
+    expect(night.targetPedestrians).toBeLessThanOrEqual(1);
+    expect(dawn.phase).toBe('morning_ramp');
+    expect(dawn.targetPedestrians).toBeGreaterThan(night.targetPedestrians);
+
+    // 2. Loading directly into 02:30 AM syncs initial seeded population down cleanly
+    const simNightStart = new PhysicalAmbientSimulation(layout, DEFAULT_PHYSICAL_AMBIENT_CONFIG, 777);
+    simNightStart.onClockTick(1, false, Date.UTC(2026, 5, 1, 2, 30));
+    expect(simNightStart.getVehicles().length).toBeLessThanOrEqual(1);
+    expect(simNightStart.getPedestrians().length).toBeLessThanOrEqual(1);
+
+    // 3. Sleep jump 23:30 -> 08:00 next morning wakes streets back up
+    simNightStart.onClockTick(1, false, Date.UTC(2026, 5, 1, 23, 30));
+    simNightStart.onClockTick(1, false, Date.UTC(2026, 5, 2, 8, 0));
+    expect(simNightStart.getVehicles().length).toBeGreaterThanOrEqual(4);
+    expect(simNightStart.getPedestrians().length).toBeGreaterThanOrEqual(6);
+    expect(simNightStart.validateSimulationState().valid).toBe(true);
+  });
+
+  it('caches the Corner Cafe outdoor work route cleanly without per-frame A* allocation', () => {
+    const layout = getPhysicalNeighborhoodLayout(6, 5, false);
+    const sim = new PhysicalAmbientSimulation(layout, DEFAULT_PHYSICAL_AMBIENT_CONFIG, 1234);
+    const pts1 = sim.getOrBuildCafeRoutePts();
+    const pts2 = sim.getOrBuildCafeRoutePts();
+    expect(pts1.length).toBeGreaterThanOrEqual(2);
+    expect(pts2).toBe(pts1);
+    const out = computeOutdoorWorkVisualState(sim, 'cafe', 0.1, 1.5);
+    expect(out.mode).toBe('cafe');
+    expect(out.phase).toBe('commuting_out');
+    expect(Number.isFinite(out.x)).toBe(true);
+    expect(Number.isFinite(out.y)).toBe(true);
   });
 });
 

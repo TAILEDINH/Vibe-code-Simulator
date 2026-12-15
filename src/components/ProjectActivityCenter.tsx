@@ -12,7 +12,9 @@ import {
 import {
   formatResetDiagnostics,
   getAccountCanonicalStatus,
+  getAccountDisplayName,
   getEffectiveQuotaClockMs,
+  getModelDisplayName,
 } from '../core/ai';
 import { StudioProject, partitionStudioProjects } from '../core/projects';
 import { getActiveProjectsSummary } from '../core/projects/activeProjectSelector';
@@ -176,7 +178,6 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
               const kind = classifyProjectStatus(p);
               const latestEvent = p.activityFeed?.[0];
               const latest = p.timeline[p.timeline.length - 1];
-              const acct = state.aiCore?.accounts?.[p.accountId];
               const canonicalAcct = p.accountId
                 ? getAccountCanonicalStatus(state.aiCore, p.accountId, quotaNowMs)
                 : null;
@@ -223,7 +224,7 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
                       {p.complexityTier ?? p.scope} • {p.state}
                     </span>
                     <span className="mono">
-                      {acct?.displayName ?? p.accountId} → {p.mainModelId}
+                      {getAccountDisplayName(p.accountId, state.aiCore.accounts)} → {getModelDisplayName(p.mainModelId, state.aiCore.models)}
                     </span>
                   </div>
 

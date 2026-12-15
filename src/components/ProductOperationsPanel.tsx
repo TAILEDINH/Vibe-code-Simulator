@@ -19,6 +19,9 @@ import {
 import {
   PROVIDER_REGISTRY,
   getActiveSubscriptions,
+  getAccountDisplayName,
+  getModelDisplayName,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
 } from '../core/ai';
 import {
@@ -263,7 +266,7 @@ export function ProductOperationsPanel({
                         {isVi ? ag.currentTaskVi : ag.currentTaskEn}
                       </div>
                       <div className="mono" style={{ fontSize: 9.5, color: 'var(--ink-muted)' }}>
-                        {ag.providerId} • {ag.modelId} • acct:{ag.accountId.slice(0, 12)}
+                        {getProviderDisplayName(ag.providerId)} • {getModelDisplayName(ag.modelId, state.aiCore.models)} • {getAccountDisplayName(ag.accountId, state.aiCore.accounts)}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--ink-secondary)', marginTop: 2 }}>
                         <strong>Subagents ({ag.subagents.length}):</strong>{' '}
@@ -342,11 +345,10 @@ export function ProductOperationsPanel({
                   style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
                 >
                   {activeSubs.map((s) => {
-                    const acct = state.aiCore.accounts[s.accountId];
                     const prov = PROVIDER_REGISTRY[s.providerId]?.name ?? s.providerId;
                     return (
                       <option key={s.id} value={s.id}>
-                        {prov} — {acct?.displayName ?? s.accountId}
+                        {prov} — {getAccountDisplayName(s.accountId, state.aiCore.accounts)}
                       </option>
                     );
                   })}
@@ -362,7 +364,7 @@ export function ProductOperationsPanel({
                 >
                   {selectableModels.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.officialName} ({m.id})
+                      {m.officialName}
                     </option>
                   ))}
                 </select>
@@ -589,8 +591,8 @@ export function ProductOperationsPanel({
               <span className="pill mono">{team.autonomyMode}</span>
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-              {PROVIDER_REGISTRY[team.providerId]?.name ?? team.providerId} •{' '}
-              <span className="mono">{team.modelId}</span> •{' '}
+              {getProviderDisplayName(team.providerId)} •{' '}
+              <span className="mono">{getModelDisplayName(team.modelId, state.aiCore.models)}</span> •{' '}
               {formatCompactTokens(team.tokensUsedTotal, state.locale)} {isVi ? 'tokens đã dùng' : 'tokens used'}
             </div>
           </div>

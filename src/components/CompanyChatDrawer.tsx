@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getModelDisplayName } from '../core/ai';
 import {
   buildAwaySummary,
   deriveCurrentProductIssues,
@@ -528,7 +529,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                 <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
                   ~{Math.round(pendingConfirmation.estimatedResources.estimatedTokens / 1000)}k tokens ·{' '}
                   ~{pendingConfirmation.estimatedResources.estimatedDurationMin}m ·{' '}
-                  {pendingConfirmation.estimatedResources.modelId} (
+                  {getModelDisplayName(pendingConfirmation.estimatedResources.modelId, state.aiCore.models)} (
                   {pendingConfirmation.estimatedResources.accountLabel}) ·{' '}
                   {pendingConfirmation.estimatedResources.estimatedCostUsd > 0
                     ? formatCurrency(pendingConfirmation.estimatedResources.estimatedCostUsd, state.locale)
@@ -1001,7 +1002,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
                               <div style={{ color: 'var(--text-muted)', marginTop: 2, fontSize: 10 }}>
                                 {isVi ? 'Nhóm:' : 'Team:'} {prop.requiredAgents.join(', ')} · ~
                                 {Math.round(prop.estimatedResources.estimatedTokens / 1000)}k tok ·{' '}
-                                {prop.estimatedResources.modelId}
+                                {getModelDisplayName(prop.estimatedResources.modelId, state.aiCore.models)}
                               </div>
                               <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                                 <button

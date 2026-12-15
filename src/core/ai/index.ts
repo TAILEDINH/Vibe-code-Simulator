@@ -2,6 +2,7 @@ export * from './accountManager';
 export * from './clock';
 export * from './costCalculator';
 export * from './defaults';
+export * from './displayFormat';
 export * from './modelCatalog';
 export * from './providers';
 export * from './quotaEngine';

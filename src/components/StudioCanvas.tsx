@@ -168,7 +168,7 @@ export const StudioCanvas = memo(function StudioCanvas({
             onClick={() => onSwitchSpace('virtual')}
           >
             <Cpu size={13} />
-            {isVi ? 'AI Factory HQ' : 'AI Factory'}
+            {isVi ? 'Vibe Studio HQ' : 'Vibe Studio'}
           </button>
 
           {showBuildButton && onToggleOfficeBuildMode && (
@@ -205,8 +205,8 @@ export const StudioCanvas = memo(function StudioCanvas({
             {activeSpace === 'virtual'
               ? virtualBadgeLabel ??
                 (isVi
-                  ? `AI Factory HQ (${sceneState.virtualOffice?.rooms.length ?? 1} phòng)`
-                  : `AI Factory HQ (${sceneState.virtualOffice?.rooms.length ?? 1} rooms)`)
+                  ? `Vibe Studio HQ (${sceneState.virtualOffice?.rooms.length ?? 1} phòng)`
+                  : `Vibe Studio HQ (${sceneState.virtualOffice?.rooms.length ?? 1} rooms)`)
               : isVi
               ? effPhysSpec.nameVi
               : effPhysSpec.nameEn}

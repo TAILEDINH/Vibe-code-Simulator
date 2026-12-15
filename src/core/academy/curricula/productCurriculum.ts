@@ -455,7 +455,7 @@ export const PRODUCT_LESSONS: AcademyLesson[] = [
     gameplayBenefitVi:
       'Cộng hưởng với Kỹ năng Kinh doanh để mở khóa chiến lược tăng trưởng Product-Market Fit.',
     gameplayBenefitEn:
-      'Boosts conversion & upgrade ROI across mature AI Factory products.',
+      'Boosts conversion & upgrade ROI across mature Vibe Studio products.',
     sourceReference: 'Y Combinator — Product-Market Fit & Experimentation',
     externalReferences: [VERIFIED_MEDIA_CATALOG.yc_startup_library],
     lastReviewedDate: '2026-12-07',

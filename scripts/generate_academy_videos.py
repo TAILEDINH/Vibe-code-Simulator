@@ -1,7 +1,7 @@
 """
 Generate 10 real microlearning MP4 videos (1280x720 H.264/AAC, English neural narration)
 plus 20 synchronized WebVTT subtitle tracks (.en.vtt and .vi.vtt) and 6 grounded reference
-diagram plates for AI Factory Simulator's Five Practical Skill Academies.
+diagram plates for Vibe Code Simulator's Five Practical Skill Academies.
 """
 
 from __future__ import annotations
@@ -300,7 +300,7 @@ def render_tokens_context(
     draw.text((80, 138), "How LLMs Split Sentences into Tokens & Context Limits", font=FONT_BOLD, fill=INK_DARK)
 
     # Sample sentence -> token blocks
-    draw.text((82, 195), 'Input Text:  "AI Factory builds apps faster!"', font=FONT_BOLD, fill=SLATE_DARK)
+    draw.text((82, 195), 'Input Text:  "Vibe Studio builds apps faster!"', font=FONT_BOLD, fill=SLATE_DARK)
     tokens = [
         ("AI", (224, 242, 254), BLUE),
         (" Fact", (237, 233, 254), VIOLET),

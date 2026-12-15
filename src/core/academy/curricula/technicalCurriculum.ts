@@ -47,9 +47,9 @@ export const TECHNICAL_LESSONS: AcademyLesson[] = [
     definitionEn:
       'Reliable functions validate edge cases early before computing transformations or mutations.',
     exampleVi:
-      'Trong bộ tính Chi phí Token/1M của AI Factory, khi `effectiveWeeklyQuota === 0` phải trả về `null` thay vì chia cho 0.',
+      'Trong bộ tính Chi phí Token/1M của Vibe Studio, khi `effectiveWeeklyQuota === 0` phải trả về `null` thay vì chia cho 0.',
     exampleEn:
-      'In the AI Factory plan economics calculator, zero quota returns null safely instead of Infinity.',
+      'In the Vibe Studio plan economics calculator, zero quota returns null safely instead of Infinity.',
     misconceptionVi:
       'Ngộ nhận: "Chỉ lập trình viên chuyên sâu mới cần biết biến và lỗi biên." Người điều phối AI mà không nhận ra lỗi biên sẽ không biết vì sao Agent báo hỏng.',
     misconceptionEn:
@@ -217,7 +217,7 @@ export const TECHNICAL_LESSONS: AcademyLesson[] = [
     definitionEn:
       'Backend services enforce authentication, authorization, validation, and transactional business rules.',
     exampleVi:
-      'Preflight Validator của AI Factory kiểm tra trạng thái Subscription (Auth/Entitlement) và Budget Cap trước khi cho chạy Model.',
+      'Preflight Validator của Vibe Studio kiểm tra trạng thái Subscription (Auth/Entitlement) và Budget Cap trước khi cho chạy Model.',
     exampleEn:
       'The AI Core preflight validator checks subscription entitlement and prepaid balance before reserving tokens.',
     misconceptionVi:
@@ -274,7 +274,7 @@ export const TECHNICAL_LESSONS: AcademyLesson[] = [
     definitionEn:
       'Sound database design prevents anomalies with normalized keys, fast indexes, and non-destructive migrations.',
     exampleVi:
-      'Save Migration của AI Factory bảo tồn nguyên số dư, tài khoản, sản phẩm và tiến độ học cũ khi game nâng cấp phiên bản.',
+      'Save Migration của Vibe Studio bảo tồn nguyên số dư, tài khoản, sản phẩm và tiến độ học cũ khi game nâng cấp phiên bản.',
     exampleEn:
       'Non-destructive migrations preserve player accounts, wallets, and history across new game versions.',
     misconceptionVi:
@@ -472,7 +472,7 @@ export const TECHNICAL_LESSONS: AcademyLesson[] = [
     gameplayBenefitVi:
       'Mở khóa khả năng vận hành Hạ tầng Server & Đánh giá An toàn AI ở các giai đoạn xưởng lớn.',
     gameplayBenefitEn:
-      'Enables advanced technical prerequisites for Stage 5–7 AI Factory infrastructure.',
+      'Enables advanced technical prerequisites for Stage 5–7 Vibe Studio infrastructure.',
     sourceReference: 'MDN Website Security & Deployment Basics',
     externalReferences: [VERIFIED_MEDIA_CATALOG.mdn_http_css],
     lastReviewedDate: '2026-12-07',
@@ -721,7 +721,7 @@ export const TECHNICAL_QUESTIONS: AcademyQuestion[] = [
     kind: 'spot_error',
     difficulty: 'mastery',
     visualPromptKind: 'code_bug',
-    visualSnippet: 'const OPENAI_KEY = "sk-proj-secret-live-99182";\nfetch("https://api.openai.com/v1/responses", { headers: { Authorization: `Bearer ${OPENAI_KEY}` } })',
+    visualSnippet: 'const AetherMind_KEY = "sk-proj-secret-live-99182";\nfetch("https://api.AetherMind.com/v1/responses", { headers: { Authorization: `Bearer ${AetherMind_KEY}` } })',
     questionVi: 'Đoạn mã trên chạy trực tiếp trong file JavaScript trình duyệt (Frontend). Lỗ hổng bảo mật nghiêm trọng nhất là gì?',
     questionEn: 'This snippet ships inside client-side browser JavaScript. What is the critical security flaw?',
     visualAsset: 'api_backend',
@@ -733,8 +733,8 @@ export const TECHNICAL_QUESTIONS: AcademyQuestion[] = [
       },
       {
         id: 'b',
-        labelVi: 'Chữ `OPENAI_KEY` viết hoa khiến mạng chạy chậm hơn',
-        labelEn: 'Uppercase `OPENAI_KEY` slows down HTTP requests',
+        labelVi: 'Chữ `AetherMind_KEY` viết hoa khiến mạng chạy chậm hơn',
+        labelEn: 'Uppercase `AetherMind_KEY` slows down HTTP requests',
         distractorExplanationVi: 'Cách đặt tên chữ hoa là quy ước bình thường; rủi ro chết người là lộ khóa bí mật ra client!',
         distractorExplanationEn: 'Constant casing is harmless; exposing private credentials in client code is the critical flaw.',
       },

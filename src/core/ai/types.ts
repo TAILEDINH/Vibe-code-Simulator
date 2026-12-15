@@ -301,6 +301,8 @@ export interface CoreModelSpec {
   supportedEndpoints?: Array<'chat' | 'responses' | 'messages' | 'embeddings' | 'tools'>;
   family: string;
   officialName: string;
+  /** Player-facing fictional technical slug (e.g. 'aethermind/helix-5'). */
+  displaySlug?: string;
   apiIdentifier: string;
   version: string;
   lifecycleStatus?: ModelLifecycleStatus;

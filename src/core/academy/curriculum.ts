@@ -73,7 +73,7 @@ export const ACADEMY_TRACKS: AcademyTrackMeta[] = [
     titleVi: 'Học viện AI 8 Cấp độ (AI Skills)',
     titleEn: 'AI Skills Academy (8-Level Discovery)',
     subtitleVi: 'LLM, Prompt, Token/RAG, Agentic Workflows & Vận hành AI',
-    subtitleEn: 'LLMs, Prompting, Tokens/RAG, Agents & AI Factory Operations',
+    subtitleEn: 'LLMs, Prompting, Tokens/RAG, Agents & Vibe Studio Operations',
     purposeVi: 'Khám phá từng bước 8 cấp độ vận hành AI chuyên sâu — mở khóa dần theo năng lực thực tế.',
     purposeEn: 'Discover 8 progressive AI engineering tiers unlocked as your practical mastery grows.',
     accentHex: '#4f46e5',

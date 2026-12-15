@@ -47,9 +47,9 @@ export const DESIGN_LESSONS: AcademyLesson[] = [
     definitionEn:
       'Polished visuals alone do not create good UX; usable design minimizes guesswork and confirms actions.',
     exampleVi:
-      'Trong Xưởng AI, nút "Chạy Dự án" khóa lại trong lúc kiểm tra Quota và hiện nhãn rõ ràng lý do nếu tài khoản hết hạn mức 5h.',
+      'Trong Vibe Studio, nút "Chạy Dự án" khóa lại trong lúc kiểm tra Quota và hiện nhãn rõ ràng lý do nếu tài khoản hết hạn mức 5h.',
     exampleEn:
-      'In AI Factory, the "Launch Project" button disables clearly with a quota reason when the 5-hour pool is exhausted.',
+      'In Vibe Studio, the "Launch Project" button disables clearly with a quota reason when the 5-hour pool is exhausted.',
     misconceptionVi:
       'Ngộ nhận: "Design chỉ là chọn màu đẹp và vẽ icon." Thực chất 70% giá trị thiết kế nằm ở luồng dùng dễ hiểu và tránh thao tác nhầm.',
     misconceptionEn:
@@ -176,7 +176,7 @@ export const DESIGN_LESSONS: AcademyLesson[] = [
     misconceptionEn:
       'Misconception: "Red text alone communicates errors clearly." Color-blind accessibility requires paired icons or labels.',
     gameplayBenefitVi:
-      'Mở khóa đánh giá chuẩn xác Design Direction khi khởi tạo dự án AI Factory.',
+      'Mở khóa đánh giá chuẩn xác Design Direction khi khởi tạo dự án Vibe Studio.',
     gameplayBenefitEn:
       'Improves visual design scores and UI aesthetic consistency across builds.',
     sourceReference: 'W3C WCAG & Design Systems Architecture',
@@ -592,7 +592,7 @@ export const DESIGN_QUESTIONS: AcademyQuestion[] = [
     explanationEn: 'Intentional horizontal scroll strips prevent vertical bloat while preserving readable chip widths and full-width detail views.',
     learningObjectiveVi: 'Áp dụng chiến lược Responsive trên viewport hẹp.',
     learningObjectiveEn: 'Design usable mobile layouts under 390px constraints.',
-    gameplayTipVi: 'Đây chính là nguyên tắc của thanh chọn Provider/Account ngang mới trong AI Factory.',
+    gameplayTipVi: 'Đây chính là nguyên tắc của thanh chọn Provider/Account ngang mới trong Vibe Studio.',
     gameplayTipEn: 'This exact pattern powers the new compact horizontal selector.',
   },
   {

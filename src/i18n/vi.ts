@@ -540,7 +540,7 @@ export const VI_DICT = {
     step1Detail: 'Bạn khởi đầu với số vốn ít ỏi và sắp đến hạn chi phí tuần. Hãy làm một ca việc thêm trong mục Công việc.',
     step1Cta: 'Tìm việc trong Công việc',
     step2Title: 'Mua Tài khoản & Gói Nhà cung cấp AI đầu tiên',
-    step2Detail: 'Mở Nhà cung cấp (Google, OpenAI, Anthropic...) và mua một tài khoản cùng gói phù hợp để kích hoạt các mô hình AI thực tế.',
+    step2Detail: 'Mở Nhà cung cấp (AetherMind Labs, Veridian Research, Solstice AI...) và mua một tài khoản cùng gói phù hợp để kích hoạt các mô hình AI thực tế.',
     step2Cta: 'Mở Quản lý Tài khoản AI',
     step3Title: 'Nghiên cứu thị trường cho một ý tưởng',
     step3Detail: 'Chọn một ý tưởng phù hợp và khảo sát Nhu cầu thị trường trước khi lập kế hoạch.',

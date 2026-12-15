@@ -1,4 +1,5 @@
 import { Eye, Wrench } from 'lucide-react';
+import { MODEL_DEVELOPERS } from '../../core/ai/modelCatalog';
 import { CoreModelSpec } from '../../core/ai/types';
 import { formatCompactTokens } from '../../i18n/format';
 import { Locale } from '../../i18n/types';
@@ -14,12 +15,12 @@ interface ModelSpecCardProps {
 
 function getCoreAccent(family: string): string {
   const f = family.toLowerCase();
-  if (f.includes('opus') || f.includes('sonnet') || f.includes('claude')) return '#c25934';
-  if (f.includes('gemini') || f.includes('gemma')) return '#2457a6';
-  if (f.includes('deepseek') || f.includes('r1')) return '#1e429f';
-  if (f.includes('grok')) return '#333d4b';
-  if (f.includes('qwen') || f.includes('kimi')) return '#6d28d9';
-  return '#347d83';
+  if (f.includes('quill')) return '#9a3412';
+  if (f.includes('prism') || f.includes('pebble')) return '#3730a3';
+  if (f.includes('kestrel')) return '#0369a1';
+  if (f.includes('bolt')) return '#1e293b';
+  if (f.includes('ember') || f.includes('spark') || f.includes('lumen')) return '#5b21b6';
+  return '#0f766e';
 }
 
 /**
@@ -95,11 +96,11 @@ export function ModelSpecCard({
               {model.officialName}
             </div>
             <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-              {model.id}
+              {model.displaySlug ?? model.family}
             </div>
           </div>
         </div>
-        <ProviderEmblem providerId={devProvider} size={24} title={devProvider} />
+        <ProviderEmblem providerId={devProvider} size={24} title={MODEL_DEVELOPERS[devProvider]?.name} />
       </div>
 
       {/* Stat Bars */}

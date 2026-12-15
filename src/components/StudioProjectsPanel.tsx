@@ -20,13 +20,16 @@ import {
   GAME_CLOCK_TIMEZONE,
   PROVIDER_LIST,
   PROVIDER_REGISTRY,
-  SUBSCRIPTION_PLAN_REGISTRY,
   formatResetDiagnostics,
   getAccountCanonicalStatus,
+  getAccountDisplayName,
   getAccountQuotaStatus,
   getAccountsByProvider,
   getActiveSubscriptions,
   getEffectiveQuotaClockMs,
+  getModelDisplayName,
+  getPlanDisplayName,
+  getProviderDisplayName,
   getSelectableModelsForSubscription,
 } from '../core/ai';
 import {
@@ -713,7 +716,6 @@ export function StudioProjectsPanel({
             {displayedProjects.map((proj: StudioProject) => {
               const provName =
                 PROVIDER_REGISTRY[proj.providerId]?.name ?? proj.providerId;
-              const acctObj = state.aiCore.accounts[proj.accountId];
               const liveQuota = proj.accountId
                 ? getAccountQuotaStatus(state.aiCore, proj.accountId, quotaNowMs)
                 : null;
@@ -864,7 +866,7 @@ export function StudioProjectsPanel({
                       <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginTop: 3 }}>
                         {CATEGORY_LABELS[proj.category]?.[isVi ? 'vi' : 'en']} •{' '}
                         <strong>{provName}</strong> →{' '}
-                        <strong>{acctObj?.displayName ?? proj.accountId}</strong> (<span className="mono">{proj.mainModelId}</span>)
+                        <strong>{getAccountDisplayName(proj.accountId, state.aiCore.accounts)}</strong> (<span className="mono">{getModelDisplayName(proj.mainModelId, state.aiCore.models)}</span>)
                       </div>
                     </div>
 
@@ -1104,10 +1106,10 @@ export function StudioProjectsPanel({
                         </div>
                         <div>
                           <strong>{isVi ? 'Tài khoản:' : 'Account:'}</strong>{' '}
-                          {acctObj?.displayName ?? proj.pauseInfo.accountId}
+                          {getAccountDisplayName(proj.pauseInfo.accountId, state.aiCore.accounts)}
                         </div>
                         <div>
-                          <strong>Model:</strong> <span className="mono">{proj.pauseInfo.modelId}</span>
+                          <strong>Model:</strong> <span className="mono">{getModelDisplayName(proj.pauseInfo.modelId, state.aiCore.models)}</span>
                         </div>
                         <div>
                           <strong>{isVi ? 'Hạn mức 5g (Live):' : '5h Quota (Live):'}</strong>{' '}
@@ -1324,8 +1326,8 @@ export function StudioProjectsPanel({
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
                                   <span style={{ color: 'var(--amber-dark)', fontWeight: 700 }}>
                                     {isVi
-                                      ? `Tài khoản đích (${PROVIDER_REGISTRY[chosenSwitchAcct.providerId]?.name ?? chosenSwitchAcct.providerId}) không hỗ trợ ${proj.mainModelId}. Vui lòng chọn model tương thích:`
-                                      : `Target account does not support ${proj.mainModelId}. Choose a compatible model:`}
+                                      ? `Tài khoản đích (${getProviderDisplayName(chosenSwitchAcct.providerId)}) không hỗ trợ ${getModelDisplayName(proj.mainModelId, state.aiCore.models)}. Vui lòng chọn model tương thích:`
+                                      : `Target account does not support ${getModelDisplayName(proj.mainModelId, state.aiCore.models)}. Choose a compatible model:`}
                                   </span>
                                   <select
                                     value={resolvedSwitchModel}
@@ -1334,7 +1336,7 @@ export function StudioProjectsPanel({
                                   >
                                     {chosenSwitchModels.map((m) => (
                                       <option key={m.id} value={m.id}>
-                                        {m.officialName} ({m.id})
+                                        {m.officialName}
                                       </option>
                                     ))}
                                   </select>
@@ -1368,11 +1370,11 @@ export function StudioProjectsPanel({
                                 >
                                   {supportsCurrentModel
                                     ? isVi
-                                      ? `Chuyển sang ${chosenSwitchAcct?.displayName} & Tiếp tục (Giữ ${proj.mainModelId})`
-                                      : `Switch & Resume (${proj.mainModelId})`
+                                      ? `Chuyển sang ${chosenSwitchAcct?.displayName} & Tiếp tục (Giữ ${getModelDisplayName(proj.mainModelId, state.aiCore.models)})`
+                                      : `Switch & Resume (${getModelDisplayName(proj.mainModelId, state.aiCore.models)})`
                                     : isVi
-                                    ? `Chuyển & Tiếp tục với ${resolvedSwitchModel}`
-                                    : `Switch & Resume with ${resolvedSwitchModel}`}
+                                    ? `Chuyển & Tiếp tục với ${getModelDisplayName(resolvedSwitchModel, state.aiCore.models)}`
+                                    : `Switch & Resume with ${getModelDisplayName(resolvedSwitchModel, state.aiCore.models)}`}
                                 </button>
                               </div>
                             </>
@@ -1700,7 +1702,7 @@ export function StudioProjectsPanel({
                               {entry.subAgentName ? ` · ${entry.subAgentName}` : ''}] {entry.taskName}
                             </strong>
                             <span className="mono">
-                              {entry.accountId} → {entry.modelId} •{' '}
+                              {getAccountDisplayName(entry.accountId, state.aiCore.accounts)} → {getModelDisplayName(entry.modelId, state.aiCore.models)} •{' '}
                               {formatCompactTokens(entry.tokensUsed, state.locale)} •{' '}
                               {formatUsdCost(entry.costUsd, state.locale)}
                             </span>
@@ -2475,12 +2477,12 @@ export function StudioProjectsPanel({
                 {isVi ? 'Bước 4 — Xác nhận Cấu hình Thực thi:' : 'Step 4 — Execution Configuration Summary:'}
               </div>
               <div>
-                <strong style={{ color: 'var(--text-primary)' }}>{PROVIDER_REGISTRY[selectedProviderId]?.name ?? selectedProviderId}</strong> →{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>{getProviderDisplayName(selectedProviderId)}</strong> →{' '}
                 <strong style={{ color: 'var(--text-primary)' }}>{selectedAccount?.displayName ?? (isVi ? 'Chưa chọn TK' : 'No Account')}</strong> (
                 {selectedSub
-                  ? SUBSCRIPTION_PLAN_REGISTRY[selectedSub.planId]?.name ?? selectedSub.planId
+                  ? getPlanDisplayName(selectedSub.planId)
                   : '--'}
-                ) → <strong className="mono" style={{ color: 'var(--status-info-text)' }}>{selectedModelId || '--'}</strong> •{' '}
+                ) → <strong className="mono" style={{ color: 'var(--status-info-text)' }}>{selectedModelId ? getModelDisplayName(selectedModelId, state.aiCore.models) : '--'}</strong> •{' '}
                 <span className="pill" style={{ fontSize: 10.5 }}>
                   {routerActive
                     ? isVi

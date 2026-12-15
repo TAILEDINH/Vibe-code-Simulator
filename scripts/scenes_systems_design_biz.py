@@ -224,7 +224,7 @@ def _build_load_balancing() -> VideoStoryboardSpec:
 
     def s3_render(img: Image.Image, draw: ImageDraw.ImageDraw, t: float, gt: float) -> None:
         draw_studio_grid_bg(draw, dark=True, accent=C_BLUE)
-        scene_badge(draw, "AI FACTORY PARALLEL", "Same Principle: AI Router Reroutes Exhausted Accounts", dark=True, accent=C_BLUE)
+        scene_badge(draw, "VIBE STUDIO PARALLEL", "Same Principle: AI Router Reroutes Exhausted Accounts", dark=True, accent=C_BLUE)
         rbox(draw, (150, 260, 1770, 740), fill=CARD_DARK, outline=C_TEAL, width=4, radius=22, shadow=True)
         draw.text((210, 320), "Infrastructure Load Balancer     ↔     AI Account Router", font=F_H2, fill=C_CYAN)
         draw.text((210, 430), "• Watches health checks (/healthz)      • Watches 5-Hour & Weekly Quotas", font=F_BODY_B, fill=INK_LIGHT)
@@ -267,7 +267,7 @@ def _build_load_balancing() -> VideoStoryboardSpec:
             ),
             SceneSpec(
                 id="s3_studio_router",
-                title_en="Connection to AI Factory Router",
+                title_en="Connection to Vibe Studio Router",
                 title_vi="Ứng dụng Vào AI Router trong Xưởng",
                 learning_purpose_en="Connect infrastructure failover directly to multi-account AI quota routing.",
                 camera_style="Calm wide frame",

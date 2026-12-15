@@ -1,12 +1,12 @@
-# AI Factory Simulator
+# Vibe Code Simulator
 
-**Build an autonomous AI product company from a rented starter apartment to a 42nd-floor AI Factory HQ.**
+**Build an autonomous AI product company from a rented starter apartment to a 42nd-floor Vibe Studio HQ.**
 
-AI Factory Simulator is a 2.5D isometric desktop management simulation game where you start as a solo indie founder with `$120`, earn seed cash, subscribe to realistic AI model plans, design modular virtual offices for specialized robot agents, orchestrate multi-stage software development pipelines, ship live digital products, and master real-world AI, software, design, product, and business engineering through built-in interactive academies.
+Vibe Code Simulator is a 2.5D isometric desktop management simulation game where you start as a solo indie founder with `$120`, earn seed cash, subscribe to realistic AI model plans, design modular virtual offices for specialized robot agents, orchestrate multi-stage software development pipelines, ship live digital products, and master real-world AI, software, design, product, and business engineering through built-in interactive academies.
 
 | Light Mode | Dark Mode (Soft Cyber Layers) |
 | :---: | :---: |
-| ![AI Factory Simulator — Main Menu (Light Mode)](docs/screenshots/main-menu/main-menu-light.webp) | ![AI Factory Simulator — Main Menu (Dark Mode)](docs/screenshots/main-menu/main-menu-dark.webp) |
+| ![Vibe Code Simulator — Main Menu (Light Mode)](docs/screenshots/main-menu/main-menu-light.webp) | ![Vibe Code Simulator — Main Menu (Dark Mode)](docs/screenshots/main-menu/main-menu-dark.webp) |
 | *Warm editorial Light Mode over the live 2.5D isometric starter neighborhood.* | *Soft Cyber Layers Dark Mode with full-contrast HUD and preserved isometric world art.* |
 
 ---
@@ -15,7 +15,7 @@ AI Factory Simulator is a 2.5D isometric desktop management simulation game wher
 
 1. **Survive & Fund Your Seed Capital (Physical Space):** Begin in a rented dorm apartment with `$120` cash. Take part-time shifts, freelance gigs, and rest on a unified daily clock (`GameClock`) while upgrading your workstation and living environment across 7 physical stages.
 2. **Subscribe to AI Providers & Manage Quotas:** Allocate capital across simulated AI provider subscriptions and pay-as-you-go API accounts. Balance 5-hour rolling session quotas, weekly token pools, concurrency limits, and multi-provider AI Router failover rules across 74 data-driven models.
-3. **Design Your Virtual AI Factory (Build Studio):** Enter your 3-level AI Factory hierarchy (**AI Factory Root → Industry Divisions → Dedicated 2.5D Product Studios**). Construct rooms, place desks, workstations, lighting, and decor on a 32×32 isometric grid so robot employees have proper workspaces.
+3. **Design Your Virtual Vibe Studio (Build Studio):** Enter your 3-level Vibe Studio hierarchy (**Vibe Studio Root → Industry Divisions → Dedicated 2.5D Product Studios**). Construct rooms, place desks, workstations, lighting, and decor on a 32×32 isometric grid so robot employees have proper workspaces.
 4. **Orchestrate Multi-Agent Product Development:** Configure product vision, target audience segment, feature scope, monetization model, and AI team roles (`Planner`, `Researcher`, `Designer`, `Architect`, `Coder`, `QA`, `Reviewer`). Watch your agents execute a 10-stage pipeline with real human approval gates, defect fixing, and token accounting.
 5. **Operate Live Products & Audit Cash Flow:** Launch shipped products into live operations, manage autonomous operations teams via **Company Group Chat**, analyze Cash vs. MRR performance in the **Product Business Report**, and audit every dollar in the **Finance Center & Cash Ledger**.
 6. **Learn Real Skills That Directly Boost Your Studio:** Complete lessons across 5 Skill Academies, 6 interactive labs, and 15 bilingual visual glossary videos. Project mistakes dynamically trigger targeted lesson recommendations that grant permanent UI, Debugging, Scope, Business, and AI Prompt bonuses.
@@ -40,13 +40,13 @@ Your founder starts in an animated 2.5D neighborhood featuring live civilian ped
 
 ---
 
-### Virtual AI Factory — 3-Level Corporate Hierarchy & 2.5D Product Studios
+### Virtual Vibe Studio — 3-Level Corporate Hierarchy & 2.5D Product Studios
 
 Scale from a single flagship studio into a multi-division AI conglomerate. Every Industry Division groups related products, and each Product owns its own expandable 2.5D Product Studio with animated robot specialists.
 
-| Level 1: AI Factory Organization Root | Level 2: Industry Division Portfolio |
+| Level 1: Vibe Studio Organization Root | Level 2: Industry Division Portfolio |
 | :---: | :---: |
-| ![AI Factory Organization Root](docs/screenshots/virtual-studio/ai-factory-root.webp) | ![Industry Division View](docs/screenshots/virtual-studio/ai-factory-industry-division.webp) |
+| ![Vibe Studio Organization Root](docs/screenshots/virtual-studio/ai-factory-root.webp) | ![Industry Division View](docs/screenshots/virtual-studio/ai-factory-industry-division.webp) |
 | *Manage 6 built-in Industry Divisions (or create custom ones) with live rollups.* | *Inspect division products, active studios, and quick-jump into any 2.5D studio floor.* |
 
 | Level 3: 2.5D Product Studio (Light Mode) | Level 3: 2.5D Product Studio (Dark Mode) |
@@ -71,7 +71,7 @@ Switch into Build Studio Mode to design functional rooms, paint floors, place wa
 
 ### AI Providers, Quota Pools & 74-Model Catalog
 
-AI Factory Simulator models realistic AI infrastructure economics—5-hour rolling windows, Monday 00:00 weekly token resets, prepaid API credits, rate limits, context lengths, and multi-account routing—all driven deterministically by the single authoritative `GameClock`.
+Vibe Code Simulator models realistic AI infrastructure economics—5-hour rolling windows, Monday 00:00 weekly token resets, prepaid API credits, rate limits, context lengths, and multi-account routing—all driven deterministically by the single authoritative `GameClock`.
 
 | Active Accounts, 5h & Weekly Quotas | Data-Driven AI Model Catalog (74 Models) |
 | :---: | :---: |
@@ -122,7 +122,7 @@ Progress in the game teaches practical software and AI engineering concepts with
 
 ## Desktop Experience, Saves & Theme Support
 
-AI Factory Simulator is built with desktop-game ergonomics:
+Vibe Code Simulator is built with desktop-game ergonomics:
 
 - **Desktop-Native Interaction Policy:** Unwanted browser text selection, double-click text highlighting, accidental element/image dragging, browser zoom (`Ctrl+Wheel`, `Ctrl+±/0`), history navigation shortcuts, and non-game context menus are suppressed globally while explicitly preserving text inputs, search fields, chat inputs, copyable chat messages, and error diagnostics.
 - **Multi-Slot Atomic Save System:** Independent manual and autosave slots with FNV-1a integrity checksums, automatic `.bak` backup recovery, and portable `.aifs.json` export/import.

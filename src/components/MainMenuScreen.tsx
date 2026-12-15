@@ -118,7 +118,7 @@ export function MainMenuScreen({
           <div className="main-menu-kicker">
             {isVi ? 'MÔ PHỎNG XÂY DỰNG STUDIO AI' : 'AUTONOMOUS AI STUDIO SIMULATION'}
           </div>
-          <h1 className="main-menu-title">AI FACTORY SIMULATOR</h1>
+          <h1 className="main-menu-title">VIBE CODE SIMULATOR</h1>
           <p className="main-menu-tagline">
             {isVi
               ? 'Từ căn phòng nhỏ đến đế chế AI tự vận hành — thiết kế, đào tạo đội ngũ robot và phát hành sản phẩm toàn cầu.'
@@ -418,7 +418,7 @@ export function MainMenuScreen({
                   {isVi ? 'Thông Tin & Tác Giả' : 'Credits'}
                 </h2>
                 <p className="menu-dialog-subtitle mono">
-                  AI Factory Simulator · v{APP_DISPLAY_VERSION}
+                  Vibe Code Simulator · v{APP_DISPLAY_VERSION}
                 </p>
               </div>
               <button
@@ -436,7 +436,7 @@ export function MainMenuScreen({
                   {isVi ? 'Thiết kế Mô phỏng & Kiến trúc 2.5D' : 'Simulation Design & 2.5D World Architecture'}
                 </div>
                 <p className="credits-text">
-                  AI Factory Simulator Studio Team — Isometric Physical Neighborhood, 42nd-Floor Virtual Studio, Autonomous Agent Orchestration & Economic Engine.
+                  Vibe Code Simulator Studio Team — Isometric Physical Neighborhood, 42nd-Floor Virtual Studio, Autonomous Agent Orchestration & Economic Engine.
                 </p>
               </div>
               <div>
@@ -452,7 +452,7 @@ export function MainMenuScreen({
                   {isVi ? 'Nhạc Nền Gốc & Thiết Kế Âm Thanh' : 'Original Soundtrack & Sound Design'}
                 </div>
                 <p className="credits-text">
-                  AI Factory Simulator Audio Studio — Original 4-Theme Instrumental Soundtrack (Dawn of the Studio, Neighborhood Morning, 42nd Floor Pulse, Quiet Focus), Spatial Neighborhood & High-Rise Ambient Beds, and 33 Custom UI/World/Construction SFX (100% Original Royalty-Free Assets).
+                  Vibe Code Simulator Audio Studio — Original 4-Theme Instrumental Soundtrack (Dawn of the Studio, Neighborhood Morning, 42nd Floor Pulse, Quiet Focus), Spatial Neighborhood & High-Rise Ambient Beds, and 33 Custom UI/World/Construction SFX (100% Original Royalty-Free Assets).
                 </p>
               </div>
               <div>
@@ -493,7 +493,7 @@ export function MainMenuScreen({
             <header className="menu-dialog-header">
               <div>
                 <h2 className="menu-dialog-title">
-                  {isVi ? 'Thoát AI Factory Simulator?' : 'Exit AI Factory Simulator?'}
+                  {isVi ? 'Thoát Vibe Code Simulator?' : 'Exit Vibe Code Simulator?'}
                 </h2>
               </div>
               <button

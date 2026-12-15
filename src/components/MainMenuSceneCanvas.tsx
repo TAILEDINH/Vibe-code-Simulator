@@ -8,17 +8,14 @@ import {
 import { drawRedesignedFounder } from '../office25d/characterRenderer';
 import { gridToScreen, ISO_TILE_H, ISO_TILE_W } from '../office25d/isoMath';
 import {
-  drawPhysicalApartmentCutawayMap,
+  drawCachedPhysicalApartmentBase,
   drawPhysicalApartmentForegroundCutaway,
   drawPhysicalElevatedSkyContext,
-  drawPhysicalInteriorArchitecturalDetails,
   drawPhysicalNeighborhoodForeground,
-  drawWindowDaylightBeams,
 } from '../office25d/physicalApartmentMap';
 import { getOrCreatePhysicalAmbientSim } from '../office25d/physicalAmbientSim';
 import { getPhysicalNeighborhoodLayout } from '../office25d/physicalNeighborhoodLayout';
 import {
-  drawIsoFloorTile,
   drawIsoOfficeObject,
   drawIsoWallEdge,
 } from '../office25d/spriteAtlas';
@@ -41,11 +38,32 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
   pausedRef.current = paused;
 
   const settingsRef = useRef<AppSettings>(getAppSettings());
+  const viewportRef = useRef<{ width: number; height: number }>({ width: 1280, height: 760 });
 
   useEffect(() => {
     return subscribeAppSettings((next) => {
       settingsRef.current = next;
     });
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const syncRect = () => {
+      const r = canvas.getBoundingClientRect();
+      viewportRef.current = { width: r.width, height: r.height };
+    };
+    syncRect();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncRect);
+      ro.observe(canvas);
+    }
+    window.addEventListener('resize', syncRect);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', syncRect);
+    };
   }, []);
 
   useEffect(() => {
@@ -81,8 +99,8 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
 
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 16 || rect.height < 16) return;
+      const vp = viewportRef.current;
+      if (vp.width < 16 || vp.height < 16) return;
 
       const maxDpr =
         settings.qualityPreset === 'low'
@@ -91,8 +109,8 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
           ? 1.25
           : 1.5;
       const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
-      const tw = Math.round(rect.width * dpr);
-      const th = Math.round(rect.height * dpr);
+      const tw = Math.max(1, Math.round(vp.width * dpr));
+      const th = Math.max(1, Math.round(vp.height * dpr));
       if (canvas.width !== tw || canvas.height !== th) {
         canvas.width = tw;
         canvas.height = th;
@@ -100,11 +118,11 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(tw / vp.width, 0, 0, th / vp.height, 0, 0);
       ctx.imageSmoothingEnabled = settings.antiAliasing;
 
-      const w = rect.width;
-      const h = rect.height;
+      const w = vp.width;
+      const h = vp.height;
 
       // Composition: Frame the studio apartment & Founder cleanly in the right 62% of the
       // viewport so the left Main Menu rail never obscures the Founder or primary room.
@@ -145,11 +163,16 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
         zoom: z,
         isHighRiseStage: false,
         ambientSnapshot,
+        isCameraMoving: !freeze,
       });
 
-      // 2. Architectural apartment cutaway block
-      drawPhysicalApartmentCutawayMap({
+      // 2-4. Offscreen-cached apartment cutaway block, warm oak floor tiles, daylight beams & architectural details
+      drawCachedPhysicalApartmentBase({
         ctx,
+        canvasW: tw,
+        canvasH: th,
+        cssW: w,
+        cssH: h,
         roomW,
         roomH,
         doorSouthX,
@@ -159,35 +182,10 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
         originY,
         zoom: z,
         stageIdx: 0,
-      });
-
-      // 3. Warm oak floor tiles
-      for (let gy = 0; gy < roomH; gy++) {
-        for (let gx = 0; gx < roomW; gx++) {
-          drawIsoFloorTile(ctx, 'warm_oak', gx, gy, originX, originY, z, '#0f766e');
-        }
-      }
-
-      // 4. Morning daylight beams
-      if (settings.effectsQuality !== 'minimal') {
-        drawWindowDaylightBeams({
-          ctx,
-          windowsNorth,
-          windowsWest,
-          originX,
-          originY,
-          zoom: z,
-        });
-      }
-
-      drawPhysicalInteriorArchitecturalDetails({
-        ctx,
-        roomW,
-        roomH,
-        originX,
-        originY,
-        zoom: z,
-        isHighRiseStage: false,
+        floorStyle: 'warm_oak',
+        accentHex: '#0f766e',
+        showBeams: settings.effectsQuality !== 'minimal',
+        isCameraMoving: !freeze,
       });
 
       // 5. Center rug
@@ -290,7 +288,7 @@ export function MainMenuSceneCanvas({ paused = false }: MainMenuSceneCanvasProps
     <canvas
       ref={canvasRef}
       className="menu-live-canvas"
-      aria-label="Live AI Factory Simulator 2.5D studio neighborhood scene"
+      aria-label="Live Vibe Code Simulator 2.5D studio neighborhood scene"
     />
   );
 }

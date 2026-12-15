@@ -156,7 +156,7 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
             hierarchy.activeView === 'root' ? 'active' : ''
           }`}
         >
-          🏢 {isVi ? 'AI Factory Tổng' : 'AI Factory Root'}
+          🏢 {isVi ? 'Tổng quan Vibe Studio' : 'Vibe Studio Root'}
         </button>
 
         {activeIndustry &&
@@ -230,7 +230,7 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
         </div>
       )}
 
-      {/* LEVEL 1: AI FACTORY ROOT OVERVIEW */}
+      {/* LEVEL 1: VIBE STUDIO ROOT OVERVIEW */}
       {hierarchy.activeView === 'root' && (
         <div
           data-testid="ai-factory-root-view"
@@ -241,8 +241,8 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
               <div>
                 <div className="factory-kicker">
                   {isVi
-                    ? 'CẤP 1 • TỔNG QUAN TẬP ĐOÀN AI FACTORY'
-                    : 'LEVEL 1 • AI FACTORY ORGANIZATION ROOT'}
+                    ? 'CẤP 1 • TỔNG QUAN TẬP ĐOÀN VIBE STUDIO'
+                    : 'LEVEL 1 • VIBE STUDIO ORGANIZATION ROOT'}
                 </div>
                 <h2 className="factory-title">
                   {isVi
@@ -449,7 +449,7 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
                 onClick={() => onSetView('root')}
                 className="office-action-btn"
               >
-                ← {isVi ? 'Về Tổng quan AI Factory' : 'Back to AI Factory Root'}
+                ← {isVi ? 'Về Tổng quan Vibe Studio' : 'Back to Vibe Studio Root'}
               </button>
             </div>
 

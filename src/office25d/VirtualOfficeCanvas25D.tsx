@@ -33,7 +33,6 @@ import {
   WallEdgeKind,
   WallEdgeOrientation,
   WallMaterialStyle,
-  getFrontOffset,
   getItemFacingRotation,
   getItemFrontOffset,
   getOppositeRotation,
@@ -43,12 +42,21 @@ import {
 import {
   ISO_TILE_H,
   ISO_TILE_W,
+  IsoCamera,
   gridToScreen,
   pathIsoDiamond,
+  screenToGridFloat,
   screenToGridTile,
   screenToWallEdge,
   tileCenterToScreen,
 } from './isoMath';
+import {
+  SmoothCameraTarget,
+  accumulateWheelZoom,
+  computeIsoOrigin,
+  computePlacementAnchorForCursor,
+  stepSmoothCamera,
+} from './isoCamera';
 import {
   UrbanDebugOverlayMode,
   drawGrid32x32DebugOverlay,
@@ -66,9 +74,8 @@ import {
 } from './spriteAtlas';
 import { ActiveBuildTool, OfficeBuilderToolState } from './spriteTypes';
 import {
-  drawVirtualOfficeFloorMap,
+  drawCachedVirtualTowerBackdrop,
   drawVirtualOfficeForegroundCutaway,
-  drawVirtualTowerSkyContext,
 } from './virtualOfficeTowerMap';
 import { formatCurrency } from '../i18n/format';
 
@@ -200,15 +207,54 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
   const isVi = language === 'vi';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const zoomLabelRef = useRef<HTMLButtonElement | null>(null);
 
-  const [camera, setCamera] = useState({ panX: 0, panY: 0, zoom: 0.62 });
-  const [hoverTile, setHoverTile] = useState<{ x: number; y: number } | null>(null);
-  const [hoverEdge, setHoverEdge] = useState<{
+  const cameraRef = useRef<IsoCamera>({ panX: 0, panY: 0, zoom: 0.62 });
+  const cameraTargetRef = useRef<SmoothCameraTarget>({
+    panX: 0,
+    panY: 0,
+    zoom: 0.62,
+    anchorGX: null,
+    anchorGY: null,
+    pointerX: 0,
+    pointerY: 0,
+  });
+  const viewportRef = useRef<{ width: number; height: number; left: number; top: number }>({
+    width: 1280,
+    height: 760,
+    left: 0,
+    top: 0,
+  });
+  const pointerRef = useRef<{ lx: number; ly: number; inside: boolean }>({
+    lx: 0,
+    ly: 0,
+    inside: false,
+  });
+  const hoverFloatRef = useRef<{ gx: number; gy: number } | null>(null);
+  const hoverTileRef = useRef<{ x: number; y: number } | null>(null);
+  const hoverEdgeRef = useRef<{
     orientation: WallEdgeOrientation;
     x: number;
     y: number;
   } | null>(null);
-  const [dragRoomStart, setDragRoomStart] = useState<{ x: number; y: number } | null>(null);
+  const dragRoomStartRef = useRef<{ x: number; y: number } | null>(null);
+  const lastZoomPctRef = useRef<number>(62);
+  const placementCacheRef = useRef<{
+    key: string;
+    result: ReturnType<typeof validateObjectPlacement>;
+  } | null>(null);
+  const debugTelemetryRef = useRef<{
+    anchorX: number | null;
+    anchorY: number | null;
+    previewScreenX: number | null;
+    previewScreenY: number | null;
+  }>({
+    anchorX: null,
+    anchorY: null,
+    previewScreenX: null,
+    previewScreenY: null,
+  });
+
   const [contextMenu, setContextMenu] = useState<{
     objectId: string;
     x: number;
@@ -216,6 +262,33 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     confirmSell: boolean;
   } | null>(null);
   const [relocatingObjectId, setRelocatingObjectId] = useState<string | null>(null);
+  const [zoomToCursor, setZoomToCursor] = useState<boolean>(true);
+  const zoomToCursorRef = useRef<boolean>(true);
+  useEffect(() => {
+    zoomToCursorRef.current = zoomToCursor;
+  }, [zoomToCursor]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncRect = () => {
+      const r = el.getBoundingClientRect();
+      viewportRef.current = { width: r.width, height: r.height, left: r.left, top: r.top };
+    };
+    syncRect();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncRect);
+      ro.observe(el);
+    }
+    window.addEventListener('resize', syncRect);
+    window.addEventListener('scroll', syncRect, true);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', syncRect);
+      window.removeEventListener('scroll', syncRect, true);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -251,15 +324,52 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     const onSetCamera = (ev: Event) => {
       const detail = (ev as CustomEvent<{ panX?: number; panY?: number; zoom?: number }>).detail;
       if (!detail) return;
-      setCamera((prev) => ({
-        panX: typeof detail.panX === 'number' ? detail.panX : prev.panX,
-        panY: typeof detail.panY === 'number' ? detail.panY : prev.panY,
-        zoom: typeof detail.zoom === 'number' ? Math.min(2.2, Math.max(0.24, detail.zoom)) : prev.zoom,
-      }));
+      const cur = cameraRef.current;
+      const nextPanX = typeof detail.panX === 'number' ? detail.panX : cur.panX;
+      const nextPanY = typeof detail.panY === 'number' ? detail.panY : cur.panY;
+      const nextZoom =
+        typeof detail.zoom === 'number' ? Math.min(2.2, Math.max(0.24, detail.zoom)) : cur.zoom;
+      cameraRef.current = { panX: nextPanX, panY: nextPanY, zoom: nextZoom };
+      cameraTargetRef.current = {
+        panX: nextPanX,
+        panY: nextPanY,
+        zoom: nextZoom,
+        anchorGX: null,
+        anchorGY: null,
+        pointerX: 0,
+        pointerY: 0,
+      };
     };
     window.addEventListener('virtual-office-set-camera', onSetCamera);
     return () => window.removeEventListener('virtual-office-set-camera', onSetCamera);
   }, []);
+
+  const roomReadinessById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof evaluateRoomReadiness>>();
+    for (const r of office.rooms) {
+      map.set(r.id, evaluateRoomReadiness(office, r));
+    }
+    return map;
+  }, [office]);
+
+  const tileRoomLookup = useMemo(() => {
+    const gw = office.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH;
+    const gh = office.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT;
+    const arr: Array<FreeformRoom | null> = new Array(gw * gh).fill(null);
+    for (const room of office.rooms) {
+      const x0 = Math.max(0, room.x);
+      const x1 = Math.min(gw, room.x + room.width);
+      const y0 = Math.max(0, room.y);
+      const y1 = Math.min(gh, room.y + room.height);
+      for (let ry = y0; ry < y1; ry++) {
+        const rowOff = ry * gw;
+        for (let rx = x0; rx < x1; rx++) {
+          arr[rowOff + rx] = room;
+        }
+      }
+    }
+    return arr;
+  }, [office.rooms, office.gridWidth, office.gridHeight]);
 
   const botAnimsRef = useRef<Map<string, BotAnimState>>(new Map());
   const latestPropsRef = useRef({
@@ -269,10 +379,9 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     language,
     modalOpen,
     toolState,
-    camera,
-    hoverTile,
-    hoverEdge,
-    dragRoomStart,
+    relocatingObjectId,
+    roomReadinessById,
+    tileRoomLookup,
     debugOverlay,
     gridDebugOverlay,
     urbanDebugMode,
@@ -284,10 +393,9 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     language,
     modalOpen,
     toolState,
-    camera,
-    hoverTile,
-    hoverEdge,
-    dragRoomStart,
+    relocatingObjectId,
+    roomReadinessById,
+    tileRoomLookup,
     debugOverlay,
     gridDebugOverlay,
     urbanDebugMode,
@@ -388,7 +496,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         return;
       }
       if (e.key === 'Escape') {
-        setDragRoomStart(null);
+        dragRoomStartRef.current = null;
         onCancelTool();
       }
     };
@@ -406,21 +514,80 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
   ]);
 
   const computeOrigin = useCallback(
-    (widthPx: number, heightPx: number, cam: { panX: number; panY: number; zoom: number }) => {
-      // Center viewport on starter HQ center (16, 15.5) using canonical ISO_TILE_W / ISO_TILE_H
-      const centerGX = 16;
-      const centerGY = 15.5;
-      const originX = widthPx * 0.5 - (centerGX - centerGY) * (ISO_TILE_W * 0.5) * cam.zoom + cam.panX;
-      const originY = heightPx * 0.5 - (centerGX + centerGY) * (ISO_TILE_H * 0.5) * cam.zoom + 16 + cam.panY;
-      return { originX, originY };
-    },
+    (widthPx: number, heightPx: number, cam: { panX: number; panY: number; zoom: number }) =>
+      computeIsoOrigin(widthPx, heightPx, 16, 15.5, cam, 16),
     []
   );
+
+  // Native non-passive wheel listener for smooth pointer-centered zoom (zero React re-renders)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const vp = viewportRef.current;
+      if (vp.width < 10 || vp.height < 10) return;
+      const lx = e.clientX - vp.left;
+      const ly = e.clientY - vp.top;
+      pointerRef.current.lx = lx;
+      pointerRef.current.ly = ly;
+      pointerRef.current.inside = true;
+      cameraTargetRef.current = accumulateWheelZoom({
+        widthPx: vp.width,
+        heightPx: vp.height,
+        centerGX: 16,
+        centerGY: 15.5,
+        yBiasPx: 16,
+        pointerX: lx,
+        pointerY: ly,
+        currentCam: cameraRef.current,
+        target: cameraTargetRef.current,
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        minZoom: 0.24,
+        maxZoom: 2.2,
+        zoomToCursor: zoomToCursorRef.current,
+      });
+    };
+    canvas.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onNativeWheel);
+  }, []);
+
+  // Expose read-only alignment & camera telemetry for automated QA verification
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    (window as unknown as Record<string, unknown>).__virtualOfficeDebug = () => {
+      const vp = viewportRef.current;
+      const cam = cameraRef.current;
+      const orig = computeOrigin(vp.width, vp.height, cam);
+      const p = pointerRef.current;
+      const f = screenToGridFloat(p.lx, p.ly, orig.originX, orig.originY, cam.zoom);
+      return {
+        camera: { ...cam },
+        cameraTarget: { ...cameraTargetRef.current },
+        viewport: { ...vp },
+        pointerScreen: { lx: p.lx, ly: p.ly, inside: p.inside },
+        pointerGridFloat: f,
+        placementAnchor: {
+          x: debugTelemetryRef.current.anchorX,
+          y: debugTelemetryRef.current.anchorY,
+        },
+        previewScreenCenter: {
+          sx: debugTelemetryRef.current.previewScreenX,
+          sy: debugTelemetryRef.current.previewScreenY,
+        },
+      };
+    };
+    return () => {
+      delete (window as unknown as Record<string, unknown>).__virtualOfficeDebug;
+    };
+  }, [computeOrigin]);
 
   // Main RequestAnimationFrame loop (pauses cleanly when hidden or modal open)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
+    let lastAudioSyncMs = 0;
 
     const drawFrame = (now: number) => {
       rafId = requestAnimationFrame(drawFrame);
@@ -434,15 +601,16 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       const tSec = now / 1000;
 
       const canvas = canvasRef.current;
-      const container = containerRef.current;
-      if (!canvas || !container) return;
+      if (!canvas) return;
 
-      const rect = container.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
+      const vp = viewportRef.current;
+      const w = vp.width;
+      const h = vp.height;
+      if (w < 10 || h < 10) return;
 
       const dpr = Math.min(1.5, window.devicePixelRatio || 1);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+      const targetW = Math.max(1, Math.round(w * dpr));
+      const targetH = Math.max(1, Math.round(h * dpr));
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW;
         canvas.height = targetH;
@@ -451,7 +619,24 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(targetW / w, 0, 0, targetH / h, 0, 0);
+
+      // Step smooth pointer-centered camera interpolation
+      const camMoved = stepSmoothCamera(
+        cameraRef.current,
+        cameraTargetRef.current,
+        { widthPx: w, heightPx: h, centerGX: 16, centerGY: 15.5, yBiasPx: 16 },
+        dtSec
+      );
+      const isCameraMoving = dragPanRef.current.active || camMoved;
+      const curCam = cameraRef.current;
+      const zoomPct = Math.round(curCam.zoom * 100);
+      if (zoomPct !== lastZoomPctRef.current) {
+        lastZoomPctRef.current = zoomPct;
+        if (zoomLabelRef.current) {
+          zoomLabelRef.current.textContent = `${zoomPct}%`;
+        }
+      }
 
       const {
         office: curOffice,
@@ -459,20 +644,53 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         money: curMoney,
         language: curLang,
         toolState: curTool,
-        camera: curCam,
-        hoverTile: curHover,
-        hoverEdge: curEdge,
-        dragRoomStart: curDragStart,
+        relocatingObjectId: curRelocId,
+        roomReadinessById: curReadinessMap,
+        tileRoomLookup: curTileLookup,
         debugOverlay: curDebug,
         gridDebugOverlay: curGridDebug,
         urbanDebugMode: curUrbanDebug,
       } = latestPropsRef.current;
       const curIsVi = curLang === 'vi';
 
-      const w = rect.width;
-      const h = rect.height;
       const { originX, originY } = computeOrigin(w, h, curCam);
       const zoom = curCam.zoom;
+
+      const gridW = curOffice.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH;
+      const gridH = curOffice.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT;
+      const ub = curOffice.unlockedBounds;
+
+      // Keep hover coordinates continuously synchronized with pointer during zoom & pan
+      if (pointerRef.current.inside) {
+        const pf = screenToGridFloat(
+          pointerRef.current.lx,
+          pointerRef.current.ly,
+          originX,
+          originY,
+          zoom
+        );
+        const tx = Math.floor(pf.gx);
+        const ty = Math.floor(pf.gy);
+        if (tx >= 0 && ty >= 0 && tx < gridW && ty < gridH) {
+          hoverFloatRef.current = pf;
+          hoverTileRef.current = { x: tx, y: ty };
+          hoverEdgeRef.current = screenToWallEdge(
+            pointerRef.current.lx,
+            pointerRef.current.ly,
+            originX,
+            originY,
+            zoom
+          );
+        } else {
+          hoverFloatRef.current = null;
+          hoverTileRef.current = null;
+          hoverEdgeRef.current = null;
+        }
+      }
+      const curHover = hoverTileRef.current;
+      const curHoverFloat = hoverFloatRef.current;
+      const curEdge = hoverEdgeRef.current;
+      const curDragStart = dragRoomStartRef.current;
 
       // Advance bot positions along A* paths
       const botSpeed = 2.6; // tiles per second
@@ -494,25 +712,13 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         }
       }
 
-      // LAYER 1: Elevated Floor-25 Daylight Sky & Distant High-Rise Isometric Silhouettes
-      const gridW = curOffice.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH;
-      const gridH = curOffice.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT;
-      const ub = curOffice.unlockedBounds;
-
-      drawVirtualTowerSkyContext({
+      // LAYER 1–5: Offscreen-Cached Floor-25 Daylight Sky, City Towers & 32x32 Floorplate
+      drawCachedVirtualTowerBackdrop({
         ctx,
-        viewportW: w,
-        viewportH: h,
-        gridW,
-        gridH,
-        originX,
-        originY,
-        zoom,
-      });
-
-      // LAYER 2-5: Complete 32x32 High-Rise Office Floor Cutaway Map (Curtain Walls + F25 Lift Lobby + East Sky Terrace + Floorplate)
-      drawVirtualOfficeFloorMap({
-        ctx,
+        canvasW: targetW,
+        canvasH: targetH,
+        cssW: w,
+        cssH: h,
         gridW,
         gridH,
         unlockedBounds: ub,
@@ -520,36 +726,15 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         originY,
         zoom,
         buildMode: curTool.buildMode,
+        isCameraMoving,
       });
 
-      // Build quick tile-to-room lookup map
-      const tileRoomMap = new Map<string, FreeformRoom>();
-      for (const room of curOffice.rooms) {
-        for (let rx = room.x; rx < room.x + room.width; rx++) {
-          for (let ry = room.y; ry < room.y + room.height; ry++) {
-            tileRoomMap.set(`${rx},${ry}`, room);
-          }
-        }
-      }
-
-      // LAYER 6: Main Floor Surface — Opaque Room Floors + Active Build-Mode Cell Tint
-      // (Note: Complete 1:1 32x32 floorplate grid for all 1,024 cells is drawn in Layer 5 above!)
+      // LAYER 6: Main Floor Surface — Complete Opaque Room Floors + Batched Build-Mode Cell Tint
+      let hasUnlockedBuildTiles = false;
       for (let gy = 0; gy < gridH; gy++) {
+        const rowOff = gy * gridW;
         for (let gx = 0; gx < gridW; gx++) {
-          const room = tileRoomMap.get(`${gx},${gy}`);
-          const unlocked =
-            gx >= ub.minX && gx < ub.maxX && gy >= ub.minY && gy < ub.maxY;
-          if (!room && !(unlocked && curTool.buildMode)) continue;
-
-          const pt = gridToScreen(gx, gy, originX, originY, zoom);
-          if (
-            pt.sx < -90 * zoom ||
-            pt.sx > w + 90 * zoom ||
-            pt.sy < -60 * zoom ||
-            pt.sy > h + 90 * zoom
-          ) {
-            continue;
-          }
+          const room = curTileLookup[rowOff + gx];
           if (room) {
             drawIsoFloorTile(
               ctx,
@@ -561,17 +746,40 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
               zoom,
               room.accentColor
             );
-          } else if (curTool.buildMode) {
-            ctx.save();
-            pathIsoDiamond(ctx, gx, gy, 1, 1, originX, originY, zoom);
-            ctx.fillStyle = 'rgba(20, 184, 166, 0.10)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(15, 118, 110, 0.34)';
-            ctx.lineWidth = Math.max(0.65, 0.9 * zoom);
-            ctx.stroke();
-            ctx.restore();
+          } else if (
+            curTool.buildMode &&
+            gx >= ub.minX &&
+            gx < ub.maxX &&
+            gy >= ub.minY &&
+            gy < ub.maxY
+          ) {
+            hasUnlockedBuildTiles = true;
           }
         }
+      }
+      if (hasUnlockedBuildTiles) {
+        const hw = ISO_TILE_W * 0.5 * zoom;
+        const hh = ISO_TILE_H * 0.5 * zoom;
+        ctx.save();
+        ctx.beginPath();
+        for (let gy = Math.max(0, ub.minY); gy < Math.min(gridH, ub.maxY); gy++) {
+          const rowOff = gy * gridW;
+          for (let gx = Math.max(0, ub.minX); gx < Math.min(gridW, ub.maxX); gx++) {
+            if (curTileLookup[rowOff + gx]) continue;
+            const pt = gridToScreen(gx, gy, originX, originY, zoom);
+            ctx.moveTo(pt.sx, pt.sy);
+            ctx.lineTo(pt.sx + hw, pt.sy + hh);
+            ctx.lineTo(pt.sx, pt.sy + hh * 2);
+            ctx.lineTo(pt.sx - hw, pt.sy + hh);
+            ctx.closePath();
+          }
+        }
+        ctx.fillStyle = 'rgba(20, 184, 166, 0.10)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(15, 118, 110, 0.34)';
+        ctx.lineWidth = Math.max(0.65, 0.9 * zoom);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Unlocked buildable plot architectural inlay border
@@ -958,13 +1166,16 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         });
       }
 
-      audioManager.updateVirtualStudioAudio({
-        nowMs: Date.now(),
-        paused: Boolean(latestPropsRef.current.modalOpen),
-        viewportWidth: w,
-        workingAgents: workingAgentsForAudio,
-        walkingAgents: walkingAgentsForAudio,
-      });
+      if (now - lastAudioSyncMs >= 100) {
+        lastAudioSyncMs = now;
+        audioManager.updateVirtualStudioAudio({
+          nowMs: Date.now(),
+          paused: Boolean(latestPropsRef.current.modalOpen),
+          viewportWidth: w,
+          workingAgents: workingAgentsForAudio,
+          walkingAgents: walkingAgentsForAudio,
+        });
+      }
 
       renderOps.sort((a, b) => a.depth - b.depth || a.orderTie - b.orderTie);
       for (const op of renderOps) {
@@ -1004,178 +1215,314 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         });
       }
 
-      // 5. Construction Ghost Previews (Rooms, Furniture, Templates)
-      if (curTool.buildMode && curHover) {
-        // 5a. Room rectangle draw preview
-        if (curTool.activeTool === 'room') {
-          const sx = curDragStart ? Math.min(curDragStart.x, curHover.x) : curHover.x;
-          const sy = curDragStart ? Math.min(curDragStart.y, curHover.y) : curHover.y;
-          const sw = curDragStart ? Math.abs(curHover.x - curDragStart.x) + 1 : 1;
-          const sh = curDragStart ? Math.abs(curHover.y - curDragStart.y) + 1 : 1;
-          const check = curDragStart
-            ? validateRoomRect(curOffice, { x: sx, y: sy, width: sw, height: sh }, { money: curMoney })
-            : { ok: true as const, costUsd: ROOM_TILE_BUILD_COST };
+      // 5. Construction Ghost Previews (Rooms, Furniture, Templates, Relocations)
+      debugTelemetryRef.current.anchorX = null;
+      debugTelemetryRef.current.anchorY = null;
+      debugTelemetryRef.current.previewScreenX = null;
+      debugTelemetryRef.current.previewScreenY = null;
 
+      if (curHover && curHoverFloat) {
+        const activeMoveObjId =
+          curRelocId ??
+          (curTool.buildMode &&
+          curTool.activeTool === 'inspect_move' &&
+          curTool.selectedObjectId
+            ? curTool.selectedObjectId
+            : null);
+        const moveObj = activeMoveObjId
+          ? curOffice.placedObjects.find((o) => o.instanceId === activeMoveObjId) ?? null
+          : null;
+
+        if (moveObj) {
+          const fp = getEffectiveFootprint(moveObj.itemId, moveObj.rotationDeg);
+          const anchor = computePlacementAnchorForCursor(
+            curHoverFloat.gx,
+            curHoverFloat.gy,
+            fp.width,
+            fp.height
+          );
+          const pt = gridToScreen(
+            anchor.x + fp.width * 0.5,
+            anchor.y + fp.height * 0.5,
+            originX,
+            originY,
+            zoom
+          );
+          debugTelemetryRef.current = {
+            anchorX: anchor.x,
+            anchorY: anchor.y,
+            previewScreenX: pt.sx,
+            previewScreenY: pt.sy,
+          };
           ctx.save();
-          pathIsoDiamond(ctx, sx, sy, sw, sh, originX, originY, zoom);
-          ctx.fillStyle = check.ok
-            ? 'rgba(16, 185, 129, 0.28)'
-            : 'rgba(239, 68, 68, 0.28)';
+          pathIsoDiamond(
+            ctx,
+            anchor.x,
+            anchor.y,
+            fp.width,
+            fp.height,
+            originX,
+            originY,
+            zoom
+          );
+          ctx.fillStyle = 'rgba(44, 234, 163, 0.22)';
           ctx.fill();
-          ctx.strokeStyle = check.ok ? '#059669' : '#dc2626';
-          ctx.lineWidth = Math.max(2, 2.5 * zoom);
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2 * zoom;
           ctx.stroke();
 
-          const labelPt = gridToScreen(sx + sw * 0.5, sy + sh * 0.5, originX, originY, zoom);
-          const costEst = sw * sh * ROOM_TILE_BUILD_COST;
-          const pillText = curDragStart
-            ? `${sw}×${sh} • $${costEst}${!check.ok ? ` (${check.error})` : ''}`
-            : curIsVi
-            ? 'Kéo để vẽ phòng (tối thiểu 3×3)'
-            : 'Drag to draw room (min 3×3)';
-          ctx.font = 'bold 11px sans-serif';
-          const tw = ctx.measureText(pillText).width + 18;
-          ctx.fillStyle = check.ok ? 'rgba(6, 78, 59, 0.9)' : 'rgba(127, 29, 29, 0.9)';
-          ctx.beginPath();
-          ctx.roundRect(labelPt.sx - tw * 0.5, labelPt.sy - 26, tw, 22, 6);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.fillText(pillText, labelPt.sx, labelPt.sy - 11);
-          ctx.restore();
-        }
-
-        // 5b. Furniture / Equipment placement preview + access clearance tile indicator
-        if (curTool.activeTool === 'place_item' && curTool.selectedItemId) {
-          const spec = OFFICE_ITEMS_BY_ID[curTool.selectedItemId];
-          if (spec) {
-            const fp = getEffectiveFootprint(spec.id, curTool.previewRotationDeg);
-            const check = validateObjectPlacement(curOffice, {
-              itemId: spec.id,
-              gridX: curHover.x,
-              gridY: curHover.y,
-              rotationDeg: curTool.previewRotationDeg,
-              money: curMoney,
-            });
-            ctx.save();
-            pathIsoDiamond(
-              ctx,
-              curHover.x,
-              curHover.y,
-              fp.width,
-              fp.height,
-              originX,
-              originY,
-              zoom
+          let liftPx = 0;
+          if (moveObj.placementLayer === 'desk_top') {
+            const sup = findSupportingFloorItem(
+              curOffice.placedObjects,
+              anchor.x,
+              anchor.y
             );
+            liftPx =
+              computeObjectRenderSort(
+                { ...moveObj, gridX: anchor.x, gridY: anchor.y },
+                sup
+              ).surfaceLiftPx ?? 0;
+          }
+          drawIsoOfficeObject(
+            ctx,
+            moveObj.itemId,
+            pt.sx,
+            pt.sy,
+            zoom,
+            moveObj.rotationDeg,
+            tSec,
+            '#0f766e',
+            'valid',
+            liftPx
+          );
+          ctx.restore();
+        } else if (curTool.buildMode) {
+          // 5a. Room rectangle draw preview
+          if (curTool.activeTool === 'room') {
+            const sx = curDragStart ? Math.min(curDragStart.x, curHover.x) : curHover.x;
+            const sy = curDragStart ? Math.min(curDragStart.y, curHover.y) : curHover.y;
+            const sw = curDragStart ? Math.abs(curHover.x - curDragStart.x) + 1 : 1;
+            const sh = curDragStart ? Math.abs(curHover.y - curDragStart.y) + 1 : 1;
+            const check = curDragStart
+              ? validateRoomRect(curOffice, { x: sx, y: sy, width: sw, height: sh }, { money: curMoney })
+              : { ok: true as const, costUsd: ROOM_TILE_BUILD_COST };
+
+            ctx.save();
+            pathIsoDiamond(ctx, sx, sy, sw, sh, originX, originY, zoom);
             ctx.fillStyle = check.ok
-              ? 'rgba(16, 185, 129, 0.25)'
+              ? 'rgba(16, 185, 129, 0.28)'
               : 'rgba(239, 68, 68, 0.28)';
             ctx.fill();
             ctx.strokeStyle = check.ok ? '#059669' : '#dc2626';
-            ctx.lineWidth = 2 * zoom;
+            ctx.lineWidth = Math.max(2, 2.5 * zoom);
             ctx.stroke();
 
-            // White access-clearance indicator tile
-            if (spec.requiresAccessTile || spec.isDeskSurface || spec.isCompleteWorkstation) {
-              const offset = getFrontOffset(curTool.previewRotationDeg);
-              const ax = curHover.x + offset.dx;
-              const ay = curHover.y + offset.dy;
-              pathIsoDiamond(ctx, ax, ay, 1, 1, originX, originY, zoom);
-              ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-              ctx.setLineDash([4 * zoom, 3 * zoom]);
-              ctx.lineWidth = 1.6 * zoom;
-              ctx.stroke();
-              ctx.setLineDash([]);
-            }
-
-            const pt = gridToScreen(
-              curHover.x + fp.width * 0.5,
-              curHover.y + fp.height * 0.5,
-              originX,
-              originY,
-              zoom
-            );
-            const drawY = spec.placementLayer === 'desk_top' ? pt.sy - 18 * zoom : pt.sy;
-            drawIsoOfficeObject(
-              ctx,
-              spec.id,
-              pt.sx,
-              pt.sy,
-              zoom,
-              curTool.previewRotationDeg,
-              tSec,
-              '#0f766e',
-              check.ok ? 'valid' : 'invalid'
-            );
-
-            const hint = check.ok
-              ? `${curIsVi ? spec.nameVi : spec.nameEn} • $${spec.cost} (R)`
-              : check.error;
+            const labelPt = gridToScreen(sx + sw * 0.5, sy + sh * 0.5, originX, originY, zoom);
+            const costEst = sw * sh * ROOM_TILE_BUILD_COST;
+            const pillText = curDragStart
+              ? `${sw}×${sh} • $${costEst}${!check.ok ? ` (${check.error})` : ''}`
+              : curIsVi
+              ? 'Kéo để vẽ phòng (tối thiểu 3×3)'
+              : 'Drag to draw room (min 3×3)';
             ctx.font = 'bold 11px sans-serif';
-            const tw = ctx.measureText(hint).width + 16;
-            ctx.fillStyle = check.ok ? 'rgba(15, 23, 42, 0.86)' : 'rgba(153, 27, 27, 0.9)';
+            const tw = ctx.measureText(pillText).width + 18;
+            ctx.fillStyle = check.ok ? 'rgba(6, 78, 59, 0.9)' : 'rgba(127, 29, 29, 0.9)';
             ctx.beginPath();
-            ctx.roundRect(pt.sx - tw * 0.5, drawY - 46 * zoom, tw, 20, 5);
+            ctx.roundRect(labelPt.sx - tw * 0.5, labelPt.sy - 26, tw, 22, 6);
             ctx.fill();
             ctx.fillStyle = '#ffffff';
             ctx.textAlign = 'center';
-            ctx.fillText(hint, pt.sx, drawY - 46 * zoom + 14);
+            ctx.fillText(pillText, labelPt.sx, labelPt.sy - 11);
             ctx.restore();
           }
-        }
 
-        // 5c. Template bounding box preview
-        if (curTool.activeTool === 'apply_template' && curTool.selectedTemplateId) {
-          const tpl = OFFICE_TEMPLATES_BY_ID[curTool.selectedTemplateId];
-          if (tpl) {
-            const check = validateRoomRect(
-              curOffice,
-              { x: curHover.x, y: curHover.y, width: tpl.width, height: tpl.height },
-              { money: curMoney }
-            );
-            ctx.save();
-            pathIsoDiamond(
-              ctx,
-              curHover.x,
-              curHover.y,
-              tpl.width,
-              tpl.height,
-              originX,
-              originY,
-              zoom
-            );
-            ctx.fillStyle = check.ok
-              ? 'rgba(14, 165, 233, 0.25)'
-              : 'rgba(239, 68, 68, 0.25)';
-            ctx.fill();
-            ctx.strokeStyle = check.ok ? '#0284c7' : '#dc2626';
-            ctx.lineWidth = 2.2 * zoom;
-            ctx.stroke();
+          // 5b. Furniture / Equipment placement preview (centered under cursor) + access clearance tile
+          if (curTool.activeTool === 'place_item' && curTool.selectedItemId) {
+            const spec = OFFICE_ITEMS_BY_ID[curTool.selectedItemId];
+            if (spec) {
+              const fp = getEffectiveFootprint(spec.id, curTool.previewRotationDeg);
+              const anchor = computePlacementAnchorForCursor(
+                curHoverFloat.gx,
+                curHoverFloat.gy,
+                fp.width,
+                fp.height
+              );
+              const cacheKey = `${anchor.x},${anchor.y},${spec.id},${curTool.previewRotationDeg},${curMoney},${curOffice.structureVersion}`;
+              let check: ReturnType<typeof validateObjectPlacement>;
+              if (placementCacheRef.current?.key === cacheKey) {
+                check = placementCacheRef.current.result;
+              } else {
+                check = validateObjectPlacement(curOffice, {
+                  itemId: spec.id,
+                  gridX: anchor.x,
+                  gridY: anchor.y,
+                  rotationDeg: curTool.previewRotationDeg,
+                  money: curMoney,
+                });
+                placementCacheRef.current = { key: cacheKey, result: check };
+              }
 
-            const pt = gridToScreen(
-              curHover.x + tpl.width * 0.5,
-              curHover.y + tpl.height * 0.5,
-              originX,
-              originY,
-              zoom
-            );
-            const label = `${curIsVi ? tpl.nameVi : tpl.nameEn} (${tpl.width}×${tpl.height})`;
-            ctx.font = 'bold 11px sans-serif';
-            const tw = ctx.measureText(label).width + 16;
-            ctx.fillStyle = check.ok ? 'rgba(12, 74, 110, 0.9)' : 'rgba(127, 29, 29, 0.9)';
-            ctx.beginPath();
-            ctx.roundRect(pt.sx - tw * 0.5, pt.sy - 14, tw, 22, 6);
-            ctx.fill();
-            ctx.fillStyle = '#ffffff';
-            ctx.textAlign = 'center';
-            ctx.fillText(label, pt.sx, pt.sy + 1);
-            ctx.restore();
+              const pt = gridToScreen(
+                anchor.x + fp.width * 0.5,
+                anchor.y + fp.height * 0.5,
+                originX,
+                originY,
+                zoom
+              );
+              debugTelemetryRef.current = {
+                anchorX: anchor.x,
+                anchorY: anchor.y,
+                previewScreenX: pt.sx,
+                previewScreenY: pt.sy,
+              };
+
+              ctx.save();
+              pathIsoDiamond(
+                ctx,
+                anchor.x,
+                anchor.y,
+                fp.width,
+                fp.height,
+                originX,
+                originY,
+                zoom
+              );
+              ctx.fillStyle = check.ok
+                ? 'rgba(16, 185, 129, 0.25)'
+                : 'rgba(239, 68, 68, 0.28)';
+              ctx.fill();
+              ctx.strokeStyle = check.ok ? '#059669' : '#dc2626';
+              ctx.lineWidth = 2 * zoom;
+              ctx.stroke();
+
+              // White access-clearance indicator tile
+              if (spec.requiresAccessTile || spec.isDeskSurface || spec.isCompleteWorkstation) {
+                const offset = getItemFrontOffset(spec.id, curTool.previewRotationDeg);
+                const ax = anchor.x + offset.dx;
+                const ay = anchor.y + offset.dy;
+                pathIsoDiamond(ctx, ax, ay, 1, 1, originX, originY, zoom);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+                ctx.setLineDash([4 * zoom, 3 * zoom]);
+                ctx.lineWidth = 1.6 * zoom;
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+
+              let liftPx = 0;
+              if (spec.placementLayer === 'desk_top') {
+                const sup = findSupportingFloorItem(
+                  curOffice.placedObjects,
+                  anchor.x,
+                  anchor.y
+                );
+                liftPx =
+                  computeObjectRenderSort(
+                    {
+                      itemId: spec.id,
+                      gridX: anchor.x,
+                      gridY: anchor.y,
+                      width: fp.width,
+                      height: fp.height,
+                      placementLayer: spec.placementLayer,
+                    },
+                    sup
+                  ).surfaceLiftPx ?? 0;
+              }
+              const drawY = spec.placementLayer === 'desk_top' ? pt.sy - liftPx * zoom : pt.sy;
+              drawIsoOfficeObject(
+                ctx,
+                spec.id,
+                pt.sx,
+                pt.sy,
+                zoom,
+                curTool.previewRotationDeg,
+                tSec,
+                '#0f766e',
+                check.ok ? 'valid' : 'invalid',
+                liftPx
+              );
+
+              const hint = check.ok
+                ? `${curIsVi ? spec.nameVi : spec.nameEn} • $${spec.cost} (R)`
+                : check.error;
+              ctx.font = 'bold 11px sans-serif';
+              const tw = ctx.measureText(hint).width + 16;
+              ctx.fillStyle = check.ok ? 'rgba(15, 23, 42, 0.86)' : 'rgba(153, 27, 27, 0.9)';
+              ctx.beginPath();
+              ctx.roundRect(pt.sx - tw * 0.5, drawY - 46 * zoom, tw, 20, 5);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.fillText(hint, pt.sx, drawY - 46 * zoom + 14);
+              ctx.restore();
+            }
+          }
+
+          // 5c. Template bounding box preview (centered under cursor)
+          if (curTool.activeTool === 'apply_template' && curTool.selectedTemplateId) {
+            const tpl = OFFICE_TEMPLATES_BY_ID[curTool.selectedTemplateId];
+            if (tpl) {
+              const anchor = computePlacementAnchorForCursor(
+                curHoverFloat.gx,
+                curHoverFloat.gy,
+                tpl.width,
+                tpl.height
+              );
+              const check = validateRoomRect(
+                curOffice,
+                { x: anchor.x, y: anchor.y, width: tpl.width, height: tpl.height },
+                { money: curMoney }
+              );
+              const pt = gridToScreen(
+                anchor.x + tpl.width * 0.5,
+                anchor.y + tpl.height * 0.5,
+                originX,
+                originY,
+                zoom
+              );
+              debugTelemetryRef.current = {
+                anchorX: anchor.x,
+                anchorY: anchor.y,
+                previewScreenX: pt.sx,
+                previewScreenY: pt.sy,
+              };
+              ctx.save();
+              pathIsoDiamond(
+                ctx,
+                anchor.x,
+                anchor.y,
+                tpl.width,
+                tpl.height,
+                originX,
+                originY,
+                zoom
+              );
+              ctx.fillStyle = check.ok
+                ? 'rgba(14, 165, 233, 0.25)'
+                : 'rgba(239, 68, 68, 0.25)';
+              ctx.fill();
+              ctx.strokeStyle = check.ok ? '#0284c7' : '#dc2626';
+              ctx.lineWidth = 2.2 * zoom;
+              ctx.stroke();
+
+              const label = `${curIsVi ? tpl.nameVi : tpl.nameEn} (${tpl.width}×${tpl.height})`;
+              ctx.font = 'bold 11px sans-serif';
+              const tw = ctx.measureText(label).width + 16;
+              ctx.fillStyle = check.ok ? 'rgba(12, 74, 110, 0.9)' : 'rgba(127, 29, 29, 0.9)';
+              ctx.beginPath();
+              ctx.roundRect(pt.sx - tw * 0.5, pt.sy - 14, tw, 22, 6);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.fillText(label, pt.sx, pt.sy + 1);
+              ctx.restore();
+            }
           }
         }
       }
 
-      // 6. Clean Architectural Room Labels (anchored above topmost NW apex so monitors & desks are completely unobstructed)
+      // 6. Clean Architectural Room Labels (using pre-memoized readiness map)
       for (const room of curOffice.rooms) {
         const apexPt = gridToScreen(
           room.x,
@@ -1196,7 +1543,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
           room.customName ||
           (curIsVi ? dept?.nameVi : dept?.nameEn) ||
           room.departmentId;
-        const readiness = evaluateRoomReadiness(curOffice, room);
+        const readiness = curReadinessMap.get(room.id) ?? evaluateRoomReadiness(curOffice, room);
         const badgeText = `${title} • ${readiness.usableWorkstations}`;
         ctx.save();
         ctx.font = `600 ${Math.max(9, Math.round(10 * Math.min(1.15, zoom)))}px sans-serif`;
@@ -1273,6 +1620,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    viewportRef.current = { width: rect.width, height: rect.height, left: rect.left, top: rect.top };
     return {
       lx: e.clientX - rect.left,
       ly: e.clientY - rect.top,
@@ -1294,8 +1642,12 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const coords = toCanvasLocalCoords(e);
-    if (!coords) return;
+    const vp = viewportRef.current;
+    const lx = e.clientX - vp.left;
+    const ly = e.clientY - vp.top;
+    pointerRef.current.lx = lx;
+    pointerRef.current.ly = ly;
+    pointerRef.current.inside = true;
 
     if (dragPanRef.current.active) {
       const dx = e.clientX - dragPanRef.current.startX;
@@ -1303,39 +1655,41 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       if (Math.hypot(dx, dy) > 4) {
         dragPanRef.current.moved = true;
       }
-      setCamera((c) => ({
-        ...c,
-        panX: dragPanRef.current.basePanX + dx,
-        panY: dragPanRef.current.basePanY + dy,
-      }));
+      const nextPanX = dragPanRef.current.basePanX + dx;
+      const nextPanY = dragPanRef.current.basePanY + dy;
+      cameraRef.current.panX = nextPanX;
+      cameraRef.current.panY = nextPanY;
+      cameraTargetRef.current.panX = nextPanX;
+      cameraTargetRef.current.panY = nextPanY;
+      cameraTargetRef.current.anchorGX = null;
+      cameraTargetRef.current.anchorGY = null;
       return;
     }
 
-    const { originX, originY } = computeOrigin(coords.w, coords.h, camera);
-    const tile = screenToGridTile(coords.lx, coords.ly, originX, originY, camera.zoom);
+    const cam = cameraRef.current;
+    const { originX, originY } = computeOrigin(vp.width, vp.height, cam);
+    const f = screenToGridFloat(lx, ly, originX, originY, cam.zoom);
+    const tx = Math.floor(f.gx);
+    const ty = Math.floor(f.gy);
     const gridW = office.gridWidth || VIRTUAL_OFFICE_GRID_WIDTH;
     const gridH = office.gridHeight || VIRTUAL_OFFICE_GRID_HEIGHT;
-    if (
-      tile.x >= 0 &&
-      tile.y >= 0 &&
-      tile.x < gridW &&
-      tile.y < gridH
-    ) {
-      setHoverTile(tile);
-      setHoverEdge(
-        screenToWallEdge(coords.lx, coords.ly, originX, originY, camera.zoom)
-      );
+    if (tx >= 0 && ty >= 0 && tx < gridW && ty < gridH) {
+      hoverFloatRef.current = f;
+      hoverTileRef.current = { x: tx, y: ty };
+      hoverEdgeRef.current = screenToWallEdge(lx, ly, originX, originY, cam.zoom);
     } else {
-      setHoverTile(null);
-      setHoverEdge(null);
+      hoverFloatRef.current = null;
+      hoverTileRef.current = null;
+      hoverEdgeRef.current = null;
     }
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const coords = toCanvasLocalCoords(e);
     if (!coords) return;
-    const { originX, originY } = computeOrigin(coords.w, coords.h, camera);
-    const tile = screenToGridTile(coords.lx, coords.ly, originX, originY, camera.zoom);
+    const cam = cameraRef.current;
+    const { originX, originY } = computeOrigin(coords.w, coords.h, cam);
+    const tile = screenToGridTile(coords.lx, coords.ly, originX, originY, cam.zoom);
 
     // Middle/right button or non-build/inspect mode starts pan drag
     if (
@@ -1349,15 +1703,15 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         active: true,
         startX: e.clientX,
         startY: e.clientY,
-        basePanX: camera.panX,
-        basePanY: camera.panY,
+        basePanX: cam.panX,
+        basePanY: cam.panY,
         moved: false,
       };
       return;
     }
 
     if (toolState.activeTool === 'room' && e.button === 0) {
-      setDragRoomStart(tile);
+      dragRoomStartRef.current = tile;
     }
   };
 
@@ -1368,9 +1722,11 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
 
     const coords = toCanvasLocalCoords(e);
     if (!coords) return;
-    const { originX, originY } = computeOrigin(coords.w, coords.h, camera);
-    const tile = screenToGridTile(coords.lx, coords.ly, originX, originY, camera.zoom);
-    const edge = screenToWallEdge(coords.lx, coords.ly, originX, originY, camera.zoom);
+    const cam = cameraRef.current;
+    const { originX, originY } = computeOrigin(coords.w, coords.h, cam);
+    const f = screenToGridFloat(coords.lx, coords.ly, originX, originY, cam.zoom);
+    const tile = { x: Math.floor(f.gx), y: Math.floor(f.gy) };
+    const edge = screenToWallEdge(coords.lx, coords.ly, originX, originY, cam.zoom);
 
     // Phase 5.2: Right-click context menu on placed objects (cancels relocation if active)
     if (e.button === 2) {
@@ -1400,9 +1756,14 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       setContextMenu(null);
     }
 
-    // Active relocation from right-click context menu
+    // Active relocation from right-click context menu (centered anchor matching preview)
     if (relocatingObjectId) {
-      onMoveObject(relocatingObjectId, { gridX: tile.x, gridY: tile.y });
+      const moveObj = office.placedObjects.find((o) => o.instanceId === relocatingObjectId);
+      const fp = moveObj
+        ? getEffectiveFootprint(moveObj.itemId, moveObj.rotationDeg)
+        : { width: 1, height: 1 };
+      const anchor = computePlacementAnchorForCursor(f.gx, f.gy, fp.width, fp.height);
+      onMoveObject(relocatingObjectId, { gridX: anchor.x, gridY: anchor.y });
       setRelocatingObjectId(null);
       onSelectObject(null);
       return;
@@ -1414,13 +1775,20 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       toolState.activeTool === null ||
       toolState.activeTool === 'inspect_move'
     ) {
-      // If inspecting/moving and an object is already selected, clicking another valid tile moves it
+      // If inspecting/moving and an object is already selected, clicking another valid tile moves it (centered anchor)
       if (toolState.buildMode && toolState.activeTool === 'inspect_move' && toolState.selectedObjectId) {
         const hitSame = findTopObjectAt(office, tile.x, tile.y);
         if (!hitSame || hitSame.instanceId !== toolState.selectedObjectId) {
+          const moveObj = office.placedObjects.find(
+            (o) => o.instanceId === toolState.selectedObjectId
+          );
+          const fp = moveObj
+            ? getEffectiveFootprint(moveObj.itemId, moveObj.rotationDeg)
+            : { width: 1, height: 1 };
+          const anchor = computePlacementAnchorForCursor(f.gx, f.gy, fp.width, fp.height);
           onMoveObject(toolState.selectedObjectId, {
-            gridX: tile.x,
-            gridY: tile.y,
+            gridX: anchor.x,
+            gridY: anchor.y,
           });
           onSelectObject(null);
           return;
@@ -1452,12 +1820,13 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
 
     const tool: ActiveBuildTool = toolState.activeTool;
 
-    if (tool === 'room' && dragRoomStart) {
-      const sx = Math.min(dragRoomStart.x, tile.x);
-      const sy = Math.min(dragRoomStart.y, tile.y);
-      const sw = Math.abs(tile.x - dragRoomStart.x) + 1;
-      const sh = Math.abs(tile.y - dragRoomStart.y) + 1;
-      setDragRoomStart(null);
+    if (tool === 'room' && dragRoomStartRef.current) {
+      const start = dragRoomStartRef.current;
+      const sx = Math.min(start.x, tile.x);
+      const sy = Math.min(start.y, tile.y);
+      const sw = Math.abs(tile.x - start.x) + 1;
+      const sh = Math.abs(tile.y - start.y) + 1;
+      dragRoomStartRef.current = null;
       onCreateRoom({ x: sx, y: sy, width: sw, height: sh });
       return;
     }
@@ -1482,20 +1851,26 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     }
 
     if (tool === 'place_item' && toolState.selectedItemId) {
+      const fp = getEffectiveFootprint(toolState.selectedItemId, toolState.previewRotationDeg);
+      const anchor = computePlacementAnchorForCursor(f.gx, f.gy, fp.width, fp.height);
       onPlaceObject({
         itemId: toolState.selectedItemId,
-        gridX: tile.x,
-        gridY: tile.y,
+        gridX: anchor.x,
+        gridY: anchor.y,
         rotationDeg: toolState.previewRotationDeg,
       });
       return;
     }
 
     if (tool === 'apply_template' && toolState.selectedTemplateId) {
+      const tpl = OFFICE_TEMPLATES_BY_ID[toolState.selectedTemplateId];
+      const anchor = tpl
+        ? computePlacementAnchorForCursor(f.gx, f.gy, tpl.width, tpl.height)
+        : tile;
       onApplyTemplate({
         templateId: toolState.selectedTemplateId,
-        x: tile.x,
-        y: tile.y,
+        x: anchor.x,
+        y: anchor.y,
       });
       return;
     }
@@ -1516,14 +1891,6 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         onDemolishRoom(room.id);
       }
     }
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    const delta = e.deltaY < 0 ? 0.08 : -0.08;
-    setCamera((c) => ({
-      ...c,
-      zoom: Math.min(2.2, Math.max(0.24, Number((c.zoom + delta).toFixed(2)))),
-    }));
   };
 
   const selectedAgent = useMemo(
@@ -1594,10 +1961,11 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         onMouseMove={handleMouseMove}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
-        onWheel={handleWheel}
         onMouseLeave={() => {
-          setHoverTile(null);
-          setHoverEdge(null);
+          pointerRef.current.inside = false;
+          hoverFloatRef.current = null;
+          hoverTileRef.current = null;
+          hoverEdgeRef.current = null;
           dragPanRef.current.active = false;
         }}
       />
@@ -1606,12 +1974,25 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       <div className="office25d-zoom-hud" style={{ left: toolState.buildMode ? 396 : 16 }}>
         <button
           type="button"
-          onClick={() =>
-            setCamera((c) => ({
-              ...c,
-              zoom: Math.max(0.24, Number((c.zoom - 0.12).toFixed(2))),
-            }))
-          }
+          onClick={() => {
+            const vp = viewportRef.current;
+            cameraTargetRef.current = accumulateWheelZoom({
+              widthPx: vp.width,
+              heightPx: vp.height,
+              centerGX: 16,
+              centerGY: 15.5,
+              yBiasPx: 16,
+              pointerX: vp.width * 0.5,
+              pointerY: vp.height * 0.5,
+              currentCam: cameraRef.current,
+              target: cameraTargetRef.current,
+              deltaY: 140,
+              deltaMode: 0,
+              minZoom: 0.24,
+              maxZoom: 2.2,
+              zoomToCursor: false,
+            });
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Thu nhỏ' : 'Zoom Out'}
@@ -1619,27 +2000,74 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
           -
         </button>
         <button
+          ref={zoomLabelRef}
           type="button"
-          onClick={() => setCamera({ panX: 0, panY: 0, zoom: 0.62 })}
+          onClick={() => {
+            cameraTargetRef.current = {
+              panX: 0,
+              panY: 0,
+              zoom: 0.62,
+              anchorGX: null,
+              anchorGY: null,
+              pointerX: 0,
+              pointerY: 0,
+              zoomVelocity: 0,
+              zoomToCursor: zoomToCursorRef.current,
+            };
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Đặt lại góc nhìn' : 'Reset Camera'}
         >
-          {Math.round(camera.zoom * 100)}%
+          {Math.round(cameraRef.current.zoom * 100)}%
         </button>
         <button
           type="button"
-          onClick={() =>
-            setCamera((c) => ({
-              ...c,
-              zoom: Math.min(2.2, Number((c.zoom + 0.15).toFixed(2))),
-            }))
-          }
+          onClick={() => {
+            const vp = viewportRef.current;
+            cameraTargetRef.current = accumulateWheelZoom({
+              widthPx: vp.width,
+              heightPx: vp.height,
+              centerGX: 16,
+              centerGY: 15.5,
+              yBiasPx: 16,
+              pointerX: vp.width * 0.5,
+              pointerY: vp.height * 0.5,
+              currentCam: cameraRef.current,
+              target: cameraTargetRef.current,
+              deltaY: -140,
+              deltaMode: 0,
+              minZoom: 0.24,
+              maxZoom: 2.2,
+              zoomToCursor: false,
+            });
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Phóng to' : 'Zoom In'}
         >
           +
+        </button>
+        <button
+          type="button"
+          onClick={() => setZoomToCursor((v) => !v)}
+          className="office-action-btn"
+          style={{
+            padding: '2px 6px',
+            opacity: zoomToCursor ? 1 : 0.65,
+            borderColor: zoomToCursor ? 'var(--teal-dark)' : undefined,
+          }}
+          title={
+            isVi
+              ? zoomToCursor
+                ? 'Thu phóng theo con trỏ (Bật)'
+                : 'Thu phóng vào tâm (Theo con trỏ: Tắt)'
+              : zoomToCursor
+              ? 'Zoom to Cursor (Enabled)'
+              : 'Center Zoom (Zoom to Cursor: Off)'
+          }
+        >
+          {zoomToCursor ? '🎯' : '⌖'}
         </button>
       </div>
 

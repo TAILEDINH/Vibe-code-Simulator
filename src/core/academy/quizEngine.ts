@@ -8,8 +8,17 @@ import {
   PlayerConceptMastery,
   QuizSubmissionEvaluation,
 } from './types';
-import { SkillId, SkillState } from '../../types/game';
+import { SkillId, SkillProgressionLedger, SkillState } from '../../types/game';
+import type { Locale } from '../../i18n/types';
 import type { AcademyEfficiencyInput } from '../projects/tokenEconomy';
+import {
+  ACADEMY_LESSON_COMPLETION_XP,
+  ACADEMY_TRACK_COMPLETION_BONUS_XP,
+  createInitialSkillLedger,
+  distributeXpByWeights,
+  getAcademyLessonSkillWeights,
+  recordSkillXpRewards,
+} from '../skills/skillProgression';
 
 export const ACADEMY_CURRICULUM_VERSION = 2;
 const ONE_DAY_MS = 86_400_000;
@@ -438,46 +447,21 @@ export function getTrackRewardMeta(academyId: AcademyTrackId): LessonRewardMeta 
   return TRACK_REWARD_META[academyId];
 }
 
-function applyCourseXpToSkill(
-  skills: Record<SkillId, SkillState>,
-  skillId: SkillId,
-  xpGain: number
-): Record<SkillId, SkillState> {
-  if (xpGain <= 0) return skills;
-  const prevSk = skills[skillId];
-  let nextLevel = prevSk.level;
-  let nextXp = prevSk.xp + xpGain;
-  while (nextLevel < 100) {
-    const threshold = Math.max(40, nextLevel * 35);
-    if (nextXp >= threshold) {
-      nextLevel += 1;
-      nextXp -= threshold;
-    } else {
-      break;
-    }
-  }
-  return {
-    ...skills,
-    [skillId]: {
-      ...prevSk,
-      level: nextLevel,
-      xp: nextXp,
-      totalXpFromCourses: prevSk.totalXpFromCourses + xpGain,
-    },
-  };
-}
-
 export function submitAcademyAnswer(params: {
   academy: PlayerAcademyState;
   skills: Record<SkillId, SkillState>;
+  skillLedger?: SkillProgressionLedger;
+  locale?: Locale;
   questionId: string;
   submittedAnswer: string | string[];
   simEpochMs: number;
 }): {
   nextAcademy: PlayerAcademyState;
   nextSkills: Record<SkillId, SkillState>;
+  nextSkillLedger: SkillProgressionLedger;
   evaluation: QuizSubmissionEvaluation;
   xpAwarded: number;
+  grantedBySkill: Partial<Record<SkillId, number>>;
   alreadyCompleted?: boolean;
   lessonJustCompleted?: boolean;
   trackJustCompleted?: boolean;
@@ -487,6 +471,7 @@ export function submitAcademyAnswer(params: {
     throw new Error(`Academy question not found: ${params.questionId}`);
   }
 
+  const baseLedger = params.skillLedger ?? createInitialSkillLedger();
   const evaluation = evaluateAcademyAnswer(question, params.submittedAnswer);
   const prevMastery: PlayerConceptMastery = params.academy.conceptMastery[
     question.conceptId
@@ -512,10 +497,12 @@ export function submitAcademyAnswer(params: {
     return {
       evaluation,
       xpAwarded: 0,
+      grantedBySkill: {},
       alreadyCompleted: true,
       lessonJustCompleted: false,
       trackJustCompleted: false,
       nextSkills: params.skills,
+      nextSkillLedger: baseLedger,
       nextAcademy: params.academy,
     };
   }
@@ -553,8 +540,8 @@ export function submitAcademyAnswer(params: {
   nextDraft.status = computeNextMasteryStatus(nextDraft);
 
   const lesson = ACADEMY_LESSONS.find((l) => l.id === question.lessonId);
-  const linkedSkill = resolveGameSkillId(lesson?.linkedSkill);
-  const rewardMeta = lesson ? getTrackRewardMeta(lesson.academyId) : TRACK_REWARD_META.ai;
+  const linkedSkill: SkillId =
+    lesson?.academyId ?? resolveGameSkillId(lesson?.linkedSkill);
 
   const prevLessonProg = params.academy.lessonProgress[question.lessonId];
   const wasLessonCompleted = prevLessonProg?.completedAtSimMs != null;
@@ -569,11 +556,6 @@ export function submitAcademyAnswer(params: {
   const allLessonQuestionsSolved =
     lessonQs.length > 0 && lessonCorrectCount >= lessonQs.length;
   const lessonJustCompleted = !wasLessonCompleted && allLessonQuestionsSolved;
-
-  const questionXp = evaluation.isCorrect ? (isFirstTimeCorrectOnThisQ ? 18 : 6) : 2;
-  const completionBonusXp = lessonJustCompleted ? rewardMeta.completionXpBonus : 0;
-  const xpAwarded = questionXp + completionBonusXp;
-  const nextSkills = applyCourseXpToSkill(params.skills, linkedSkill, xpAwarded);
 
   const nextRecs = evaluation.isCorrect
     ? params.academy.recommendations.map((r) =>
@@ -625,40 +607,153 @@ export function submitAcademyAnswer(params: {
       getAcademyTrackSummary(nextAcademy, lesson.academyId).progressPct === 100
   );
 
+  // Route all Academy XP through centralized idempotent ledger
+  let curSkills = params.skills;
+  let curLedger = baseLedger;
+  const grantedBySkill: Partial<Record<SkillId, number>> = {};
+  const addGranted = (part: Partial<Record<SkillId, number>>) => {
+    for (const [k, v] of Object.entries(part) as Array<[SkillId, number]>) {
+      if (v > 0) grantedBySkill[k] = (grantedBySkill[k] ?? 0) + v;
+    }
+  };
+
+  const questionXp = evaluation.isCorrect
+    ? isFirstTimeCorrectOnThisQ
+      ? 18
+      : 6
+    : attempts <= 2
+    ? 2
+    : 0;
+  if (questionXp > 0) {
+    const qEventKey = evaluation.isCorrect
+      ? `academy_q_${question.questionId}_correct`
+      : `academy_q_wrong_${question.questionId}_${attempts}`;
+    const qRes = recordSkillXpRewards({
+      skills: curSkills,
+      ledger: curLedger,
+      eventKeyPrefix: qEventKey,
+      grants: { [linkedSkill]: questionXp },
+      bucket: 'course',
+      sourceSystem: 'academy',
+      sourceActivityId: question.questionId,
+      simEpochMs: params.simEpochMs,
+      labelEn: lesson
+        ? `Academy challenge: ${lesson.titleEn}`
+        : `Academy challenge: ${question.questionId}`,
+      labelVi: lesson
+        ? `Thực hành Học viện: ${lesson.titleVi}`
+        : `Thực hành Học viện: ${question.questionId}`,
+      locale: params.locale,
+      completionStatus: evaluation.isCorrect ? 'completed' : 'partial',
+    });
+    curSkills = qRes.nextSkills;
+    curLedger = qRes.nextLedger;
+    addGranted(qRes.grantedBySkill);
+  }
+
+  if (lesson && lessonJustCompleted) {
+    const lessonDist = distributeXpByWeights(
+      ACADEMY_LESSON_COMPLETION_XP[lesson.academyId],
+      getAcademyLessonSkillWeights(lesson),
+      linkedSkill
+    );
+    const lRes = recordSkillXpRewards({
+      skills: curSkills,
+      ledger: curLedger,
+      eventKeyPrefix: `academy_lesson_${lesson.id}`,
+      grants: lessonDist,
+      bucket: 'course',
+      sourceSystem: 'academy',
+      sourceActivityId: lesson.id,
+      simEpochMs: params.simEpochMs,
+      labelEn: `Completed lesson: ${lesson.titleEn}`,
+      labelVi: `Hoàn thành bài học: ${lesson.titleVi}`,
+      locale: params.locale,
+      completionStatus: 'completed',
+    });
+    curSkills = lRes.nextSkills;
+    curLedger = lRes.nextLedger;
+    addGranted(lRes.grantedBySkill);
+  }
+
+  if (lesson && trackJustCompleted) {
+    const tRes = recordSkillXpRewards({
+      skills: curSkills,
+      ledger: curLedger,
+      eventKeyPrefix: `academy_track_${lesson.academyId}`,
+      grants: { [lesson.academyId]: ACADEMY_TRACK_COMPLETION_BONUS_XP },
+      bucket: 'course',
+      sourceSystem: 'academy',
+      sourceActivityId: lesson.academyId,
+      simEpochMs: params.simEpochMs,
+      labelEn: `Completed 100% of ${lesson.academyId.toUpperCase()} Academy`,
+      labelVi: `Hoàn thành 100% Học viện ${lesson.academyId.toUpperCase()}`,
+      locale: params.locale,
+      completionStatus: 'completed',
+    });
+    curSkills = tRes.nextSkills;
+    curLedger = tRes.nextLedger;
+    addGranted(tRes.grantedBySkill);
+  }
+
+  const xpAwarded = Object.values(grantedBySkill).reduce((s, v) => s + (v ?? 0), 0);
+
   return {
     evaluation,
     xpAwarded,
+    grantedBySkill,
     lessonJustCompleted,
     trackJustCompleted,
-    nextSkills,
+    nextSkills: curSkills,
+    nextSkillLedger: curLedger,
     nextAcademy,
   };
 }
 
 /**
  * Explicitly and idempotently marks a lesson complete when the learner finishes
- * a lesson's questions, clearing stale step drafts without duplicating completion timestamps.
+ * a lesson's questions, clearing stale step drafts without duplicating completion timestamps or XP.
  */
 export function completeAcademyLesson(
   academy: PlayerAcademyState,
   lessonId: string,
-  simEpochMs: number
-): { nextAcademy: PlayerAcademyState; newlyCompleted: boolean } {
+  simEpochMs: number,
+  skills?: Record<SkillId, SkillState>,
+  skillLedger?: SkillProgressionLedger,
+  locale?: Locale
+): {
+  nextAcademy: PlayerAcademyState;
+  newlyCompleted: boolean;
+  nextSkills?: Record<SkillId, SkillState>;
+  nextSkillLedger?: SkillProgressionLedger;
+  xpAwarded: number;
+  grantedBySkill: Partial<Record<SkillId, number>>;
+  trackJustCompleted: boolean;
+} {
   const prev = academy.lessonProgress[lessonId];
   const nextDrafts = { ...(academy.lessonDrafts ?? {}) };
   delete nextDrafts[lessonId];
 
-  if (prev?.completedAtSimMs) {
-    if (academy.lessonDrafts?.[lessonId]) {
-      return {
-        nextAcademy: { ...academy, lessonDrafts: nextDrafts },
-        newlyCompleted: false,
-      };
-    }
-    return { nextAcademy: academy, newlyCompleted: false };
-  }
-  const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === lessonId);
   const lesson = ACADEMY_LESSONS.find((l) => l.id === lessonId);
+  const prevTrackDone = lesson
+    ? getAcademyTrackSummary(academy, lesson.academyId).progressPct === 100
+    : false;
+
+  if (prev?.completedAtSimMs) {
+    return {
+      nextAcademy: academy.lessonDrafts?.[lessonId]
+        ? { ...academy, lessonDrafts: nextDrafts }
+        : academy,
+      newlyCompleted: false,
+      ...(skills ? { nextSkills: skills } : {}),
+      ...(skillLedger ? { nextSkillLedger: skillLedger } : {}),
+      xpAwarded: 0,
+      grantedBySkill: {},
+      trackJustCompleted: false,
+    };
+  }
+
+  const lessonQs = ACADEMY_QUESTIONS.filter((q) => q.lessonId === lessonId);
   const mastery = lesson ? academy.conceptMastery[lesson.conceptId] : undefined;
   const solvedCount = lessonQs.filter(
     (q) =>
@@ -668,7 +763,7 @@ export function completeAcademyLesson(
   const pct =
     lessonQs.length > 0 ? Math.round((solvedCount / lessonQs.length) * 100) : 100;
 
-  const nextAcademy: PlayerAcademyState = {
+  const draftAcademy: PlayerAcademyState = {
     ...academy,
     lessonDrafts: nextDrafts,
     lessonProgress: {
@@ -681,12 +776,80 @@ export function completeAcademyLesson(
       },
     },
   };
+  const nextAcademy: PlayerAcademyState = {
+    ...draftAcademy,
+    unlockedAiLevels: getUnlockedAiAcademyLevels(draftAcademy),
+  };
+
+  const trackJustCompleted = Boolean(
+    lesson &&
+      !prevTrackDone &&
+      getAcademyTrackSummary(nextAcademy, lesson.academyId).progressPct === 100
+  );
+
+  let curSkills = skills;
+  let curLedger = skillLedger ?? (skills ? createInitialSkillLedger() : undefined);
+  const grantedBySkill: Partial<Record<SkillId, number>> = {};
+
+  if (curSkills && lesson) {
+    const lessonDist = distributeXpByWeights(
+      ACADEMY_LESSON_COMPLETION_XP[lesson.academyId],
+      getAcademyLessonSkillWeights(lesson),
+      lesson.academyId
+    );
+    const lRes = recordSkillXpRewards({
+      skills: curSkills,
+      ledger: curLedger,
+      eventKeyPrefix: `academy_lesson_${lesson.id}`,
+      grants: lessonDist,
+      bucket: 'course',
+      sourceSystem: 'academy',
+      sourceActivityId: lesson.id,
+      simEpochMs,
+      labelEn: `Completed lesson: ${lesson.titleEn}`,
+      labelVi: `Hoàn thành bài học: ${lesson.titleVi}`,
+      locale,
+      completionStatus: 'completed',
+    });
+    curSkills = lRes.nextSkills;
+    curLedger = lRes.nextLedger;
+    for (const [k, v] of Object.entries(lRes.grantedBySkill) as Array<[SkillId, number]>) {
+      if (v > 0) grantedBySkill[k] = (grantedBySkill[k] ?? 0) + v;
+    }
+
+    if (trackJustCompleted) {
+      const tRes = recordSkillXpRewards({
+        skills: curSkills,
+        ledger: curLedger,
+        eventKeyPrefix: `academy_track_${lesson.academyId}`,
+        grants: { [lesson.academyId]: ACADEMY_TRACK_COMPLETION_BONUS_XP },
+        bucket: 'course',
+        sourceSystem: 'academy',
+        sourceActivityId: lesson.academyId,
+        simEpochMs,
+        labelEn: `Completed 100% of ${lesson.academyId.toUpperCase()} Academy`,
+        labelVi: `Hoàn thành 100% Học viện ${lesson.academyId.toUpperCase()}`,
+        locale,
+        completionStatus: 'completed',
+      });
+      curSkills = tRes.nextSkills;
+      curLedger = tRes.nextLedger;
+      for (const [k, v] of Object.entries(tRes.grantedBySkill) as Array<[SkillId, number]>) {
+        if (v > 0) grantedBySkill[k] = (grantedBySkill[k] ?? 0) + v;
+      }
+    }
+  }
+
+  const xpAwarded = Object.values(grantedBySkill).reduce((s, v) => s + (v ?? 0), 0);
+
   return {
     newlyCompleted: true,
-    nextAcademy: {
-      ...nextAcademy,
-      unlockedAiLevels: getUnlockedAiAcademyLevels(nextAcademy),
-    },
+    nextAcademy,
+    ...(curSkills ? { nextSkills: curSkills } : {}),
+    ...(curLedger ? { nextSkillLedger: curLedger } : {}),
+    xpAwarded,
+    grantedBySkill,
+    trackJustCompleted,
   };
 }
 

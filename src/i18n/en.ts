@@ -542,7 +542,7 @@ export const EN_DICT: TranslationDict = {
     step1Detail: 'You start with limited funds and weekly bills ahead. Take a part-time shift in Work.',
     step1Cta: 'Find a Job in Work',
     step2Title: 'Purchase Your First Provider Account & Plan',
-    step2Detail: 'Visit the Provider Store (Google, OpenAI, Anthropic, etc.) to purchase an independent AI account and unlock supported models.',
+    step2Detail: 'Visit the Provider Store (AetherMind Labs, Veridian Research, Solstice AI, etc.) to purchase an independent AI account and unlock supported models.',
     step2Cta: 'Open AI Account Manager',
     step3Title: 'Research a starter product idea',
     step3Detail: 'Pick a starter idea and uncover Market Demand before planning.',

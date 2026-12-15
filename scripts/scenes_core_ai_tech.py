@@ -148,7 +148,7 @@ def _build_what_is_ai() -> VideoStoryboardSpec:
 
     def s3_render(img: Image.Image, draw: ImageDraw.ImageDraw, t: float, gt: float) -> None:
         draw_studio_grid_bg(draw, dark=True, accent=C_BLUE)
-        scene_badge(draw, "IN AI FACTORY", "AI Is One General Pattern Engine Used Everywhere", dark=True, accent=C_BLUE)
+        scene_badge(draw, "IN VIBE STUDIO", "AI Is One General Pattern Engine Used Everywhere", dark=True, accent=C_BLUE)
         apps = [
             ("DESIGNER AGENT", "UI Layout & Copy", C_VIOLET, 130),
             ("CODER AGENT", "Write & Debug Code", C_BLUE, 730),
@@ -174,7 +174,7 @@ def _build_what_is_ai() -> VideoStoryboardSpec:
         academy_id="ai",
         title_en="What Is AI? Pattern Learning vs. Rigid Rules",
         title_vi="AI là gì? Học Quy luật thay cho Luật Cứng",
-        references=["AI Factory AI Curriculum — Level 1 Foundations"],
+        references=["Vibe Studio AI Curriculum — Level 1 Foundations"],
         scenes=[
             SceneSpec(
                 id="s1_hook_rules",
@@ -205,12 +205,12 @@ def _build_what_is_ai() -> VideoStoryboardSpec:
             SceneSpec(
                 id="s3_studio_impact",
                 title_en="From One Model to Studio Agents",
-                title_vi="Một Nền tảng cho Toàn Xưởng AI",
+                title_vi="Một Nền tảng cho Toàn Vibe Studio",
                 learning_purpose_en="Connect foundational AI pattern matching to Designer, Coder, and QA roles in game.",
                 camera_style="Zoom out across 3 specialized studio roles",
                 key_concepts=["MODEL", "AGENT"],
                 narration_en="Inside your studio, that single pattern engine powers your Designer, Coder, and QA Agents.",
-                subtitle_vi="Trong Xưởng AI, cùng một cơ chế học quy luật vận hành cả Agent Thiết kế, Lập trình và Kiểm thử.",
+                subtitle_vi="Trong Vibe Studio, cùng một cơ chế học quy luật vận hành cả Agent Thiết kế, Lập trình và Kiểm thử.",
                 placement="bottom",
                 cameras=[CameraKeyframe(0.0, 960, 500, 1.22), CameraKeyframe(1.0, 960, 480, 1.0)],
                 render=s3_render,
@@ -231,7 +231,7 @@ def _build_what_is_model() -> VideoStoryboardSpec:
 
         # Provider cabinet hosting 3 distinct model chips
         rbox(draw, (110, 185, 1810, 810), fill=CARD_DARK, outline=BORDER_DARK, width=3, radius=22, shadow=True)
-        pill(draw, 150, 215, "ONE AI PROVIDER (e.g. OpenAI / Anthropic / Google)", bg=C_TEAL, fg=INK_DARK)
+        pill(draw, 150, 215, "ONE AI PROVIDER (e.g. AetherMind / Veridian / Solstice)", bg=C_TEAL, fg=INK_DARK)
 
         cards = [
             ("MINI / FAST MODEL", "Quick Drafts & Chat", "$0.25 / 1M tok", C_GREEN, 0.94, 0.72, 160),
@@ -305,7 +305,7 @@ def _build_what_is_model() -> VideoStoryboardSpec:
         academy_id="ai",
         title_en="What Is an AI Model? Speed vs. Reasoning",
         title_vi="AI Model là gì? Tốc độ, Suy luận & Chọn đúng Công cụ",
-        references=["AI Factory Catalog — Model Capabilities & Pricing"],
+        references=["Vibe Studio Catalog — Model Capabilities & Pricing"],
         scenes=[
             SceneSpec(
                 id="s1_model_types",
@@ -473,7 +473,7 @@ def _build_tokens_context() -> VideoStoryboardSpec:
         academy_id="ai",
         title_en="What Is a Token? Text Splitting, Input & Output",
         title_vi="Token là gì? Cách Tách Từ, Input & Output của Mô hình",
-        references=["OpenAI Tokenization Documentation", "AI Factory Quota Metering"],
+        references=["AetherMind Tokenization Reference", "Vibe Studio Quota Metering"],
         scenes=[
             SceneSpec(
                 id="s1_split",
@@ -616,7 +616,7 @@ def _build_context_window() -> VideoStoryboardSpec:
             SceneSpec(
                 id="s3_studio_rule",
                 title_en="Keep Context Lean in Projects",
-                title_vi="Quy tắc Vàng Trong Xưởng AI",
+                title_vi="Quy tắc Vàng Trong Vibe Studio",
                 learning_purpose_en="Connect curated context directly to fewer hallucinations and lower token cost.",
                 camera_style="Gentle zoom out recap",
                 key_concepts=["CONTEXT", "COST", "OUTPUT"],
@@ -1102,7 +1102,7 @@ def _build_what_is_file() -> VideoStoryboardSpec:
         pill(draw, 145, 226, "FOLDER: coffee-shop-web/", bg=C_AMBER, fg=INK_DARK)
 
         items = [
-            ("������ src/", "Source Folder", C_BLUE, True, 0.05),
+            ("���� src/", "Source Folder", C_BLUE, True, 0.05),
             ("   📄 App.tsx", "CODE (Logic & UI)", C_BLUE, False, 0.14),
             ("📁 assets/", "Media Folder", C_VIOLET, True, 0.24),
             ("   🖼 coffee-cup.png", "ASSET (Image/Audio)", C_VIOLET, False, 0.34),

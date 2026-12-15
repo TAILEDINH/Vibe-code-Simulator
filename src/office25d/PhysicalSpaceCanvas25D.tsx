@@ -15,7 +15,14 @@ import {
   makeWallEdgeKey,
 } from '../core/office/officeTypes';
 import { getCachedRoomAudit } from '../core/office/semanticRoomEngine';
-import { ISO_TILE_H, ISO_TILE_W, gridToScreen, pathIsoDiamond, screenToGridTile } from './isoMath';
+import { ISO_TILE_H, IsoCamera, gridToScreen, pathIsoDiamond, screenToGridTile } from './isoMath';
+import {
+  SmoothCameraTarget,
+  accumulateWheelZoom,
+  applyPointerCenteredZoom,
+  computeIsoOrigin,
+  stepSmoothCamera,
+} from './isoCamera';
 import { StudioSceneState, StudioZoneKey } from './physicalTypes';
 import {
   PhysicalOutdoorDebugMode,
@@ -26,7 +33,6 @@ import {
 import {
   DepthSortableObject,
   computeObjectRenderSort,
-  drawIsoFloorTile,
   drawIsoFounder,
   drawIsoOfficeObject,
   drawIsoWallEdge,
@@ -36,6 +42,8 @@ import { gameClockScheduler } from '../core/clock';
 import {
   getAmbientPopulationForDensity,
   getAppSettings,
+  subscribeAppSettings,
+  type AppSettings,
 } from '../core/settings/appSettings';
 import {
   type CharacterFacing4,
@@ -44,14 +52,14 @@ import {
 } from './characterRenderer';
 import {
   PHYSICAL_BAY_NOOK_START_Y,
-  drawPhysicalApartmentCutawayMap,
-  drawPhysicalApartmentForegroundCutaway,
+  drawCachedPhysicalApartmentBase,
+  drawCachedPhysicalApartmentForeground,
   drawPhysicalElevatedSkyContext,
-  drawPhysicalInteriorArchitecturalDetails,
   drawPhysicalNeighborhoodForeground,
-  drawWindowDaylightBeams,
+  getPhysicalApartmentCacheStats,
 } from './physicalApartmentMap';
 import { getPhysicalNeighborhoodLayout } from './physicalNeighborhoodLayout';
+import { getPhysicalNeighborhoodRenderStats } from './physicalNeighborhoodRenderer';
 import {
   computeOutdoorWorkVisualState,
   getOrCreatePhysicalAmbientSim,
@@ -334,26 +342,174 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   const isVi = locale === 'vi';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const zoomLabelRef = useRef<HTMLButtonElement | null>(null);
 
-  const [camera, setCamera] = useState({ panX: 0, panY: 0, zoom: 0.98 });
+  const cameraRef = useRef<IsoCamera>({ panX: 0, panY: 0, zoom: 0.98 });
+  const cameraTargetRef = useRef<SmoothCameraTarget>({
+    panX: 0,
+    panY: 0,
+    zoom: 0.98,
+    anchorGX: null,
+    anchorGY: null,
+    pointerX: 0,
+    pointerY: 0,
+  });
+  const viewportRef = useRef<{ width: number; height: number; left: number; top: number }>({
+    width: 1280,
+    height: 760,
+    left: 0,
+    top: 0,
+  });
+  const lastZoomPctRef = useRef<number>(98);
+  const appSettingsRef = useRef<AppSettings>(getAppSettings());
   const [hoverZoneLocal, setHoverZoneLocal] = useState<StudioZoneKey | null>(null);
 
-  // QA camera control hook active strictly under ?roomAudit=1
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location.search.includes('roomAudit=1')) {
-      return;
+    return subscribeAppSettings((next) => {
+      appSettingsRef.current = next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncRect = () => {
+      const r = el.getBoundingClientRect();
+      viewportRef.current = { width: r.width, height: r.height, left: r.left, top: r.top };
+    };
+    syncRect();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncRect);
+      ro.observe(el);
     }
-    const handler = (ev: Event) => {
+    window.addEventListener('resize', syncRect);
+    window.addEventListener('scroll', syncRect, true);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', syncRect);
+      window.removeEventListener('scroll', syncRect, true);
+    };
+  }, []);
+
+  // QA camera & sim control hooks + read-only telemetry for automated Physical Space audit
+  const simOverrideRef = useRef<{
+    maxPedestrians: number | null;
+    maxVehicles: number | null;
+    simEpochMs: number | null;
+  }>({ maxPedestrians: null, maxVehicles: null, simEpochMs: null });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const camHandler = (ev: Event) => {
       const detail = (ev as CustomEvent<{ panX?: number; panY?: number; zoom?: number }>).detail;
       if (!detail) return;
-      setCamera((prev) => ({
-        panX: typeof detail.panX === 'number' ? detail.panX : prev.panX,
-        panY: typeof detail.panY === 'number' ? detail.panY : prev.panY,
-        zoom: typeof detail.zoom === 'number' ? Math.min(2.1, Math.max(0.42, detail.zoom)) : prev.zoom,
-      }));
+      const cur = cameraRef.current;
+      const nextPanX = typeof detail.panX === 'number' ? detail.panX : cur.panX;
+      const nextPanY = typeof detail.panY === 'number' ? detail.panY : cur.panY;
+      const nextZoom =
+        typeof detail.zoom === 'number' ? Math.min(2.1, Math.max(0.42, detail.zoom)) : cur.zoom;
+      cameraRef.current = { panX: nextPanX, panY: nextPanY, zoom: nextZoom };
+      cameraTargetRef.current = {
+        panX: nextPanX,
+        panY: nextPanY,
+        zoom: nextZoom,
+        anchorGX: null,
+        anchorGY: null,
+        pointerX: 0,
+        pointerY: 0,
+      };
     };
-    window.addEventListener('physical-space-set-camera', handler);
-    return () => window.removeEventListener('physical-space-set-camera', handler);
+    const simControlHandler = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{
+          maxPedestrians?: number | null;
+          maxVehicles?: number | null;
+          simHour?: number | null;
+          spawnWarmupTicks?: number;
+        }>
+      ).detail;
+      if (!detail) return;
+      if (detail.maxPedestrians !== undefined) {
+        simOverrideRef.current.maxPedestrians = detail.maxPedestrians;
+      }
+      if (detail.maxVehicles !== undefined) {
+        simOverrideRef.current.maxVehicles = detail.maxVehicles;
+      }
+      if (detail.simHour !== undefined) {
+        if (detail.simHour === null) {
+          simOverrideRef.current.simEpochMs = null;
+        } else {
+          const h = Math.floor(detail.simHour);
+          const m = Math.round((detail.simHour - h) * 60);
+          simOverrideRef.current.simEpochMs = Date.UTC(2026, 5, 1, h, m, 0);
+        }
+      }
+      const { layout: curLyt, sceneState: st, effIndex: curStageIdx } = latestRef.current;
+      const isHighRiseStage = curStageIdx >= 3;
+      const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
+      const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
+      if (simOverrideRef.current.maxVehicles !== null) {
+        ambientSim.config.maxVehicles = simOverrideRef.current.maxVehicles;
+      }
+      if (simOverrideRef.current.maxPedestrians !== null) {
+        ambientSim.config.maxPedestrians = simOverrideRef.current.maxPedestrians;
+      }
+      const ticks = Math.max(1, detail.spawnWarmupTicks ?? 1);
+      const epochToUse = simOverrideRef.current.simEpochMs ?? st.simEpochMs;
+      for (let i = 0; i < ticks; i++) {
+        ambientSim.onClockTick(st.simSpeed, Boolean(st.isPaused), epochToUse);
+        ambientSim.advanceFrame(0.05, st.simSpeed || 1, Boolean(st.isPaused));
+      }
+    };
+    (window as unknown as { __physicalSpaceDebug?: () => unknown }).__physicalSpaceDebug = () => {
+      const { layout: curLyt, sceneState: st, effIndex: curStageIdx } = latestRef.current;
+      const isHighRiseStage = curStageIdx >= 3;
+      const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
+      const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
+      const snap = ambientSim.getRenderSnapshot();
+      const targets = ambientSim.getDailyTrafficTargets();
+      const neighStats = getPhysicalNeighborhoodRenderStats();
+      const aptStats = getPhysicalApartmentCacheStats();
+      return {
+        camera: { ...cameraRef.current },
+        cameraTarget: { ...cameraTargetRef.current },
+        viewport: { ...viewportRef.current },
+        cacheRebuilds: {
+          ...neighStats,
+          ...aptStats,
+        },
+        counts: {
+          buildings: neighLayout.buildings.length,
+          trees: neighLayout.trees.length,
+          props: neighLayout.props.length,
+          fences: neighLayout.fences.length,
+          vehicles: snap.vehicles.length,
+          pedestrians: snap.pedestrians.length,
+        },
+        simHour: targets.hourOfDay,
+        dailyPhase: targets.phase,
+        isPaused: Boolean(st.isPaused),
+        validation: ambientSim.validateSimulationState(),
+        pedestrians: snap.pedestrians.map((p) => ({
+          id: p.id,
+          x: p.x,
+          y: p.y,
+          vx: p.vx,
+          vy: p.vy,
+          state: p.state,
+          speed: p.moveSpeed,
+          walkPhase: p.walkPhase,
+        })),
+      };
+    };
+    window.addEventListener('physical-space-set-camera', camHandler);
+    window.addEventListener('physical-space-sim-control', simControlHandler);
+    return () => {
+      window.removeEventListener('physical-space-set-camera', camHandler);
+      window.removeEventListener('physical-space-sim-control', simControlHandler);
+      delete (window as unknown as { __physicalSpaceDebug?: () => unknown }).__physicalSpaceDebug;
+    };
   }, []);
 
   const dragPanRef = useRef({
@@ -422,15 +578,95 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     : maxSpec;
   const effSpec = viewSpec.index <= maxSpec.index ? viewSpec : maxSpec;
 
+  const hasDualMonitors = sceneState.ownedUpgrades.includes('dual_monitors');
+  const hasPublishedProducts = sceneState.publishedCount > 0;
   const layout = useMemo(
-    () => buildPhysicalStageLayout(effSpec.index, sceneState),
-    [effSpec.index, sceneState]
+    () =>
+      buildPhysicalStageLayout(effSpec.index, {
+        ...sceneState,
+        ownedUpgrades: hasDualMonitors ? ['dual_monitors'] : [],
+        publishedCount: hasPublishedProducts ? 1 : 0,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effSpec.index, hasDualMonitors, hasPublishedProducts]
   );
+
+  // Pre-compute interior sort metadata, auto-chairs & O(1) chair tile lookup once per stage layout
+  const interiorPrep = useMemo(() => {
+    const sortableProps: DepthSortableObject[] = layout.props.map((p) => ({
+      itemId: p.itemId,
+      gridX: p.gx,
+      gridY: p.gy,
+      width: p.w,
+      height: p.h,
+      placementLayer: p.layer,
+    }));
+    const rugProps: PhysicalProp[] = [];
+    const preparedProps: Array<{
+      prop: PhysicalProp;
+      depth: number;
+      tie: number;
+      cx: number;
+      cy: number;
+      surfaceLiftPx: number;
+      autoChair: { gx: number; gy: number; chairRot: 0 | 90 | 180 | 270 } | null;
+    }> = [];
+    const chairTileKeys = new Set<string>();
+
+    for (let i = 0; i < layout.props.length; i++) {
+      const prop = layout.props[i]!;
+      if (prop.layer === 'rug') {
+        rugProps.push(prop);
+        continue;
+      }
+      const sortable = sortableProps[i]!;
+      const supportObj =
+        prop.layer === 'desk_top'
+          ? findSupportingFloorItem(sortableProps, prop.gx, prop.gy)
+          : undefined;
+      const sortInfo = computeObjectRenderSort(sortable, supportObj);
+      const spec = OFFICE_ITEMS_BY_ID[prop.itemId];
+      if (prop.layer === 'floor' && spec?.isChair) {
+        chairTileKeys.add(`${prop.gx},${prop.gy}`);
+      }
+      let autoChair: { gx: number; gy: number; chairRot: 0 | 90 | 180 | 270 } | null = null;
+      if (spec?.isCompleteWorkstation && prop.layer === 'floor') {
+        const front = getItemFrontOffset(prop.itemId, prop.rot);
+        const seatX = prop.gx + front.dx;
+        const seatY = prop.gy + front.dy;
+        chairTileKeys.add(`${seatX},${seatY}`);
+        const hasChair = layout.props.some(
+          (ch) =>
+            ch.layer === 'floor' &&
+            ch.gx === seatX &&
+            ch.gy === seatY &&
+            OFFICE_ITEMS_BY_ID[ch.itemId]?.isChair
+        );
+        if (!hasChair) {
+          autoChair = {
+            gx: seatX,
+            gy: seatY,
+            chairRot: getOppositeRotation(getItemFacingRotation(prop.itemId, prop.rot)),
+          };
+        }
+      }
+      preparedProps.push({
+        prop,
+        depth: sortInfo.depth,
+        tie: sortInfo.orderTie,
+        cx: prop.gx + prop.w * 0.5,
+        cy: prop.gy + prop.h * 0.5,
+        surfaceLiftPx: sortInfo.surfaceLiftPx ?? 0,
+        autoChair,
+      });
+    }
+    return { rugProps, preparedProps, chairTileKeys };
+  }, [layout]);
 
   const latestRef = useRef({
     layout,
+    interiorPrep,
     sceneState,
-    camera,
     hoverZoneLocal,
     isVi,
     debugOverlay,
@@ -439,8 +675,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   });
   latestRef.current = {
     layout,
+    interiorPrep,
     sceneState,
-    camera,
     hoverZoneLocal,
     isVi,
     debugOverlay,
@@ -448,16 +684,54 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     effIndex: effSpec.index,
   };
 
+  const getPhysicalCenterGrid = useCallback((lyt: PhysicalStageLayout) => {
+    const sum = (lyt.roomW + lyt.roomH + 0.6) * 0.5 + 14 / (ISO_TILE_H * 0.5);
+    const diff = (lyt.roomW + 0.45 - lyt.roomH) * 0.5;
+    return {
+      centerGX: (sum + diff) * 0.5,
+      centerGY: (sum - diff) * 0.5,
+    };
+  }, []);
+
   const computeOrigin = useCallback(
     (w: number, h: number, cam: { panX: number; panY: number; zoom: number }, lyt: PhysicalStageLayout) => {
-      // Center articulated Floor 3/4 apartment silhouette (bay nook + main room + kitchenette + hallway)
-      const cxOffset = (lyt.roomW + 0.45 - lyt.roomH) * 0.5;
-      const originX = w * 0.5 - cxOffset * (ISO_TILE_W * 0.5) * cam.zoom + cam.panX;
-      const originY = h * 0.5 - (lyt.roomW + lyt.roomH + 0.6) * 0.5 * (ISO_TILE_H * 0.5) * cam.zoom - 14 * cam.zoom + cam.panY;
-      return { originX, originY };
+      const { centerGX, centerGY } = getPhysicalCenterGrid(lyt);
+      return computeIsoOrigin(w, h, centerGX, centerGY, cam, 0);
     },
-    []
+    [getPhysicalCenterGrid]
   );
+
+  // Native non-passive wheel listener for pointer-centered smooth zoom
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const vp = viewportRef.current;
+      if (vp.width < 10 || vp.height < 10) return;
+      const lx = e.clientX - vp.left;
+      const ly = e.clientY - vp.top;
+      const { centerGX, centerGY } = getPhysicalCenterGrid(latestRef.current.layout);
+      cameraTargetRef.current = accumulateWheelZoom({
+        widthPx: vp.width,
+        heightPx: vp.height,
+        centerGX,
+        centerGY,
+        yBiasPx: 0,
+        pointerX: lx,
+        pointerY: ly,
+        currentCam: cameraRef.current,
+        target: cameraTargetRef.current,
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        minZoom: 0.48,
+        maxZoom: 1.9,
+        zoomToCursor: true,
+      });
+    };
+    canvas.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onNativeWheel);
+  }, [getPhysicalCenterGrid]);
 
   // Subscribe once to the single authoritative GameClock 1-second scheduler for macro ambient spawn/despawn ticks
   // Keep updating even when modals (like SleepConfirmModal) open so sleep/day-rollover morning recovery runs immediately
@@ -476,9 +750,10 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     let rafId = 0;
     let lastFrameMs = 0;
     let lastRenderMs = 0;
+    let lastAudioSyncMs = 0;
     const render = (now: number) => {
       rafId = requestAnimationFrame(render);
-      const settings = getAppSettings();
+      const settings = appSettingsRef.current;
       if (settings.fpsLimit > 0 && lastRenderMs > 0) {
         const minInterval = 1000 / settings.fpsLimit - 1.5;
         if (now - lastRenderMs < minInterval) return;
@@ -489,36 +764,53 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       if (document.hidden || modalOpen) return;
 
       const canvas = canvasRef.current;
-      const container = containerRef.current;
-      if (!canvas || !container) return;
-      const rect = container.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
+      if (!canvas) return;
+      const vp = viewportRef.current;
+      const w = vp.width;
+      const h = vp.height;
+      if (w < 10 || h < 10) return;
 
       const maxDpr = settings.qualityPreset === 'low' ? 1.0 : settings.qualityPreset === 'medium' ? 1.25 : 1.5;
       const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
-      const tw = Math.round(rect.width * dpr);
-      const th = Math.round(rect.height * dpr);
+      const tw = Math.max(1, Math.round(w * dpr));
+      const th = Math.max(1, Math.round(h * dpr));
       if (canvas.width !== tw || canvas.height !== th) {
         canvas.width = tw;
         canvas.height = th;
       }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(tw / w, 0, 0, th / h, 0, 0);
       ctx.imageSmoothingEnabled = settings.antiAliasing;
 
       const {
         layout: curLyt,
+        interiorPrep: curPrep,
         sceneState: st,
-        camera: cam,
         hoverZoneLocal: hz,
         debugOverlay: curDebug,
         outdoorDebugMode: curOutdoorDebug,
         effIndex: curStageIdx,
         isVi: curVi,
       } = latestRef.current;
-      const w = rect.width;
-      const h = rect.height;
+
+      const { centerGX, centerGY } = getPhysicalCenterGrid(curLyt);
+      const camMoved = stepSmoothCamera(
+        cameraRef.current,
+        cameraTargetRef.current,
+        { widthPx: w, heightPx: h, centerGX, centerGY, yBiasPx: 0 },
+        frameDtSec > 0 ? frameDtSec : 0.016
+      );
+      const isCameraMoving = dragPanRef.current.active || camMoved;
+      const cam = cameraRef.current;
+      const zoomPct = Math.round(cam.zoom * 100);
+      if (zoomPct !== lastZoomPctRef.current) {
+        lastZoomPctRef.current = zoomPct;
+        if (zoomLabelRef.current) {
+          zoomLabelRef.current.textContent = `${zoomPct}%`;
+        }
+      }
+
       const z = cam.zoom;
       const tSec = now / 1000;
       const { originX, originY } = computeOrigin(w, h, cam, curLyt);
@@ -528,12 +820,12 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
       const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
       const targetPop = getAmbientPopulationForDensity(settings.ambientDensity);
-      ambientSim.config.maxVehicles = targetPop.maxVehicles;
-      ambientSim.config.maxPedestrians = targetPop.maxPedestrians;
+      ambientSim.config.maxVehicles = simOverrideRef.current.maxVehicles ?? targetPop.maxVehicles;
+      ambientSim.config.maxPedestrians = simOverrideRef.current.maxPedestrians ?? targetPop.maxPedestrians;
       ambientSim.advanceFrame(frameDtSec, st.simSpeed, Boolean(st.isPaused));
       const ambientSnapshot = ambientSim.getRenderSnapshot();
 
-      // LAYER 1: Elevated Daylight Sky, Grounded Neighborhood Streets/Buildings & Back-Sorted Ambient Traffic/Pedestrians
+      // LAYER 1: Offscreen-cached Sky, Grounded Neighborhood Streets/Buildings & Back-Sorted Traffic/Pedestrians
       drawPhysicalElevatedSkyContext({
         ctx,
         viewportW: w,
@@ -545,11 +837,16 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         zoom: z,
         isHighRiseStage,
         ambientSnapshot,
+        isCameraMoving,
       });
 
-      // LAYER 2-5: Complete Architectural Cutaway Map Base (Lower 2-Story Cutaway + North Balcony + South Hallway/Stairwell + Thick Structural Walls)
-      drawPhysicalApartmentCutawayMap({
+      // LAYER 2-6c: Offscreen-cached Apartment Cutaway Shell, Floor Tiles, Daylight Beams & Interior Molding
+      drawCachedPhysicalApartmentBase({
         ctx,
+        canvasW: tw,
+        canvasH: th,
+        cssW: w,
+        cssH: h,
         roomW: curLyt.roomW,
         roomH: curLyt.roomH,
         doorSouthX: curLyt.doorSouthX,
@@ -559,36 +856,10 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         originY,
         zoom: z,
         stageIdx: curStageIdx,
-      });
-
-      // LAYER 6: Main Floor Surface Tiles (exact 6x5 / 8x6 / 10x8 room grid)
-      for (let gy = 0; gy < curLyt.roomH; gy++) {
-        for (let gx = 0; gx < curLyt.roomW; gx++) {
-          drawIsoFloorTile(ctx, curLyt.floorStyle, gx, gy, originX, originY, z, curLyt.accentHex);
-        }
-      }
-
-      // LAYER 6b: Soft Morning Daylight Cast from North/West Windows onto Floor (obeys Effects quality)
-      if (settings.effectsQuality !== 'minimal') {
-        drawWindowDaylightBeams({
-          ctx,
-          windowsNorth: curLyt.windowsNorth,
-          windowsWest: curLyt.windowsWest,
-          originX,
-          originY,
-          zoom: z,
-        });
-      }
-
-      // LAYER 6c: Interior Wall Baseboard Ambient Occlusion, Oak Molding & Slatted Bedroom Divider Accent
-      drawPhysicalInteriorArchitecturalDetails({
-        ctx,
-        roomW: curLyt.roomW,
-        roomH: curLyt.roomH,
-        originX,
-        originY,
-        zoom: z,
-        isHighRiseStage,
+        floorStyle: curLyt.floorStyle,
+        accentHex: curLyt.accentHex,
+        showBeams: settings.effectsQuality !== 'minimal',
+        isCameraMoving,
       });
 
       // Architectural warm-oak doorway threshold sill flush at the South entrance opening
@@ -604,8 +875,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       }
 
       // Rug layer
-      for (const prop of curLyt.props) {
-        if (prop.layer !== 'rug') continue;
+      for (let i = 0; i < curPrep.rugProps.length; i++) {
+        const prop = curPrep.rugProps[i]!;
         const pt = gridToScreen(prop.gx + prop.w * 0.5, prop.gy + prop.h * 0.5, originX, originY, z);
         drawIsoOfficeObject(ctx, prop.itemId, pt.sx, pt.sy, z, prop.rot, tSec, curLyt.accentHex);
       }
@@ -672,29 +943,13 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         });
       }
 
-      // Props
-      const sortableProps: DepthSortableObject[] = curLyt.props.map((p) => ({
-        itemId: p.itemId,
-        gridX: p.gx,
-        gridY: p.gy,
-        width: p.w,
-        height: p.h,
-        placementLayer: p.layer,
-      }));
-      for (let i = 0; i < curLyt.props.length; i++) {
-        const prop = curLyt.props[i]!;
-        if (prop.layer === 'rug') continue;
-        const sortable = sortableProps[i]!;
-        const supportObj =
-          prop.layer === 'desk_top'
-            ? findSupportingFloorItem(sortableProps, prop.gx, prop.gy)
-            : undefined;
-        const sortInfo = computeObjectRenderSort(sortable, supportObj);
-        const cx = prop.gx + prop.w * 0.5;
-        const cy = prop.gy + prop.h * 0.5;
+      // Pre-computed props (zero per-frame .map() or findSupportingFloorItem()!)
+      for (let i = 0; i < curPrep.preparedProps.length; i++) {
+        const item = curPrep.preparedProps[i]!;
+        const { prop, depth, tie, cx, cy, surfaceLiftPx, autoChair } = item;
         ops.push({
-          depth: sortInfo.depth,
-          tie: sortInfo.orderTie,
+          depth,
+          tie,
           draw: () => {
             const pt = gridToScreen(cx, cy, originX, originY, z);
             drawIsoOfficeObject(
@@ -707,45 +962,28 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
               tSec,
               curLyt.accentHex,
               null,
-              sortInfo.surfaceLiftPx
+              surfaceLiftPx
             );
           },
         });
-
-        const propSpec = OFFICE_ITEMS_BY_ID[prop.itemId];
-        if (propSpec?.isCompleteWorkstation && prop.layer === 'floor') {
-          const front = getItemFrontOffset(prop.itemId, prop.rot);
-          const seatX = prop.gx + front.dx;
-          const seatY = prop.gy + front.dy;
-          const hasChair = curLyt.props.some(
-            (ch) =>
-              ch.layer === 'floor' &&
-              ch.gx === seatX &&
-              ch.gy === seatY &&
-              OFFICE_ITEMS_BY_ID[ch.itemId]?.isChair
-          );
-          if (!hasChair) {
-            const chairRot = getOppositeRotation(
-              getItemFacingRotation(prop.itemId, prop.rot)
-            );
-            ops.push({
-              depth: seatX + 0.5 + (seatY + 0.5),
-              tie: 2,
-              draw: () => {
-                const cpt = gridToScreen(seatX + 0.5, seatY + 0.5, originX, originY, z);
-                drawIsoOfficeObject(
-                  ctx,
-                  'chair_ergonomic',
-                  cpt.sx,
-                  cpt.sy,
-                  z,
-                  chairRot,
-                  tSec,
-                  curLyt.accentHex
-                );
-              },
-            });
-          }
+        if (autoChair) {
+          ops.push({
+            depth: autoChair.gx + 0.5 + (autoChair.gy + 0.5),
+            tie: 2,
+            draw: () => {
+              const cpt = gridToScreen(autoChair.gx + 0.5, autoChair.gy + 0.5, originX, originY, z);
+              drawIsoOfficeObject(
+                ctx,
+                'chair_ergonomic',
+                cpt.sx,
+                cpt.sy,
+                z,
+                autoChair.chairRot,
+                tSec,
+                curLyt.accentHex
+              );
+            },
+          });
         }
       }
 
@@ -831,18 +1069,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         !isWalking &&
         fa.celebrateTimerSec <= 0 &&
         (fa.overrideMode ? fa.overrideMode === 'working' || fa.overrideMode === 'sitting' : true) &&
-        curLyt.props.some((p) => {
-          if (p.layer !== 'floor') return false;
-          const spec = OFFICE_ITEMS_BY_ID[p.itemId];
-          if (spec?.isChair && p.gx === roundedGx && p.gy === roundedGy) {
-            return true;
-          }
-          if (spec?.isCompleteWorkstation) {
-            const f = getItemFrontOffset(p.itemId, p.rot);
-            return p.gx + f.dx === roundedGx && p.gy + f.dy === roundedGy;
-          }
-          return false;
-        });
+        curPrep.chairTileKeys.has(`${roundedGx},${roundedGy}`);
 
       const outdoorWorkMode =
         st.activeWorkShift?.locationMode === 'cafe' ||
@@ -890,8 +1117,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       ops.sort((a, b) => a.depth - b.depth || a.tie - b.tie);
       for (const op of ops) op.draw();
 
-      // LAYER 10: Foreground Architectural Cutaway Wall Rims & Doorway Jambs (frames South/East without obstructing interior)
-      drawPhysicalApartmentForegroundCutaway({
+      // LAYER 10: Cached Foreground Architectural Cutaway Wall Rims & East Kitchenette Wing
+      drawCachedPhysicalApartmentForeground({
         ctx,
         roomW: curLyt.roomW,
         roomH: curLyt.roomH,
@@ -905,6 +1132,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       // LAYER 11: Foreground Grounded Residential Neighborhood Buildings (2-story max, strictly below Floor 4), Street Trees & Ambient Traffic/Pedestrians
       drawPhysicalNeighborhoodForeground({
         ctx,
+        viewportW: w,
+        viewportH: h,
         roomW: curLyt.roomW,
         roomH: curLyt.roomH,
         originX,
@@ -1035,8 +1264,9 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         ctx.restore();
       }
 
-      // Live spatial audio sync strictly driven by moving vehicles, walking pedestrians & Founder animation
-      if (!st.isPaused) {
+      // Live spatial audio sync strictly driven by moving vehicles, walking pedestrians & Founder animation (10 Hz throttle)
+      if (!st.isPaused && now - lastAudioSyncMs >= 100) {
+        lastAudioSyncMs = now;
         const fPt = gridToScreen(fa.gx + 0.5, fa.gy + 0.5, originX, originY, z);
         audioManager.updatePhysicalWorldAudio({
           nowMs: Date.now(),
@@ -1117,8 +1347,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   }, [modalOpen, computeOrigin]);
 
   const findZoneAtScreen = (lx: number, ly: number, w: number, h: number): StudioZoneKey | null => {
-    const { originX, originY } = computeOrigin(w, h, camera, layout);
-    const tile = screenToGridTile(lx, ly, originX, originY, camera.zoom);
+    const { originX, originY } = computeOrigin(w, h, cameraRef.current, layout);
+    const tile = screenToGridTile(lx, ly, originX, originY, cameraRef.current.zoom);
     for (const prop of layout.props) {
       if (!prop.zone) continue;
       if (
@@ -1146,26 +1376,27 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         className="office25d-canvas"
         style={{ cursor: hoverZoneLocal ? 'pointer' : 'grab' }}
         onMouseMove={(e) => {
-          const c = canvasRef.current;
-          if (!c) return;
-          const rect = c.getBoundingClientRect();
+          const vp = viewportRef.current;
           if (dragPanRef.current.active) {
-            const sens = getAppSettings().cameraSensitivity || 1.0;
+            const sens = appSettingsRef.current.cameraSensitivity || 1.0;
             const dx = (e.clientX - dragPanRef.current.startX) * sens;
             const dy = (e.clientY - dragPanRef.current.startY) * sens;
             if (Math.hypot(dx, dy) > 4) dragPanRef.current.moved = true;
-            setCamera((cam) => ({
-              ...cam,
-              panX: dragPanRef.current.basePanX + dx,
-              panY: dragPanRef.current.basePanY + dy,
-            }));
+            const nextPanX = dragPanRef.current.basePanX + dx;
+            const nextPanY = dragPanRef.current.basePanY + dy;
+            cameraRef.current.panX = nextPanX;
+            cameraRef.current.panY = nextPanY;
+            cameraTargetRef.current.panX = nextPanX;
+            cameraTargetRef.current.panY = nextPanY;
+            cameraTargetRef.current.anchorGX = null;
+            cameraTargetRef.current.anchorGY = null;
             return;
           }
           const hit = findZoneAtScreen(
-            e.clientX - rect.left,
-            e.clientY - rect.top,
-            rect.width,
-            rect.height
+            e.clientX - vp.left,
+            e.clientY - vp.top,
+            vp.width,
+            vp.height
           );
           if (hit !== hoverZoneLocal) {
             setHoverZoneLocal(hit);
@@ -1173,12 +1404,17 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           }
         }}
         onMouseDown={(e) => {
+          const c = canvasRef.current;
+          if (c) {
+            const r = c.getBoundingClientRect();
+            viewportRef.current = { width: r.width, height: r.height, left: r.left, top: r.top };
+          }
           dragPanRef.current = {
             active: true,
             startX: e.clientX,
             startY: e.clientY,
-            basePanX: camera.panX,
-            basePanY: camera.panY,
+            basePanX: cameraRef.current.panX,
+            basePanY: cameraRef.current.panY,
             moved: false,
           };
         }}
@@ -1187,23 +1423,14 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           dragPanRef.current.active = false;
           dragPanRef.current.moved = false;
           if (moved || e.button !== 0) return;
-          const c = canvasRef.current;
-          if (!c) return;
-          const rect = c.getBoundingClientRect();
+          const vp = viewportRef.current;
           const hit = findZoneAtScreen(
-            e.clientX - rect.left,
-            e.clientY - rect.top,
-            rect.width,
-            rect.height
+            e.clientX - vp.left,
+            e.clientY - vp.top,
+            vp.width,
+            vp.height
           );
           if (hit) onSelectZone(hit);
-        }}
-        onWheel={(e) => {
-          const delta = e.deltaY < 0 ? 0.08 : -0.08;
-          setCamera((cam) => ({
-            ...cam,
-            zoom: Math.min(1.9, Math.max(0.48, Number((cam.zoom + delta).toFixed(2)))),
-          }));
         }}
         onMouseLeave={() => {
           dragPanRef.current.active = false;
@@ -1218,12 +1445,23 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       <div className="office25d-zoom-hud">
         <button
           type="button"
-          onClick={() =>
-            setCamera((cam) => ({
-              ...cam,
-              zoom: Math.max(0.48, Number((cam.zoom - 0.14).toFixed(2))),
-            }))
-          }
+          onClick={() => {
+            const vp = viewportRef.current;
+            const { centerGX, centerGY } = getPhysicalCenterGrid(layout);
+            cameraTargetRef.current = applyPointerCenteredZoom({
+              widthPx: vp.width,
+              heightPx: vp.height,
+              centerGX,
+              centerGY,
+              yBiasPx: 0,
+              pointerX: vp.width * 0.5,
+              pointerY: vp.height * 0.5,
+              currentCam: cameraRef.current,
+              targetZoom: cameraTargetRef.current.zoom - 0.14,
+              minZoom: 0.48,
+              maxZoom: 1.9,
+            });
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Thu nhỏ' : 'Zoom Out'}
@@ -1231,22 +1469,44 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           -
         </button>
         <button
+          ref={zoomLabelRef}
           type="button"
-          onClick={() => setCamera({ panX: 0, panY: 0, zoom: 0.98 })}
+          onClick={() => {
+            cameraTargetRef.current = {
+              panX: 0,
+              panY: 0,
+              zoom: 0.98,
+              anchorGX: null,
+              anchorGY: null,
+              pointerX: 0,
+              pointerY: 0,
+            };
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Đặt lại góc nhìn' : 'Reset Camera'}
         >
-          {Math.round(camera.zoom * 100)}%
+          {Math.round(cameraRef.current.zoom * 100)}%
         </button>
         <button
           type="button"
-          onClick={() =>
-            setCamera((cam) => ({
-              ...cam,
-              zoom: Math.min(1.9, Number((cam.zoom + 0.14).toFixed(2))),
-            }))
-          }
+          onClick={() => {
+            const vp = viewportRef.current;
+            const { centerGX, centerGY } = getPhysicalCenterGrid(layout);
+            cameraTargetRef.current = applyPointerCenteredZoom({
+              widthPx: vp.width,
+              heightPx: vp.height,
+              centerGX,
+              centerGY,
+              yBiasPx: 0,
+              pointerX: vp.width * 0.5,
+              pointerY: vp.height * 0.5,
+              currentCam: cameraRef.current,
+              targetZoom: cameraTargetRef.current.zoom + 0.14,
+              minZoom: 0.48,
+              maxZoom: 1.9,
+            });
+          }}
           className="office-action-btn"
           style={{ padding: '2px 7px' }}
           title={isVi ? 'Phóng to' : 'Zoom In'}

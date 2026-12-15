@@ -3,7 +3,7 @@
 Generate 7 dedicated 1280x720 24fps H.264+AAC Visual Glossary educational videos,
 synchronized EN/VI WebVTT captions, word-level kinetic subtitle .meta.json manifests,
 master glossary_storyboards.json, and 15 distinct 16:9 poster thumbnails for all 15
-Visual Glossary concepts in AI Factory Simulator.
+Visual Glossary concepts in Vibe Code Simulator.
 
 Pure Python 3 stdlib + /usr/bin/ffmpeg (no external pip dependencies required).
 """
@@ -137,7 +137,7 @@ NEW_GLOSSARY_SPECS: List[Dict[str, Any]] = [
                 "cardHeader": "PROVIDER LAYER",
                 "bullets": [
                     "Hosts API keys, plans & quotas",
-                    "Examples: OpenAI, Anthropic, Google",
+                    "Examples: AetherMind, Veridian, Solstice",
                     "Controls billing & concurrency caps",
                 ],
                 "zoom": "min(zoom+0.00055,1.12)",
@@ -212,7 +212,7 @@ NEW_GLOSSARY_SPECS: List[Dict[str, Any]] = [
                     (
                         22.7,
                         26.6,
-                        "Separating Provider from Model gives your AI factory full cost and quality control.",
+                        "Separating Provider from Model gives your Vibe Studio full cost and quality control.",
                         "Phân biệt rõ Provider và Model giúp studio làm chủ cả chi phí lẫn chất lượng sản phẩm.",
                     ),
                 ],

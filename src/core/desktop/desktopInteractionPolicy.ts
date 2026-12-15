@@ -1,5 +1,5 @@
 /**
- * Centralized Desktop-Game Interaction Policy for AI Factory Simulator.
+ * Centralized Desktop-Game Interaction Policy for Vibe Code Simulator.
  *
  * Eliminates unwanted web-browser behaviors (accidental UI text highlighting,
  * double-click word selection, decorative image dragging, browser context menus,
@@ -151,7 +151,7 @@ export function installDesktopInteractionPolicy(): () => void {
   };
 
   const onUnhandledRejection = (event: PromiseRejectionEvent) => {
-    console.error('[AI Factory Simulator] Unhandled async rejection:', event.reason);
+    console.error('[Vibe Code Simulator] Unhandled async rejection:', event.reason);
   };
 
   document.addEventListener('selectstart', onSelectStart, true);

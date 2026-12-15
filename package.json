@@ -1,8 +1,8 @@
 {
   "name": "idle-vibe-code-simulator",
-  "productName": "AI Factory Simulator",
-  "description": "AI Factory Simulator — Standalone Windows Desktop Management Simulation",
-  "author": "AI Factory Studio",
+  "productName": "Vibe Code Simulator",
+  "description": "Vibe Code Simulator — Standalone Windows Desktop Management Simulation",
+  "author": "Vibe Code Studio",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -13,14 +13,15 @@
     "build:web": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "audit:branding": "node scripts/audit-branding.mjs",
     "electron:start": "npm run build && electron .",
     "dist:win": "npm run build && electron-builder --win --x64"
   },
   "build": {
     "appId": "com.aifactory.simulator",
-    "productName": "AI Factory Simulator",
+    "productName": "Vibe Code Simulator",
     "directories": {
-      "output": "release/AI-Factory-Simulator-Windows",
+      "output": "release/Vibe-Code-Simulator-Windows",
       "buildResources": "build"
     },
     "files": [
@@ -45,17 +46,18 @@
       "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "AI-Factory-Simulator-Portable.exe"
+      "artifactName": "Vibe-Code-Simulator-Portable.exe"
     },
     "nsis": {
-      "artifactName": "AI-Factory-Simulator-Setup.exe",
+      "artifactName": "Vibe-Code-Simulator-Setup.exe",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
-      "shortcutName": "AI Factory Simulator"
+      "shortcutName": "Vibe Code Simulator",
+      "uninstallDisplayName": "Vibe Code Simulator"
     }
   },
   "dependencies": {

@@ -78,7 +78,7 @@ import {
   buyProviderSubscriptionAction,
   buyUpgrade,
   changeAiCoreTimeZone,
-  completeAcademyLessonAction,
+  completeAcademyLessonWithResultAction,
   configureProjectScope,
   createFreeformRoomAction,
   createIndustryDivisionAction,
@@ -1584,7 +1584,7 @@ export default function App() {
 
   const virtualBadgeLabel = useMemo(() => {
     if (effectiveHierarchy.activeView === 'root') {
-      return state.locale === 'vi' ? 'AI Factory Tổng' : 'AI Factory Root';
+      return state.locale === 'vi' ? 'Tổng quan Vibe Studio' : 'Vibe Studio Root';
     }
     if (effectiveHierarchy.activeView === 'industry') {
       const ind = effectiveHierarchy.industries.find(
@@ -2609,7 +2609,11 @@ export default function App() {
             }
             onCompleteLesson={(lessonId) => {
               audioManager.playSfx('milestone_launch');
-              setState((prev) => completeAcademyLessonAction(prev, lessonId));
+              applyActionResult(
+                completeAcademyLessonWithResultAction(state, lessonId),
+                'levelup',
+                true
+              );
             }}
           />
         )}

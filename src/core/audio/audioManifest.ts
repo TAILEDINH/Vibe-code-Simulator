@@ -77,10 +77,10 @@ export interface AudioAssetEntry {
 }
 
 const ORIGIN_ORIGINAL_STUDIO = 'Original Synthesis & Mastering (scripts/generate_audio_assets.py)';
-const CREATOR_STUDIO = 'AI Factory Simulator Audio Studio';
+const CREATOR_STUDIO = 'Vibe Code Simulator Audio Studio';
 const LICENSE_PROPRIETARY =
   'Original Work / All Commercial Rights Reserved (Royalty-Free Project Asset)';
-const ATTRIBUTION_STUDIO = 'Original Audio — AI Factory Simulator Studio';
+const ATTRIBUTION_STUDIO = 'Original Audio — Vibe Code Simulator Studio';
 
 export const AUDIO_MANIFEST: Record<AudioAssetId, AudioAssetEntry> = {
   // === ORIGINAL SOUNDTRACK (4 THEMES) ===

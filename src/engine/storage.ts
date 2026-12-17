@@ -72,6 +72,8 @@ declare global {
     desktopStorage?: DesktopStorageBridge;
     desktopInfo?: {
       isElectron: boolean;
+      isTauri?: boolean;
+      runtime?: 'electron' | 'tauri' | 'web';
       version: string;
       platform: string;
     };

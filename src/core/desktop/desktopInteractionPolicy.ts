@@ -8,6 +8,8 @@
  * copy/paste in inputs/textareas/chat/reports, sliders, dropdowns, and gameplay controls.
  */
 
+import { openExternalUrl, toggleDesktopFullscreen } from '../../platform';
+
 const TEXT_INPUT_TYPES = new Set([
   'text',
   'search',
@@ -112,6 +114,26 @@ export function installDesktopInteractionPolicy(): () => void {
 
   const onKeyDown = (event: KeyboardEvent) => {
     const editable = isEditableElement(event.target);
+    const isTauri = typeof window !== 'undefined' && Boolean(window.desktopInfo?.isTauri);
+
+    if (isTauri && event.key === 'F11') {
+      event.preventDefault();
+      void toggleDesktopFullscreen();
+      return;
+    }
+
+    if (isTauri && !(import.meta as { env?: { DEV?: boolean } }).env?.DEV) {
+      const keyLower = (event.key || '').toLowerCase();
+      if (
+        event.key === 'F5' ||
+        event.key === 'F12' ||
+        ((event.ctrlKey || event.metaKey) && keyLower === 'r') ||
+        ((event.ctrlKey || event.metaKey) && event.shiftKey && keyLower === 'i')
+      ) {
+        event.preventDefault();
+        return;
+      }
+    }
 
     // Block accidental browser zoom shortcuts (Ctrl/Cmd + / - / = / 0)
     if (
@@ -154,10 +176,24 @@ export function installDesktopInteractionPolicy(): () => void {
     console.error('[Vibe Code Simulator] Unhandled async rejection:', event.reason);
   };
 
+  const onDocumentClick = (event: MouseEvent) => {
+    if (typeof window === 'undefined' || !window.desktopInfo?.isTauri) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest('a[href]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (/^https?:\/\//i.test(href)) {
+      event.preventDefault();
+      void openExternalUrl(href);
+    }
+  };
+
   document.addEventListener('selectstart', onSelectStart, true);
   document.addEventListener('mousedown', onMouseDown, true);
   document.addEventListener('dragstart', onDragStart, true);
   document.addEventListener('contextmenu', onContextMenu, true);
+  document.addEventListener('click', onDocumentClick, true);
   window.addEventListener('wheel', onWheel, { passive: false, capture: true });
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('dragover', onDragOverOrDrop);
@@ -170,6 +206,7 @@ export function installDesktopInteractionPolicy(): () => void {
     document.removeEventListener('mousedown', onMouseDown, true);
     document.removeEventListener('dragstart', onDragStart, true);
     document.removeEventListener('contextmenu', onContextMenu, true);
+    document.removeEventListener('click', onDocumentClick, true);
     window.removeEventListener('wheel', onWheel, true);
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('dragover', onDragOverOrDrop);

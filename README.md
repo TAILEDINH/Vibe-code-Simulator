@@ -2,7 +2,7 @@
 
 **Build an autonomous AI software studio from a rented starter apartment to a 42nd-floor multi-product Vibe Studio.**
 
-**Vibe Code Simulator** is a 2.5D isometric desktop management simulation game built with React, TypeScript, HTML5 Canvas, and Electron. Start as a solo developer with `$120`, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, design modular 2.5D virtual offices for AI agents, ship software products through a 10-stage development pipeline, operate live products, and learn practical engineering, design, product, business, and AI skills along the way.
+**Vibe Code Simulator** is a 2.5D isometric desktop management simulation game built with React, TypeScript, HTML5 Canvas, and Tauri v2 (Rust). Start as a solo developer with `$120`, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, design modular 2.5D virtual offices for AI agents, ship software products through a 10-stage development pipeline, operate live products, and learn practical engineering, design, product, business, and AI skills along the way.
 
 | Light Mode | Dark Mode (Soft Cyber Layers) |
 | :---: | :---: |
@@ -101,21 +101,19 @@ Learning is driven by active participation—no passive wait timers:
 
 - **Frontend & UI:** React 19, TypeScript (~5.7), Vite 6.1, Lucide Icons, bundled `@fontsource/be-vietnam-pro` & `@fontsource/jetbrains-mono`
 - **2.5D Isometric Renderer:** Custom HTML5 2D Canvas engine (`src/office25d/`) with Kenney CC0 isometric sprite atlases and procedural characters/lighting
-- **Desktop Runtime & Packaging:** Electron 45.6 (`electron/main.cjs`, `electron/preload.cjs`) + `electron-builder` 26.18 (Windows x64 Portable & NSIS Installer)
-- **Testing & Quality:** Vitest 3.0 (`vitest run`), TypeScript strict checking (`tsc --noEmit`), and automated branding audit (`scripts/audit-branding.mjs`)
+- **Desktop Runtime & Packaging:** Tauri v2 (`src-tauri/` Rust host + Microsoft Edge WebView2) with NSIS Windows x64 installer, atomic `.tmp`/`.bak` save storage, non-destructive Electron save migration, and dynamic Steamworks integration (`steam_api64.dll` optional at runtime)
+- **Testing & Quality:** Vitest 3.0 (`vitest run`), Cargo unit tests (`npm run test:rust`), TypeScript strict checking (`tsc --noEmit`), and automated branding audit (`scripts/audit-branding.mjs`)
 
 ---
 
 ## Project Structure
 
 ```text
-├── build/                      # Windows application icons (icon.ico, icon.png)
+├── build/                      # Source application icons (icon.ico, icon.png)
 ├── docs/
 │   ├── PROJECT_GUIDE.md        # Developer & architecture reference guide
-│   └── screenshots/            # Current 1440×900 in-game screenshots
-├── electron/
-│   ├── main.cjs                # Electron main process, custom app:// protocol, atomic saves
-│   └── preload.cjs             # Sandboxed IPC storage & settings bridge
+│   ├── TAURI_MIGRATION_REPORT.md # Electron -> Tauri v2 migration & benchmark report
+│   └── screenshots/            # Current in-game screenshots (incl. tauri/tauri_main_menu.png)
 ├── public/
 │   ├── academy/                # Bundled offline MP4 videos, VTT subtitles, posters & storyboards
 │   ├── assets/                 # 2.5D isometric sprites & upgrade illustrations
@@ -124,7 +122,7 @@ Learning is driven by active participation—no passive wait timers:
 │   ├── audit-branding.mjs      # Automated branding & raw-ID regression audit
 │   └── ...                     # Icon, audio, video & acceptance test scripts
 ├── src/
-│   ├── components/             # 59 React UI components (menus, HUD, modals, visual cards)
+│   ├── components/             # React UI components (menus, HUD, modals, visual cards)
 │   ├── config/balance.ts       # Centralized tunable economy & progression constants
 │   ├── core/                   # Modular simulation domains (ai, academy, agents, chat, clock,
 │   │                           #   errors, finance, guide, office, operations, products, projects, skills)
@@ -132,7 +130,9 @@ Learning is driven by active participation—no passive wait timers:
 │   ├── engine/                 # Top-level simulation loop, objectives, storage & multi-slot saveManager
 │   ├── i18n/                   # Full English (en.ts) & Vietnamese (vi.ts) localization
 │   ├── office25d/              # 2.5D isometric projection, camera, ambient sim & canvas renderers
+│   ├── platform/               # Tauri v2 desktop bridge, cache hydration & Steamworks TS adapter
 │   └── theme/                  # Light Mode & Dark Mode (Soft Cyber Layers) design tokens
+├── src-tauri/                  # Tauri v2 Rust backend (atomic storage, migration, window ops, Steamworks)
 ├── index.html
 ├── package.json
 └── vite.config.ts
@@ -144,39 +144,40 @@ Learning is driven by active participation—no passive wait timers:
 
 ### Prerequisites
 - **Node.js** (18+ / 20+ recommended) and **npm**
-- **Windows x64** host for building Windows `.exe` deliverables via `electron-builder`
+- **Rust** (`x86_64-pc-windows-msvc` stable toolchain) and **Visual Studio C++ Build Tools**
+- **Windows x64** with **Microsoft Edge WebView2 Runtime** (embedded bootstrapper included in installer)
 
 ### Development
 ```bash
 npm install
-npm run dev
+npm run tauri:dev
 ```
-Open `http://localhost:3000/` in your browser, or run Electron against the dev server:
-```powershell
-$env:AIFACTORY_DEV_URL="http://localhost:3000"; npx electron electron/main.cjs
-```
+Or run only the web dev server (`npm run dev`) at `http://localhost:5173/`.
 
 ### Verification & Automated Audits
 ```bash
 npx tsc --noEmit                         # TypeScript strict check
 npm test                                 # Run Vitest unit & integration suites
+npm run test:rust                        # Run Rust storage & Steamworks unit tests
 npm run audit:branding                   # Verify zero real-world AI brands or raw ID leaks
 ```
 
-### Production Build & Windows Packaging
+### Production Build, Windows Release & Steam Packaging
 ```bash
 npm run build                            # Build production dist/ bundle
-npm run dist:win                         # Build dist/ + Windows x64 Portable & Setup EXEs
+npm run tauri:build                      # Build Windows x64 Tauri EXE & NSIS Setup
 npm run audit:branding -- --check-dist   # Verify dist/ bundle cleanliness
 ```
-Windows build outputs are written to `release/Vibe-Code-Simulator-Windows/`:
-- `Vibe-Code-Simulator-Portable.exe` (portable executable)
-- `Vibe-Code-Simulator-Setup.exe` (NSIS installer)
+Windows build outputs:
+- `src-tauri/target/release/vibe-code-simulator.exe` (standalone executable)
+- `src-tauri/target/release/bundle/nsis/Vibe Code Simulator_0.1.0_x64-setup.exe` (NSIS installer)
+- `release/Vibe-Code-Simulator-Tauri-Windows/steam-depot/` (Steam depot layout; add `steam_api64.dll` for Steamworks)
 
 ---
 
 ## Developer Documentation & Status
 
 - **Architecture & Developer Reference:** See [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) for module responsibilities, source-of-truth file tables, data flows, and persistence details.
+- **Tauri Migration & Benchmark Report:** See [docs/TAURI_MIGRATION_REPORT.md](docs/TAURI_MIGRATION_REPORT.md) and [docs/screenshots/tauri/tauri_main_menu.png](docs/screenshots/tauri/tauri_main_menu.png).
 - **Current Status:** Offline-first Windows desktop & web build (`v1.4.0` Studio Edition / save schema `v14`). All AI providers, models, token metering, and agent workflows run deterministically offline without external API keys.
 - **Known Limitations:** Designed for desktop landscape viewports (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted. Note that some legacy unit tests in `src/i18n/__tests__/` and `src/office25d/__tests__/worldBackdropAlignment.test.ts` reflect pre-rebalance fixture expectations.

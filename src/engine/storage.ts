@@ -51,10 +51,15 @@ import {
   ProjectStage,
   SkillId,
 } from '../types/game';
+import { isDemoEdition, normalizeDemoStateOnLoad } from '../core/demo';
 import {
   createInitialState,
   GAME_VERSION,
 } from './simulation';
+
+function getStorageKey(baseKey: string): string {
+  return isDemoEdition() ? `demo_${baseKey}` : baseKey;
+}
 
 export const SAVE_STORAGE_KEY = 'ivcs_life_sim_save_v2';
 export const LEGACY_SAVE_KEY = 'ivcs_prototype_save_v1';
@@ -129,12 +134,12 @@ function persistSerializedSaveSync(
     if (!wroteDesktop || mirrorLocalStorage) {
       try {
         if (window.localStorage) {
-          const prev = window.localStorage.getItem(SAVE_STORAGE_KEY);
+          const prev = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY));
           if (prev && validateSerializedGameState(prev)) {
-            window.localStorage.setItem(SAVE_BACKUP_KEY, prev);
+            window.localStorage.setItem(getStorageKey(SAVE_BACKUP_KEY), prev);
           }
-          window.localStorage.setItem(SAVE_STORAGE_KEY, serialized);
-          wroteLocal = window.localStorage.getItem(SAVE_STORAGE_KEY) === serialized;
+          window.localStorage.setItem(getStorageKey(SAVE_STORAGE_KEY), serialized);
+          wroteLocal = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY)) === serialized;
         }
       } catch {
         // Ignore storage quota or private-mode errors
@@ -228,8 +233,9 @@ export function clearGameState(): void {
   }
   try {
     if (window.localStorage) {
-      window.localStorage.removeItem(SAVE_STORAGE_KEY);
-      window.localStorage.removeItem(LEGACY_SAVE_KEY);
+      window.localStorage.removeItem(getStorageKey(SAVE_STORAGE_KEY));
+      window.localStorage.removeItem(getStorageKey(SAVE_BACKUP_KEY));
+      window.localStorage.removeItem(getStorageKey(LEGACY_SAVE_KEY));
     }
   } catch {
     // Ignore
@@ -802,6 +808,7 @@ export function parseAndApplyOffline(
         lastRealTickMs: now,
       },
     };
+    hydrated = normalizeDemoStateOnLoad(hydrated);
 
     return {
       state: hydrated,
@@ -829,7 +836,7 @@ export function loadGameState(now = Date.now()): {
     }
 
     if (window.localStorage) {
-      const rawV2 = window.localStorage.getItem(SAVE_STORAGE_KEY);
+      const rawV2 = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY));
       if (rawV2 && validateSerializedGameState(rawV2)) {
         const res = parseAndApplyOffline(rawV2, now);
         // Migrate existing localStorage save cleanly into durable AppData storage
@@ -840,12 +847,12 @@ export function loadGameState(now = Date.now()): {
       }
 
       // Automatic backup recovery if primary save was missing or corrupted
-      const rawBak = window.localStorage.getItem(SAVE_BACKUP_KEY);
+      const rawBak = window.localStorage.getItem(getStorageKey(SAVE_BACKUP_KEY));
       if (rawBak && validateSerializedGameState(rawBak)) {
         const res = parseAndApplyOffline(rawBak, now);
         // Heal primary storage atomically with validated backup
         try {
-          window.localStorage.setItem(SAVE_STORAGE_KEY, rawBak);
+          window.localStorage.setItem(getStorageKey(SAVE_STORAGE_KEY), rawBak);
         } catch {
           // Ignore quota error
         }
@@ -855,7 +862,7 @@ export function loadGameState(now = Date.now()): {
         return res;
       }
 
-      const rawV1 = window.localStorage.getItem(LEGACY_SAVE_KEY);
+      const rawV1 = window.localStorage.getItem(getStorageKey(LEGACY_SAVE_KEY));
       if (rawV1) {
         const migrated = migrateLegacyV1Save(rawV1, now);
         if (migrated) {

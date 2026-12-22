@@ -71,6 +71,16 @@ import {
 } from '../core/projects';
 import { getCompanyOperationalCounters } from '../engine/simulation';
 import type { ProjectComplexityTier } from '../config/balance';
+import {
+  DEMO_MAX_CONCURRENT_PROJECTS,
+  DEMO_MAX_LAUNCHED_PRODUCTS,
+  DEMO_UNAVAILABLE_LABEL,
+  getDemoActiveProjectCount,
+  getDemoLaunchesCompleted,
+  getDemoLaunchesRemaining,
+  isDemoCategoryAllowed,
+  isDemoEdition,
+} from '../core/demo';
 import { formatCompactTokens, formatCurrency, formatUsdCost } from '../i18n/format';
 import { GameState } from '../types/game';
 import { CompactAiSelectionBar } from './CompactAiSelectionBar';
@@ -746,7 +756,17 @@ export function StudioProjectsPanel({
               );
               const isExpanded = expandedTimelineId === proj.id;
               const statusLabel =
-                STATE_LABELS[proj.state]?.[isVi ? 'vi' : 'en'] ?? proj.state;
+                proj.state === 'waiting_for_resources' && isDemoEdition()
+                  ? proj.pauseInfo?.reason === 'budget_exhausted'
+                    ? isVi
+                      ? 'Tạm dừng — Hết số dư API'
+                      : 'Paused — Insufficient API Balance'
+                    : proj.pauseInfo?.reason === 'rate_limited'
+                    ? isVi
+                      ? 'Tạm dừng — Giới hạn tốc độ'
+                      : 'Paused — Rate Limited'
+                    : STATE_LABELS[proj.state]?.[isVi ? 'vi' : 'en'] ?? proj.state
+                  : STATE_LABELS[proj.state]?.[isVi ? 'vi' : 'en'] ?? proj.state;
 
               // Target account candidate setup for Manual Switching
               const switchCandidates = Object.values(state.aiCore.accounts).filter(
@@ -898,56 +918,104 @@ export function StudioProjectsPanel({
                   {/* 2. 10-Stage Sequential Development Pipeline Underneath */}
                   <TenStagePipelineStepper project={proj} locale={state.locale} />
 
-                  {/* Live Account Quota Tank (progressive streaming & separate reserved tokens) */}
+                  {/* Live Account Quota Tank OR Demo API Pay-As-You-Go Balance Status */}
                   {liveQuota && proj.state !== 'completed' && (
-                    <div className="grid-2" style={{ gap: 7 }}>
-                      <QuotaReservoir
-                        locale={state.locale}
-                        label={isVi ? 'Hạn mức Model (5g)' : '5h Model Quota'}
-                        usedTokens={liveQuota.fiveHour.quotaUsed}
-                        reservedTokens={liveQuota.fiveHour.quotaReserved}
-                        remainingTokens={liveQuota.fiveHour.quotaRemaining}
-                        totalTokens={liveQuota.fiveHour.quotaTotal}
-                        resetLabel={
-                          liveQuota.fiveHour.resetAt && liveQuota.fiveHour.resetAt > quotaNowMs
-                            ? (() => {
-                                const sd = formatResetDiagnostics(
-                                  liveQuota.fiveHour.resetAt!,
-                                  quotaNowMs,
-                                  state.locale
-                                );
-                                return `${sd.clockOnlyLabel} (${sd.countdownLabel})`;
-                              })()
-                            : isVi
-                            ? 'Chưa kích hoạt'
-                            : 'Inactive'
-                        }
-                        windowKind="five_hour"
-                        compact
-                      />
-                      <QuotaReservoir
-                        locale={state.locale}
-                        label={isVi ? 'Tuần (TK)' : 'Weekly Account Pool'}
-                        usedTokens={liveQuota.weekly.quotaUsed}
-                        reservedTokens={liveQuota.weekly.quotaReserved}
-                        remainingTokens={liveQuota.weekly.quotaRemaining}
-                        totalTokens={liveQuota.weekly.quotaTotal}
-                        resetLabel={
-                          liveQuota.weekly.resetAt && liveQuota.weekly.resetAt > quotaNowMs
-                            ? (() => {
-                                const wd = formatResetDiagnostics(
-                                  liveQuota.weekly.resetAt!,
-                                  quotaNowMs,
-                                  state.locale
-                                );
-                                return `${wd.nextResetLabel.split(',')[0]} (${wd.countdownLabel})`;
-                              })()
-                            : '--'
-                        }
-                        windowKind="weekly"
-                        compact
-                      />
-                    </div>
+                    isDemoEdition() && canonicalAcct?.credit.isPaygApi ? (
+                      <div
+                        className="card"
+                        style={{
+                          padding: '8px 10px',
+                          background: 'var(--bg-soft)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 8,
+                          fontSize: 11.5,
+                        }}
+                      >
+                        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <span className="pill pill-teal" style={{ fontSize: 10.5 }}>
+                            API Pay-As-You-Go
+                          </span>
+                          <span>
+                            {isVi ? 'Số dư API:' : 'API Balance:'}{' '}
+                            <strong className="mono">
+                              {formatCurrency(canonicalAcct.credit.prepaidCreditBalanceUsd ?? 0, state.locale)}
+                            </strong>
+                          </span>
+                          <span>
+                            {isVi ? 'Đã chi kỳ này:' : 'Spent:'}{' '}
+                            <strong className="mono">
+                              {formatCurrency(canonicalAcct.restrictions.spentThisPeriodUsd, state.locale)}
+                            </strong>
+                          </span>
+                          {canonicalAcct.restrictions.monthlySpendingCapUsd !== null && (
+                            <span>
+                              {isVi ? 'Trần tháng:' : 'Cap:'}{' '}
+                              <strong className="mono">
+                                {formatCurrency(canonicalAcct.restrictions.monthlySpendingCapUsd, state.locale)}
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`pill ${canonicalAcct.eligible ? 'pill-teal' : 'pill-amber'}`}
+                          style={{ fontSize: 10.5 }}
+                        >
+                          {isVi ? canonicalAcct.statusBadgeVi : canonicalAcct.statusBadgeEn}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="grid-2" style={{ gap: 7 }}>
+                        <QuotaReservoir
+                          locale={state.locale}
+                          label={isVi ? 'Hạn mức Model (5g)' : '5h Model Quota'}
+                          usedTokens={liveQuota.fiveHour.quotaUsed}
+                          reservedTokens={liveQuota.fiveHour.quotaReserved}
+                          remainingTokens={liveQuota.fiveHour.quotaRemaining}
+                          totalTokens={liveQuota.fiveHour.quotaTotal}
+                          resetLabel={
+                            liveQuota.fiveHour.resetAt && liveQuota.fiveHour.resetAt > quotaNowMs
+                              ? (() => {
+                                  const sd = formatResetDiagnostics(
+                                    liveQuota.fiveHour.resetAt!,
+                                    quotaNowMs,
+                                    state.locale
+                                  );
+                                  return `${sd.clockOnlyLabel} (${sd.countdownLabel})`;
+                                })()
+                              : isVi
+                              ? 'Chưa kích hoạt'
+                              : 'Inactive'
+                          }
+                          windowKind="five_hour"
+                          compact
+                        />
+                        <QuotaReservoir
+                          locale={state.locale}
+                          label={isVi ? 'Tuần (TK)' : 'Weekly Account Pool'}
+                          usedTokens={liveQuota.weekly.quotaUsed}
+                          reservedTokens={liveQuota.weekly.quotaReserved}
+                          remainingTokens={liveQuota.weekly.quotaRemaining}
+                          totalTokens={liveQuota.weekly.quotaTotal}
+                          resetLabel={
+                            liveQuota.weekly.resetAt && liveQuota.weekly.resetAt > quotaNowMs
+                              ? (() => {
+                                  const wd = formatResetDiagnostics(
+                                    liveQuota.weekly.resetAt!,
+                                    quotaNowMs,
+                                    state.locale
+                                  );
+                                  return `${wd.nextResetLabel.split(',')[0]} (${wd.countdownLabel})`;
+                                })()
+                              : '--'
+                          }
+                          windowKind="weekly"
+                          compact
+                        />
+                      </div>
+                    )
                   )}
 
                   {/* Always-visible Gate / Blocker placement goes immediately after pipeline & resource tanks */}
@@ -976,7 +1044,9 @@ export function StudioProjectsPanel({
                     const isCapReached = liveBlocker === 'monthly_spending_cap_reached';
                     const isCreditLow = liveBlocker === 'insufficient_prepaid_credits';
                     const hasEnoughTokensForNextTurn =
-                      !proj.pauseInfo.requiredTokens || live5hRemaining >= proj.pauseInfo.requiredTokens;
+                      (isDemoEdition() && canonicalAcct?.credit.isPaygApi) ||
+                      !proj.pauseInfo.requiredTokens ||
+                      live5hRemaining >= proj.pauseInfo.requiredTokens;
                     const isEligibleNow = Boolean(canonicalAcct?.eligible && hasEnoughTokensForNextTurn);
                     const routerCheckedMultiple =
                       projRouterAutomatic && (proj.pauseInfo.routerCheckedAccountsCount ?? 0) > 1;
@@ -1313,9 +1383,15 @@ export function StudioProjectsPanel({
                                   {switchCandidates.map((cand) => {
                                     const q = getAccountQuotaStatus(state.aiCore, cand.id, quotaNowMs);
                                     const pName = PROVIDER_REGISTRY[cand.providerId]?.name ?? cand.providerId;
+                                    const isCandPayg =
+                                      isDemoEdition() &&
+                                      (cand.budget.billingModel === 'pay_as_you_go_api' ||
+                                        typeof cand.budget.prepaidCreditBalanceUsd === 'number');
                                     return (
                                       <option key={cand.id} value={cand.id}>
-                                        {pName} — {cand.displayName} (5h {formatCompactTokens(q?.fiveHour.quotaRemaining ?? 0, state.locale)} · Wk {formatCompactTokens(q?.weekly.quotaRemaining ?? 0, state.locale)})
+                                        {isCandPayg
+                                          ? `${pName} — ${cand.displayName} (API ${formatCurrency(cand.budget.prepaidCreditBalanceUsd ?? 0, state.locale)} credit)`
+                                          : `${pName} — ${cand.displayName} (5h ${formatCompactTokens(q?.fiveHour.quotaRemaining ?? 0, state.locale)} · Wk ${formatCompactTokens(q?.weekly.quotaRemaining ?? 0, state.locale)})`}
                                       </option>
                                     );
                                   })}
@@ -1726,8 +1802,50 @@ export function StudioProjectsPanel({
   // =========================================================================
   // VIEW: AI IDEA BOARD & 4-STEP PROVIDER -> ACCOUNT -> MODEL -> SUMMARY FLOW
   // =========================================================================
+  const isDemo = isDemoEdition();
+  const demoLaunched = isDemo ? getDemoLaunchesCompleted(state) : 0;
+  const demoLaunchesLeft = isDemo ? getDemoLaunchesRemaining(state) : Number.POSITIVE_INFINITY;
+  const demoActiveCount = isDemo ? getDemoActiveProjectCount(state) : 0;
+  const demoCompleted = isDemo && (Boolean(state.demoState?.demoCompleted) || demoLaunchesLeft <= 0);
+  const demoCategoryBlocked = isDemo && !isDemoCategoryAllowed(activeCategory);
+  const demoBusy = isDemo && demoActiveCount >= DEMO_MAX_CONCURRENT_PROJECTS;
+  const demoLaunchBlocked =
+    isDemo && (demoCompleted || demoLaunchesLeft <= 0 || demoBusy || demoCategoryBlocked);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {isDemo && (
+        <div
+          data-testid="demo-slots-banner"
+          className="inset-panel"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+            background: demoLaunchesLeft > 0 ? 'var(--status-info-bg)' : 'var(--amber-soft)',
+            borderColor: demoLaunchesLeft > 0 ? 'var(--teal-dark)' : 'var(--amber-dark)',
+          }}
+        >
+          <div style={{ fontSize: 12 }}>
+            <strong>
+              {isVi
+                ? `Phiên bản Demo — Tiến độ Sản phẩm: ${demoLaunched}/${DEMO_MAX_LAUNCHED_PRODUCTS} đã phát hành (còn ${demoLaunchesLeft})`
+                : `Demo Edition — Products Launched: ${demoLaunched}/${DEMO_MAX_LAUNCHED_PRODUCTS} (${demoLaunchesLeft} remaining)`}
+            </strong>
+            <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              {isVi
+                ? 'Chỉ mở Website & App Di động • Tối đa 1 dự án đang chạy cùng lúc • Dự án hủy/thất bại không tính vào lượt phát hành (tài nguyên đã chi vẫn giữ nguyên).'
+                : 'Website & Mobile App only • 1 active project at a time • Failed or abandoned projects do not count as launches (spent tokens & funds remain spent).'}
+            </div>
+          </div>
+          <span className="pill pill-teal mono" style={{ fontSize: 11, fontWeight: 800 }}>
+            {demoCompleted ? 'DEMO COMPLETED (2/2)' : `${demoLaunched}/${DEMO_MAX_LAUNCHED_PRODUCTS} LAUNCHED`}
+          </span>
+        </div>
+      )}
+
       {/* Top Category Filter & Custom Concept Switch — Vibrant Controlled Accents */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <button
@@ -1745,17 +1863,29 @@ export function StudioProjectsPanel({
         {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((cat) => {
           const isActive = !isCustomIdea && categoryFilter === cat;
           const accent = CATEGORY_LABELS[cat].accent;
+          const catLocked = isDemo && !isDemoCategoryAllowed(cat);
           return (
             <button
               key={cat}
               type="button"
+              disabled={catLocked}
+              data-testid={`cat-filter-${cat}`}
               className={`btn btn-sm ${isActive ? 'btn-dev-primary' : 'btn-outline'}`}
               style={
-                !isActive
+                catLocked
+                  ? {
+                      borderLeft: `3px solid ${accent}`,
+                      opacity: 0.55,
+                      filter: 'grayscale(0.6)',
+                      cursor: 'not-allowed',
+                    }
+                  : !isActive
                   ? { borderLeft: `3px solid ${accent}` }
                   : undefined
               }
+              title={catLocked ? DEMO_UNAVAILABLE_LABEL : undefined}
               onClick={() => {
+                if (catLocked) return;
                 setIsCustomIdea(false);
                 setCategoryFilter(cat);
                 const first = STUDIO_IDEA_CATALOG.find((i) => i.category === cat);
@@ -1763,6 +1893,14 @@ export function StudioProjectsPanel({
               }}
             >
               {CATEGORY_LABELS[cat][isVi ? 'vi' : 'en']}
+              {catLocked && (
+                <span
+                  className="pill mono"
+                  style={{ fontSize: 9, marginLeft: 5, padding: '1px 5px', fontWeight: 800 }}
+                >
+                  {DEMO_UNAVAILABLE_LABEL}
+                </span>
+              )}
             </button>
           );
         })}
@@ -1794,29 +1932,46 @@ export function StudioProjectsPanel({
             const locTpl = getLocalizedIdeaTemplate(tpl, state.locale);
             const selected = !isCustomIdea && selectedIdeaId === tpl.id;
             const catMeta = CATEGORY_LABELS[tpl.category];
+            const tplLocked = isDemo && !isDemoCategoryAllowed(tpl.category);
             return (
               <button
                 key={tpl.id}
                 type="button"
+                disabled={tplLocked}
+                data-testid={`idea-card-${tpl.id}`}
                 className={`selectable-card ${selected ? 'selected' : ''}`}
                 style={{
                   borderLeft: `4px solid ${selected ? 'var(--primary-accent)' : catMeta.accent}`,
+                  ...(tplLocked
+                    ? { opacity: 0.52, filter: 'blur(0.4px) grayscale(0.55)', cursor: 'not-allowed' }
+                    : undefined),
                 }}
-                onClick={() => selectTemplate(tpl.id)}
+                title={tplLocked ? DEMO_UNAVAILABLE_LABEL : undefined}
+                onClick={() => {
+                  if (tplLocked) return;
+                  selectTemplate(tpl.id);
+                }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}>
                   <strong style={{ fontSize: 13 }}>{locTpl.title}</strong>
-                  <span
-                    className="pill"
-                    style={{
-                      fontSize: 10,
-                      borderColor: catMeta.accent,
-                      background: `${catMeta.accent}18`,
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {catMeta[isVi ? 'vi' : 'en']}
-                  </span>
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {tplLocked && (
+                      <span className="pill pill-amber mono" style={{ fontSize: 9, fontWeight: 800 }}>
+                        {DEMO_UNAVAILABLE_LABEL}
+                      </span>
+                    )}
+                    <span
+                      className="pill"
+                      style={{
+                        fontSize: 10,
+                        borderColor: catMeta.accent,
+                        background: `${catMeta.accent}18`,
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      {catMeta[isVi ? 'vi' : 'en']}
+                    </span>
+                  </div>
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3 }}>
                   ~{tpl.estimatedHours}{isVi ? 'g' : 'h'} •{' '}
@@ -1898,11 +2053,15 @@ export function StudioProjectsPanel({
                   }}
                   style={{ padding: '6px 8px', borderRadius: 8, border: '1px solid var(--border-soft)' }}
                 >
-                  {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((c) => (
-                    <option key={c} value={c}>
-                      {CATEGORY_LABELS[c][isVi ? 'vi' : 'en']}
-                    </option>
-                  ))}
+                  {(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((c) => {
+                    const locked = isDemo && !isDemoCategoryAllowed(c);
+                    return (
+                      <option key={c} value={c} disabled={locked}>
+                        {CATEGORY_LABELS[c][isVi ? 'vi' : 'en']}
+                        {locked ? ` — ${DEMO_UNAVAILABLE_LABEL}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
             ) : (
@@ -2496,12 +2655,26 @@ export function StudioProjectsPanel({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
                 <Clock size={13} color="var(--status-success-text)" />
                 <span>
-                  {isVi ? 'Quota còn:' : 'Remaining:'}{' '}
-                  <strong className="mono" style={{ color: 'var(--text-primary)' }}>
-                    {selectedAcctQuota
-                      ? `${formatCompactTokens(selectedAcctQuota.weekly.quotaRemaining, state.locale)} Wk / ${formatCompactTokens(selectedAcctQuota.fiveHour.quotaRemaining, state.locale)} 5h`
-                      : '0'}
-                  </strong>{' '}
+                  {isDemoEdition() &&
+                  selectedAccount &&
+                  (selectedAccount.budget.billingModel === 'pay_as_you_go_api' ||
+                    typeof selectedAccount.budget.prepaidCreditBalanceUsd === 'number') ? (
+                    <>
+                      {isVi ? 'Số dư API:' : 'API Balance:'}{' '}
+                      <strong className="mono" style={{ color: 'var(--text-primary)' }}>
+                        {formatCurrency(selectedAccount.budget.prepaidCreditBalanceUsd ?? 0, state.locale)}
+                      </strong>
+                    </>
+                  ) : (
+                    <>
+                      {isVi ? 'Quota còn:' : 'Remaining:'}{' '}
+                      <strong className="mono" style={{ color: 'var(--text-primary)' }}>
+                        {selectedAcctQuota
+                          ? `${formatCompactTokens(selectedAcctQuota.weekly.quotaRemaining, state.locale)} Wk / ${formatCompactTokens(selectedAcctQuota.fiveHour.quotaRemaining, state.locale)} 5h`
+                          : '0'}
+                      </strong>
+                    </>
+                  )}{' '}
                   • <strong className="mono" style={{ color: 'var(--status-success-text)' }}>{formatUsdCost(preflight.estimatedCostUsd, state.locale)}</strong> •{' '}
                   {preflight.parallelTasksCount} Sub-Agents •{' '}
                   {preflight.requiredHumanGates.length} {isVi ? 'cổng HITL' : 'HITL gates'}
@@ -2548,12 +2721,28 @@ export function StudioProjectsPanel({
 
             <button
               type="button"
+              data-testid="launch-studio-project-btn"
               className="btn-dev-primary btn-md"
-              disabled={!preflight.ok}
-              onClick={() => onLaunchProject(setupConfig)}
+              disabled={!preflight.ok || demoLaunchBlocked}
+              onClick={() => {
+                if (demoLaunchBlocked) return;
+                onLaunchProject(setupConfig);
+              }}
             >
               <Rocket size={15} />
-              {isVi ? 'Bắt đầu Dự án AI' : 'Launch AI Project'}
+              {demoCompleted
+                ? isVi
+                  ? 'Demo đã hoàn thành (2/2)'
+                  : 'Demo Completed (2/2)'
+                : demoBusy
+                ? isVi
+                  ? 'Đang có 1 dự án chạy'
+                  : '1 Active Project Running'
+                : demoCategoryBlocked
+                ? DEMO_UNAVAILABLE_LABEL
+                : isVi
+                ? 'Bắt đầu Dự án AI'
+                : 'Launch AI Project'}
             </button>
           </div>
         </div>

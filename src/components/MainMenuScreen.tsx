@@ -9,6 +9,7 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { isDemoEdition } from '../core/demo';
 import {
   APP_DISPLAY_VERSION,
   type AppSettings,
@@ -118,9 +119,24 @@ export function MainMenuScreen({
           <div className="main-menu-kicker">
             {isVi ? 'MÔ PHỎNG XÂY DỰNG STUDIO AI' : 'AUTONOMOUS AI STUDIO SIMULATION'}
           </div>
-          <h1 className="main-menu-title">VIBE CODE SIMULATOR</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1 className="main-menu-title" style={{ margin: 0 }}>VIBE CODE SIMULATOR</h1>
+            {isDemoEdition() && (
+              <span
+                data-testid="demo-edition-badge"
+                className="pill pill-teal mono"
+                style={{ fontSize: 11, fontWeight: 900, letterSpacing: '0.06em' }}
+              >
+                DEMO EDITION
+              </span>
+            )}
+          </div>
           <p className="main-menu-tagline">
-            {isVi
+            {isDemoEdition()
+              ? isVi
+                ? 'Phiên bản Demo — Xây dựng & phát hành 2 sản phẩm phần mềm hoàn chỉnh (Website hoặc App Di động) từ căn phòng nhỏ.'
+                : 'Demo Edition — Build & launch two complete software products (Website or Mobile App) from your starter studio.'
+              : isVi
               ? 'Từ căn phòng nhỏ đến đế chế AI tự vận hành — thiết kế, đào tạo đội ngũ robot và phát hành sản phẩm toàn cầu.'
               : 'Grow from a rented apartment into a living 42nd-floor AI studio — orchestrate agents, ship products, and scale.'}
           </p>
@@ -266,7 +282,7 @@ export function MainMenuScreen({
         <footer className="main-menu-footer mono">
           <span>v{APP_DISPLAY_VERSION}</span>
           <span>·</span>
-          <span>{isVi ? 'Phiên bản Studio 2.5D' : '2.5D Studio Edition'}</span>
+          <span>{isDemoEdition() ? 'Demo Edition' : isVi ? 'Phiên bản Studio 2.5D' : '2.5D Studio Edition'}</span>
         </footer>
       </aside>
 

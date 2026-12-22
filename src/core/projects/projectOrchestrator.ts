@@ -1,3 +1,9 @@
+import {
+  getEffectiveProjectComplexity,
+  isDemoCategoryAllowed,
+  isDemoEdition,
+  isDemoProviderAllowed,
+} from '../demo';
 import { BALANCE, ProjectComplexityTier } from '../../config/balance';
 import {
   RETIRED_LEGACY_MODEL_IDS,
@@ -296,6 +302,7 @@ export function isProjectRouterAutomatic(
   core: AiCoreState,
   project?: Pick<StudioProject, 'manualAccountOverride'> | null
 ): boolean {
+  if (isDemoEdition()) return false;
   if (!isRouterAutomatic(core)) return false;
   if (project?.manualAccountOverride) return false;
   return true;
@@ -1278,7 +1285,7 @@ export function evaluateProjectPreflight(
   };
 
   const tier = resolveComplexityTier(setup.scope, setup.category, setup.complexityTier);
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
   const fullRanges = computePreflightTokenRanges({
     scope: setup.scope,
     category: setup.category,
@@ -1342,6 +1349,35 @@ export function evaluateProjectPreflight(
             0) * 10_000
         ) / 10_000
       : null;
+
+  if (isDemoEdition()) {
+    if (!isDemoCategoryAllowed(setup.category)) {
+      recordIssue({
+        code: 'demo_category_locked',
+        owningSystem: 'project_orchestrator',
+        resourceCategory: 'model_capability',
+        budgetCategory: 'none',
+        entityId: setup.category,
+        entityLabel: `${setup.category} (UNAVAILABLE IN DEMO)`,
+        retryable: false,
+        suggestedAction: 'open_development',
+        severity: 'error',
+      });
+    }
+    if (!isDemoProviderAllowed(setup.providerId)) {
+      recordIssue({
+        code: 'demo_provider_locked',
+        owningSystem: 'project_orchestrator',
+        resourceCategory: 'provider_account',
+        budgetCategory: 'none',
+        entityId: setup.providerId,
+        entityLabel: `${setup.providerId} (UNAVAILABLE IN DEMO)`,
+        retryable: false,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
+    }
+  }
 
   if (retiredSet.has(setup.mainModelId)) {
     recordIssue({
@@ -1523,7 +1559,14 @@ export function evaluateProjectPreflight(
       }).usage.totalTokens
     );
 
-    if (diag.weeklyPool && diag.weeklyPool.remainingTokens < minRequiredForNextRequest) {
+    const acct = core.accounts[sub.accountId];
+    const isDemoPaygAcct =
+      isDemoEdition() &&
+      acct !== undefined &&
+      (acct.budget.billingModel === 'pay_as_you_go_api' ||
+        typeof acct.budget.prepaidCreditBalanceUsd === 'number');
+
+    if (!isDemoPaygAcct && diag.weeklyPool && diag.weeklyPool.remainingTokens < minRequiredForNextRequest) {
       const availTok = Math.max(0, Math.round(diag.weeklyPool.remainingTokens));
       recordIssue({
         code: 'weekly_quota_insufficient',
@@ -1543,7 +1586,7 @@ export function evaluateProjectPreflight(
         severity: 'error',
       });
     }
-    if (diag.sessionPool && diag.sessionPool.remainingTokens < minRequiredForNextRequest) {
+    if (!isDemoPaygAcct && diag.sessionPool && diag.sessionPool.remainingTokens < minRequiredForNextRequest) {
       const availTok = Math.max(0, Math.round(diag.sessionPool.remainingTokens));
       recordIssue({
         code: 'session_quota_insufficient',
@@ -1564,7 +1607,6 @@ export function evaluateProjectPreflight(
       });
     }
 
-    const acct = core.accounts[sub.accountId];
     const runningOnSameAcct = existingProjects.filter(
       (p) =>
         (p.accountId === sub.accountId || p.subscriptionInstanceId === sub.id) &&
@@ -1898,7 +1940,7 @@ function resolveStageTurnsForProject(
   turnsOverride?: number
 ): number {
   const tier = resolveComplexityTier(project.scope, project.category, project.complexityTier);
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
   let defaultTurns = Math.max(1, tierCfg.turnsPerStep ?? 1);
   if (project.upgradeMeta) {
     if (stage === 'planning' || stage === 'research' || stage === 'architecture') {
@@ -1950,7 +1992,7 @@ export function createAndStartStudioProject(params: {
     params.setup.category,
     params.setup.complexityTier
   );
-  const tierCfg = BALANCE.projectComplexity[complexityTier];
+  const tierCfg = getEffectiveProjectComplexity(complexityTier);
   const defaultMonetization: ProjectMonetizationChoice =
     params.setup.monetizationModel ??
     (params.setup.category === 'website' || params.setup.category === 'content_system'
@@ -2057,7 +2099,9 @@ export function createAndStartStudioProject(params: {
     subscriptionInstanceId: params.setup.subscriptionInstanceId,
     mainModelId: params.setup.mainModelId,
     fallbackModelId: params.setup.fallbackModelId ?? null,
-    useRouterPolicy: isRouterAutomatic(params.aiCore)
+    useRouterPolicy: isDemoEdition()
+      ? false
+      : isRouterAutomatic(params.aiCore)
       ? !params.setup.manualAccountOverride
       : params.setup.useRouterPolicy,
     manualAccountOverride: params.setup.manualAccountOverride,
@@ -2919,7 +2963,7 @@ function getImplementationSubAgentsForScope(
   complexityTier?: ProjectComplexityTier
 ) {
   const tier = resolveComplexityTier(scope, undefined, complexityTier);
-  const count = BALANCE.projectComplexity[tier].subAgentsPerWave;
+  const count = getEffectiveProjectComplexity(tier).subAgentsPerWave;
   return IMPLEMENTATION_SUBAGENTS.slice(0, Math.min(IMPLEMENTATION_SUBAGENTS.length, count));
 }
 
@@ -2960,7 +3004,7 @@ function spawnImplementationSubAgents(
 ): { project: StudioProject; clock: GameClockState } {
   let nextClock = clock;
   const tier = resolveComplexityTier(project.scope, project.category, project.complexityTier);
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
   const isUpgrade = Boolean(project.upgradeMeta);
   const activeWave = waveNumber ?? project.implWave ?? 1;
   const totalWaves = isUpgrade
@@ -3428,7 +3472,7 @@ export function processCompletedProjectActivity(params: {
     updatedBase.category,
     updatedBase.complexityTier
   );
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
   const ctxScale = tierCfg.contextScale;
   const durScale = tierCfg.stageDurationScale;
   const stageDur = (k: keyof typeof BALANCE.stageDurationsSimMinutes) =>
@@ -4350,7 +4394,12 @@ export function switchProjectAccount(params: {
       error: 'account_unavailable',
     };
   }
-  if (targetQuota.weekly.quotaRemaining <= 0) {
+  const isTargetPayg =
+    targetAcct.budget.billingModel === 'pay_as_you_go_api' ||
+    typeof targetAcct.budget.prepaidCreditBalanceUsd === 'number';
+  const bypassTargetSubQuota = isDemoEdition() && isTargetPayg;
+
+  if (!bypassTargetSubQuota && targetQuota.weekly.quotaRemaining <= 0) {
     return {
       ok: false,
       nextProjects: params.projects,
@@ -4358,7 +4407,7 @@ export function switchProjectAccount(params: {
       error: 'monthly_quota_exhausted',
     };
   }
-  if (targetQuota.fiveHour.quotaRemaining <= 0) {
+  if (!bypassTargetSubQuota && targetQuota.fiveHour.quotaRemaining <= 0) {
     return {
       ok: false,
       nextProjects: params.projects,
@@ -4367,8 +4416,7 @@ export function switchProjectAccount(params: {
     };
   }
   if (
-    (targetAcct.budget.billingModel === 'pay_as_you_go_api' ||
-      typeof targetAcct.budget.prepaidCreditBalanceUsd === 'number') &&
+    isTargetPayg &&
     (targetAcct.budget.prepaidCreditBalanceUsd ?? 0) <= 0
   ) {
     return {
@@ -5274,15 +5322,23 @@ export function progressActiveProjectTokenStreams(params: {
           if (siblingStreamingOnAcct) {
             break;
           }
+          const targetAcctForErr = nextCore.accounts[proj.accountId];
+          const isDemoPaygErr =
+            isDemoEdition() &&
+            targetAcctForErr !== undefined &&
+            (targetAcctForErr.budget.billingModel === 'pay_as_you_go_api' ||
+              typeof targetAcctForErr.budget.prepaidCreditBalanceUsd === 'number');
+          const errCode =
+            res.rejectionReason ??
+            (isDemoPaygErr ? 'insufficient_prepaid_credits' : 'session_quota_exhausted');
           const ab = abortActiveStream(
             nextCore,
             act.id,
             params.quotaNowMs,
-            res.rejectionReason ?? 'session_quota_exhausted'
+            errCode
           );
           nextCore = ab.core;
           const quotaView = getAccountQuotaStatus(nextCore, proj.accountId, params.quotaNowMs);
-          const errCode = res.rejectionReason ?? 'session_quota_exhausted';
           const classified = classifyAiRejectionForPause({
             errCode,
             requiredTokens: res.requiredTokens,

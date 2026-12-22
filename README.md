@@ -164,20 +164,37 @@ npm run audit:branding                   # Verify zero real-world AI brands or r
 
 ### Production Build, Windows Release & Steam Packaging
 ```bash
+# Full Game
 npm run build                            # Build production dist/ bundle
-npm run tauri:build                      # Build Windows x64 Tauri EXE & NSIS Setup
+npm run tauri:build                      # Build Windows x64 Full Game EXE & NSIS Setup
 npm run audit:branding -- --check-dist   # Verify dist/ bundle cleanliness
+
+# Demo Edition (isolated app identity & save namespace)
+npm run build:demo                       # Build Demo dist-demo/ bundle
+npm run tauri:build:demo                 # Build Windows x64 Demo EXE & NSIS Setup
 ```
+
+### Full Game vs. Demo Edition
+| Aspect | Full Game (`com.aifactory.simulator`) | Demo Edition (`com.aifactory.simulator.demo`) |
+|---|---|---|
+| **Product Categories** | All 10 categories (incl. Desktop, Games, Automation) | **Website** & **Mobile App** (others marked `UNAVAILABLE IN DEMO`) |
+| **Product Limit** | Unlimited | **2 universal product slots** (any mix of Website / Mobile App) |
+| **AI Providers & Models** | All 13 providers / 74 models | **3 starter providers** playable + 4 locked teaser (`UNAVAILABLE IN DEMO`) |
+| **AI Router Automation** | Unlockable | Locked (`UNAVAILABLE IN DEMO`; manual switching works) |
+| **AI Academy** | All 5 tracks / 42 lessons | **10 curated lessons** (2 per track) playable |
+| **World & Operations** | Stages 0–7 & Autonomous Product Ops | Stages 0–1; Stages 2–7 & Ops `UNAVAILABLE IN DEMO` |
+| **Save Directory** | `%APPDATA%\com.aifactory.simulator\saves\` | `%APPDATA%\com.aifactory.simulator.demo\saves\` |
+
 Windows build outputs:
-- `src-tauri/target/release/vibe-code-simulator.exe` (standalone executable)
-- `src-tauri/target/release/bundle/nsis/Vibe Code Simulator_0.1.0_x64-setup.exe` (NSIS installer)
-- `release/Vibe-Code-Simulator-Tauri-Windows/steam-depot/` (Steam depot layout; add `steam_api64.dll` for Steamworks)
+- Full Game: `release/Vibe-Code-Simulator-Tauri-Windows/` (`Vibe Code Simulator.exe`, `Vibe-Code-Simulator-Tauri-Setup.exe`)
+- Demo Edition: `release/Vibe-Code-Simulator-Demo-Windows/` (`Vibe Code Simulator Demo.exe`, `Vibe-Code-Simulator-Demo-Setup.exe`)
 
 ---
 
 ## Developer Documentation & Status
 
 - **Architecture & Developer Reference:** See [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) for module responsibilities, source-of-truth file tables, data flows, and persistence details.
+- **Demo Design & Validation:** See [docs/DEMO_DESIGN.md](docs/DEMO_DESIGN.md), [docs/DEMO_VALIDATION_REPORT.md](docs/DEMO_VALIDATION_REPORT.md), and [docs/screenshots/demo/demo_main_menu.png](docs/screenshots/demo/demo_main_menu.png).
 - **Tauri Migration & Benchmark Report:** See [docs/TAURI_MIGRATION_REPORT.md](docs/TAURI_MIGRATION_REPORT.md) and [docs/screenshots/tauri/tauri_main_menu.png](docs/screenshots/tauri/tauri_main_menu.png).
 - **Current Status:** Offline-first Windows desktop & web build (`v1.4.0` Studio Edition / save schema `v14`). All AI providers, models, token metering, and agent workflows run deterministically offline without external API keys.
 - **Known Limitations:** Designed for desktop landscape viewports (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted. Note that some legacy unit tests in `src/i18n/__tests__/` and `src/office25d/__tests__/worldBackdropAlignment.test.ts` reflect pre-rebalance fixture expectations.

@@ -12,6 +12,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { BALANCE } from '../config/balance';
+import { getEffectiveProjectComplexity } from '../core/demo';
 import type { ScheduledActivity } from '../core/clock';
 import {
   type AgentActivityEvent,
@@ -268,7 +269,7 @@ export function estimateRemainingSimHours(
   }
 
   const tier = resolveComplexityTier(project.scope, project.category, project.complexityTier);
-  const scale = BALANCE.projectComplexity[tier].stageDurationScale * (project.upgradeMeta ? 0.58 : 1);
+  const scale = getEffectiveProjectComplexity(tier).stageDurationScale * (project.upgradeMeta ? 0.58 : 1);
 
   const activeMinsLeft = liveTasks.reduce(
     (maxLeft, t) => Math.max(maxLeft, Math.max(0, (t.completesAtSimMs - simEpochMs) / 60_000)),

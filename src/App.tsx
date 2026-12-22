@@ -89,7 +89,7 @@ import {
   dismissAgentProposalAction,
   enrollCourse,
   expandBuildablePlotAction,
-  fastForwardGameSimulation,
+  advanceGameTime,
   launchClientContract,
   launchStudioProjectAction,
   mergeFreeformRoomsAction,
@@ -126,6 +126,7 @@ import {
   setAiRouterEnabledAction,
   setAiRouterFallbackOrderAction,
   setAiRouterStrategyAction,
+  setDemoEndingModalDismissedAction,
   setGameClockSpeed,
   setLocale,
   setManualAgentRoomAction,
@@ -205,6 +206,8 @@ import {
   saveAppSettings,
   type AppSettings,
 } from './core/settings/appSettings';
+import { demoRuntimeTiming, isDemoEdition } from './core/demo';
+import { DemoEndingModal } from './components/DemoEndingModal';
 import { MainMenuScreen } from './components/MainMenuScreen';
 import { PauseMenuModal } from './components/PauseMenuModal';
 import { SaveManagerModal } from './components/SaveManagerModal';
@@ -312,6 +315,8 @@ export default function App() {
   inGameSaveModeRef.current = inGameSaveMode;
   const inGameSettingsOpenRef = useRef(inGameSettingsOpen);
   inGameSettingsOpenRef.current = inGameSettingsOpen;
+  const activeWindowRef = useRef(activeWindow);
+  activeWindowRef.current = activeWindow;
   const playtimeSecRef = useRef(playtimeSec);
   const activeSlotIdRef = useRef(activeSlotId);
   activeSlotIdRef.current = activeSlotId;
@@ -600,6 +605,38 @@ export default function App() {
       }
       setState((prev) => {
         const res = tickGameSimulation(prev, now);
+        stateRef.current = res.state;
+        if (isDemoEdition()) {
+          const activeProjs = (res.state.studioProjects ?? []).filter(
+            (p) =>
+              p.state !== 'completed' &&
+              p.state !== 'cancelled' &&
+              p.state !== 'failed'
+          );
+          const scheduled = res.state.gameClock.scheduledActivities;
+          demoRuntimeTiming.syncTick({
+            simEpochMs: res.state.gameClock.simEpochMs,
+            speedMultiplier: res.state.gameClock.speedMultiplier,
+            paused: res.state.gameClock.paused,
+            flags: {
+              playerInteracting: activeWindowRef.current !== null,
+              jobRunning: scheduled.some(
+                (a) => a.type === 'work_shift' && a.status === 'in_progress'
+              ),
+              aiExecuting: activeProjs.some(
+                (p) =>
+                  p.state !== 'waiting_for_resources' && p.activeGate === null
+              ),
+              quotaWaiting: activeProjs.some(
+                (p) => p.state === 'waiting_for_resources'
+              ),
+              marketingRunning: scheduled.some(
+                (a) => a.type === 'marketing' && a.status === 'in_progress'
+              ),
+              academyActive: activeWindowRef.current === 'academy',
+            },
+          });
+        }
         if (res.toast) {
           window.setTimeout(() => pushToast(res.toast!), 0);
         }
@@ -757,6 +794,10 @@ export default function App() {
       fresh.locale = appSettingsRef.current.locale;
       fresh.soundEnabled = !appSettingsRef.current.muted;
       fresh.gameClock = setClockSpeed(fresh.gameClock, opts.startingSpeed, Date.now());
+      demoRuntimeTiming.resetAndStart(
+        fresh.gameClock.simEpochMs,
+        fresh.gameClock.speedMultiplier
+      );
 
       // Save into a brand-new manual slot (existing saves are preserved!)
       const createdSlot = saveToSlot(fresh, {
@@ -1697,6 +1738,39 @@ export default function App() {
     [effectiveVirtualOffice]
   );
 
+  const handleFastForward = useCallback(
+    (simMinutes: number) => {
+      const latest = stateRef.current;
+      const beforeSim = latest.gameClock.simEpochMs;
+      const res = advanceGameTime(latest, simMinutes, 'fast_forward');
+      if (applyActionResult(res, 'complete', true)) {
+        demoRuntimeTiming.recordInstantJump(
+          'fast_forward',
+          beforeSim,
+          res.state.gameClock.simEpochMs,
+          `+${simMinutes}m`
+        );
+      }
+    },
+    [applyActionResult]
+  );
+
+  const handleConfirmSleep = useCallback(() => {
+    setSleepModalOpen(false);
+    const latest = stateRef.current;
+    const beforeSim = latest.gameClock.simEpochMs;
+    const sleepRes = sleepAndAdvanceDayAction(latest);
+    if (applyActionResult(sleepRes, 'complete')) {
+      demoRuntimeTiming.recordInstantJump(
+        'sleep_advance_day',
+        beforeSim,
+        sleepRes.state.gameClock.simEpochMs,
+        'sleep_0800'
+      );
+      performAutosave(sleepRes.state);
+    }
+  }, [applyActionResult, performAutosave]);
+
   const handleSelectBuildCategory = useCallback((cat: BuildToolCategory) => {
     audioManager.playSfx('build_select');
     setRoomInspectorOpen(false);
@@ -2251,6 +2325,9 @@ export default function App() {
         onOpenAiQuota={() => openWindow('ai_agents')}
         onOpenFinancialLedger={() => setLedgerOpen(true)}
         onOpenGuide={(topicId) => handleOpenGuide(topicId)}
+        onReopenDemoEnding={() =>
+          setState((prev) => setDemoEndingModalDismissedAction(prev, false))
+        }
         uiTheme={appSettings.uiTheme}
         onToggleTheme={handleQuickThemeToggle}
         onOpenPauseMenu={() => {
@@ -2368,9 +2445,7 @@ export default function App() {
         onChangeSpeed={(speed) =>
           setState((prev) => setGameClockSpeed(prev, speed))
         }
-        onFastForward={(simMinutes) =>
-          applyActionResult(fastForwardGameSimulation(state, simMinutes), 'complete', true)
-        }
+        onFastForward={handleFastForward}
         onEndDay={() => setSleepModalOpen(true)}
         onZoomIn={() =>
           window.dispatchEvent(new CustomEvent('studio25d:zoom', { detail: 0.14 }))
@@ -2559,13 +2634,7 @@ export default function App() {
                 return updated;
               })
             }
-            onFastForward={(simMin) =>
-              applyActionResult(
-                fastForwardGameSimulation(state, simMin),
-                'complete',
-                true
-              )
-            }
+            onFastForward={handleFastForward}
             onOpenMyProducts={() => openWindow('products')}
             onOpenAcademyConcept={(conceptId) => {
               setAcademyConceptId(conceptId);
@@ -2792,9 +2861,7 @@ export default function App() {
             onLaunchContract={(contractId) =>
               applyActionResult(launchClientContract(state, contractId), 'click')
             }
-            onFastForward={(simMin) =>
-              applyActionResult(fastForwardGameSimulation(state, simMin), 'complete', true)
-            }
+            onFastForward={handleFastForward}
             onBuyProviderSubscription={(planId, options) =>
               applyActionResult(
                 buyProviderSubscriptionAction(state, planId, options),
@@ -2941,13 +3008,7 @@ export default function App() {
         open={sleepModalOpen}
         state={state}
         onCancel={() => setSleepModalOpen(false)}
-        onConfirmSleep={() => {
-          setSleepModalOpen(false);
-          const sleepRes = sleepAndAdvanceDayAction(state);
-          if (applyActionResult(sleepRes, 'complete')) {
-            performAutosave(sleepRes.state);
-          }
-        }}
+        onConfirmSleep={handleConfirmSleep}
       />
 
       <PauseMenuModal
@@ -3007,6 +3068,22 @@ export default function App() {
         locale={state.locale}
         onClose={() => setGuideVideoConcept(null)}
       />
+
+      {isDemoEdition() &&
+        state.demoState?.demoCompleted &&
+        !state.demoState?.endingModalDismissed && (
+          <DemoEndingModal
+            state={state}
+            onReviewProducts={() => {
+              setState((prev) => setDemoEndingModalDismissedAction(prev, true));
+              openWindow('products');
+            }}
+            onReturnToMainMenu={() => {
+              setState((prev) => setDemoEndingModalDismissedAction(prev, true));
+              handleReturnToMainMenu(true);
+            }}
+          />
+        )}
 
       <SaveManagerModal
         open={inGameSaveMode !== null}

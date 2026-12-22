@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { demoRuntimeTiming, getAppEdition } from '../core/demo';
 
 interface FrameMetrics {
   frames: number;
@@ -54,6 +55,9 @@ export async function runTauriProductionAudit(): Promise<void> {
   });
 
   // 1. Verify Main Menu & click New Game if present
+  const demoBadgeFound = Boolean(
+    document.querySelector('[data-testid="demo-edition-badge"]')
+  );
   const newGameBtn = document.querySelector<HTMLButtonElement>(
     '[data-testid="main-menu-new-game"]'
   );
@@ -82,10 +86,14 @@ export async function runTauriProductionAudit(): Promise<void> {
     await waitMs(600);
   }
 
-  // 2. Physical Space 2.5D check & FPS
+  // 2. Physical Space 2.5D check & live 1x GameClock rate verification
   const physCanvas = document.querySelector<HTMLCanvasElement>(
     '[data-testid="physical-space-25d-canvas"]'
   );
+  const clockBeforePerf = performance.now();
+  await waitMs(2200);
+  const clockAfterPerf = performance.now();
+  const clockVerifyWallSec = (clockAfterPerf - clockBeforePerf) / 1000;
   const physFrames = await measureFrames(60);
 
   // 3. Switch to Virtual Studio
@@ -182,6 +190,8 @@ export async function runTauriProductionAudit(): Promise<void> {
 
   const report = {
     ok: errors.length === 0 && fontCount > 0 && videoOk && vttOk && audioOk,
+    appEdition: getAppEdition(),
+    demoBadgeFound,
     startedAt,
     finishedAt: new Date().toISOString(),
     desktopInfo: window.desktopInfo ?? null,
@@ -214,6 +224,13 @@ export async function runTauriProductionAudit(): Promise<void> {
       savePath,
       hasSaveData: Boolean(currentSave && currentSave.length > 32),
     },
+    demoTiming:
+      getAppEdition() === 'demo'
+        ? {
+            clockVerifyWallSec: Math.round(clockVerifyWallSec * 1000) / 1000,
+            summary: demoRuntimeTiming.getSummary(),
+          }
+        : null,
     errors,
   };
 

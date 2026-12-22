@@ -1,3 +1,4 @@
+import { isDemoEdition } from '../demo';
 import { getWeekWindowBounds, resolveTimeZone } from './clock';
 import {
   AiAccountState,
@@ -832,7 +833,17 @@ export function getAccountQuotaStatus(
     status: wk?.status ?? 'exhausted',
   };
 
-  const isExhausted = fiveHour.quotaRemaining <= 0 || weekly.quotaRemaining <= 0;
+  const isDemoPayg =
+    isDemoEdition() &&
+    (acct.budget.billingModel === 'pay_as_you_go_api' ||
+      typeof acct.budget.prepaidCreditBalanceUsd === 'number');
+  const prepaidBalance = acct.budget.prepaidCreditBalanceUsd ?? 0;
+  const capReached =
+    acct.budget.monthlyBudgetUsd !== null &&
+    acct.budget.spentThisPeriodUsd + 1e-9 >= acct.budget.monthlyBudgetUsd;
+  const isExhausted = isDemoPayg
+    ? prepaidBalance <= 0.0001 || capReached
+    : fiveHour.quotaRemaining <= 0 || weekly.quotaRemaining <= 0;
   const subStatus = sub ? sub.subscriptionStatus ?? sub.status : 'active';
   const subValid =
     acct.subscriptionActive &&
@@ -840,9 +851,11 @@ export function getAccountQuotaStatus(
     (!sub || (sub.status === 'active' && subStatus === 'active'));
   const availableConcurrency = Math.max(0, acct.maxConcurrency - acct.activeConcurrency);
 
-  const nextResetCandidates = [fiveHour.resetAt, weekly.resetAt].filter(
-    (t): t is number => typeof t === 'number' && Number.isFinite(t) && t > nowMs
-  );
+  const nextResetCandidates = isDemoPayg
+    ? []
+    : [fiveHour.resetAt, weekly.resetAt].filter(
+        (t): t is number => typeof t === 'number' && Number.isFinite(t) && t > nowMs
+      );
   const earliestResetAt =
     nextResetCandidates.length > 0 ? Math.min(...nextResetCandidates) : null;
 

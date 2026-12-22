@@ -158,13 +158,15 @@ npm test                                 # Run Vitest suite
 npm run test:rust                        # Run Rust storage & Steamworks unit tests
 npm run audit:branding                   # Automated check for real-world brand & raw-ID leaks
 npm run audit:branding -- --check-dist   # Same check including built dist/ HTML/JSON/VTT assets
-npm run tauri:build                      # Build Windows x64 Tauri EXE & NSIS Setup
+npm run tauri:build                      # Build Windows x64 Full Game EXE & NSIS Setup
+npm run build:demo                       # Build Demo Edition frontend (dist-demo/)
+npm run tauri:build:demo                 # Build Windows x64 Demo Edition EXE & NSIS Setup
 ```
 
 ### Windows Release Output
-Running `npm run tauri:build` outputs to `src-tauri/target/release/` (staged in `release/Vibe-Code-Simulator-Tauri-Windows/`):
-- `steam-depot/Vibe Code Simulator.exe` (standalone executable; add Valve's `steam_api64.dll` for Steamworks)
-- `Vibe-Code-Simulator-Tauri-Setup.exe` (NSIS installer with embedded WebView2 bootstrapper)
+- **Full Game (`migration/tauri-v2`):** `release/Vibe-Code-Simulator-Tauri-Windows/` (`steam-depot/Vibe Code Simulator.exe` and `Vibe-Code-Simulator-Tauri-Setup.exe`, identifier `com.aifactory.simulator`).
+- **Demo Edition (`demo/final-edition`):** `release/Vibe-Code-Simulator-Demo-Windows/` (`steam-depot/Vibe Code Simulator Demo.exe` and `Vibe-Code-Simulator-Demo-Setup.exe`, identifier `com.aifactory.simulator.demo`, `VITE_APP_EDITION=demo`, `src-tauri/tauri.demo.conf.json`).
+- **Demo Isolation:** `src/core/demo/demoConfig.ts` gates all Demo rules, `storage.ts` / `saveManager.ts` prefix web keys with `demo_`, and `src-tauri/src/storage.rs` skips Electron save auto-migration whenever the identifier ends with `.demo`.
 
 ### Known Limitations & Technical Notes
 - **Internal IDs vs. Display Names:** Internal technical keys (`openai`, `anthropic`, `openai/gpt-5`, `appId: com.aifactory.simulator`, `app://aifactory/`, `save_v2.json`) are intentionally retained internally to preserve backward save compatibility and router behavior; never render raw internal IDs directly in UI components—always use `displayFormat.ts`.

@@ -628,8 +628,18 @@ export interface FinancialLedgerState {
   openingCashUsd?: number;
 }
 
+export interface DemoProgressState {
+  slotsConsumed: number;
+  consumedProjectIds: string[];
+  launchedProductIds: string[];
+  demoCompleted: boolean;
+  completedAtSimMs: number | null;
+  endingModalDismissed: boolean;
+}
+
 export interface GameState {
   version: number;
+  demoState?: DemoProgressState;
   locale: Locale;
   studioName: string;
   money: number;

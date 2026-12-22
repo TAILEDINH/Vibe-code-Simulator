@@ -1,3 +1,4 @@
+import { isDemoEdition } from '../demo';
 import { GAME_CLOCK_TIMEZONE, getWeekWindowBounds, resolveTimeZone } from './clock';
 import {
   FULL_DEFAULT_MODEL_CATALOG,
@@ -7,6 +8,7 @@ import {
   MONTHLY_SUBSCRIPTION_MS,
   PROVIDER_REGISTRY,
   SUBSCRIPTION_PLAN_REGISTRY,
+  getEffectiveSubscriptionPlan,
 } from './providers';
 import { FIVE_HOURS_MS, derivePoolStatus, reconcileAllPools } from './quotaEngine';
 import { DEFAULT_MODEL_ALIASES } from './router';
@@ -587,7 +589,7 @@ export function purchaseProviderSubscription(
     }
   | { ok: false; reason: string } {
   const core = reconcileAllPools(rawCore, clockMs);
-  const plan = SUBSCRIPTION_PLAN_REGISTRY[planId];
+  const plan = getEffectiveSubscriptionPlan(planId);
   const provider = plan ? PROVIDER_REGISTRY[plan.providerId] : undefined;
   if (!plan || !provider) {
     return { ok: false, reason: 'plan_not_found' };
@@ -973,7 +975,7 @@ export function renewOrUpgradeSubscription(
   const core = reconcileAllPools(rawCore, clockMs);
   const sub = core.subscriptions?.[subscriptionId];
   const acct = sub ? core.accounts[sub.accountId] : undefined;
-  const plan = SUBSCRIPTION_PLAN_REGISTRY[newPlanId];
+  const plan = getEffectiveSubscriptionPlan(newPlanId);
   if (!sub || !acct || !plan) {
     return { ok: false, reason: 'subscription_or_plan_not_found' };
   }
@@ -1623,10 +1625,6 @@ export function getAccountCanonicalStatus(
   const wkUtilPct =
     wkTotal > 0 ? Math.min(100, Math.round(((wkUsed + wkRes) / wkTotal) * 100)) : 100;
 
-  const minReqTokens = Math.max(1, requiredTokens);
-  const sessExhausted = !sess || sessRem < minReqTokens;
-  const wkExhausted = !wk || wkRem < minReqTokens;
-
   // API Billing Credit
   const billingModel =
     acct.budget.billingModel ??
@@ -1637,6 +1635,11 @@ export function getAccountCanonicalStatus(
   const isPaygApi =
     billingModel === 'pay_as_you_go_api' ||
     typeof acct.budget.prepaidCreditBalanceUsd === 'number';
+  const bypassSubQuotaInDemo = isDemoEdition() && isPaygApi;
+
+  const minReqTokens = Math.max(1, requiredTokens);
+  const sessExhausted = bypassSubQuotaInDemo ? false : !sess || sessRem < minReqTokens;
+  const wkExhausted = bypassSubQuotaInDemo ? false : !wk || wkRem < minReqTokens;
   const prepaidBalance = isPaygApi
     ? Math.max(0, Math.round((acct.budget.prepaidCreditBalanceUsd ?? 0) * 1_000_000) / 1_000_000)
     : null;
@@ -1762,7 +1765,10 @@ export function getAccountCanonicalStatus(
     summaryVi = `Toàn bộ ${acct.maxConcurrency} luồng đồng thời đang bận.`;
     actionHintEn = 'Will auto-resume as soon as an active task finishes.';
     actionHintVi = 'Sẽ tự tiếp tục ngay khi một luồng đang chạy hoàn tất.';
-  } else if (creditStatus === 'low' || sessUtilPct >= 85 || wkUtilPct >= 85) {
+  } else if (
+    creditStatus === 'low' ||
+    (!bypassSubQuotaInDemo && (sessUtilPct >= 85 || wkUtilPct >= 85))
+  ) {
     severity = 'warning';
   }
 
@@ -1989,8 +1995,15 @@ export function diagnoseSubscriptionQuota(
       reasons.push('spending_budget_exhausted');
     }
   }
-  if (!sess || sess.remainingTokens <= 0) reasons.push('session_quota_exhausted');
-  if (!wk || wk.remainingTokens <= 0) reasons.push('weekly_quota_exhausted');
+  const isDemoPayg =
+    isDemoEdition() &&
+    acct !== undefined &&
+    (acct.budget.billingModel === 'pay_as_you_go_api' ||
+      typeof acct.budget.prepaidCreditBalanceUsd === 'number');
+  if (!isDemoPayg) {
+    if (!sess || sess.remainingTokens <= 0) reasons.push('session_quota_exhausted');
+    if (!wk || wk.remainingTokens <= 0) reasons.push('weekly_quota_exhausted');
+  }
 
   const budgetRemainingUsd =
     acct && acct.budget.monthlyBudgetUsd !== null

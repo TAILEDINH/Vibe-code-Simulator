@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AlertTriangle, BedDouble, Calendar, Moon, Sparkles, Users, X } from 'lucide-react';
-import { simClockToCalendarView } from '../core/clock';
+import { BALANCE } from '../config/balance';
+import { getNextDailyResetMs, simClockToCalendarView } from '../core/clock';
 import { getActiveProjectsSummary } from '../core/projects/activeProjectSelector';
 import { formatCurrency } from '../i18n/format';
 import { GameState } from '../types/game';
@@ -24,17 +25,8 @@ export function SleepConfirmModal({
   if (!open) return null;
 
   const curEpoch = state.gameClock?.simEpochMs ?? Date.UTC(2026, 5, 1, 8, 0);
-  const curDate = new Date(curEpoch);
-  const tomorrow0800Ms = Date.UTC(
-    curDate.getUTCFullYear(),
-    curDate.getUTCMonth(),
-    curDate.getUTCDate() + 1,
-    8,
-    0,
-    0,
-    0
-  );
-  const tomorrowView = simClockToCalendarView(tomorrow0800Ms);
+  const nextMorning0800Ms = getNextDailyResetMs(curEpoch, BALANCE.dailyResetHour);
+  const tomorrowView = simClockToCalendarView(nextMorning0800Ms);
 
   const liveProducts = (state.productRegistry ?? []).filter(
     (p) => p.currentStatus !== 'archived'

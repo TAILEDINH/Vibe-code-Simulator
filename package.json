@@ -16,6 +16,9 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
+    "build:demo": "node scripts/run-demo-cmd.mjs build",
+    "tauri:dev:demo": "node scripts/run-demo-cmd.mjs tauri-dev",
+    "tauri:build:demo": "node scripts/run-demo-cmd.mjs tauri-build",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "dist:win": "npm run tauri:build"
   },

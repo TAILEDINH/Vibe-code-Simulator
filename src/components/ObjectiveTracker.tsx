@@ -40,6 +40,15 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
   const d = getDict(state.locale);
   const isVi = state.locale === 'vi';
   const objective = getCurrentObjective(state);
+  const resolvedTitle =
+    (isVi ? objective.overrideTitleVi : objective.overrideTitleEn) ??
+    d.objectives[objective.titleKey];
+  const resolvedDetail =
+    (isVi ? objective.overrideDetailVi : objective.overrideDetailEn) ??
+    d.objectives[objective.detailKey];
+  const resolvedCta =
+    (isVi ? objective.overrideCtaVi : objective.overrideCtaEn) ??
+    d.objectives[objective.ctaKey];
 
   if (collapsed) {
     return (
@@ -65,7 +74,7 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
           >
             <Target size={13} color="#4ADE80" style={{ flexShrink: 0 }} />
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {objective.stepIndex}/{objective.totalSteps} · {d.objectives[objective.titleKey]}
+              {objective.stepIndex}/{objective.totalSteps} · {resolvedTitle}
             </span>
           </span>
           <ChevronDown size={14} style={{ flexShrink: 0 }} />
@@ -104,7 +113,7 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
               style={{ width: 24, height: 24, borderRadius: 7 }}
               onClick={() => onOpenGuide(mapWindowToGuideTopic(objective.targetWindow))}
               aria-label={isVi ? 'Xem hướng dẫn mục tiêu' : 'Open objective guide'}
-              title={d.objectives[objective.detailKey]}
+              title={resolvedDetail}
             >
               <HelpCircle size={12} color="var(--status-info)" />
             </button>
@@ -129,9 +138,9 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
           color: 'var(--text-primary)',
           lineHeight: 1.3,
         }}
-        title={d.objectives[objective.detailKey]}
+        title={resolvedDetail}
       >
-        {d.objectives[objective.titleKey]}
+        {resolvedTitle}
       </div>
 
       {state.activeProject && (
@@ -201,7 +210,7 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
         style={{ width: '100%' }}
         onClick={() => onNavigate(objective.targetWindow, objective.targetDevView)}
       >
-        <span>{d.objectives[objective.ctaKey]}</span>
+        <span>{resolvedCta}</span>
         <ArrowRight size={13} />
       </button>
     </aside>

@@ -46,6 +46,12 @@ import type {
   AcademyTrackId,
   QuizSubmissionEvaluation,
 } from '../core/academy/types';
+import {
+  DEMO_ALLOWED_LESSON_IDS,
+  DEMO_UNAVAILABLE_LABEL,
+  isDemoEdition,
+  isDemoLessonAllowed,
+} from '../core/demo';
 import { GameState } from '../types/game';
 import { AcademyVideoPlayer } from './AcademyVideoPlayer';
 
@@ -782,7 +788,11 @@ export function AcademyQuizPanel({
                   : 'Five Skill Academies — Direct Per-Lesson Skill Rewards'}
               </div>
               <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                {isVi
+                {isDemoEdition()
+                  ? isVi
+                    ? `Bản Demo: đã mở ${DEMO_ALLOWED_LESSON_IDS.length} bài học tinh tuyển (2 bài/Học viện) • Đã hoàn thành ${DEMO_ALLOWED_LESSON_IDS.filter((id) => isLessonCanonicallyCompleted(academy, id, ACADEMY_LESSONS.find((l) => l.id === id)?.conceptId ?? '')).length}/${DEMO_ALLOWED_LESSON_IDS.length}`
+                    : `Demo Edition: ${DEMO_ALLOWED_LESSON_IDS.length} curated lessons (2 per Academy) • Completed ${DEMO_ALLOWED_LESSON_IDS.filter((id) => isLessonCanonicallyCompleted(academy, id, ACADEMY_LESSONS.find((l) => l.id === id)?.conceptId ?? '')).length}/${DEMO_ALLOWED_LESSON_IDS.length}`
+                  : isVi
                   ? `Đã hoàn thành ${canonicalProgress.completedCount}/${ACADEMY_LESSONS.length} bài học • Trả lời đúng ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} câu hỏi • Hoàn thành mỗi bài được cộng điểm kỹ năng ngay lập tức`
                   : `Completed ${canonicalProgress.completedCount}/${ACADEMY_LESSONS.length} lessons • Correct ${academy.totalCorrectAnswers}/${academy.totalQuestionsAnswered} • Every completed lesson grants immediate stat bonuses`}
               </div>
@@ -1345,21 +1355,25 @@ export function AcademyQuizPanel({
               const isAiLocked =
                 selectedTrackId === 'ai' &&
                 !unlockedAiLevels.includes(lesson.moduleNumber);
+              const isDemoLocked = isDemoEdition() && !isDemoLessonAllowed(lesson.id);
+              const isLockedCard = isAiLocked || isDemoLocked;
               const qCount = getQuestionsForLesson(lesson.id).length;
 
               return (
                 <div
                   key={lesson.id}
+                  data-testid={`academy-lesson-card-${lesson.id}`}
                   className="card"
                   style={{
                     borderLeft: `4px solid ${
-                      isAiLocked
+                      isLockedCard
                         ? '#64748b'
                         : isCompleted
                         ? '#10b981'
                         : currentTrackMeta.accentHex
                     }`,
-                    opacity: isAiLocked ? 0.72 : 1,
+                    opacity: isDemoLocked ? 0.54 : isAiLocked ? 0.72 : 1,
+                    filter: isDemoLocked ? 'grayscale(0.55)' : undefined,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
@@ -1378,7 +1392,11 @@ export function AcademyQuizPanel({
                       <strong style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>
                         {isVi ? lesson.titleVi : lesson.titleEn}
                       </strong>
-                      {isCompleted ? (
+                      {isDemoLocked ? (
+                        <span className="pill pill-amber mono" style={{ fontSize: 9.5, flexShrink: 0, fontWeight: 800 }}>
+                          {DEMO_UNAVAILABLE_LABEL}
+                        </span>
+                      ) : isCompleted ? (
                         <span
                           className="pill pill-teal"
                           style={{
@@ -1458,7 +1476,18 @@ export function AcademyQuizPanel({
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    {isAiLocked ? (
+                    {isDemoLocked ? (
+                      <button
+                        type="button"
+                        data-testid={`academy-open-lesson-${lesson.id}`}
+                        className="btn btn-sm btn-outline"
+                        disabled
+                        style={{ cursor: 'not-allowed', opacity: 0.65 }}
+                      >
+                        <Lock size={12} />
+                        {DEMO_UNAVAILABLE_LABEL}
+                      </button>
+                    ) : isAiLocked ? (
                       <button
                         type="button"
                         data-testid={`academy-open-lesson-${lesson.id}`}

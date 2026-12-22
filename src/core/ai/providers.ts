@@ -1,3 +1,4 @@
+import { applyDemoPlanOverride } from '../demo/demoBalance';
 import { EXTENDED_CATALOG_MODELS } from './modelCatalog';
 import { BillingModel, SubscriptionTier } from './types';
 
@@ -891,8 +892,19 @@ export const SUBSCRIPTION_PLAN_LIST: SubscriptionPlanDefinition[] = Object.value
   SUBSCRIPTION_PLAN_REGISTRY
 );
 
+export function getEffectiveSubscriptionPlan(
+  planId: string
+): SubscriptionPlanDefinition | undefined {
+  const base = SUBSCRIPTION_PLAN_REGISTRY[planId];
+  return base ? applyDemoPlanOverride(base) : undefined;
+}
+
+export function getEffectiveSubscriptionPlanList(): SubscriptionPlanDefinition[] {
+  return SUBSCRIPTION_PLAN_LIST.map((p) => applyDemoPlanOverride(p));
+}
+
 export function getPlansForProvider(providerId: string): SubscriptionPlanDefinition[] {
-  return SUBSCRIPTION_PLAN_LIST.filter((p) => p.providerId === providerId);
+  return getEffectiveSubscriptionPlanList().filter((p) => p.providerId === providerId);
 }
 
 export interface ProviderPlanEconomics {

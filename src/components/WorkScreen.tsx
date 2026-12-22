@@ -10,6 +10,7 @@ import {
   Moon,
   Receipt,
 } from 'lucide-react';
+import { getEffectiveJobBasePay } from '../core/demo';
 import { BALANCE } from '../config/balance';
 import { JOBS } from '../data/jobs';
 import { computeWeeklyLivingExpenses } from '../engine/formulas';
@@ -82,7 +83,7 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
       state.calendar.hoursRemaining >= job.hoursCost &&
       state.calendar.energy >= job.energyCost;
     const locJob = d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs];
-    const payStr = formatCurrency(job.basePay, state.locale);
+    const payStr = formatCurrency(getEffectiveJobBasePay(job.basePay), state.locale);
     const locMode = job.locationMode ?? 'home';
     const locationBadge =
       locMode === 'cafe'

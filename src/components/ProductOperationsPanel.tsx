@@ -44,6 +44,7 @@ import {
   type ProductDepartmentId,
 } from '../core/agents/productTeamArchitecture';
 import { resolvePlayerFacingError } from '../core/errors';
+import { DEMO_UNAVAILABLE_LABEL, isDemoEdition } from '../core/demo';
 import { formatCompactTokens, formatCurrency } from '../i18n/format';
 import { GameState } from '../types/game';
 
@@ -95,6 +96,36 @@ export function ProductOperationsPanel({
   onGoToAiAgents,
 }: ProductOperationsPanelProps) {
   const isVi = state.locale === 'vi';
+  if (isDemoEdition()) {
+    return (
+      <div
+        data-testid="demo-ops-locked-card"
+        className="card"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          background: 'var(--surface-secondary)',
+          border: '1px solid var(--border-subtle)',
+          opacity: 0.78,
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: 14 }}>
+            {isVi ? 'Trung tâm Vận hành Sản phẩm Tự động' : 'Autonomous Product Operations Center'}
+          </strong>
+          <span className="pill pill-amber mono" style={{ fontWeight: 800 }}>
+            {DEMO_UNAVAILABLE_LABEL}
+          </span>
+        </div>
+        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-secondary)' }}>
+          {isVi
+            ? 'Đội ngũ Agent vận hành hậu phát hành (Growth, QA Ops, Support, Feature Ops) chỉ khả dụng trong Bản Đầy Đủ.'
+            : 'Post-launch autonomous operations teams (Growth, QA Ops, Support, Feature Ops) are available in the Full Game.'}
+        </p>
+      </div>
+    );
+  }
   const opsState = state.productOperations ?? createInitialProductOperationsState();
   const team = opsState.teams.find((t) => t.productId === product.productId) ?? null;
 

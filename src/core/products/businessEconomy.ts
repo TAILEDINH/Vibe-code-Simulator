@@ -1,4 +1,8 @@
 import { BALANCE } from '../../config/balance';
+import {
+  getEffectiveEarlyConversionMultiplier,
+  getEffectiveMarketingReachMultiplier,
+} from '../demo/demoBalance';
 import { MarketingCampaignDef, SkillId, SkillState } from '../../types/game';
 import type { StudioIdeaCategory } from '../projects/ideaCatalog';
 import {
@@ -826,7 +830,8 @@ export function applyMarketingCampaignToProduct(params: {
       qualityGate *
       aiBoost *
       channelFitMult *
-      BALANCE.marketingEfficiency
+      BALANCE.marketingEfficiency *
+      getEffectiveMarketingReachMultiplier()
   );
   const visitorsAdded = Math.max(4, rawVisitors);
   const awarenessGain = Math.min(
@@ -1007,7 +1012,8 @@ export function simulateProductBusinessDay(params: {
   const qualityConversionFactor =
     (params.qualityScore >= 86 ? 1.25 : params.qualityScore >= 74 ? 0.85 : 0.3) *
     userConversionMult *
-    pmfSignupToPaidMult;
+    pmfSignupToPaidMult *
+    getEffectiveEarlyConversionMultiplier();
   const bizEffRev = Math.min(100, params.skills.business.level) + Math.max(0, params.skills.business.level - 100) * 0.25;
   const businessSkillMult = 1 + bizEffRev * 0.008;
 

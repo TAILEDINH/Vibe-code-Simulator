@@ -70,11 +70,11 @@ const ONE_DAY_MS = 86_400_000;
 
 /**
  * Sim-minutes advanced per 1 real-time second for each speed setting (from BALANCE.clockSpeeds):
- * 0.25x (Very Slow+) -> 0.75 sim-min/real sec (8x slower than old 1x)
- * 0.5x  (Very Slow)  -> 1.5  sim-min/real sec (4x slower than old 1x)
- * 1x    (Slow)       -> 3.0  sim-min/real sec
- * 2x    (Normal)     -> 8.0  sim-min/real sec
- * 4x    (Fast)       -> 24.0 sim-min/real sec
+ * 0.25x (Very Slow+) -> 0.25 sim-min/real sec (1 sim hour = 240 real sec)
+ * 0.5x  (Very Slow)  -> 0.50 sim-min/real sec (1 sim hour = 120 real sec)
+ * 1x    (Standard)   -> 1.00 sim-min/real sec (1 sim hour = 60 real sec)
+ * 2x    (Fast)       -> 2.00 sim-min/real sec (1 sim hour = 30 real sec)
+ * 4x    (Ultra)      -> 4.00 sim-min/real sec (1 sim hour = 15 real sec)
  */
 export const SIM_MINUTES_PER_REAL_SECOND: Record<GameSpeedMultiplier, number> =
   BALANCE.clockSpeeds;

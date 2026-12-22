@@ -1,6 +1,23 @@
+import {
+  DEMO_MAX_CONCURRENT_PROJECTS,
+  DEMO_MAX_LAUNCHED_PRODUCTS,
+  DEMO_UNAVAILABLE_LABEL,
+  createInitialDemoState,
+  getDemoActiveProjectCount,
+  getDemoLaunchesCompleted,
+  getEffectiveJobBasePay,
+  getEffectiveStartingMoney,
+  getEffectiveWeeklyExpenses,
+  isDemoCategoryAllowed,
+  isDemoEdition,
+  isDemoLessonAllowed,
+  isDemoProviderAllowed,
+  isDemoWorldStageAllowed,
+} from '../core/demo';
 import { BALANCE } from '../config/balance';
 import {
   ACADEMY_LESSONS,
+  ACADEMY_QUESTIONS,
   completeAcademyLesson,
   computeAcademyGameplayModifiers,
   createInitialAcademyState,
@@ -145,6 +162,7 @@ import {
   renewOrUpgradeSubscription,
   selectAndExecuteRoute,
   selectModelForSubscription,
+  SUBSCRIPTION_PLAN_REGISTRY,
   setAccountPriority,
   setAccountRoutingEnabled,
   setAiCoreTimeZone,
@@ -403,10 +421,14 @@ export function createInitialState(
   locale: Locale = DEFAULT_LOCALE
 ): GameState {
   const d = getDict(locale);
+  const startMoney = getEffectiveStartingMoney();
+  const weeklyExp = getEffectiveWeeklyExpenses();
+  const weeklyTotal =
+    weeklyExp.rent + weeklyExp.food + weeklyExp.internet + weeklyExp.equipment;
   const initLog =
     locale === 'vi'
-      ? `Tuần 1, Thứ 2 (01/06/2026): Khởi đầu với ${formatCurrency(BALANCE.startingMoney, locale)}, chưa có gói AI và sắp đến hạn ${formatCurrency(235, locale)} chi phí tuần. Hãy làm việc thêm để đăng ký gói AI!`
-      : `Week 1, Mon (01/06/2026): Started with ${formatCurrency(BALANCE.startingMoney, locale)}, no AI plan, and ${formatCurrency(235, locale)}/wk bills ahead. Work shifts to subscribe to AI!`;
+      ? `Tuần 1, Thứ 2 (01/06/2026): Khởi đầu với ${formatCurrency(startMoney, locale)}, chưa có gói AI và sắp đến hạn ${formatCurrency(weeklyTotal, locale)} chi phí tuần. Hãy làm việc thêm để đăng ký gói AI!`
+      : `Week 1, Mon (01/06/2026): Started with ${formatCurrency(startMoney, locale)}, no AI plan, and ${formatCurrency(weeklyTotal, locale)}/wk bills ahead. Work shifts to subscribe to AI!`;
 
     const gameClock = createInitialGameClock(now);
     const aiCore = createDefaultAiCoreState(gameClock.simEpochMs, 'none');
@@ -416,7 +438,7 @@ export function createInitialState(
     version: GAME_VERSION,
     locale,
     studioName: d.app.studioName,
-    money: BALANCE.startingMoney,
+    money: startMoney,
     reputation: BALANCE.startingReputation,
     studioTier: 'struggling_indie',
     worldStage: 'stage_0_rented_room',
@@ -443,6 +465,7 @@ export function createInitialState(
     weeklyQuotaMax: 0,
     aiCore,
     gameClock,
+    ...(isDemoEdition() ? { demoState: createInitialDemoState() } : {}),
     agentFactory: createInitialAgentFactoryState(),
     studioProjects: [],
     productRegistry: [],
@@ -635,7 +658,7 @@ export function doJob(state: GameState, jobId: string, now = Date.now()): Action
 
   const tierBonus =
     state.studioTier === 'micro_studio' && job.category === 'freelance' ? 1.15 : 1.0;
-  const pay = Math.round(job.basePay * tierBonus);
+  const pay = Math.round(getEffectiveJobBasePay(job.basePay) * tierBonus);
   const jobTitle =
     d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs]?.title ?? job.title;
 
@@ -854,7 +877,7 @@ function completeWorkShiftActivity(
   const d = getDict(state.locale);
   const tierBonus =
     state.studioTier === 'micro_studio' && job.category === 'freelance' ? 1.15 : 1.0;
-  const pay = Math.round(job.basePay * tierBonus);
+  const pay = Math.round(getEffectiveJobBasePay(job.basePay) * tierBonus);
   const jobTitle =
     d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs]?.title ?? job.title;
   const { nextSkills, levelUps } = grantSkills(
@@ -1740,19 +1763,17 @@ export function applyDailyMorningRecovery(
 }
 
 export function advanceDay(state: GameState, now = Date.now()): ActionResult {
-  // Advance GameClock through tomorrow 08:00 so any in-progress scheduled tasks complete cleanly
-  const curDate = new Date(state.gameClock.simEpochMs);
-  const tomorrow0800Ms = Date.UTC(
-    curDate.getUTCFullYear(),
-    curDate.getUTCMonth(),
-    curDate.getUTCDate() + 1,
-    8,
-    0,
-    0,
-    0
+  // Advance GameClock to the next 08:00 AM strictly later than simEpochMs
+  // (today 08:00 if currently between 00:00 and 07:59; tomorrow 08:00 if >= 08:00)
+  const nextMorning0800Ms = getNextDailyResetMs(
+    state.gameClock.simEpochMs,
+    BALANCE.dailyResetHour
   );
-  const deltaMin = Math.max(60, Math.round((tomorrow0800Ms - state.gameClock.simEpochMs) / 60_000));
-  const ff = fastForwardGameSimulation(state, deltaMin, now);
+  const deltaMin = Math.max(
+    1,
+    (nextMorning0800Ms - state.gameClock.simEpochMs) / 60_000
+  );
+  const ff = advanceGameTime(state, deltaMin, 'sleep', now);
   return {
     state: ff.state,
     toast: ff.toast,
@@ -1938,6 +1959,35 @@ export function startPersonalProject(
   if (state.activeProject) return { state, error: d.errors.workspaceBusy };
   const idea = state.ideas.find((i) => i.id === ideaId);
   if (!idea) return { state, error: d.errors.ideaNotFound };
+  if (isDemoEdition()) {
+    if (
+      state.demoState?.demoCompleted ||
+      getDemoLaunchesCompleted(state) >= DEMO_MAX_LAUNCHED_PRODUCTS
+    ) {
+      return {
+        state,
+        error:
+          state.locale === 'vi'
+            ? `Bản Demo đã hoàn thành (${DEMO_MAX_LAUNCHED_PRODUCTS}/${DEMO_MAX_LAUNCHED_PRODUCTS} sản phẩm phát hành) — ${DEMO_UNAVAILABLE_LABEL}.`
+            : `Demo completed (${DEMO_MAX_LAUNCHED_PRODUCTS}/${DEMO_MAX_LAUNCHED_PRODUCTS} products launched) — ${DEMO_UNAVAILABLE_LABEL}.`,
+      };
+    }
+    if (!isDemoCategoryAllowed(idea.category)) {
+      return {
+        state,
+        error: `${idea.categoryLabel}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+    if (getDemoActiveProjectCount(state) >= DEMO_MAX_CONCURRENT_PROJECTS) {
+      return {
+        state,
+        error:
+          state.locale === 'vi'
+            ? 'Bản Demo chỉ cho phép 1 dự án đang phát triển tại một thời điểm.'
+            : 'Demo Edition allows 1 active development project at a time.',
+      };
+    }
+  }
 
   const activeSubs = getActiveSubscriptions(state.aiCore);
   const starterSub = activeSubs[0];
@@ -1987,9 +2037,18 @@ export function startPersonalProject(
     ],
   };
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextDemoState = isDemoEdition()
+    ? {
+        ...prevDemo,
+        consumedProjectIds: Array.from(new Set([...prevDemo.consumedProjectIds, project.id])),
+      }
+    : state.demoState;
+
   return {
     state: {
       ...state,
+      ...(nextDemoState ? { demoState: nextDemoState } : {}),
       activeProject: project,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
@@ -2949,8 +3008,31 @@ export function publishPersonalProject(
     completedDay: state.calendar.totalDaysElapsed + 1,
   };
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextLaunchedIds = isDemoEdition()
+    ? Array.from(new Set([...prevDemo.launchedProductIds, newProduct.id]))
+    : prevDemo.launchedProductIds;
+  const reachedDemoEnd =
+    isDemoEdition() && nextLaunchedIds.length >= DEMO_MAX_LAUNCHED_PRODUCTS;
+  const nextDemoState = isDemoEdition()
+    ? {
+        ...prevDemo,
+        slotsConsumed: Math.max(prevDemo.slotsConsumed, nextLaunchedIds.length),
+        launchedProductIds: nextLaunchedIds,
+        demoCompleted: prevDemo.demoCompleted || reachedDemoEnd,
+        completedAtSimMs:
+          prevDemo.completedAtSimMs ??
+          (reachedDemoEnd ? state.gameClock.simEpochMs : null),
+        endingModalDismissed:
+          reachedDemoEnd && !prevDemo.demoCompleted
+            ? false
+            : prevDemo.endingModalDismissed,
+      }
+    : state.demoState;
+
   const nextBase: GameState = {
     ...state,
+    ...(nextDemoState ? { demoState: nextDemoState } : {}),
     money: Math.round((state.money - channel.launchCost) * 100) / 100,
     reputation: state.reputation + repGain,
     skills: nextSkills,
@@ -4462,6 +4544,12 @@ export function upgradeWorldStageAction(
   targetStageId: WorldStageId,
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition() && !isDemoWorldStageAllowed(targetStageId)) {
+    return {
+      state,
+      error: `${targetStageId}: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const evalRes = evaluateWorldStageUnlock(state, targetStageId);
   if (evalRes.alreadyUnlocked) {
     return {
@@ -4636,11 +4724,23 @@ export function upgradeVirtualStudioStageAction(
  * intermediate scheduled completion, day rollover, and week rollover in chronological
  * order. NEVER alters real-world 5h or weekly AI quota timers (reconciled only vs `realNowMs`).
  */
-export function fastForwardGameSimulation(
+export type GameTimeAdvanceReason = 'tick' | 'fast_forward' | 'sleep';
+
+/**
+ * Single authoritative simulation time-advancement entrypoint (`tick`, `fast_forward`, `sleep`).
+ * Advances `simEpochMs` chronologically across all intermediate scheduled completions,
+ * 00:00 day rollovers, 08:00 daily morning recoveries, subscription billing renewals,
+ * and quota reset boundaries, using an exact `targetSimEpochMs` to avoid sub-chunk drift.
+ */
+export function advanceGameTime(
   state: GameState,
-  deltaSimMinutes: number,
+  simulatedMinutes: number,
+  _reason: GameTimeAdvanceReason = 'fast_forward',
   realNowMs = Date.now()
 ): ActionResult {
+  if (!Number.isFinite(simulatedMinutes) || simulatedMinutes <= 0) {
+    return { state };
+  }
   const startQuotaNow = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -4651,13 +4751,19 @@ export function fastForwardGameSimulation(
     ...state,
     aiCore: reconciledAiCore,
   };
-  let remainingMin = Math.max(0, deltaSimMinutes);
+  const targetSimEpochMs =
+    state.gameClock.simEpochMs + Math.round(simulatedMinutes * 60_000);
   let lastToast: ToastMessage | undefined;
 
   let safety = 0;
-  while (remainingMin > 0.001 && safety < 400) {
+  while (cur.gameClock.simEpochMs < targetSimEpochMs && safety < 400) {
     safety += 1;
     const prevView = simClockToCalendarView(cur.gameClock.simEpochMs);
+    const remainingMin = Math.max(
+      0,
+      (targetSimEpochMs - cur.gameClock.simEpochMs) / 60_000
+    );
+    if (remainingMin <= 0.0001) break;
 
     let chunkMin = remainingMin;
     for (const act of cur.gameClock.scheduledActivities) {
@@ -4713,7 +4819,6 @@ export function fastForwardGameSimulation(
     }
 
     const step = stepGameClockChronologically(cur.gameClock, chunkMin, realNowMs);
-    remainingMin = Math.max(0, remainingMin - chunkMin);
     const nextView = simClockToCalendarView(step.nextClock.simEpochMs);
     const stepQuotaNow = step.nextClock.simEpochMs;
     const reconciledStepCore = reconcileAllPools(cur.aiCore, stepQuotaNow);
@@ -5231,6 +5336,17 @@ export function fastForwardGameSimulation(
   return { state: cur, toast: lastToast };
 }
 
+/**
+ * Compatibility alias delegating directly to the authoritative `advanceGameTime` engine.
+ */
+export function fastForwardGameSimulation(
+  state: GameState,
+  deltaSimMinutes: number,
+  realNowMs = Date.now()
+): ActionResult {
+  return advanceGameTime(state, deltaSimMinutes, 'fast_forward', realNowMs);
+}
+
 export function tickGameSimulation(
   state: GameState,
   realNowMs = Date.now()
@@ -5344,7 +5460,7 @@ export function tickGameSimulation(
       toast: switchToast,
     };
   }
-  return fastForwardGameSimulation(state, deltaMin, realNowMs);
+  return advanceGameTime(state, deltaMin, 'tick', realNowMs);
 }
 
 export function setGameClockSpeed(
@@ -5423,6 +5539,16 @@ export function buyAiMarketplaceAccount(
   },
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const planDef = SUBSCRIPTION_PLAN_REGISTRY[planKey];
+    const providerId = planDef?.providerId ?? planKey.split('_')[0] ?? '';
+    if (providerId && !isDemoProviderAllowed(providerId)) {
+      return {
+        state,
+        error: `${providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -5784,6 +5910,7 @@ export function setAiRouterStrategyAction(
   options?: { manualAccountId?: string | null; manualModelId?: string | null },
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRoutingStrategy(state.aiCore, strategy, options);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -5832,6 +5959,15 @@ export function buyProviderSubscriptionAction(
   },
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const planDef = SUBSCRIPTION_PLAN_REGISTRY[planId];
+    if (planDef && !isDemoProviderAllowed(planDef.providerId)) {
+      return {
+        state,
+        error: `${planDef.providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -5936,6 +6072,62 @@ export function launchStudioProjectAction(
   setup: ProjectSetupConfig,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const launched = getDemoLaunchesCompleted(state);
+    if (state.demoState?.demoCompleted || launched >= DEMO_MAX_LAUNCHED_PRODUCTS) {
+      return failAction(state, {
+        code: 'demo_completed',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'agent_capacity',
+        budgetCategory: 'none',
+        entityLabel: DEMO_UNAVAILABLE_LABEL,
+        retryable: false,
+        suggestedAction: 'open_products',
+        severity: 'warning',
+      });
+    }
+    if (!isDemoCategoryAllowed(setup.category)) {
+      return failAction(state, {
+        code: 'demo_category_locked',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'model_capability',
+        budgetCategory: 'none',
+        entityLabel: `${setup.category} (${DEMO_UNAVAILABLE_LABEL})`,
+        retryable: false,
+        suggestedAction: 'open_development',
+        severity: 'error',
+      });
+    }
+    if (!isDemoProviderAllowed(setup.providerId)) {
+      return failAction(state, {
+        code: 'demo_provider_locked',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'provider_account',
+        budgetCategory: 'none',
+        entityLabel: `${setup.providerId} (${DEMO_UNAVAILABLE_LABEL})`,
+        retryable: false,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
+    }
+    if (getDemoActiveProjectCount(state) >= DEMO_MAX_CONCURRENT_PROJECTS) {
+      return failAction(state, {
+        code: 'max_concurrent_projects_reached',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'agent_capacity',
+        budgetCategory: 'none',
+        entityLabel: 'Demo (1 active project)',
+        requiredAmount: 2,
+        availableAmount: DEMO_MAX_CONCURRENT_PROJECTS,
+        shortfall: 1,
+        unit: 'slots',
+        retryable: true,
+        suggestedAction: 'open_development',
+        severity: 'warning',
+      });
+    }
+  }
+
   const worldBonuses = getWorldGameplayBonuses(state);
   const activeCount = (state.studioProjects ?? []).filter(
     (p) => p.state !== 'completed' && p.state !== 'cancelled' && p.state !== 'failed'
@@ -5988,8 +6180,18 @@ export function launchStudioProjectAction(
       ? `Khởi tạo dự án "${res.project.title}" qua ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`
       : `Launched studio project "${res.project.title}" via ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`;
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextDemoState =
+    isDemoEdition() && !setup.upgradeMeta
+      ? {
+          ...prevDemo,
+          consumedProjectIds: Array.from(new Set([...prevDemo.consumedProjectIds, res.project.id])),
+        }
+      : state.demoState;
+
   const syncedState = syncCompanyChatWithSimulation({
     ...state,
+    ...(nextDemoState ? { demoState: nextDemoState } : {}),
     studioProjects: res.nextProjects,
     gameClock: res.nextClock,
     nextIdCounter: state.nextIdCounter + 1,
@@ -6166,9 +6368,43 @@ export function submitProjectHumanGateAction(
     }
   }
 
+  let nextDemoState = state.demoState;
+  if (
+    isDemoEdition() &&
+    res.completedProject &&
+    res.completedProject.state === 'completed' &&
+    !res.completedProject.upgradeMeta &&
+    !res.completedProject.targetProductId
+  ) {
+    const deliveredProd = nextRegistry.find(
+      (p) => p.sourceProjectId === res.completedProject!.id
+    );
+    if (deliveredProd) {
+      const prevDemo = nextDemoState ?? createInitialDemoState();
+      const launchedProductIds = Array.from(
+        new Set([...prevDemo.launchedProductIds, deliveredProd.productId])
+      );
+      const reachedDemoEnd = launchedProductIds.length >= DEMO_MAX_LAUNCHED_PRODUCTS;
+      nextDemoState = {
+        ...prevDemo,
+        slotsConsumed: Math.max(prevDemo.slotsConsumed, launchedProductIds.length),
+        launchedProductIds,
+        demoCompleted: prevDemo.demoCompleted || reachedDemoEnd,
+        completedAtSimMs:
+          prevDemo.completedAtSimMs ??
+          (reachedDemoEnd ? res.nextClock.simEpochMs : null),
+        endingModalDismissed:
+          reachedDemoEnd && !prevDemo.demoCompleted
+            ? false
+            : prevDemo.endingModalDismissed,
+      };
+    }
+  }
+
   return {
     state: syncCompanyChatWithSimulation({
       ...state,
+      ...(nextDemoState ? { demoState: nextDemoState } : {}),
       money: nextOpsMoney,
       financialLedger: nextLedger,
       reputation: nextRep,
@@ -6715,6 +6951,12 @@ export function unlockAiRouterAction(
   state: GameState,
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `AI Router: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   if (state.aiCore.router?.unlocked) {
     return { state };
   }
@@ -6776,6 +7018,7 @@ export function setAiRouterEnabledAction(
   enabled: boolean,
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterEnabled(state.aiCore, enabled);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -6785,6 +7028,7 @@ export function setAiRouterFallbackOrderAction(
   fallbackOrder: string[],
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterFallbackOrder(state.aiCore, fallbackOrder);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -6794,6 +7038,7 @@ export function setAiRouterPreferSameProviderAction(
   prefer: boolean,
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterPreferSameProvider(state.aiCore, prefer);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -7381,6 +7626,18 @@ export function startProductVersionProjectAction(
   setupOverrides: Partial<ProjectSetupConfig> & Partial<ProductUpgradeLaunchOptions> = {},
   realNowMs = Date.now()
 ): ActionResult & { product?: ProductRecord } {
+  if (isDemoEdition() && state.demoState?.demoCompleted) {
+    return failAction(state, {
+      code: 'demo_completed',
+      owningSystem: 'demo_edition',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityLabel: DEMO_UNAVAILABLE_LABEL,
+      retryable: false,
+      suggestedAction: 'open_products',
+      severity: 'warning',
+    });
+  }
   const eligibility = evaluateProductUpgradeEligibility(
     state,
     productId,
@@ -7496,6 +7753,26 @@ export function submitAcademyQuizAnswerAction(
   lessonJustCompleted?: boolean;
   trackJustCompleted?: boolean;
 } {
+  if (isDemoEdition()) {
+    const q = ACADEMY_QUESTIONS.find((item) => item.questionId === questionId);
+    if (q && !isDemoLessonAllowed(q.lessonId)) {
+      return {
+        state,
+        error: `${q.lessonId}: ${DEMO_UNAVAILABLE_LABEL}`,
+        evaluation: {
+          questionId,
+          isCorrect: false,
+          correctAnswer: q.correctAnswer,
+          explanationVi: DEMO_UNAVAILABLE_LABEL,
+          explanationEn: DEMO_UNAVAILABLE_LABEL,
+          gameplayTipVi: '',
+          gameplayTipEn: '',
+          alternativeQuestionId: null,
+        },
+        xpAwarded: 0,
+      };
+    }
+  }
   const res = submitAcademyAnswer({
     academy: state.academy ?? createInitialAcademyState(),
     skills: state.skills,
@@ -7612,6 +7889,12 @@ export function completeAcademyLessonWithResultAction(
   lessonId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition() && !isDemoLessonAllowed(lessonId)) {
+    return {
+      state,
+      error: `${lessonId}: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curAcademy = state.academy ?? createInitialAcademyState();
   const res = completeAcademyLesson(
     curAcademy,
@@ -7711,6 +7994,12 @@ export function activateProductOperationsAction(
   config: ActivateOperationsTeamConfig,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const product = (state.productRegistry ?? []).find((p) => p.productId === config.productId);
   const act = activateProductOperationsTeam({
     opsState: state.productOperations ?? createInitialProductOperationsState(),
@@ -7800,6 +8089,12 @@ export function updateProductOperationsAction(
   >,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const nextOps = updateProductOperationsConfig(curOps, teamId, patch);
   const team = nextOps.teams.find((t) => t.operationsTeamId === teamId);
@@ -7888,6 +8183,12 @@ export function triggerOperationsCycleAction(
     | 'manual_trigger' = 'manual_trigger',
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const team = curOps.teams.find((t) => t.operationsTeamId === teamId);
   if (!team) return failAction(state, 'operations_team_not_found');
@@ -7950,6 +8251,12 @@ export function approveOperationalTaskAction(
   taskId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const target = curOps.tasks.find((t) => t.taskId === taskId);
   if (!target) return failAction(state, 'ops_task_not_found');
@@ -8046,6 +8353,12 @@ export function rejectOperationalTaskAction(
   taskId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const target = curOps.tasks.find((t) => t.taskId === taskId);
   if (!target) return { state };
@@ -9154,6 +9467,21 @@ export function submitBossChatInstructionAction(
       title: isVi ? 'Đội ngũ đã nhận chỉ thị' : 'Team Received Instruction',
       detail: cleanText.slice(0, 72),
       tone: 'success',
+    },
+  };
+}
+
+export function setDemoEndingModalDismissedAction(
+  state: GameState,
+  dismissed: boolean
+): GameState {
+  if (!isDemoEdition()) return state;
+  const prev = state.demoState ?? createInitialDemoState();
+  return {
+    ...state,
+    demoState: {
+      ...prev,
+      endingModalDismissed: dismissed,
     },
   };
 }

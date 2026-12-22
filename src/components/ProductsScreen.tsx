@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AI_AGENTS } from '../data/agents';
 import { MARKETING_CAMPAIGNS } from '../data/marketing';
+import { DEMO_UNAVAILABLE_LABEL, isDemoEdition } from '../core/demo';
 import { getDict } from '../i18n';
 import {
   formatCompactTokens,
@@ -423,16 +424,29 @@ export function ProductsScreen({
                   : 'Set Up AI Operations'}
               </button>
             )}
-            {selectedStudioProduct.currentStatus !== 'archived' && onStartProductVersion && (
+            {selectedStudioProduct.currentStatus !== 'archived' && onStartProductVersion && (() => {
+              const upgradeLockedByDemo =
+                isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+              return (
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => openUpgradeModal(selectedStudioProduct)}
+                disabled={upgradeLockedByDemo}
+                title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                onClick={() => {
+                  if (upgradeLockedByDemo) return;
+                  openUpgradeModal(selectedStudioProduct);
+                }}
               >
                 <RefreshCw size={13} />
-                {isVi ? 'Nâng cấp Phiên bản' : 'Upgrade Version'}
+                {upgradeLockedByDemo
+                  ? DEMO_UNAVAILABLE_LABEL
+                  : isVi
+                  ? 'Nâng cấp Phiên bản'
+                  : 'Upgrade Version'}
               </button>
-            )}
+              );
+            })()}
             {selectedStudioProduct.currentStatus !== 'archived' && onArchiveStudioProduct && (
               <button
                 type="button"
@@ -1182,22 +1196,33 @@ export function ProductsScreen({
                             {comp.count}x
                           </span>
                         </div>
-                        {onStartProductVersion && selectedStudioProduct.currentStatus !== 'archived' && (
+                        {onStartProductVersion && selectedStudioProduct.currentStatus !== 'archived' && (() => {
+                          const upgradeLockedByDemo =
+                            isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+                          return (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
-                            onClick={() =>
+                            disabled={upgradeLockedByDemo}
+                            title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                            onClick={() => {
+                              if (upgradeLockedByDemo) return;
                               openUpgradeModal(
                                 selectedStudioProduct,
                                 [comp.suggestedCategory],
                                 isVi ? comp.suggestedDescriptionVi : comp.suggestedDescriptionEn
-                              )
-                            }
+                              );
+                            }}
                           >
                             <RefreshCw size={11} />
-                            {isVi ? 'Tạo Nâng cấp' : 'Create Upgrade'}
+                            {upgradeLockedByDemo
+                              ? DEMO_UNAVAILABLE_LABEL
+                              : isVi
+                              ? 'Tạo Nâng cấp'
+                              : 'Create Upgrade'}
                           </button>
-                        )}
+                          );
+                        })()}
                       </div>
                     ))}
                   </div>
@@ -1867,16 +1892,29 @@ export function ProductsScreen({
                     <span>{isVi ? 'Chi tiết & Đánh giá' : 'Inspect & Reviews'}</span>
                     <ArrowRight size={13} />
                   </button>
-                  {sp.currentStatus !== 'archived' && onStartProductVersion && (
+                  {sp.currentStatus !== 'archived' && onStartProductVersion && (() => {
+                    const upgradeLockedByDemo =
+                      isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+                    return (
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      onClick={() => openUpgradeModal(sp)}
+                      disabled={upgradeLockedByDemo}
+                      title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                      onClick={() => {
+                        if (upgradeLockedByDemo) return;
+                        openUpgradeModal(sp);
+                      }}
                     >
                       <RefreshCw size={12} />
-                      {isVi ? 'Nâng cấp' : 'Upgrade'}
+                      {upgradeLockedByDemo
+                        ? DEMO_UNAVAILABLE_LABEL
+                        : isVi
+                        ? 'Nâng cấp'
+                        : 'Upgrade'}
                     </button>
-                  )}
+                    );
+                  })()}
                 </div>
               </article>
             ))}

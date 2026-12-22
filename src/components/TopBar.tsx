@@ -14,6 +14,11 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import {
+  DEMO_MAX_LAUNCHED_PRODUCTS,
+  getDemoLaunchesCompleted,
+  isDemoEdition,
+} from '../core/demo';
 import { getDict } from '../i18n';
 import { formatCompactTokens, formatCurrency, formatNumber } from '../i18n/format';
 import {
@@ -43,6 +48,7 @@ interface TopBarProps {
   onOpenFinancialLedger?: () => void;
   onOpenPauseMenu?: () => void;
   onOpenGuide?: (topicId?: GuideTopicId) => void;
+  onReopenDemoEnding?: () => void;
   uiTheme?: 'light' | 'dark';
   onToggleTheme?: () => void;
 }
@@ -56,6 +62,7 @@ export const TopBar = memo(function TopBar({
   onOpenFinancialLedger,
   onOpenPauseMenu,
   onOpenGuide,
+  onReopenDemoEnding,
   uiTheme = 'light',
   onToggleTheme,
 }: TopBarProps) {
@@ -161,6 +168,38 @@ export const TopBar = memo(function TopBar({
             <span aria-hidden="true">·</span>
             <Star size={10} color="#F59E0B" />
             <span className="mono">{state.reputation}</span>
+            {isDemoEdition() && (() => {
+              const launched = getDemoLaunchesCompleted(state);
+              const done = Boolean(state.demoState?.demoCompleted);
+              return (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    data-testid="hud-demo-pill"
+                    className={`pill mono ${done ? 'pill-amber' : 'pill-teal'}`}
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 7px',
+                      cursor: done && onReopenDemoEnding ? 'pointer' : 'default',
+                      fontWeight: 800,
+                    }}
+                    onClick={done && onReopenDemoEnding ? onReopenDemoEnding : undefined}
+                    title={
+                      done
+                        ? isVi
+                          ? 'Mở lại màn hình Hoàn thành Demo & Wishlist'
+                          : 'Reopen Demo Ending & Wishlist'
+                        : isVi
+                        ? `Sản phẩm đã phát hành trong Demo: ${launched}/${DEMO_MAX_LAUNCHED_PRODUCTS}`
+                        : `Demo products launched: ${launched}/${DEMO_MAX_LAUNCHED_PRODUCTS}`
+                    }
+                  >
+                    DEMO {launched}/{DEMO_MAX_LAUNCHED_PRODUCTS}{done ? ' ✓' : ''}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>

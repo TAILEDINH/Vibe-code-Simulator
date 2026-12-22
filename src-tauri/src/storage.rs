@@ -348,10 +348,18 @@ pub fn migrate_electron_saves_if_needed(
     }
 }
 
+pub fn is_demo_identifier(identifier: &str) -> bool {
+    identifier.ends_with(".demo")
+}
+
 #[tauri::command]
 pub fn storage_hydrate_all(app: AppHandle) -> Result<HydratedStoragePayload, String> {
     let base_dir = resolve_app_data_dir(&app)?;
-    let migration_status = migrate_electron_saves_if_needed(&base_dir, None);
+    let migration_status = if is_demo_identifier(&app.config().identifier) {
+        "skipped_in_demo_edition".to_string()
+    } else {
+        migrate_electron_saves_if_needed(&base_dir, None)
+    };
 
     let legacy_save = read_json_safe(&save_file_path(&base_dir), false);
     let slot_index = read_json_safe(&slot_index_path(&base_dir), false);
@@ -715,5 +723,11 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn demo_identifier_skips_electron_migration() {
+        assert!(is_demo_identifier("com.aifactory.simulator.demo"));
+        assert!(!is_demo_identifier("com.aifactory.simulator"));
     }
 }

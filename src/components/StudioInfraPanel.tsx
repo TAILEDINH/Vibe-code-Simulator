@@ -7,6 +7,11 @@ import {
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
+import {
+  DEMO_UNAVAILABLE_LABEL,
+  isDemoEdition,
+  isDemoWorldStageAllowed,
+} from '../core/demo';
 import { UPGRADES } from '../data/upgrades';
 import {
   VIRTUAL_STUDIO_STAGES,
@@ -221,19 +226,31 @@ export function StudioInfraPanel({
                         {unmet.join(' • ')}
                       </div>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={!check.canUnlock || !onUpgradeWorldStage}
-                      onClick={() => onUpgradeWorldStage?.(nextStage.id)}
-                    >
-                      <Sparkles size={13} />
-                      {check.canUnlock
-                        ? `${isVi ? 'Mở rộng lên Giai đoạn' : 'Expand to Stage'} ${nextStage.index} (${formatCurrency(nextStage.unlockCost, state.locale)})`
-                        : isVi
-                        ? 'Chưa đủ điều kiện mở rộng'
-                        : 'Requirements not met yet'}
-                    </button>
+                    {(() => {
+                      const stageDemoLocked =
+                        isDemoEdition() && !isDemoWorldStageAllowed(nextStage.id);
+                      return (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={stageDemoLocked || !check.canUnlock || !onUpgradeWorldStage}
+                          style={stageDemoLocked ? { cursor: 'not-allowed', opacity: 0.65 } : undefined}
+                          onClick={() => {
+                            if (stageDemoLocked) return;
+                            onUpgradeWorldStage?.(nextStage.id);
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          {stageDemoLocked
+                            ? DEMO_UNAVAILABLE_LABEL
+                            : check.canUnlock
+                            ? `${isVi ? 'Mở rộng lên Giai đoạn' : 'Expand to Stage'} ${nextStage.index} (${formatCurrency(nextStage.unlockCost, state.locale)})`
+                            : isVi
+                            ? 'Chưa đủ điều kiện mở rộng'
+                            : 'Requirements not met yet'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 );
               })()}
@@ -298,9 +315,15 @@ export function StudioInfraPanel({
                         : `Concurrent: ${stage.maxConcurrentProjects} • +${stage.bonusAccountSlots} AI Slots • Rent $${stage.weeklyRent}/wk`}
                     </div>
                   </div>
-                  {!isUnlocked && (
-                    <div style={{ fontSize: 10.5, color: check.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
-                      {check.canUnlock ? (
+                  {!isUnlocked && (() => {
+                    const stageDemoLocked = isDemoEdition() && !isDemoWorldStageAllowed(stage.id);
+                    return (
+                    <div style={{ fontSize: 10.5, color: stageDemoLocked ? 'var(--status-warning-text)' : check.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
+                      {stageDemoLocked ? (
+                        <span className="pill pill-amber mono" style={{ fontSize: 9.5, fontWeight: 800 }}>
+                          {DEMO_UNAVAILABLE_LABEL}
+                        </span>
+                      ) : check.canUnlock ? (
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -316,7 +339,8 @@ export function StudioInfraPanel({
                         </>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })}

@@ -1,4 +1,5 @@
 import { BALANCE, ProjectComplexityTier } from '../../config/balance';
+import { getEffectiveProjectComplexity } from '../demo/demoBalance';
 import { PromptPayload, UsageRecord } from '../ai/types';
 import { estimatePromptInputTokens } from '../ai/tokenEstimator';
 import { SkillId, SkillState } from '../../types/game';
@@ -132,7 +133,7 @@ export function createInitialProjectContextState(
   complexityTier?: ProjectComplexityTier
 ): ProjectContextState {
   const tier = complexityTier ?? resolveComplexityTier(scope);
-  const cfg = BALANCE.projectComplexity[tier];
+  const cfg = getEffectiveProjectComplexity(tier);
   const aiSkill = skills?.ai?.level ?? 1;
   const ctxBonus =
     (academy?.contextEfficiencyBonus ?? 0) +
@@ -203,7 +204,7 @@ export function buildContextAwareProjectRequest(params: {
 } {
   const tier =
     params.complexityTier ?? resolveComplexityTier(params.scope);
-  const tierScale = BALANCE.projectComplexity[tier].contextScale;
+  const tierScale = getEffectiveProjectComplexity(tier).contextScale;
 
   const bloat = params.forceFocusedContext
     ? 0.84
@@ -938,7 +939,7 @@ export function computePreflightTokenRanges(params: {
 }): PreflightTokenRange {
   const tier =
     params.complexityTier ?? resolveComplexityTier(params.scope, params.category);
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
 
   const roleOverhead = Math.max(0, params.teamRolesCount - 4) * 0.06;
   const avgSkill = params.skills

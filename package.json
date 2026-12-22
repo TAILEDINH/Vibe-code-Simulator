@@ -16,22 +16,18 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "build:demo": "node scripts/run-demo-cmd.mjs build",
-    "tauri:dev:demo": "node scripts/run-demo-cmd.mjs tauri-dev",
-    "tauri:build:demo": "node scripts/run-demo-cmd.mjs tauri-build",
+    "release:win": "node scripts/package-release.mjs",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "dist:win": "npm run tauri:build"
+    "dist:win": "npm run release:win"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
-    "@types/three": "^0.187.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "three": "^0.187.0"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

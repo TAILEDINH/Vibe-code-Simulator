@@ -167,29 +167,16 @@ npm run audit:branding                   # Verify zero real-world AI brands or r
 ### Production Build, Windows Release & Steam Packaging
 ```bash
 # Full Game
-npm run build                            # Build production dist/ bundle
-npm run tauri:build                      # Build Windows x64 Full Game EXE & NSIS Setup
+npm run build                            # Build production dist/ bundle (Full Game)
+npm run tauri:build                      # Build Windows x64 Full Game Tauri v2 binary & NSIS setup
+npm run release:win                      # Produce the single canonical release/ package
 npm run audit:branding -- --check-dist   # Verify dist/ bundle cleanliness
-
-# Demo Edition (isolated app identity & save namespace)
-npm run build:demo                       # Build Demo dist-demo/ bundle
-npm run tauri:build:demo                 # Build Windows x64 Demo EXE & NSIS Setup
 ```
 
-### Full Game vs. Demo Edition
-| Aspect | Full Game (`com.aifactory.simulator`) | Demo Edition (`com.aifactory.simulator.demo`) |
-|---|---|---|
-| **Product Categories** | All 10 categories (incl. Desktop, Games, Automation) | **Website** & **Mobile App** (others marked `UNAVAILABLE IN DEMO`) |
-| **Product Limit** | Unlimited | **2 universal product slots** (any mix of Website / Mobile App) |
-| **AI Providers & Models** | All 13 providers / 74 models | **3 starter providers** playable + 4 locked teaser (`UNAVAILABLE IN DEMO`) |
-| **AI Router Automation** | Unlockable | Locked (`UNAVAILABLE IN DEMO`; manual switching works) |
-| **AI Academy** | All 5 tracks / 42 lessons | **10 curated lessons** (2 per track) playable |
-| **World & Operations** | Stages 0–7 & Autonomous Product Ops | Stages 0–1; Stages 2–7 & Ops `UNAVAILABLE IN DEMO` |
-| **Save Directory** | `%APPDATA%\com.aifactory.simulator\saves\` | `%APPDATA%\com.aifactory.simulator.demo\saves\` |
+Canonical Windows x64 release output:
+- `release/Vibe Code Simulator.exe` (accompanied by `release/README_RELEASE.txt`)
 
-Windows build outputs:
-- Full Game: `release/Vibe-Code-Simulator-Tauri-Windows/` (`Vibe Code Simulator.exe`, `Vibe-Code-Simulator-Tauri-Setup.exe`)
-- Demo Edition: `release/Vibe-Code-Simulator-Demo-Windows/` (`Vibe Code Simulator Demo.exe`, `Vibe-Code-Simulator-Demo-Setup.exe`)
+*(The standalone Demo Edition is archived/frozen in its separate sibling repository `Vibe-Code-Simulator-Demo-GitHub`.)*
 
 ---
 

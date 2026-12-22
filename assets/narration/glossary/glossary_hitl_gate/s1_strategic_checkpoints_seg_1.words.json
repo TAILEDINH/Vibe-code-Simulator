@@ -1,0 +1,54 @@
+{
+  "segmentId": "s1_strategic_checkpoints_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "5e0ef9e76383673f",
+  "text": "Human-in-the-Loop gates insert deliberate Founder checkpoints inside autonomous pipelines.",
+  "durationSec": 5.88,
+  "words": [
+    {
+      "text": "Human-in-the-Loop",
+      "offset_s": 0.1,
+      "dur_s": 0.8625
+    },
+    {
+      "text": "gates",
+      "offset_s": 0.975,
+      "dur_s": 0.325
+    },
+    {
+      "text": "insert",
+      "offset_s": 1.3125,
+      "dur_s": 0.425
+    },
+    {
+      "text": "deliberate",
+      "offset_s": 1.75,
+      "dur_s": 0.425
+    },
+    {
+      "text": "Founder",
+      "offset_s": 2.1875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "checkpoints",
+      "offset_s": 2.5625,
+      "dur_s": 0.575
+    },
+    {
+      "text": "inside",
+      "offset_s": 3.15,
+      "dur_s": 0.5125
+    },
+    {
+      "text": "autonomous",
+      "offset_s": 3.675,
+      "dur_s": 0.5625
+    },
+    {
+      "text": "pipelines",
+      "offset_s": 4.25,
+      "dur_s": 0.7625
+    }
+  ]
+}

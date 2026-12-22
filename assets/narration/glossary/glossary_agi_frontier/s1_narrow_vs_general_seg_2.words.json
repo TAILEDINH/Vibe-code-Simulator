@@ -1,0 +1,74 @@
+{
+  "segmentId": "s1_narrow_vs_general_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "41bddc247b9beb04",
+  "text": "Narrow systems rely on hand-crafted tools and workflows built for familiar problem spaces.",
+  "durationSec": 6.312,
+  "words": [
+    {
+      "text": "Narrow",
+      "offset_s": 0.1,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "systems",
+      "offset_s": 0.5,
+      "dur_s": 0.525
+    },
+    {
+      "text": "rely",
+      "offset_s": 1.0375,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "on",
+      "offset_s": 1.4375,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "hand-crafted",
+      "offset_s": 1.5625,
+      "dur_s": 0.7625
+    },
+    {
+      "text": "tools",
+      "offset_s": 2.3375,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "and",
+      "offset_s": 2.7875,
+      "dur_s": 0.125
+    },
+    {
+      "text": "workflows",
+      "offset_s": 2.925,
+      "dur_s": 0.525
+    },
+    {
+      "text": "built",
+      "offset_s": 3.4625,
+      "dur_s": 0.25
+    },
+    {
+      "text": "for",
+      "offset_s": 3.725,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "familiar",
+      "offset_s": 3.9,
+      "dur_s": 0.45
+    },
+    {
+      "text": "problem",
+      "offset_s": 4.3625,
+      "dur_s": 0.375
+    },
+    {
+      "text": "spaces",
+      "offset_s": 4.75,
+      "dur_s": 0.6875
+    }
+  ]
+}

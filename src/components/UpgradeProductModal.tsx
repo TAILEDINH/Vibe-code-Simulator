@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -42,6 +43,7 @@ interface UpgradeProductModalProps {
   ) => boolean | void;
   onGoToAiAgents?: () => void;
   onGoToAcademy?: () => void;
+  onOpenAcademyConcept?: (conceptId: string) => void;
   onGoToDevelopment?: () => void;
 }
 
@@ -64,18 +66,20 @@ export function UpgradeProductModal({
   onLaunchUpgrade,
   onGoToAiAgents,
   onGoToAcademy,
+  onOpenAcademyConcept,
   onGoToDevelopment,
 }: UpgradeProductModalProps) {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const activeSubs = useMemo(() => getActiveSubscriptions(state.aiCore), [state.aiCore]);
 
-  const [selectedCategories, setSelectedCategories] = useState<UpgradeImprovementCategory[]>(
+  const initialCats: UpgradeImprovementCategory[] =
     initialCategories && initialCategories.length > 0
       ? initialCategories
       : product.knownIssues.length > 0
       ? ['bug_fixes']
-      : ['ui_ux']
-  );
+      : ['bug_fixes'];
+  const [selectedCategories, setSelectedCategories] =
+    useState<UpgradeImprovementCategory[]>(initialCats);
   const [description, setDescription] = useState(
     initialDescription ??
       (product.knownIssues.length > 0
@@ -86,7 +90,9 @@ export function UpgradeProductModal({
   const [scope, setScope] = useState<'mvp' | 'standard' | 'ambitious'>('mvp');
   const [priority, setPriority] = useState<'speed' | 'balanced' | 'quality'>('balanced');
   const [qualityTarget, setQualityTarget] = useState(
-    Math.min(98, Math.max(82, product.qualityScore + 6))
+    initialCats.length === 1 && initialCats[0] === 'bug_fixes'
+      ? Math.min(82, Math.max(75, product.qualityScore + 4))
+      : Math.min(98, Math.max(82, product.qualityScore + 6))
   );
   const [deadlineDays, setDeadlineDays] = useState(5);
   const [selectedSubId, setSelectedSubId] = useState(activeSubs[0]?.id ?? '');
@@ -174,7 +180,10 @@ export function UpgradeProductModal({
     [eligibility.issues, state.locale]
   );
 
-  const handleResolutionAction = (action: SuggestedResolutionAction) => {
+  const handleResolutionAction = (
+    action: SuggestedResolutionAction,
+    issueParams?: Record<string, string | number | boolean>
+  ) => {
     if (
       action === 'open_ai_billing' ||
       action === 'switch_ai_account' ||
@@ -183,8 +192,16 @@ export function UpgradeProductModal({
       onClose();
       onGoToAiAgents?.();
     } else if (action === 'open_academy') {
+      const conceptId =
+        typeof issueParams?.conceptId === 'string' && issueParams.conceptId.length > 0
+          ? issueParams.conceptId
+          : null;
       onClose();
-      onGoToAcademy?.();
+      if (conceptId && onOpenAcademyConcept) {
+        onOpenAcademyConcept(conceptId);
+      } else {
+        onGoToAcademy?.();
+      }
     } else if (action === 'open_development' || action === 'review_team_assignments') {
       onClose();
       onGoToDevelopment?.();
@@ -461,7 +478,7 @@ export function UpgradeProductModal({
                     const acct = state.aiCore.accounts[s.accountId];
                     const isPaygOpt = acct?.budget.billingModel === 'pay_as_you_go_api';
                     const creditTag = isPaygOpt
-                      ? ` • Credit $${(acct?.budget.prepaidCreditBalanceUsd ?? 0).toFixed(2)}`
+                      ? ` • Credit ${formatCurrency(acct?.budget.prepaidCreditBalanceUsd ?? 0, state.locale, { preserveCents: true })}`
                       : '';
                     return (
                       <option key={s.id} value={s.id}>
@@ -749,7 +766,9 @@ export function UpgradeProductModal({
                     <button
                       type="button"
                       className="btn btn-outline btn-sm"
-                      onClick={() => handleResolutionAction(err.suggestedAction)}
+                      onClick={() =>
+                        handleResolutionAction(err.suggestedAction, eligibility.issues[idx]?.params)
+                      }
                       style={{ flexShrink: 0, borderColor: 'var(--status-warning-border)', color: 'var(--status-warning-text)' }}
                     >
                       {err.actionLabel}

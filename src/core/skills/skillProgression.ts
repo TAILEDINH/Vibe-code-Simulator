@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { ACADEMY_LESSONS, ACADEMY_QUESTIONS, getLessonsForAcademy } from '../academy/curriculum';
 import type { AcademyLesson, AcademyTrackId, PlayerAcademyState } from '../academy/types';
 import type {
@@ -335,7 +336,7 @@ export function formatSkillXpSummary(
   for (const sk of SKILL_IDS) {
     const amt = grantedBySkill[sk] ?? 0;
     if (amt > 0) {
-      const label = locale === 'vi' ? labelsVi[sk] : labelsEn[sk];
+      const label = isVietnameseLocale(locale) ? labelsVi[sk] : labelsEn[sk];
       parts.push(`${label} +${amt} XP`);
     }
   }

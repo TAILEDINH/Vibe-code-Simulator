@@ -2,9 +2,9 @@ import {
   Armchair,
   Building2,
   Cpu,
-  Flower2,
-  Hammer,
-  Lightbulb,
+  DoorClosed,
+  Lamp,
+  Leaf,
   type LucideIcon,
 } from 'lucide-react';
 import { OFFICE_ITEM_CATALOG } from '../../core/office/officeCatalog';
@@ -16,11 +16,11 @@ import type {
 
 export type BuildNavCategoryId =
   | 'structure'
+  | 'rooms'
   | 'furniture'
   | 'equipment'
   | 'lighting_utils'
-  | 'decor'
-  | 'rooms';
+  | 'decor';
 
 export type BuildCatalogFilterMode = 'all' | 'functional' | 'cosmetic';
 export type BuildCatalogSortMode = 'default' | 'price_asc' | 'price_desc';
@@ -38,57 +38,57 @@ export interface BuildNavCategoryMeta {
 export const BUILD_NAV_CATEGORIES: BuildNavCategoryMeta[] = [
   {
     id: 'structure',
-    icon: Hammer,
+    icon: Building2,
     accentHex: '#38BDF8',
     labelEn: 'Build',
     labelVi: 'Kiến trúc',
-    titleEn: 'Structure & Floor Plan',
-    titleVi: 'Kiến trúc & Mặt bằng',
+    titleEn: 'Structure, Walls & Floors',
+    titleVi: 'Kiến trúc, Tường & Sàn',
+  },
+  {
+    id: 'rooms',
+    icon: DoorClosed,
+    accentHex: '#A78BFA',
+    labelEn: 'Rooms',
+    labelVi: 'Phòng',
+    titleEn: 'Rooms & Departments',
+    titleVi: 'Phòng & Phòng ban',
   },
   {
     id: 'furniture',
     icon: Armchair,
-    accentHex: '#A78BFA',
-    labelEn: 'Furnish',
+    accentHex: '#F59E0B',
+    labelEn: 'Furniture',
     labelVi: 'Nội thất',
-    titleEn: 'Desks, Chairs & Seating',
-    titleVi: 'Bàn, Ghế & Nội thất',
+    titleEn: 'Desks, Chairs & Workstations',
+    titleVi: 'Bàn, Ghế & Trạm làm việc',
   },
   {
     id: 'equipment',
     icon: Cpu,
-    accentHex: '#34D399',
+    accentHex: '#10B981',
     labelEn: 'Tech',
     labelVi: 'Thiết bị',
-    titleEn: 'Workstations & Studio Tech',
-    titleVi: 'Trạm AI & Thiết bị chuyên dụng',
+    titleEn: 'Computers & Studio Tech',
+    titleVi: 'Máy tính & Thiết bị Studio',
   },
   {
     id: 'lighting_utils',
-    icon: Lightbulb,
+    icon: Lamp,
     accentHex: '#FBBF24',
-    labelEn: 'Lights',
-    labelVi: 'Đèn & Tiện',
+    labelEn: 'Utils',
+    labelVi: 'Tiện ích',
     titleEn: 'Lighting & Utilities',
-    titleVi: 'Chiếu sáng & Tiện ích',
+    titleVi: 'Ánh sáng & Tiện ích',
   },
   {
     id: 'decor',
-    icon: Flower2,
-    accentHex: '#4ADE80',
+    icon: Leaf,
+    accentHex: '#34D399',
     labelEn: 'Decor',
     labelVi: 'Trang trí',
     titleEn: 'Plants & Studio Decor',
     titleVi: 'Cây xanh & Trang trí',
-  },
-  {
-    id: 'rooms',
-    icon: Building2,
-    accentHex: '#60A5FA',
-    labelEn: 'Rooms',
-    labelVi: 'Phòng ban',
-    titleEn: 'Rooms & Departments',
-    titleVi: 'Quản lý Phòng & Ban',
   },
 ];
 
@@ -97,8 +97,8 @@ export function mapToolOrItemCategoryToNav(
 ): BuildNavCategoryId {
   switch (category) {
     case 'furniture':
-      return 'furniture';
     case 'workstations':
+      return 'furniture';
     case 'equipment':
       return 'equipment';
     case 'lighting':
@@ -106,18 +106,15 @@ export function mapToolOrItemCategoryToNav(
       return 'lighting_utils';
     case 'plants_decor':
       return 'decor';
-    case 'inspect_move':
-      return 'rooms';
-    default:
+    case 'room':
+    case 'walls':
+    case 'doors':
+    case 'windows':
+    case 'flooring':
       return 'structure';
+    default:
+      return 'rooms';
   }
-}
-
-export function getItemsForNavCategory(navCategory: BuildNavCategoryId): OfficeItemSpec[] {
-  if (navCategory === 'structure' || navCategory === 'rooms') return [];
-  return OFFICE_ITEM_CATALOG.filter(
-    (item) => mapToolOrItemCategoryToNav(item.category) === navCategory
-  );
 }
 
 export interface FilterCatalogOptions {
@@ -128,76 +125,92 @@ export interface FilterCatalogOptions {
   sortMode: BuildCatalogSortMode;
 }
 
-export function filterAndSortCatalogItems(opts: FilterCatalogOptions): OfficeItemSpec[] {
-  const q = opts.searchQuery.trim().toLowerCase();
-  let items = q
-    ? [...OFFICE_ITEM_CATALOG]
-    : getItemsForNavCategory(opts.navCategory);
+export function filterAndSortCatalogItems(
+  options: FilterCatalogOptions
+): OfficeItemSpec[] {
+  const query = options.searchQuery.trim().toLowerCase();
 
-  if (q) {
-    items = items.filter((item) => {
-      const hay = `${item.id} ${item.nameEn} ${item.nameVi} ${item.descriptionEn} ${item.descriptionVi} ${item.category} ${item.subGroup}`.toLowerCase();
-      return hay.includes(q);
-    });
+  const filtered = OFFICE_ITEM_CATALOG.filter((item) => {
+    if (!query) {
+      if (mapToolOrItemCategoryToNav(item.category) !== options.navCategory) {
+        return false;
+      }
+    } else {
+      const hay = `${item.id} ${item.nameEn} ${item.nameVi} ${item.descriptionEn} ${item.descriptionVi} ${item.subGroup}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+
+    if (options.filterMode === 'functional') {
+      if (item.kind === 'decoration') return false;
+    } else if (options.filterMode === 'cosmetic') {
+      if (item.kind !== 'decoration') return false;
+    }
+
+    if (options.departmentFilter !== 'all') {
+      const preferred = item.preferredDepartments ?? [];
+      if (preferred.length > 0 && !preferred.includes(options.departmentFilter)) {
+        return false;
+      }
+    }
+
+    return true;
+  });
+
+  if (options.sortMode === 'price_asc') {
+    return [...filtered].sort((a, b) => a.cost - b.cost);
   }
-
-  if (opts.filterMode === 'functional') {
-    items = items.filter((i) => i.kind !== 'decoration');
-  } else if (opts.filterMode === 'cosmetic') {
-    items = items.filter((i) => i.kind === 'decoration');
+  if (options.sortMode === 'price_desc') {
+    return [...filtered].sort((a, b) => b.cost - a.cost);
   }
-
-  if (opts.departmentFilter !== 'all') {
-    const dept = opts.departmentFilter;
-    items = items.filter(
-      (i) =>
-        !i.preferredDepartments ||
-        i.preferredDepartments.length === 0 ||
-        i.preferredDepartments.includes(dept)
-    );
-  }
-
-  if (opts.sortMode === 'price_asc') {
-    items = [...items].sort((a, b) => a.cost - b.cost);
-  } else if (opts.sortMode === 'price_desc') {
-    items = [...items].sort((a, b) => b.cost - a.cost);
-  }
-
-  return items;
+  return filtered;
 }
 
-export function formatItemCompactStat(item: OfficeItemSpec, isVi: boolean): string {
-  const parts: string[] = [];
+export function formatItemCompactStat(
+  item: OfficeItemSpec,
+  isVi: boolean
+): string {
   const fx = item.effects;
+  const parts: string[] = [];
+
   if (fx.workstationSlots) {
-    parts.push(`+${fx.workstationSlots} ${isVi ? 'chỗ AI' : 'seat'}`);
+    parts.push(
+      isVi ? `+${fx.workstationSlots} trạm` : `+${fx.workstationSlots} seat`
+    );
   }
   if (fx.speedBonusPct) {
-    parts.push(`+${fx.speedBonusPct}% ${isVi ? 'tốc độ' : 'spd'}`);
+    parts.push(`+${fx.speedBonusPct}% ${isVi ? 'tốc độ' : 'speed'}`);
   }
   if (fx.qualityBonus) {
-    parts.push(`+${fx.qualityBonus} QA`);
+    parts.push(`+${fx.qualityBonus} ${isVi ? 'chất lượng' : 'quality'}`);
   }
   if (fx.reworkReductionPct) {
     parts.push(`-${fx.reworkReductionPct}% ${isVi ? 'lỗi' : 'rework'}`);
   }
   if (fx.quotaEfficiencyPct) {
-    parts.push(`+${fx.quotaEfficiencyPct}% quota`);
+    parts.push(`+${fx.quotaEfficiencyPct}% ${isVi ? 'quota' : 'quota'}`);
   }
   if (fx.opsEfficiencyPct) {
-    parts.push(`+${fx.opsEfficiencyPct}% ops`);
+    parts.push(`+${fx.opsEfficiencyPct}% ${isVi ? 'vận hành' : 'ops'}`);
   }
   if (fx.revenueBonusPct) {
-    parts.push(`+${fx.revenueBonusPct}% rev`);
+    parts.push(`+${fx.revenueBonusPct}% ${isVi ? 'doanh thu' : 'rev'}`);
   }
   if (fx.maxConcurrentBonus) {
-    parts.push(`+${fx.maxConcurrentBonus} ${isVi ? 'song song' : 'slots'}`);
+    parts.push(`+${fx.maxConcurrentBonus} ${isVi ? 'slot' : 'slot'}`);
   }
-  if (parts.length === 0) {
-    if (item.isDeskSurface) return isVi ? 'Mặt bàn đặt PC' : 'Desk surface';
-    if (item.isChair) return isVi ? 'Ghế ngồi làm việc' : 'Work seating';
-    if (item.isComputer) return isVi ? 'Đặt lên bàn' : 'Desk-top PC';
-    return isVi ? 'Trang trí studio' : 'Studio decor';
+
+  if (parts.length > 0) {
+    return parts.slice(0, 2).join(' · ');
   }
-  return parts.slice(0, 2).join(' · ');
+
+  if (item.isDeskSurface) {
+    return isVi ? 'Mặt bàn đặt PC' : 'Desk surface';
+  }
+  if (item.isChair) {
+    return isVi ? 'Ghế trạm làm việc' : 'Workstation chair';
+  }
+  if (item.isComputer) {
+    return isVi ? 'Máy tính làm việc' : 'Workstation PC';
+  }
+  return isVi ? 'Trang trí Studio' : 'Studio decor';
 }

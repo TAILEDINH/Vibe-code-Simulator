@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:04.400
+00:00:00.250 --> 00:00:07.570
 Trạm QA và Đánh giá quét từng tính năng để bắt lỗi logic, vỡ giao diện và treo ứng dụng.
 
 2
-00:00:04.600 --> 00:00:08.700
+00:00:08.458 --> 00:00:15.442
 Code do AI sinh ra thường trông rất hợp lý, nên kiểm thử tự động là bước bắt buộc.
 
 3
-00:00:09.200 --> 00:00:13.500
+00:00:16.333 --> 00:00:23.605
 Mỗi lỗi bị bắt đều qua vòng chuẩn: tái hiện ổn định, sửa đúng gốc rễ và chạy kiểm tra lại.
 
 4
-00:00:13.700 --> 00:00:17.700
+00:00:24.500 --> 00:00:30.908
 Bỏ qua QA sẽ đẩy lỗi âm thầm ra thị trường, làm tụt sao đánh giá và mất khách trả phí.
 
 5
-00:00:18.200 --> 00:00:22.500
+00:00:31.792 --> 00:00:37.672
 Bộ kiểm thử vững chắc biến mỗi đợt phát hành thành quy trình kỹ thuật tin cậy.
 
 6
-00:00:22.700 --> 00:00:26.600
+00:00:38.583 --> 00:00:44.967
 Đầu tư QA từ sớm để bảo vệ điểm đánh giá, tỷ lệ giữ chân và lợi nhuận bền vững.

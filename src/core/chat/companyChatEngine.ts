@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import type { GameState } from '../../types/game';
 import { formatCurrency } from '../../i18n/format';
 import { getActiveSubscriptions, getSelectableModelsForSubscription } from '../ai';
@@ -122,7 +123,7 @@ export function resolveStudioTargetEntities(
   const displayTitle =
     product?.title ??
     activeProj?.title ??
-    (state.locale === 'vi' ? 'Vibe Code Studio' : 'Vibe Code Studio');
+    (isVietnameseLocale(state.locale) ? 'Vibe Code Studio' : 'Vibe Code Studio');
 
   return {
     product,
@@ -212,7 +213,7 @@ export function createAgentMessage(
     senderType: 'agent',
     senderId: agent.agentId,
     senderName: agent.name,
-    senderRole: state.locale === 'vi' ? agent.roleVi : agent.roleEn,
+    senderRole: isVietnameseLocale(state.locale) ? agent.roleVi : agent.roleEn,
     senderDepartment: agent.departmentId,
     avatarIcon: agent.icon,
     messageType: params.messageType,
@@ -235,7 +236,7 @@ export function ensureProductChatGroup(
   const groupId = getChatGroupIdForProduct(productId);
   const { product, project, displayTitle } = resolveStudioTargetEntities(state, productId);
   const memberIds = resolveMemberAgentIdsForProduct(state, productId);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const suffix = isVi ? 'Nhóm Chat Đội Ngũ' : 'Team Chat';
   const groupName = `${displayTitle} — ${suffix}`;
   const nowSim = state.gameClock.simEpochMs;
@@ -380,7 +381,7 @@ export function deriveProductOverview(
   if (!product) {
     return {
       productId,
-      title: project?.title ?? (state.locale === 'vi' ? 'Dự án mới' : 'Studio Project'),
+      title: project?.title ?? (isVietnameseLocale(state.locale) ? 'Dự án mới' : 'Studio Project'),
       version: project ? 'v0.9-dev' : 'v0.1-concept',
       releaseStatus: project ? project.state : 'draft',
       featureSummary: project?.coreFeatures ?? [],
@@ -422,7 +423,7 @@ export function deriveCurrentProductIssues(
   state: GameState,
   productId: string
 ): CompanyChatIssueItem[] {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const { product, project, opsTasks } = resolveStudioTargetEntities(state, productId);
   const issues: CompanyChatIssueItem[] = [];
 
@@ -642,10 +643,10 @@ export function estimateBossTaskResources(
       estimatedDurationMin: 0,
       modelId: 'none',
       accountId: null,
-      accountLabel: state.locale === 'vi' ? 'Chưa có gói AI hoạt động' : 'No active AI plan',
+      accountLabel: isVietnameseLocale(state.locale) ? 'Chưa có gói AI hoạt động' : 'No active AI plan',
       quotaHealthy: false,
       blockingReason:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Cần ít nhất 1 gói AI đang hoạt động để giao việc.'
           : 'At least one active AI subscription is required.',
       requiresApproval: false,
@@ -696,7 +697,7 @@ export function estimateBossTaskResources(
     quotaHealthy,
     blockingReason: quotaHealthy
       ? null
-      : state.locale === 'vi'
+      : isVietnameseLocale(state.locale)
       ? 'Quota phiên của gói AI hiện tại gần cạn.'
       : 'Active AI plan quota is nearly depleted.',
     requiresApproval,
@@ -707,7 +708,7 @@ export function generateProductAgentProposals(
   state: GameState,
   productId: string
 ): AgentProposal[] {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const { product, project, opsTeam, displayTitle } = resolveStudioTargetEntities(state, productId);
   const chat = normalizeCompanyChatState(state.companyChat);
   const dismissed = new Set(chat.dismissedProposalKeys);
@@ -928,7 +929,7 @@ export function generateProductAgentProposals(
 export function syncCompanyChatWithSimulation(state: GameState): GameState {
   let chat = normalizeCompanyChatState(state.companyChat);
   const processed = new Set(chat.processedEventKeys);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const simMs = state.gameClock.simEpochMs;
   let mutated = false;
 
@@ -1244,7 +1245,7 @@ export function interpretBossInstruction(
   suggestedOperationalTaskType?: OperationalAgentRole;
 } {
   const clean = rawText.trim().toLowerCase();
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
 
   const makeOptions = (): ChatClarificationOption[] => [
     {
@@ -1561,7 +1562,7 @@ export function buildBossAckMessages(
     relatedTaskId?: string | null;
   }
 ): CompanyChatMessage[] {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const out: CompanyChatMessage[] = [];
   const { product, project, displayTitle } = resolveStudioTargetEntities(
     state,

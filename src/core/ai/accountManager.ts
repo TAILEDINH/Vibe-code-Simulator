@@ -1,4 +1,17 @@
-import { isDemoEdition } from '../demo';
+import {
+  createInitialTokenBucketState,
+  getCreditTopUpBreakdown,
+  getDailyRateWindowBounds,
+  getEffectiveAccountRateLimits,
+  getProviderBillingProfile,
+  getQualifyingSpendForTier,
+  isUsageBasedApiAccount,
+  refillTokenBucket,
+  resolveAccountBillingModel,
+  resolveAccountRateLimitStrategy,
+  resolveUsageTierForAccount,
+  estimateTokenBucketWaitMs,
+} from './billingProfiles';
 import { GAME_CLOCK_TIMEZONE, getWeekWindowBounds, resolveTimeZone } from './clock';
 import {
   FULL_DEFAULT_MODEL_CATALOG,
@@ -10,9 +23,15 @@ import {
   SUBSCRIPTION_PLAN_REGISTRY,
   getEffectiveSubscriptionPlan,
 } from './providers';
-import { FIVE_HOURS_MS, derivePoolStatus, reconcileAllPools } from './quotaEngine';
+import {
+  FIVE_HOURS_MS,
+  derivePoolStatus,
+  getRateWindowUsage,
+  reconcileAllPools,
+} from './quotaEngine';
 import { DEFAULT_MODEL_ALIASES } from './router';
 import {
+  AccountBillingTransaction,
   AccountBlockingReason,
   AccountCanonicalStatus,
   AiAccountState,
@@ -756,7 +775,56 @@ export function purchaseProviderSubscription(
     ],
   };
 
-  const account: AiAccountState = {
+  const isPaygPlan = plan.billingModel === 'pay_as_you_go_api';
+  const billingProfile = getProviderBillingProfile(plan.providerId);
+  const initialGrossDeposit = isPaygPlan
+    ? Math.max(0, plan.initialPrepaidCreditUsd ?? plan.purchaseCost)
+    : 0;
+  const initialTopUpBreakdown = isPaygPlan
+    ? getCreditTopUpBreakdown(plan.providerId, initialGrossDeposit)
+    : null;
+  const dailyBounds = getDailyRateWindowBounds(clockMs, billingProfile.dailyResetUtcHour);
+  const initialTransactions: AccountBillingTransaction[] = [];
+  if (isPaygPlan && initialTopUpBreakdown) {
+    initialTransactions.push({
+      id: `tx_init_${accountId}_${clockMs}`,
+      timestampSimMs: clockMs,
+      type: 'api_credit_topup',
+      accountId,
+      providerId: plan.providerId,
+      amountUsd: initialTopUpBreakdown.netCreditsUsd,
+      balanceAfterUsd: initialTopUpBreakdown.netCreditsUsd,
+      noteEn: `Initial API credit deposit (${plan.name})`,
+      noteVi: `Nạp tín dụng API ban đầu (${plan.name})`,
+    });
+    if (initialTopUpBreakdown.feeUsd > 0) {
+      initialTransactions.push({
+        id: `tx_init_fee_${accountId}_${clockMs}`,
+        timestampSimMs: clockMs,
+        type: 'provider_fee',
+        accountId,
+        providerId: plan.providerId,
+        amountUsd: -initialTopUpBreakdown.feeUsd,
+        balanceAfterUsd: initialTopUpBreakdown.netCreditsUsd,
+        noteEn: `Platform credit purchase fee (${(initialTopUpBreakdown.feeRate * 100).toFixed(1)}%)`,
+        noteVi: `Phí nạp tín dụng nền tảng (${(initialTopUpBreakdown.feeRate * 100).toFixed(1)}%)`,
+      });
+    }
+  } else {
+    initialTransactions.push({
+      id: `tx_sub_${accountId}_${clockMs}`,
+      timestampSimMs: clockMs,
+      type: 'subscription_purchase',
+      accountId,
+      providerId: plan.providerId,
+      amountUsd: -plan.monthlyPrice,
+      balanceAfterUsd: null,
+      noteEn: `Activated monthly subscription (${plan.name})`,
+      noteVi: `Kích hoạt gói thuê bao tháng (${plan.name})`,
+    });
+  }
+
+  const baseAccount: AiAccountState = {
     id: accountId,
     providerId: plan.providerId,
     servingPlatformId: provider.defaultServingPlatformId,
@@ -784,25 +852,58 @@ export function purchaseProviderSubscription(
     allowedModelIds: [...plan.includedModelIds],
     maxConcurrency: plan.concurrencyLimit,
     activeConcurrency: 0,
-    budget:
-      plan.billingModel === 'pay_as_you_go_api'
-        ? {
-            billingModel: 'pay_as_you_go_api',
-            monthlyBudgetUsd:
-              plan.defaultMonthlySpendingCapUsd ?? plan.spendingAllowanceUsd ?? 350,
-            spentThisPeriodUsd: 0,
-            prepaidCreditBalanceUsd: plan.initialPrepaidCreditUsd ?? plan.purchaseCost,
-            totalPrepaidDepositedUsd: plan.initialPrepaidCreditUsd ?? plan.purchaseCost,
-            totalApiSpendUsd: 0,
-            autoRechargeEnabled: false,
-            autoRechargeThresholdUsd: 25,
-            autoRechargeAmountUsd: 100,
-          }
-        : {
-            billingModel: 'fixed_subscription',
-            monthlyBudgetUsd: null,
-            spentThisPeriodUsd: 0,
-          },
+    budget: isPaygPlan
+      ? {
+          billingModel: 'pay_as_you_go_api',
+          monthlyBudgetUsd:
+            plan.defaultMonthlySpendingCapUsd ?? plan.spendingAllowanceUsd ?? 350,
+          spentThisPeriodUsd: 0,
+          prepaidCreditBalanceUsd: initialTopUpBreakdown?.netCreditsUsd ?? initialGrossDeposit,
+          totalPrepaidDepositedUsd: initialGrossDeposit,
+          totalApiSpendUsd: 0,
+          autoRechargeEnabled: false,
+          autoRechargeThresholdUsd: 25,
+          autoRechargeAmountUsd: 100,
+        }
+      : {
+          billingModel: 'fixed_subscription',
+          monthlyBudgetUsd: null,
+          spentThisPeriodUsd: 0,
+        },
+    providerBillingModel: isPaygPlan ? billingProfile.apiBillingModel : 'subscription_quota',
+    rateLimitStrategy: isPaygPlan
+      ? billingProfile.apiRateLimitStrategy
+      : billingProfile.apiRateLimitStrategy === 'token_bucket'
+      ? 'token_bucket'
+      : 'rolling_window',
+    dailyRequestCount: 0,
+    dailyRequestWindowKey: dailyBounds.windowKey,
+    dailyRequestResetAtSimMs: dailyBounds.nextResetSimMs,
+    providerOverloadUntilSimMs: null,
+    billingTransactions: initialTransactions,
+  };
+
+  const tierInfo = resolveUsageTierForAccount(baseAccount, clockMs);
+  const coreWithSub: AiCoreState = {
+    ...core,
+    subscriptions: {
+      ...(core.subscriptions ?? {}),
+      [subscriptionId]: subscription,
+    },
+  };
+  const effLimits = getEffectiveAccountRateLimits(coreWithSub, baseAccount, null, clockMs);
+  const account: AiAccountState = {
+    ...baseAccount,
+    usageTierId: tierInfo.currentTier.id,
+    usageTierLevel: tierInfo.currentTier.level,
+    cumulativeQualifyingSpendUsd: tierInfo.qualifyingSpendUsd,
+    maxConcurrency: isPaygPlan
+      ? Math.max(plan.concurrencyLimit, tierInfo.currentTier.concurrencyLimit)
+      : plan.concurrencyLimit,
+    tokenBucket:
+      baseAccount.rateLimitStrategy === 'token_bucket'
+        ? createInitialTokenBucketState(effLimits, clockMs)
+        : null,
   };
 
   return {
@@ -851,34 +952,160 @@ export function topUpApiAccountCredits(
   accountId: string,
   amountUsd: number,
   nowMs?: number
-): { ok: boolean; nextCore: AiCoreState; addedUsd: number; reason?: string } {
+): {
+  ok: boolean;
+  nextCore: AiCoreState;
+  addedUsd: number;
+  netCreditsUsd?: number;
+  feeUsd?: number;
+  reason?: string;
+} {
   const acct = core.accounts[accountId];
   if (!acct) return { ok: false, nextCore: core, addedUsd: 0, reason: 'account_not_found' };
   const added = Math.max(0, Math.round(amountUsd * 100) / 100);
   if (added <= 0) return { ok: false, nextCore: core, addedUsd: 0, reason: 'invalid_amount' };
 
+  const clockMs = nowMs ?? acct.lastVerifiedAtSimMs ?? acct.createdAt ?? 0;
+  const breakdown = getCreditTopUpBreakdown(acct.providerId, added);
   const curBal = acct.budget.prepaidCreditBalanceUsd ?? 0;
   const curDep = acct.budget.totalPrepaidDepositedUsd ?? curBal;
-  const nextBal = Math.round((curBal + added) * 1_000_000) / 1_000_000;
+  const nextBal = Math.round((curBal + breakdown.netCreditsUsd) * 1_000_000) / 1_000_000;
+  const nextDep = Math.round((curDep + breakdown.grossAmountUsd) * 100) / 100;
+
+  const newTxs: AccountBillingTransaction[] = [
+    {
+      id: `tx_topup_${accountId}_${clockMs}_${Math.round(added * 100)}`,
+      timestampSimMs: clockMs,
+      type: 'api_credit_topup',
+      accountId,
+      providerId: acct.providerId,
+      amountUsd: breakdown.netCreditsUsd,
+      balanceAfterUsd: nextBal,
+      noteEn:
+        breakdown.feeUsd > 0
+          ? `Credit top-up ($${breakdown.grossAmountUsd.toFixed(2)} gross → $${breakdown.netCreditsUsd.toFixed(2)} net)`
+          : `Prepaid API credit top-up (+$${breakdown.netCreditsUsd.toFixed(2)})`,
+      noteVi:
+        breakdown.feeUsd > 0
+          ? `Nạp tín dụng ($${breakdown.grossAmountUsd.toFixed(2)} gộp → $${breakdown.netCreditsUsd.toFixed(2)} thực nhận)`
+          : `Nạp tín dụng API trả trước (+$${breakdown.netCreditsUsd.toFixed(2)})`,
+    },
+  ];
+  if (breakdown.feeUsd > 0) {
+    newTxs.push({
+      id: `tx_fee_${accountId}_${clockMs}_${Math.round(added * 100)}`,
+      timestampSimMs: clockMs,
+      type: 'provider_fee',
+      accountId,
+      providerId: acct.providerId,
+      amountUsd: -breakdown.feeUsd,
+      balanceAfterUsd: nextBal,
+      noteEn: `Platform credit purchase fee (${(breakdown.feeRate * 100).toFixed(1)}%)`,
+      noteVi: `Phí mua tín dụng nền tảng (${(breakdown.feeRate * 100).toFixed(1)}%)`,
+    });
+  }
+
+  const draftAcct: AiAccountState = {
+    ...acct,
+    lastVerifiedAtSimMs: nowMs ?? acct.lastVerifiedAtSimMs ?? null,
+    budget: {
+      ...acct.budget,
+      billingModel: acct.budget.billingModel ?? 'pay_as_you_go_api',
+      prepaidCreditBalanceUsd: nextBal,
+      totalPrepaidDepositedUsd: nextDep,
+    },
+    billingTransactions: [...newTxs, ...(acct.billingTransactions ?? [])].slice(0, 120),
+  };
+
+  const tierInfo = resolveUsageTierForAccount(draftAcct, clockMs);
+  const effLimits = getEffectiveAccountRateLimits(core, draftAcct, null, clockMs);
+  const upgradedAcct: AiAccountState = {
+    ...draftAcct,
+    usageTierId: tierInfo.currentTier.id,
+    usageTierLevel: tierInfo.currentTier.level,
+    cumulativeQualifyingSpendUsd: tierInfo.qualifyingSpendUsd,
+    maxConcurrency: Math.max(draftAcct.maxConcurrency, tierInfo.currentTier.concurrencyLimit),
+    tokenBucket:
+      resolveAccountRateLimitStrategy(draftAcct) === 'token_bucket'
+        ? refillTokenBucket(draftAcct.tokenBucket, effLimits, clockMs)
+        : draftAcct.tokenBucket,
+  };
+
   return {
     ok: true,
-    addedUsd: added,
+    addedUsd: breakdown.netCreditsUsd,
+    netCreditsUsd: breakdown.netCreditsUsd,
+    feeUsd: breakdown.feeUsd,
     nextCore: {
       ...core,
       accounts: {
         ...core.accounts,
-        [accountId]: {
-          ...acct,
-          lastVerifiedAtSimMs: nowMs ?? acct.lastVerifiedAtSimMs ?? null,
-          budget: {
-            ...acct.budget,
-            billingModel: acct.budget.billingModel ?? 'pay_as_you_go_api',
-            prepaidCreditBalanceUsd: nextBal,
-            totalPrepaidDepositedUsd: Math.round((curDep + added) * 100) / 100,
-          },
-        },
+        [accountId]: upgradedAcct,
       },
     },
+  };
+}
+
+export interface CreditOverageSplit {
+  creditUsedUsd: number;
+  overageUsd: number;
+  creditBalanceAfterUsd: number;
+  authorized: boolean;
+  reason?: 'insufficient_prepaid_credits' | 'insufficient_wallet_for_overage';
+}
+
+function roundUsd6(n: number): number {
+  return Math.round(n * 1_000_000) / 1_000_000;
+}
+
+/**
+ * Authoritative two-source billing split for usage-based API accounts:
+ * 1) Purchased AI credits are ALWAYS consumed first.
+ * 2) Only usage strictly exceeding remaining credits may charge the designated wallet,
+ *    and ONLY when `creditOveragesEnabled === true` and wallet funds are sufficient.
+ * Never charges the same amount to both funding sources.
+ */
+export function splitCreditAndOverage(params: {
+  costUsd: number;
+  prepaidCreditBalanceUsd: number;
+  creditOveragesEnabled: boolean;
+  walletBalanceUsd?: number;
+}): CreditOverageSplit {
+  const cost = Math.max(0, roundUsd6(params.costUsd));
+  const credit = Math.max(0, roundUsd6(params.prepaidCreditBalanceUsd));
+  const creditUsed = roundUsd6(Math.min(credit, cost));
+  const overageNeeded = roundUsd6(Math.max(0, cost - creditUsed));
+  const creditAfter = roundUsd6(Math.max(0, credit - creditUsed));
+
+  if (overageNeeded > 1e-9) {
+    if (!params.creditOveragesEnabled) {
+      return {
+        creditUsedUsd: 0,
+        overageUsd: 0,
+        creditBalanceAfterUsd: credit,
+        authorized: false,
+        reason: 'insufficient_prepaid_credits',
+      };
+    }
+    if (
+      typeof params.walletBalanceUsd === 'number' &&
+      params.walletBalanceUsd + 1e-9 < overageNeeded
+    ) {
+      return {
+        creditUsedUsd: 0,
+        overageUsd: 0,
+        creditBalanceAfterUsd: credit,
+        authorized: false,
+        reason: 'insufficient_wallet_for_overage',
+      };
+    }
+  }
+
+  return {
+    creditUsedUsd: creditUsed,
+    overageUsd: overageNeeded,
+    creditBalanceAfterUsd: creditAfter,
+    authorized: true,
   };
 }
 
@@ -887,6 +1114,7 @@ export function updateApiAccountBillingSettings(
   accountId: string,
   settings: {
     monthlyBudgetUsd?: number | null;
+    creditOveragesEnabled?: boolean;
     autoRechargeEnabled?: boolean;
     autoRechargeThresholdUsd?: number;
     autoRechargeAmountUsd?: number;
@@ -895,6 +1123,63 @@ export function updateApiAccountBillingSettings(
 ): AiCoreState {
   const acct = core.accounts[accountId];
   if (!acct) return core;
+  const nextCap =
+    settings.monthlyBudgetUsd !== undefined
+      ? settings.monthlyBudgetUsd
+      : acct.budget.monthlyBudgetUsd;
+  const capChanged =
+    settings.monthlyBudgetUsd !== undefined &&
+    settings.monthlyBudgetUsd !== acct.budget.monthlyBudgetUsd;
+  const nextOverages =
+    settings.creditOveragesEnabled !== undefined
+      ? Boolean(settings.creditOveragesEnabled)
+      : Boolean(acct.budget.creditOveragesEnabled);
+  const overagesChanged =
+    settings.creditOveragesEnabled !== undefined &&
+    nextOverages !== Boolean(acct.budget.creditOveragesEnabled);
+  const clockMs = nowMs ?? acct.lastVerifiedAtSimMs ?? acct.createdAt ?? 0;
+  const addedTx: AccountBillingTransaction[] = [];
+  if (capChanged) {
+    addedTx.push({
+      id: `tx_cap_${accountId}_${clockMs}`,
+      timestampSimMs: clockMs,
+      type: 'spending_cap_change' as const,
+      accountId,
+      providerId: acct.providerId,
+      amountUsd: nextCap ?? 0,
+      balanceAfterUsd: acct.budget.prepaidCreditBalanceUsd ?? null,
+      noteEn:
+        nextCap === null
+          ? 'Removed user monthly spending cap'
+          : `Updated monthly spending cap to $${nextCap.toFixed(2)}`,
+      noteVi:
+        nextCap === null
+          ? 'Đã gỡ trần chi tiêu tháng'
+          : `Cập nhật trần chi tiêu tháng thành $${nextCap.toFixed(2)}`,
+    });
+  }
+  if (overagesChanged) {
+    addedTx.push({
+      id: `tx_overage_cfg_${accountId}_${clockMs}_${nextOverages ? 'on' : 'off'}`,
+      timestampSimMs: clockMs,
+      type: 'spending_cap_change' as const,
+      accountId,
+      providerId: acct.providerId,
+      amountUsd: 0,
+      balanceAfterUsd: acct.budget.prepaidCreditBalanceUsd ?? null,
+      noteEn: nextOverages
+        ? 'Enabled AI credit overages (wallet billed after credits reach zero)'
+        : 'Disabled AI credit overages (usage pauses at zero credits)',
+      noteVi: nextOverages
+        ? 'Đã bật chi vượt hạn mức tín dụng AI (trừ ví sau khi hết tín dụng)'
+        : 'Đã tắt chi vượt hạn mức tín dụng AI (tạm dừng khi hết tín dụng)',
+    });
+  }
+  const nextTransactions: AccountBillingTransaction[] | undefined =
+    addedTx.length > 0
+      ? [...addedTx, ...(acct.billingTransactions ?? [])].slice(0, 120)
+      : acct.billingTransactions;
+
   return {
     ...core,
     accounts: {
@@ -902,12 +1187,11 @@ export function updateApiAccountBillingSettings(
       [accountId]: {
         ...acct,
         lastVerifiedAtSimMs: nowMs ?? acct.lastVerifiedAtSimMs ?? null,
+        billingTransactions: nextTransactions,
         budget: {
           ...acct.budget,
-          monthlyBudgetUsd:
-            settings.monthlyBudgetUsd !== undefined
-              ? settings.monthlyBudgetUsd
-              : acct.budget.monthlyBudgetUsd,
+          monthlyBudgetUsd: nextCap,
+          creditOveragesEnabled: nextOverages,
           autoRechargeEnabled:
             settings.autoRechargeEnabled !== undefined
               ? settings.autoRechargeEnabled
@@ -1494,7 +1778,8 @@ export function getAccountCanonicalStatus(
   accountId: string,
   clockMs: number,
   requiredTokens = 1,
-  estimatedRequestCostUsd = 0.01
+  estimatedRequestCostUsd = 0.01,
+  walletBalanceUsd?: number
 ): AccountCanonicalStatus {
   const core = reconcileAllPools(rawCore, clockMs);
   const acct = core.accounts[accountId];
@@ -1533,6 +1818,8 @@ export function getAccountCanonicalStatus(
         prepaidCreditBalanceUsd: null,
         availablePrepaidAfterReservationsUsd: null,
         creditStatus: 'not_applicable',
+        creditOveragesEnabled: false,
+        overageActive: false,
         autoRechargeEnabled: false,
         autoRechargeThresholdUsd: 0,
         autoRechargeAmountUsd: 0,
@@ -1625,21 +1912,28 @@ export function getAccountCanonicalStatus(
   const wkUtilPct =
     wkTotal > 0 ? Math.min(100, Math.round(((wkUsed + wkRes) / wkTotal) * 100)) : 100;
 
-  // API Billing Credit
+  // API Billing Credit & Provider-Specific Billing Profile
   const billingModel =
     acct.budget.billingModel ??
     planSpec?.billingModel ??
     (typeof acct.budget.prepaidCreditBalanceUsd === 'number'
       ? 'pay_as_you_go_api'
       : 'fixed_subscription');
-  const isPaygApi =
-    billingModel === 'pay_as_you_go_api' ||
-    typeof acct.budget.prepaidCreditBalanceUsd === 'number';
-  const bypassSubQuotaInDemo = isDemoEdition() && isPaygApi;
+  const isPaygApi = isUsageBasedApiAccount(acct);
+  const profile = getProviderBillingProfile(acct.providerId);
+  const providerBillingModel = resolveAccountBillingModel(acct);
+  const rateLimitStrategy = resolveAccountRateLimitStrategy(acct);
+  const tierInfo = resolveUsageTierForAccount(acct, clockMs);
+  const selectedModel =
+    (sub?.selectedModelId ? core.models[sub.selectedModelId] : null) ??
+    (acct.allowedModelIds[0] ? core.models[acct.allowedModelIds[0]] : null) ??
+    null;
+  const effLimits = getEffectiveAccountRateLimits(core, acct, selectedModel, clockMs);
 
   const minReqTokens = Math.max(1, requiredTokens);
-  const sessExhausted = bypassSubQuotaInDemo ? false : !sess || sessRem < minReqTokens;
-  const wkExhausted = bypassSubQuotaInDemo ? false : !wk || wkRem < minReqTokens;
+  // Usage-based API accounts NEVER enforce fake 5h/weekly subscription token pools
+  const sessExhausted = isPaygApi ? false : !sess || sessRem < minReqTokens;
+  const wkExhausted = isPaygApi ? false : !wk || wkRem < minReqTokens;
   const prepaidBalance = isPaygApi
     ? Math.max(0, Math.round((acct.budget.prepaidCreditBalanceUsd ?? 0) * 1_000_000) / 1_000_000)
     : null;
@@ -1648,18 +1942,45 @@ export function getAccountCanonicalStatus(
       ? Math.max(0, Math.round((prepaidBalance - reservedCostUsd) * 1_000_000) / 1_000_000)
       : null;
   const minReqCost = Math.max(0.0001, estimatedRequestCostUsd);
-  const prepaidExhausted = isPaygApi && (availablePrepaid ?? 0) + 1e-9 < minReqCost;
+  const creditOveragesEnabled = isPaygApi && Boolean(acct.budget.creditOveragesEnabled);
+  const creditSplit = isPaygApi
+    ? splitCreditAndOverage({
+        costUsd: minReqCost,
+        prepaidCreditBalanceUsd: availablePrepaid ?? 0,
+        creditOveragesEnabled,
+        walletBalanceUsd,
+      })
+    : null;
+  const prepaidExhausted =
+    isPaygApi &&
+    creditSplit !== null &&
+    !creditSplit.authorized &&
+    creditSplit.reason === 'insufficient_prepaid_credits';
+  const walletOverageInsufficient =
+    isPaygApi &&
+    creditSplit !== null &&
+    !creditSplit.authorized &&
+    creditSplit.reason === 'insufficient_wallet_for_overage';
+  const overageActive =
+    isPaygApi &&
+    creditOveragesEnabled &&
+    (availablePrepaid ?? 0) <= 1e-9;
   const autoThresh = acct.budget.autoRechargeThresholdUsd ?? 25;
   const creditStatus: ApiCreditStatus = !isPaygApi
     ? 'not_applicable'
-    : prepaidExhausted
+    : (availablePrepaid ?? 0) <= 1e-9
     ? 'exhausted'
     : (availablePrepaid ?? 0) < Math.max(10, autoThresh)
     ? 'low'
     : 'verified_available';
 
-  // Billing & Account Restrictions
-  const capUsd = acct.budget.monthlyBudgetUsd ?? null;
+  // Billing & Account Restrictions (combining user cap and provider tier monthly spend ceiling)
+  const userCapUsd = acct.budget.monthlyBudgetUsd ?? null;
+  const tierCeilingUsd = isPaygApi ? effLimits.tierMonthlySpendCeilingUsd : null;
+  const capUsd =
+    userCapUsd !== null && tierCeilingUsd !== null
+      ? Math.min(userCapUsd, tierCeilingUsd)
+      : userCapUsd ?? tierCeilingUsd;
   const spentUsd = Math.max(0, Math.round(acct.budget.spentThisPeriodUsd * 1_000_000) / 1_000_000);
   const projectedSpendUsd = Math.round((spentUsd + reservedCostUsd) * 1_000_000) / 1_000_000;
   const remainingCapUsd =
@@ -1668,8 +1989,96 @@ export function getAccountCanonicalStatus(
       : null;
   const spendingCapReached = capUsd !== null && projectedSpendUsd + 1e-9 >= capUsd;
   const cooldownActive = Boolean(acct.cooldownUntilMs && clockMs < acct.cooldownUntilMs);
+  const overloadActive = Boolean(
+    acct.providerOverloadUntilSimMs && clockMs < acct.providerOverloadUntilSimMs
+  );
   const subStatus = sub ? sub.status : acct.subscriptionActive ? 'active' : 'expired';
   const subInactive = !acct.subscriptionActive || (sub !== null && sub.status !== 'active');
+
+  // Live Rate-Limit & Recovery State
+  const dailyBounds = getDailyRateWindowBounds(clockMs, profile.dailyResetUtcHour);
+  const rpdUsed =
+    acct.dailyRequestWindowKey === dailyBounds.windowKey
+      ? Math.max(0, acct.dailyRequestCount ?? 0)
+      : 0;
+  const rpdLimit = effLimits.rpdLimit;
+  const rpdExceeded = rpdLimit !== null && rpdUsed >= rpdLimit;
+
+  let rpmUsed = 0;
+  let tpmUsed = 0;
+  let itpmRemaining: number | null = null;
+  let itpmLimit: number | null = null;
+  let otpmRemaining: number | null = null;
+  let otpmLimit: number | null = null;
+  let rpmExceeded = false;
+  let tpmExceeded = false;
+  let retryAfterSimMs: number | null = null;
+
+  if (rateLimitStrategy === 'token_bucket') {
+    const bucket = refillTokenBucket(acct.tokenBucket, effLimits, clockMs);
+    rpmUsed = Math.max(0, Math.round(bucket.capacityRequests - bucket.availableRequests));
+    itpmRemaining = bucket.availableInputTokens;
+    itpmLimit = bucket.capacityInputTokens;
+    otpmRemaining = bucket.availableOutputTokens;
+    otpmLimit = bucket.capacityOutputTokens;
+    tpmUsed = Math.max(
+      0,
+      Math.round(
+        bucket.capacityInputTokens -
+          bucket.availableInputTokens +
+          (bucket.capacityOutputTokens - bucket.availableOutputTokens)
+      )
+    );
+    const singleTurnNeedIn = Math.min(
+      minReqTokens,
+      Math.max(1, Math.round(bucket.capacityInputTokens * 0.5))
+    );
+    const singleTurnNeedOut = Math.min(
+      Math.max(1, Math.round(minReqTokens * 0.2)),
+      Math.max(1, Math.round(bucket.capacityOutputTokens * 0.5))
+    );
+    if (bucket.availableRequests < 1) {
+      rpmExceeded = true;
+      retryAfterSimMs = clockMs + estimateTokenBucketWaitMs(bucket, 1, 0, 0);
+    } else if (
+      tpmUsed > 0 &&
+      (bucket.availableInputTokens < singleTurnNeedIn ||
+        bucket.availableOutputTokens < singleTurnNeedOut)
+    ) {
+      tpmExceeded = true;
+      retryAfterSimMs =
+        clockMs +
+        estimateTokenBucketWaitMs(bucket, 1, singleTurnNeedIn, singleTurnNeedOut);
+    }
+  } else {
+    const rateUsage = getRateWindowUsage(core.rateEvents[acct.id], clockMs, rateLimitStrategy);
+    rpmUsed = rateUsage.rpmUsed;
+    tpmUsed = rateUsage.tpmUsed;
+    if (rateLimitStrategy !== 'concurrency') {
+      const singleTurnNeedTpm = Math.min(
+        minReqTokens,
+        Math.max(1, Math.round(effLimits.tpmLimit * 0.5))
+      );
+      if (rpmUsed >= effLimits.rpmLimit) {
+        rpmExceeded = true;
+        retryAfterSimMs = rateUsage.earliestExpiryMs ?? clockMs + 60_000;
+      } else if (tpmUsed > 0 && tpmUsed + singleTurnNeedTpm > effLimits.tpmLimit) {
+        tpmExceeded = true;
+        retryAfterSimMs = rateUsage.earliestExpiryMs ?? clockMs + 60_000;
+      }
+    }
+  }
+
+  if (overloadActive && acct.providerOverloadUntilSimMs) {
+    retryAfterSimMs = Math.max(retryAfterSimMs ?? 0, acct.providerOverloadUntilSimMs);
+  }
+  if (rpdExceeded) {
+    retryAfterSimMs = Math.max(retryAfterSimMs ?? 0, dailyBounds.nextResetSimMs);
+  }
+
+  const effectiveMaxConcurrency = isPaygApi
+    ? Math.max(acct.maxConcurrency, effLimits.concurrencyLimit)
+    : acct.maxConcurrency;
 
   // Collect ALL active blocking reasons in strict priority order
   const reasons: AccountBlockingReason[] = [];
@@ -1677,11 +2086,16 @@ export function getAccountCanonicalStatus(
   if (acct.status !== 'active') reasons.push('account_disabled');
   if (subInactive) reasons.push('subscription_inactive');
   if (prepaidExhausted) reasons.push('insufficient_prepaid_credits');
+  if (walletOverageInsufficient) reasons.push('insufficient_wallet_for_overage');
   if (spendingCapReached) reasons.push('monthly_spending_cap_reached');
   if (sessExhausted) reasons.push('session_quota_exhausted');
   if (wkExhausted) reasons.push('weekly_quota_exhausted');
+  if (overloadActive) reasons.push('provider_overloaded');
+  if (rpdExceeded) reasons.push('rpd_limit_exceeded');
+  if (rpmExceeded) reasons.push('rpm_limit_exceeded');
+  if (tpmExceeded) reasons.push('tpm_limit_exceeded');
   if (cooldownActive) reasons.push('cooldown_active');
-  if (acct.activeConcurrency >= acct.maxConcurrency) {
+  if (acct.activeConcurrency >= effectiveMaxConcurrency) {
     reasons.push('concurrency_limit_reached');
   }
 
@@ -1692,10 +2106,10 @@ export function getAccountCanonicalStatus(
   let statusBadgeEn = acct.activeConcurrency > 0 ? `Running (${acct.activeConcurrency})` : 'Available';
   let statusBadgeVi = acct.activeConcurrency > 0 ? `Đang chạy (${acct.activeConcurrency})` : 'Sẵn sàng';
   let summaryEn = isPaygApi
-    ? `Ready — $${(availablePrepaid ?? 0).toFixed(2)} prepaid credit available.`
+    ? `Ready — $${(availablePrepaid ?? 0).toFixed(2)} balance (${tierInfo.currentTier.nameEn}).`
     : `Ready — ${sessRem.toLocaleString()} 5h tokens & ${wkRem.toLocaleString()} weekly tokens available.`;
   let summaryVi = isPaygApi
-    ? `Sẵn sàng — còn $${(availablePrepaid ?? 0).toFixed(2)} số dư API trả trước.`
+    ? `Sẵn sàng — còn $${(availablePrepaid ?? 0).toFixed(2)} (${tierInfo.currentTier.nameVi}).`
     : `Sẵn sàng — còn ${sessRem.toLocaleString()} token 5h & ${wkRem.toLocaleString()} token tuần.`;
   let actionHintEn: string | null = null;
   let actionHintVi: string | null = null;
@@ -1719,18 +2133,26 @@ export function getAccountCanonicalStatus(
     actionHintVi = 'Gia hạn gói đăng ký hoặc chuyển tài khoản.';
   } else if (primaryBlocker === 'insufficient_prepaid_credits') {
     severity = 'blocked';
-    statusBadgeEn = 'Prepaid Depleted';
+    statusBadgeEn = 'Balance Depleted';
     statusBadgeVi = 'Hết tín dụng API';
-    summaryEn = `API prepaid credit balance is $${(prepaidBalance ?? 0).toFixed(2)} (available $${(availablePrepaid ?? 0).toFixed(2)} after reservations).`;
-    summaryVi = `Số dư API trả trước là $${(prepaidBalance ?? 0).toFixed(2)} (khả dụng $${(availablePrepaid ?? 0).toFixed(2)} sau giữ chỗ).`;
-    actionHintEn = 'Top up API prepaid credits to resume automatically.';
-    actionHintVi = 'Nạp thêm tín dụng API trả trước để tiếp tục tự động.';
+    summaryEn = `API balance is $${(prepaidBalance ?? 0).toFixed(2)} (available $${(availablePrepaid ?? 0).toFixed(2)} after reservations) and AI credit overages are OFF.`;
+    summaryVi = `Số dư tín dụng API là $${(prepaidBalance ?? 0).toFixed(2)} (khả dụng $${(availablePrepaid ?? 0).toFixed(2)} sau giữ chỗ) và chi vượt hạn mức đang TẮT.`;
+    actionHintEn = 'Top up API credits, enable AI credit overages, or switch account.';
+    actionHintVi = 'Nạp thêm tín dụng API, bật chi vượt hạn mức hoặc chuyển tài khoản.';
+  } else if (primaryBlocker === 'insufficient_wallet_for_overage') {
+    severity = 'blocked';
+    statusBadgeEn = 'Wallet Insufficient';
+    statusBadgeVi = 'Ví không đủ tiền';
+    summaryEn = 'Purchased AI credits are exhausted and your designated wallet cannot cover additional overage usage.';
+    summaryVi = 'Tín dụng AI đã hết và ví tiền chính không đủ chi trả phần vượt mức.';
+    actionHintEn = 'Top up AI credits, earn funds into your wallet, or switch account.';
+    actionHintVi = 'Nạp thêm tín dụng AI, bổ sung tiền vào ví hoặc chuyển tài khoản.';
   } else if (primaryBlocker === 'monthly_spending_cap_reached') {
     severity = 'blocked';
     statusBadgeEn = 'Spending Cap Reached';
     statusBadgeVi = 'Chạm trần chi tiêu';
-    summaryEn = `Monthly spending cap reached ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Prepaid credits ($${(prepaidBalance ?? 0).toFixed(2)}) cannot be spent until the cap is raised or removed.`;
-    summaryVi = `Đã chạm trần chi tiêu tháng ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Số dư API ($${(prepaidBalance ?? 0).toFixed(2)}) chưa thể dùng cho tới khi nâng hoặc bỏ trần chi tiêu.`;
+    summaryEn = `Monthly spending cap reached ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Balance ($${(prepaidBalance ?? 0).toFixed(2)}) cannot be spent until the cap is raised.`;
+    summaryVi = `Đã chạm trần chi tiêu tháng ($${spentUsd.toFixed(2)} / $${(capUsd ?? 0).toFixed(2)}). Số dư ($${(prepaidBalance ?? 0).toFixed(2)}) chưa thể dùng cho tới khi nâng trần chi tiêu.`;
     actionHintEn = 'Raise or remove the Monthly Spending Cap to resume immediately.';
     actionHintVi = 'Nâng hoặc gỡ Trần chi tiêu hàng tháng để tiếp tục ngay.';
   } else if (primaryBlocker === 'session_quota_exhausted') {
@@ -1747,8 +2169,38 @@ export function getAccountCanonicalStatus(
     statusBadgeVi = 'Hết Quota tuần';
     summaryEn = `Weekly token pool exhausted (${wkRem.toLocaleString()} / ${wkTotal.toLocaleString()} remaining).`;
     summaryVi = `Hết hồ Quota tuần (còn ${wkRem.toLocaleString()} / ${wkTotal.toLocaleString()}).`;
-    actionHintEn = 'Wait for Monday weekly reset or switch account.';
+    actionHintEn = 'Wait for weekly reset or switch account.';
     actionHintVi = 'Chờ mốc hồi Quota tuần hoặc đổi tài khoản.';
+  } else if (primaryBlocker === 'provider_overloaded') {
+    severity = 'warning';
+    statusBadgeEn = 'Provider Overloaded';
+    statusBadgeVi = 'Quá tải tạm thời';
+    summaryEn = 'Shared-capacity provider is temporarily overloaded. Requests will resume automatically.';
+    summaryVi = 'Nền tảng dùng chung đang quá tải tạm thời. Hệ thống sẽ tự động tiếp tục.';
+    actionHintEn = 'Wait briefly for shared capacity to clear or switch account.';
+    actionHintVi = 'Chờ giây lát để tải hệ thống giảm hoặc đổi tài khoản.';
+  } else if (primaryBlocker === 'rpd_limit_exceeded') {
+    severity = 'blocked';
+    statusBadgeEn = 'Daily RPD Reached';
+    statusBadgeVi = 'Chạm RPD ngày';
+    summaryEn = `Daily request limit reached (${rpdUsed.toLocaleString()} / ${(rpdLimit ?? 0).toLocaleString()} RPD). Resets on next daily boundary.`;
+    summaryVi = `Đã chạm giới hạn yêu cầu trong ngày (${rpdUsed.toLocaleString()} / ${(rpdLimit ?? 0).toLocaleString()} RPD). Tự hồi vào mốc sang ngày.`;
+    actionHintEn = 'Wait for daily RPD reset, upgrade usage tier, or switch account.';
+    actionHintVi = 'Chờ mốc hồi RPD ngày, lên hạng sử dụng, hoặc đổi tài khoản.';
+  } else if (primaryBlocker === 'rpm_limit_exceeded' || primaryBlocker === 'tpm_limit_exceeded') {
+    severity = 'warning';
+    statusBadgeEn = primaryBlocker === 'rpm_limit_exceeded' ? 'RPM Rate Limited' : 'TPM Rate Limited';
+    statusBadgeVi = primaryBlocker === 'rpm_limit_exceeded' ? 'Chạm giới hạn RPM' : 'Chạm giới hạn TPM';
+    summaryEn =
+      rateLimitStrategy === 'token_bucket'
+        ? 'Continuous token bucket is refilling. Requests will resume automatically within seconds.'
+        : 'Per-minute request/token throughput window is saturated. Auto-resumes as window rolls over.';
+    summaryVi =
+      rateLimitStrategy === 'token_bucket'
+        ? 'Xô token đang hồi liên tục. Yêu cầu sẽ tự động tiếp tục sau vài giây.'
+        : 'Cửa sổ thông lượng mỗi phút đang đầy. Sẽ tự hồi khi cửa sổ trượt qua.';
+    actionHintEn = 'Wait briefly for rate-limit refill or switch account.';
+    actionHintVi = 'Chờ giới hạn tốc độ tự hồi hoặc đổi tài khoản.';
   } else if (primaryBlocker === 'cooldown_active') {
     severity = 'blocked';
     statusBadgeEn = 'Cooldown';
@@ -1759,15 +2211,15 @@ export function getAccountCanonicalStatus(
     actionHintVi = 'Chờ giây lát để hết thời gian làm mát.';
   } else if (primaryBlocker === 'concurrency_limit_reached') {
     severity = 'warning';
-    statusBadgeEn = `Busy (${acct.activeConcurrency}/${acct.maxConcurrency})`;
-    statusBadgeVi = `Đầy luồng (${acct.activeConcurrency}/${acct.maxConcurrency})`;
-    summaryEn = `All ${acct.maxConcurrency} concurrency slots are currently busy.`;
-    summaryVi = `Toàn bộ ${acct.maxConcurrency} luồng đồng thời đang bận.`;
+    statusBadgeEn = `Busy (${acct.activeConcurrency}/${effectiveMaxConcurrency})`;
+    statusBadgeVi = `Đầy luồng (${acct.activeConcurrency}/${effectiveMaxConcurrency})`;
+    summaryEn = `All ${effectiveMaxConcurrency} concurrency slots are currently busy.`;
+    summaryVi = `Toàn bộ ${effectiveMaxConcurrency} luồng đồng thời đang bận.`;
     actionHintEn = 'Will auto-resume as soon as an active task finishes.';
     actionHintVi = 'Sẽ tự tiếp tục ngay khi một luồng đang chạy hoàn tất.';
   } else if (
     creditStatus === 'low' ||
-    (!bypassSubQuotaInDemo && (sessUtilPct >= 85 || wkUtilPct >= 85))
+    (!isPaygApi && (sessUtilPct >= 85 || wkUtilPct >= 85))
   ) {
     severity = 'warning';
   }
@@ -1782,21 +2234,21 @@ export function getAccountCanonicalStatus(
     lastVerifiedAtSimMs: acct.lastVerifiedAtSimMs ?? null,
     accountScopeLabel: `${providerName} · ${planSpec?.name ?? acct.planId}`,
     quota: {
-      sessionPoolId: sess?.id ?? null,
-      sessionTotalTokens: sessTotal,
-      sessionUsedTokens: sessUsed,
-      sessionReservedTokens: sessRes,
-      sessionRemainingTokens: sessRem,
-      sessionUtilizationPct: sessUtilPct,
-      sessionResetAt: sess?.sessionResetAt ?? null,
-      sessionActive: Boolean(sess && sess.sessionStartedAt !== null),
-      weeklyPoolId: wk?.id ?? null,
-      weeklyTotalTokens: wkTotal,
-      weeklyUsedTokens: wkUsed,
-      weeklyReservedTokens: wkRes,
-      weeklyRemainingTokens: wkRem,
-      weeklyUtilizationPct: wkUtilPct,
-      weeklyResetAt: wk?.nextResetAt ?? null,
+      sessionPoolId: isPaygApi ? null : sess?.id ?? null,
+      sessionTotalTokens: isPaygApi ? 0 : sessTotal,
+      sessionUsedTokens: isPaygApi ? 0 : sessUsed,
+      sessionReservedTokens: isPaygApi ? 0 : sessRes,
+      sessionRemainingTokens: isPaygApi ? 0 : sessRem,
+      sessionUtilizationPct: isPaygApi ? 0 : sessUtilPct,
+      sessionResetAt: isPaygApi ? null : sess?.sessionResetAt ?? null,
+      sessionActive: isPaygApi ? false : Boolean(sess && sess.sessionStartedAt !== null),
+      weeklyPoolId: isPaygApi ? null : wk?.id ?? null,
+      weeklyTotalTokens: isPaygApi ? 0 : wkTotal,
+      weeklyUsedTokens: isPaygApi ? 0 : wkUsed,
+      weeklyReservedTokens: isPaygApi ? 0 : wkRes,
+      weeklyRemainingTokens: isPaygApi ? 0 : wkRem,
+      weeklyUtilizationPct: isPaygApi ? 0 : wkUtilPct,
+      weeklyResetAt: isPaygApi ? null : wk?.nextResetAt ?? null,
       quotaHealthy: !sessExhausted && !wkExhausted,
     },
     credit: {
@@ -1806,6 +2258,8 @@ export function getAccountCanonicalStatus(
       prepaidCreditBalanceUsd: prepaidBalance,
       availablePrepaidAfterReservationsUsd: availablePrepaid,
       creditStatus,
+      creditOveragesEnabled,
+      overageActive,
       autoRechargeEnabled: Boolean(acct.budget.autoRechargeEnabled),
       autoRechargeThresholdUsd: autoThresh,
       autoRechargeAmountUsd: acct.budget.autoRechargeAmountUsd ?? 100,
@@ -1817,7 +2271,7 @@ export function getAccountCanonicalStatus(
       reservedWeeklyTokens,
       reservedCostUsd,
       activeConcurrency: acct.activeConcurrency,
-      maxConcurrency: acct.maxConcurrency,
+      maxConcurrency: effectiveMaxConcurrency,
     },
     restrictions: {
       accountStatus: acct.status,
@@ -1831,6 +2285,39 @@ export function getAccountCanonicalStatus(
       spendingCapReached,
       cooldownUntilMs: acct.cooldownUntilMs ?? null,
       cooldownActive,
+    },
+    billingProfile: {
+      providerBillingModel,
+      rateLimitStrategy,
+      usesSubscriptionQuotaPools: !isPaygApi,
+      subscriptionResetModel: isPaygApi ? null : profile.subscriptionResetModel,
+      subscriptionSessionWindowHours: isPaygApi ? null : profile.subscriptionSessionWindowHours,
+      usageTierId: tierInfo.currentTier.id,
+      usageTierLevel: tierInfo.currentTier.level,
+      usageTierNameEn: tierInfo.currentTier.nameEn,
+      usageTierNameVi: tierInfo.currentTier.nameVi,
+      cumulativeQualifyingSpendUsd: tierInfo.qualifyingSpendUsd,
+      nextTierNameEn: tierInfo.nextTier?.nameEn ?? null,
+      nextTierNameVi: tierInfo.nextTier?.nameVi ?? null,
+      nextTierSpendNeededUsd: tierInfo.spendNeededForNextTierUsd,
+      tierMonthlySpendCeilingUsd: tierCeilingUsd,
+      creditTopUpFeeRate: profile.creditTopUpFeeRate,
+    },
+    rateLimits: {
+      strategy: rateLimitStrategy,
+      rpmUsed,
+      rpmLimit: effLimits.rpmLimit,
+      tpmUsed,
+      tpmLimit: effLimits.tpmLimit,
+      itpmRemaining,
+      itpmLimit,
+      otpmRemaining,
+      otpmLimit,
+      rpdUsed,
+      rpdLimit,
+      rpdResetAtSimMs: rpdLimit !== null ? dailyBounds.nextResetSimMs : null,
+      providerOverloadUntilSimMs: overloadActive ? acct.providerOverloadUntilSimMs ?? null : null,
+      retryAfterSimMs,
     },
     eligible,
     blockingReason: primaryBlocker,
@@ -1995,12 +2482,11 @@ export function diagnoseSubscriptionQuota(
       reasons.push('spending_budget_exhausted');
     }
   }
-  const isDemoPayg =
-    isDemoEdition() &&
+  const isPaygDiag =
     acct !== undefined &&
     (acct.budget.billingModel === 'pay_as_you_go_api' ||
       typeof acct.budget.prepaidCreditBalanceUsd === 'number');
-  if (!isDemoPayg) {
+  if (!isPaygDiag) {
     if (!sess || sess.remainingTokens <= 0) reasons.push('session_quota_exhausted');
     if (!wk || wk.remainingTokens <= 0) reasons.push('weekly_quota_exhausted');
   }
@@ -2283,7 +2769,7 @@ export function migrateAndDeduplicateAiCore(
         };
 
     nextSubs[canonicalSubId] = sub;
-    nextAccounts[acct.id] = {
+    const migratedDraftAcct: AiAccountState = {
       ...acct,
       providerId: migratedProviderId,
       servingPlatformId: migratedPlatformId,
@@ -2299,6 +2785,43 @@ export function migrateAndDeduplicateAiCore(
       subscriptionInstanceId: canonicalSubId,
       subscriptionActive: subStatus === 'active',
       status: acct.removedAt ? 'inactive' : subStatus === 'active' ? 'active' : 'expired',
+    };
+    const migProfile = getProviderBillingProfile(migratedProviderId);
+    const migBillingModel = resolveAccountBillingModel(migratedDraftAcct);
+    const migRateStrategy = resolveAccountRateLimitStrategy(migratedDraftAcct);
+    const migTier = resolveUsageTierForAccount(migratedDraftAcct, clockMs);
+    const migEffLimits = getEffectiveAccountRateLimits(
+      { ...reconciled, subscriptions: nextSubs },
+      migratedDraftAcct,
+      null,
+      clockMs
+    );
+    const migDailyBounds = getDailyRateWindowBounds(clockMs, migProfile.dailyResetUtcHour);
+    const migDailySame = migratedDraftAcct.dailyRequestWindowKey === migDailyBounds.windowKey;
+
+    nextAccounts[acct.id] = {
+      ...migratedDraftAcct,
+      providerBillingModel: migBillingModel,
+      rateLimitStrategy: migRateStrategy,
+      usageTierId: migTier.currentTier.id,
+      usageTierLevel: migTier.currentTier.level,
+      cumulativeQualifyingSpendUsd: Math.max(
+        migratedDraftAcct.cumulativeQualifyingSpendUsd ?? 0,
+        getQualifyingSpendForTier(migratedDraftAcct)
+      ),
+      maxConcurrency: isUsageBasedApiAccount(migratedDraftAcct)
+        ? Math.max(migratedDraftAcct.maxConcurrency, migTier.currentTier.concurrencyLimit)
+        : migratedDraftAcct.maxConcurrency,
+      tokenBucket:
+        migRateStrategy === 'token_bucket'
+          ? migratedDraftAcct.tokenBucket
+            ? refillTokenBucket(migratedDraftAcct.tokenBucket, migEffLimits, clockMs)
+            : createInitialTokenBucketState(migEffLimits, clockMs)
+          : migratedDraftAcct.tokenBucket ?? null,
+      dailyRequestCount: migDailySame ? Math.max(0, migratedDraftAcct.dailyRequestCount ?? 0) : 0,
+      dailyRequestWindowKey: migDailyBounds.windowKey,
+      dailyRequestResetAtSimMs: migDailyBounds.nextResetSimMs,
+      billingTransactions: migratedDraftAcct.billingTransactions ?? [],
     };
   }
 

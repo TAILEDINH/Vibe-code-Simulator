@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_agi_frontier",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 43.875,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_narrow_vs_general_seg_1",
+      "segmentId": "s1_narrow_vs_general_seg_1",
+      "startSec": 0.0,
+      "endSec": 7.458,
+      "frames": 179
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_narrow_vs_general_seg_2",
+      "segmentId": "s1_narrow_vs_general_seg_2",
+      "startSec": 7.458,
+      "endSec": 14.667,
+      "frames": 173
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_general_intelligence_seg_1",
+      "segmentId": "s2_general_intelligence_seg_1",
+      "startSec": 14.667,
+      "endSec": 22.083,
+      "frames": 178
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_general_intelligence_seg_2",
+      "segmentId": "s2_general_intelligence_seg_2",
+      "startSec": 22.083,
+      "endSec": 29.375,
+      "frames": 175
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_long_horizon_rd_seg_1",
+      "segmentId": "s3_long_horizon_rd_seg_1",
+      "startSec": 29.375,
+      "endSec": 36.583,
+      "frames": 173
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_long_horizon_rd_seg_2",
+      "segmentId": "s3_long_horizon_rd_seg_2",
+      "startSec": 36.583,
+      "endSec": 43.875,
+      "frames": 175
+    }
+  ]
+}

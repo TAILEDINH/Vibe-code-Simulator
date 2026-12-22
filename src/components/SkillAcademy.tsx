@@ -1,10 +1,16 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
-import { GraduationCap, PlayCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, GraduationCap, PlayCircle } from 'lucide-react';
 import { SKILL_DEFINITIONS, SKILL_ORDER } from '../data/skills';
 import { getDict } from '../i18n';
+import { getCompetencyUiCopy } from '../i18n/competencyCopy';
 import { GameState, SkillId } from '../types/game';
 import type { AcademyTrackId, QuizSubmissionEvaluation } from '../core/academy/types';
-import { getCanonicalAcademyProgress } from '../core/academy';
+import {
+  evaluatePlayerCompetencies,
+  getCanonicalAcademyProgress,
+} from '../core/academy';
+import { formatGuideUi, getAcademyNavCopy } from '../core/guide';
 import { getSkillProgressSnapshot } from '../core/skills';
 import { GLOSSARY_VIDEO_CATALOG } from '../core/academy/glossaryVideoCatalog';
 import { AcademyQuizPanel } from './AcademyQuizPanel';
@@ -40,73 +46,14 @@ interface SkillAcademyProps {
   onDismissAcademyRecommendation?: (recommendationId: string) => void;
   onSaveLessonStep?: (lessonId: string, step: number) => void;
   onCompleteLesson?: (lessonId: string) => void;
+  returnContext?: {
+    window: 'development' | 'products';
+    devView?: string;
+    productId?: string | null;
+    targetConceptId?: string | null;
+  } | null;
+  onReturnToContext?: () => void;
 }
-
-const PRIMARY_SKILL_ACTIVITIES: Record<
-  SkillId,
-  { vi: string[]; en: string[] }
-> = {
-  design: {
-    vi: [
-      'Học viện Thiết kế UI/UX (8 bài học + chứng chỉ)',
-      'Giai đoạn Thiết kế giao diện khi tạo Sản phẩm mới',
-      'Nâng cấp Sản phẩm hạng mục Cải thiện UI/UX',
-    ],
-    en: [
-      'Design Skills Academy (8 lessons + track bonus)',
-      'UI/UX Design stage during New Product Creation',
-      'Product Upgrades focused on UI/UX Redesign',
-    ],
-  },
-  technical: {
-    vi: [
-      'Học viện Kỹ thuật (8 bài học + chứng chỉ)',
-      'Giai đoạn Kiến trúc, Lập trình & Kiểm thử QA khi tạo Sản phẩm',
-      'Nâng cấp Tính năng mới, Sửa lỗi, Tái cấu trúc, Hiệu năng & Bảo mật',
-    ],
-    en: [
-      'Technical Skills Academy (8 lessons + track bonus)',
-      'Architecture, Implementation & QA stages on New Products',
-      'Product Upgrades: New Features, Bug Fixes, Refactoring, Performance & Security',
-    ],
-  },
-  product: {
-    vi: [
-      'Học viện Sản phẩm (8 bài học + chứng chỉ)',
-      'Lập kế hoạch, Nghiên cứu, Đánh giá & Bàn giao Sản phẩm',
-      'Nâng cấp Tính năng mới, Chiến lược & Nghiên cứu Thị trường',
-    ],
-    en: [
-      'Product Skills Academy (8 lessons + track bonus)',
-      'Planning, Discovery & Product Delivery milestones',
-      'Product Upgrades (Features & Strategy) + Business Strategy',
-    ],
-  },
-  business: {
-    vi: [
-      'Học viện Kinh doanh (8 bài học + chứng chỉ)',
-      'Chiến dịch Marketing & Áp dụng Chiến lược Định giá/Mô hình doanh thu',
-      'Nâng cấp Nội dung & Mô hình Kinh doanh + Bàn giao Sản phẩm',
-    ],
-    en: [
-      'Business Skills Academy (8 lessons + track bonus)',
-      'Marketing Campaigns & Business Strategy / Pricing updates',
-      'Content & Business Upgrades + Product Delivery',
-    ],
-  },
-  ai: {
-    vi: [
-      'Học viện Điều phối AI (10 bài học + chứng chỉ)',
-      'Điều phối Agent qua các giai đoạn Thiết kế, Kiến trúc, Code & QA',
-      'Hoàn thành Hợp đồng Vibe Studio & Nâng cấp quy trình AI',
-    ],
-    en: [
-      'AI Skills Academy (10 lessons + track bonus)',
-      'Steering AI Agents across Design, Architecture, Coding & QA',
-      'Vibe Studio Client Contracts & AI-assisted Product Upgrades',
-    ],
-  },
-};
 
 export function SkillAcademy({
   state,
@@ -116,6 +63,8 @@ export function SkillAcademy({
   onDismissAcademyRecommendation,
   onSaveLessonStep,
   onCompleteLesson,
+  returnContext = null,
+  onReturnToContext,
 }: SkillAcademyProps) {
   const [academyTab, setAcademyTab] = useState<AcademyViewTab>('hub');
   const [selectedSkill, setSelectedSkill] = useState<SkillId | 'all'>(
@@ -123,7 +72,16 @@ export function SkillAcademy({
   );
   const [activeVideoConcept, setActiveVideoConcept] = useState<ConceptKey | null>(null);
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
+  const academyNav = getAcademyNavCopy(state.locale);
+  const compCopy = getCompetencyUiCopy(state.locale);
+  const compSnapshot = evaluatePlayerCompetencies(state.academy, state.skills);
+  const targetConceptCompleted = Boolean(
+    returnContext?.targetConceptId &&
+      Object.values(compSnapshot.byId).some(
+        (c) => c.def.conceptId === returnContext.targetConceptId && c.acquired
+      )
+  );
 
   const initialTrackId: AcademyTrackId | null =
     initialSkillFilter !== 'all' ? (initialSkillFilter as AcademyTrackId) : null;
@@ -143,6 +101,49 @@ export function SkillAcademy({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {returnContext && onReturnToContext && (
+        <div
+          className="card"
+          data-testid="academy-return-context-bar"
+          style={{
+            padding: '8px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            flexWrap: 'wrap',
+            background: targetConceptCompleted
+              ? 'var(--status-success-bg, var(--teal-soft))'
+              : 'var(--bg-tint)',
+            borderColor: targetConceptCompleted
+              ? 'var(--status-success-border, var(--teal-dark))'
+              : 'var(--border-subtle)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, fontWeight: 700 }}>
+            {targetConceptCompleted ? (
+              <CheckCircle2 size={15} color="var(--teal-dark)" />
+            ) : (
+              <GraduationCap size={15} color="var(--amber-dark)" />
+            )}
+            <span>
+              {targetConceptCompleted
+                ? compCopy.lessonCompletedReady
+                : compCopy.lockedMethodHint}
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${targetConceptCompleted ? 'btn-primary' : 'btn-outline'}`}
+            onClick={onReturnToContext}
+          >
+            <ArrowLeft size={13} />
+            {returnContext.window === 'products'
+              ? compCopy.returnToProduct
+              : compCopy.returnToProject}
+          </button>
+        </div>
+      )}
       {/* Top Academy Navigation (NO passive GameClock timer courses!) */}
       <div
         style={{
@@ -160,7 +161,7 @@ export function SkillAcademy({
             onClick={() => setAcademyTab('hub')}
           >
             <GraduationCap size={13} />
-            {isVi ? 'Trung tâm 5 Học viện' : '5 Learning Academies'}
+            {academyNav.tabHub}
           </button>
           <button
             type="button"
@@ -168,7 +169,7 @@ export function SkillAcademy({
             onClick={() => setAcademyTab('skills')}
           >
             <GameIcon name="skills" size={13} />
-            {isVi ? 'Hồ sơ Kỹ năng Thực tế' : 'Skill Profile & XP'}
+            {academyNav.tabSkills}
           </button>
           <button
             type="button"
@@ -176,7 +177,7 @@ export function SkillAcademy({
             onClick={() => setAcademyTab('labs')}
           >
             <GameIcon name="lab" size={13} />
-            {isVi ? 'Phòng Thí nghiệm Tương tác (6)' : 'Interactive Labs (6)'}
+            {academyNav.tabLabs}
           </button>
           <button
             type="button"
@@ -184,16 +185,16 @@ export function SkillAcademy({
             onClick={() => setAcademyTab('concepts')}
           >
             <GameIcon name="knowledge" size={13} />
-            {isVi
-              ? `Thư viện Video Minh họa (${CONCEPT_VISUAL_LIBRARY.length})`
-              : `Visual Glossary Videos (${CONCEPT_VISUAL_LIBRARY.length})`}
+            {formatGuideUi(academyNav.tabGlossary, { count: CONCEPT_VISUAL_LIBRARY.length })}
           </button>
         </div>
 
-        <span className="pill pill-teal mono" data-testid="academy-canonical-counter">
-          {canonicalProgress.completedCount}/{canonicalProgress.totalLessons}{' '}
-          {isVi ? 'Bài học Hoàn thành' : 'Lessons Completed'}
-        </span>
+        {academyTab !== 'hub' && (
+          <span className="mono" style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }} data-testid="academy-canonical-counter">
+            {canonicalProgress.completedCount}/{canonicalProgress.totalLessons}{' '}
+            {academyNav.lessonsCompleted}
+          </span>
+        )}
       </div>
 
       {academyTab === 'hub' && (
@@ -242,7 +243,7 @@ export function SkillAcademy({
               className="btn btn-primary btn-sm"
               onClick={() => setAcademyTab('hub')}
             >
-              {isVi ? 'Vào 5 Học viện Thực hành' : 'Open 5 Practical Academies'}
+              {academyNav.openPracticalAcademies}
             </button>
           </div>
 
@@ -254,10 +255,10 @@ export function SkillAcademy({
               gap: 12,
             }}
           >
-            <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: 13 }}>
-                  {isVi ? 'Hoạt động Rèn luyện Chính' : 'Primary XP Activities'}
+                <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
+                  {isVi ? 'Tiến độ Kỹ năng' : 'Skill Progress'}
                 </strong>
                 {selectedSkill !== 'all' && (
                   <button
@@ -272,33 +273,64 @@ export function SkillAcademy({
               {(selectedSkill === 'all' ? SKILL_ORDER : [selectedSkill]).map((sk) => {
                 const def = SKILL_DEFINITIONS[sk];
                 const snap = getSkillProgressSnapshot(state.skills[sk]);
-                const acts = isVi
-                  ? PRIMARY_SKILL_ACTIVITIES[sk].vi
-                  : PRIMARY_SKILL_ACTIVITIES[sk].en;
+                const trackTier = compSnapshot.trackTiers[sk];
+                const trackAcq = compSnapshot.trackAcquiredCount[sk];
+                const tierLabel =
+                  trackTier === 'advanced'
+                    ? compCopy.tierAdvanced
+                    : trackTier === 'intermediate'
+                    ? compCopy.tierIntermediate
+                    : compCopy.tierBasic;
+                const xpPct = Math.max(
+                  0,
+                  Math.min(100, Math.round((snap.currentXp / Math.max(1, snap.xpForNextLevel)) * 100))
+                );
                 return (
                   <div
                     key={sk}
+                    data-testid={`skill-progress-row-${sk}`}
                     style={{
-                      padding: '8px 10px',
-                      borderRadius: 10,
+                      padding: '12px 14px',
+                      borderRadius: 11,
                       borderLeft: `3px solid ${def.color}`,
-                      background: 'var(--bg-subtle)',
+                      background: 'var(--surface-secondary)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: 4,
+                      gap: 8,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, fontWeight: 700 }}>
-                      <span>{d.skills[sk].name}</span>
-                      <span className="mono">
-                        Lv.{snap.level} ({snap.currentXp}/{snap.xpForNextLevel} XP)
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {d.skills[sk].name}
+                        <span
+                          className={`pill ${
+                            trackTier === 'advanced'
+                              ? 'pill-teal'
+                              : trackTier === 'intermediate'
+                              ? 'pill-amber'
+                              : ''
+                          }`}
+                          style={{ fontSize: 10, padding: '2px 7px' }}
+                        >
+                          {tierLabel} ({trackAcq}/2)
+                        </span>
+                      </span>
+                      <span className="mono" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'baseline', gap: 6 }}>
+                        <strong style={{ color: 'var(--text-primary)' }}>Lv.{snap.level}</strong>
+                        <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                          {snap.currentXp}/{snap.xpForNextLevel} XP
+                        </span>
                       </span>
                     </div>
-                    <ul style={{ margin: 0, paddingLeft: 16, fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                      {acts.map((line, i) => (
-                        <li key={i}>{line}</li>
-                      ))}
-                    </ul>
+                    <div
+                      className="progress-track"
+                      style={{ height: 6, background: 'var(--surface-recessed)' }}
+                    >
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${xpPct}%`, background: def.color }}
+                      />
+                    </div>
                   </div>
                 );
               })}
@@ -306,7 +338,7 @@ export function SkillAcademy({
 
             <div className="card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <strong style={{ fontSize: 13 }}>
-                {isVi ? 'Nhật ký XP Gần đây (Sổ cái Chuẩn)' : 'Recent XP Gains (Authoritative Ledger)'}
+                {isVi ? 'Nhật ký XP gần đây' : 'Recent XP Gains'}
               </strong>
               <div
                 style={{
@@ -341,7 +373,7 @@ export function SkillAcademy({
                             {isVi ? ev.labelVi : ev.labelEn}
                           </span>
                           <span style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>
-                            {d.skills[ev.skillId].shortName} • {ev.sourceSystem}
+                            {d.skills[ev.skillId].shortName}
                           </span>
                         </div>
                         <span

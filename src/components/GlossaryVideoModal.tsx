@@ -1,13 +1,16 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, CheckCircle2, Film, X } from 'lucide-react';
 import { Locale } from '../i18n/types';
+import { getGuideUi } from '../core/guide';
 import { GLOSSARY_VIDEO_CATALOG } from '../core/academy/glossaryVideoCatalog';
 import { AcademyVideoPlayer } from './AcademyVideoPlayer';
 import {
   CONCEPT_VISUAL_LIBRARY,
   ConceptKey,
 } from './visuals/ConceptIllustrations';
+import { shortcutManager } from '../core/shortcuts';
 
 interface GlossaryVideoModalProps {
   conceptKey: ConceptKey | null;
@@ -20,7 +23,8 @@ export function GlossaryVideoModal({
   locale,
   onClose,
 }: GlossaryVideoModalProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
+  const guideUi = getGuideUi(locale);
 
   const meta = useMemo(
     () => CONCEPT_VISUAL_LIBRARY.find((c) => c.key === conceptKey) ?? null,
@@ -34,14 +38,10 @@ export function GlossaryVideoModal({
 
   useEffect(() => {
     if (!conceptKey) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return shortcutManager.registerEscapeLayer('glossary_video', 460, () => {
+      onClose();
+      return true;
+    });
   }, [conceptKey, onClose]);
 
   if (!conceptKey || !meta || !entry || typeof document === 'undefined') return null;
@@ -114,7 +114,7 @@ export function GlossaryVideoModal({
               <span>{isVi ? entry.categoryVi : entry.categoryEn}</span>
               <span style={{ color: 'var(--text-muted)' }}>·</span>
               <span style={{ color: 'var(--status-success-text)' }}>
-                {isVi ? 'Video Giải thích 16:9' : '16:9 Explainer Video'}
+                {guideUi.glossaryExplainerBadge}
               </span>
             </div>
             <h3
@@ -145,11 +145,11 @@ export function GlossaryVideoModal({
             className="btn btn-outline btn-sm"
             data-testid="glossary-modal-close-btn"
             onClick={onClose}
-            aria-label={isVi ? 'Đóng' : 'Close'}
+            aria-label={guideUi.closeBtn}
             style={{ flexShrink: 0 }}
           >
             <X size={15} />
-            <span>{isVi ? 'Đóng' : 'Close'}</span>
+            <span>{guideUi.closeBtn}</span>
           </button>
         </div>
 
@@ -203,7 +203,7 @@ export function GlossaryVideoModal({
             >
               <BookOpen size={13} color="var(--primary)" />
               <span>
-                {isVi ? 'Ứng dụng Thực tế trong Studio' : 'Key Engineering Takeaways'}
+                {guideUi.glossaryTakeawaysHeading}
               </span>
             </div>
             <div

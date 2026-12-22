@@ -1,0 +1,447 @@
+{
+  "voice": "en-US-ChristopherNeural",
+  "count": 7,
+  "videos": [
+    {
+      "conceptKey": "provider_vs_model",
+      "slug": "glossary_provider_vs_model",
+      "titleEn": "Provider vs. Model",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_provider_platform",
+          "titleEn": "1. Providers Operate Accounts & Billing",
+          "titleVi": "1. Provider quản lý Tài khoản & Gói cước",
+          "segments": [
+            {
+              "segmentId": "s1_provider_platform_seg_1",
+              "en": "A Provider is the cloud platform managing your account, billing plan, and rate limits.",
+              "vi": "Provider là nền tảng đám mây quản lý tài khoản, gói cước và hạn mức sử dụng của bạn."
+            },
+            {
+              "segmentId": "s1_provider_platform_seg_2",
+              "en": "One provider account can power multiple studio projects within its concurrency budget.",
+              "vi": "Một tài khoản Provider có thể cấp quyền cho nhiều dự án trong giới hạn chạy đồng thời."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_specialized_models",
+          "titleEn": "2. Models Are Specialized Engines Inside",
+          "titleVi": "2. Model là từng lõi xử lý chuyên biệt",
+          "segments": [
+            {
+              "segmentId": "s2_specialized_models_seg_1",
+              "en": "Inside each provider live distinct Models tuned for speed, coding, or deep reasoning.",
+              "vi": "Bên trong mỗi Provider có nhiều Model chuyên biệt cho tốc độ, lập trình hoặc suy luận sâu."
+            },
+            {
+              "segmentId": "s2_specialized_models_seg_2",
+              "en": "Switching models changes intelligence and token cost without changing your provider account.",
+              "vi": "Đổi Model thay đổi năng lực và chi phí token mà không cần đổi tài khoản Provider."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_studio_rule",
+          "titleEn": "3. Pair Each Stage With the Right Engine",
+          "titleVi": "3. Chọn đúng Model theo từng giai đoạn",
+          "segments": [
+            {
+              "segmentId": "s3_studio_rule_seg_1",
+              "en": "Match fast models to lightweight drafts and reserve frontier engines for complex architecture.",
+              "vi": "Dùng model nhanh cho bản nháp nhẹ và dành model cao cấp cho kiến trúc và sửa lỗi khó."
+            },
+            {
+              "segmentId": "s3_studio_rule_seg_2",
+              "en": "Separating Provider from Model gives your Vibe Studio full cost and quality control.",
+              "vi": "Phân biệt rõ Provider và Model giúp studio làm chủ cả chi phí lẫn chất lượng sản phẩm."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "accounts_quota",
+      "slug": "glossary_accounts_quota",
+      "titleEn": "Accounts, Quotas & API Credits",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_dual_quota_pools",
+          "titleEn": "1. Separate 5-Hour & Weekly Token Pools",
+          "titleVi": "1. Hai hồ Quota 5 giờ và Tuần độc lập",
+          "segments": [
+            {
+              "segmentId": "s1_dual_quota_pools_seg_1",
+              "en": "Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool.",
+              "vi": "Mỗi tài khoản AI theo dõi hai hồ token độc lập: cửa sổ 5 giờ và hạn mức tuần."
+            },
+            {
+              "segmentId": "s1_dual_quota_pools_seg_2",
+              "en": "If either pool empties, calls pause cleanly until the reset timer replenishes capacity.",
+              "vi": "Khi một trong hai hồ cạn, tác vụ tạm dừng an toàn cho đến mốc reset quota."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_prepaid_and_cap",
+          "titleEn": "2. API Credit Balance vs. Monthly Cap",
+          "titleVi": "2. Số dư Credit API vs. Trần chi tiêu Tháng",
+          "segments": [
+            {
+              "segmentId": "s2_prepaid_and_cap_seg_1",
+              "en": "Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap.",
+              "vi": "API trả theo lượng còn kiểm tra hai lớp: số dư credit nạp trước và trần chi tiêu tháng."
+            },
+            {
+              "segmentId": "s2_prepaid_and_cap_seg_2",
+              "en": "Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised.",
+              "vi": "Dù quota 100% và đã nạp thêm tiền, vượt trần tháng vẫn chặn gọi API cho tới khi nâng hạn mức."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_reconcile_recover",
+          "titleEn": "3. Verify Status & Recover Without Drift",
+          "titleVi": "3. Xác minh trạng thái & Khôi phục chính xác",
+          "segments": [
+            {
+              "segmentId": "s3_reconcile_recover_seg_1",
+              "en": "Always inspect quota, prepaid balance, active reservations, and spending cap separately.",
+              "vi": "Hãy kiểm tra tách biệt quota, số dư nạp trước, phần đang giữ chỗ và trần chi tiêu tháng."
+            },
+            {
+              "segmentId": "s3_reconcile_recover_seg_2",
+              "en": "Once the real blocker is cleared, agents resume from their exact checkpoint automatically.",
+              "vi": "Ngay khi gỡ đúng điểm nghẽn, agent tự động tiếp tục từ đúng checkpoint đã lưu."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "orchestration",
+      "slug": "glossary_orchestration",
+      "titleEn": "Agent Orchestration",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_planner_decomposition",
+          "titleEn": "1. Central Planner Splits Complex Goals",
+          "titleVi": "1. Bộ lập kế hoạch chia nhỏ mục tiêu lớn",
+          "segments": [
+            {
+              "segmentId": "s1_planner_decomposition_seg_1",
+              "en": "Orchestration starts with a central planner breaking a product brief into concrete stages.",
+              "vi": "Orchestration bắt đầu bằng việc bộ lập kế hoạch tách yêu cầu lớn thành các bước rõ ràng."
+            },
+            {
+              "segmentId": "s1_planner_decomposition_seg_2",
+              "en": "Each step receives scoped context and acceptance criteria before any worker begins.",
+              "vi": "Mỗi bước nhận ngữ cảnh và tiêu chí nghiệm thu riêng trước khi agent bắt tay làm."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_parallel_lanes",
+          "titleEn": "2. Parallel Specialist Pods Compress Time",
+          "titleVi": "2. Các pod chuyên trách chạy song song",
+          "segments": [
+            {
+              "segmentId": "s2_parallel_lanes_seg_1",
+              "en": "Independent workstreams fan out across parallel pods for research, UI design, and engineering.",
+              "vi": "Các nhánh độc lập chạy song song ở từng phòng nghiên cứu, thiết kế và lập trình."
+            },
+            {
+              "segmentId": "s2_parallel_lanes_seg_2",
+              "en": "Running specialists concurrently slashes delivery cycles without sacrificing depth.",
+              "vi": "Chạy đồng thời nhiều chuyên viên giúp rút ngắn tiến độ mà vẫn giữ độ sâu kỹ thuật."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_converge_verify",
+          "titleEn": "3. Merge Into QA & Concise Founder Reports",
+          "titleVi": "3. Hợp nhất kiểm thử & Báo cáo gọn cho Founder",
+          "segments": [
+            {
+              "segmentId": "s3_converge_verify_seg_1",
+              "en": "Finished modules converge into a shared verification bay where regressions are caught early.",
+              "vi": "Các module hoàn thiện hội tụ về trạm kiểm thử chung để chặn lỗi từ sớm."
+            },
+            {
+              "segmentId": "s3_converge_verify_seg_2",
+              "en": "Well-orchestrated teams feel like a coordinated studio instead of noisy isolated chats.",
+              "vi": "Điều phối tốt biến đội ngũ AI thành dây chuyền nhịp nhàng thay vì các phiên chat rời rạc."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "router_node",
+      "slug": "glossary_router_node",
+      "titleEn": "AI Routing Hub",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_central_switch",
+          "titleEn": "1. One Policy Gateway Across All Accounts",
+          "titleVi": "1. Cổng điều phối trung tâm cho mọi tài khoản",
+          "segments": [
+            {
+              "segmentId": "s1_central_switch_seg_1",
+              "en": "An AI Routing Hub sits between your studio workflows and every connected provider account.",
+              "vi": "AI Router nằm giữa quy trình studio và toàn bộ tài khoản nhà cung cấp AI của bạn."
+            },
+            {
+              "segmentId": "s1_central_switch_seg_2",
+              "en": "Before dispatching a prompt, it verifies quota health, concurrency slots, and credit limits.",
+              "vi": "Trước mỗi lệnh gọi, trạm kiểm tra sức khỏe quota, khe đồng thời và hạn mức tín dụng."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_smart_failover",
+          "titleEn": "2. Automatic Failover Around Saturated Nodes",
+          "titleVi": "2. Tự động chuyển hướng khỏi tài khoản quá tải",
+          "segments": [
+            {
+              "segmentId": "s2_smart_failover_seg_1",
+              "en": "When one account hits a rate limit or runs dry, an authorized router diverts calls cleanly.",
+              "vi": "Khi một tài khoản chạm trần tốc độ hay cạn quota, router được cấp quyền sẽ chuyển nhánh."
+            },
+            {
+              "segmentId": "s2_smart_failover_seg_2",
+              "en": "If you pin a project to a specific account, the router honors your lock instead of guessing.",
+              "vi": "Nếu bạn khóa dự án vào một tài khoản cụ thể, router tôn trọng lựa chọn đó và không tự ý đổi."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_zero_downtime",
+          "titleEn": "3. Continuous Multi-Project Throughput",
+          "titleVi": "3. Vận hành đa dự án liên tục không gián đoạn",
+          "segments": [
+            {
+              "segmentId": "s3_zero_downtime_seg_1",
+              "en": "With clear routing policies and backup capacity, parallel projects keep shipping smoothly.",
+              "vi": "Với chính sách định tuyến rõ ràng và tài khoản dự phòng, nhiều dự án vẫn chạy êm ái."
+            },
+            {
+              "segmentId": "s3_zero_downtime_seg_2",
+              "en": "Think of the Router as air-traffic control keeping every AI call fast and accountable.",
+              "vi": "Hãy coi Router là đài kiểm soát không lưu giữ mọi lượt gọi AI nhanh và minh bạch."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "hitl_gate",
+      "slug": "glossary_hitl_gate",
+      "titleEn": "Human Approval Gates (HITL)",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_strategic_checkpoints",
+          "titleEn": "1. Pause Automation at High-Leverage Moments",
+          "titleVi": "1. Tạm dừng tự động tại các mốc quyết định lớn",
+          "segments": [
+            {
+              "segmentId": "s1_strategic_checkpoints_seg_1",
+              "en": "Human-in-the-Loop gates insert deliberate Founder checkpoints inside autonomous pipelines.",
+              "vi": "Chốt Human-in-the-Loop đặt điểm dừng kiểm duyệt của Founder ngay trong dây chuyền tự động."
+            },
+            {
+              "segmentId": "s1_strategic_checkpoints_seg_2",
+              "en": "Instead of rubber-stamping every line, you review high-impact specs, designs, and spend.",
+              "vi": "Thay vì soi từng dòng code, bạn phê duyệt các mốc trọng yếu như PRD, UI và ngân sách."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_prevent_drift",
+          "titleEn": "2. Catch Scope Drift Before Building",
+          "titleVi": "2. Chặn lệch hướng trước khi tốn token build",
+          "segments": [
+            {
+              "segmentId": "s2_prevent_drift_seg_1",
+              "en": "Catching a wrong product assumption at the spec gate saves millions of wasted build tokens.",
+              "vi": "Phát hiện giả định sai ngay từ chốt đặc tả giúp tiết kiệm hàng triệu token lập trình."
+            },
+            {
+              "segmentId": "s2_prevent_drift_seg_2",
+              "en": "Financial actions like ad campaigns stay strictly idle until explicitly approved by you.",
+              "vi": "Các tác vụ tốn ngân sách như quảng cáo luôn đứng yên cho đến khi bạn cho phép rõ ràng."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_confident_launch",
+          "titleEn": "3. Approve & Release With Confidence",
+          "titleVi": "3. Phê duyệt & Phát hành đầy tự tin",
+          "segments": [
+            {
+              "segmentId": "s3_confident_launch_seg_1",
+              "en": "Once verified, one clear approval opens the gate straight onto the production launch pad.",
+              "vi": "Khi đã đạt chuẩn, một lệnh phê duyệt mở thẳng cửa cho sản phẩm tiến ra bệ phóng."
+            },
+            {
+              "segmentId": "s3_confident_launch_seg_2",
+              "en": "Great AI studios pair autonomous execution speed with decisive human accountability.",
+              "vi": "Studio AI xuất sắc kết hợp tốc độ tự động hóa với quyết đoán và trách nhiệm con người."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "qa_station",
+      "slug": "glossary_qa_station",
+      "titleEn": "QA & Evaluation Bench",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_automated_evals",
+          "titleEn": "1. Systematic Verification Before Launch",
+          "titleVi": "1. Kiểm thử hệ thống trước khi phát hành",
+          "segments": [
+            {
+              "segmentId": "s1_automated_evals_seg_1",
+              "en": "The QA and Evaluation Bench probes every feature for logic bugs, broken layouts, and crashes.",
+              "vi": "Trạm QA và Đánh giá quét từng tính năng để bắt lỗi logic, vỡ giao diện và treo ứng dụng."
+            },
+            {
+              "segmentId": "s1_automated_evals_seg_2",
+              "en": "AI-generated code often looks plausible at first glance, so automated verification is mandatory.",
+              "vi": "Code do AI sinh ra thường trông rất hợp lý, nên kiểm thử tự động là bước bắt buộc."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_reproduce_patch",
+          "titleEn": "2. Reproduce, Patch & Lock With Tests",
+          "titleVi": "2. Tái hiện, Vá lỗi & Khóa bằng Regression Test",
+          "segments": [
+            {
+              "segmentId": "s2_reproduce_patch_seg_1",
+              "en": "Every caught defect follows a strict loop: reproduce reliably, patch root cause, and re-verify.",
+              "vi": "Mỗi lỗi bị bắt đều qua vòng chuẩn: tái hiện ổn định, sửa đúng gốc rễ và chạy kiểm tra lại."
+            },
+            {
+              "segmentId": "s2_reproduce_patch_seg_2",
+              "en": "Skipping QA ships silent bugs that tank user ratings and bleed paying customers overnight.",
+              "vi": "Bỏ qua QA sẽ đẩy lỗi âm thầm ra thị trường, làm tụt sao đánh giá và mất khách trả phí."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_protect_retention",
+          "titleEn": "3. Quality Compounds Revenue & Trust",
+          "titleVi": "3. Chất lượng tích lũy Doanh thu & Uy tín",
+          "segments": [
+            {
+              "segmentId": "s3_protect_retention_seg_1",
+              "en": "Strong evaluation suites turn shipping from a gamble into a repeatable engineering habit.",
+              "vi": "Bộ kiểm thử vững chắc biến mỗi đợt phát hành thành quy trình kỹ thuật tin cậy."
+            },
+            {
+              "segmentId": "s3_protect_retention_seg_2",
+              "en": "Invest in QA early to protect your product rating, retention curve, and recurring profit.",
+              "vi": "Đầu tư QA từ sớm để bảo vệ điểm đánh giá, tỷ lệ giữ chân và lợi nhuận bền vững."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "conceptKey": "agi_frontier",
+      "slug": "glossary_agi_frontier",
+      "titleEn": "AGI Frontier Research",
+      "voice": "en-US-ChristopherNeural",
+      "narrationLang": "en",
+      "chapters": [
+        {
+          "chapterNumber": 1,
+          "chapterId": "s1_narrow_vs_general",
+          "titleEn": "1. Narrow Agent Swarms Are Not AGI",
+          "titleVi": "1. Nhiều Agent hẹp không phải là AGI",
+          "segments": [
+            {
+              "segmentId": "s1_narrow_vs_general_seg_1",
+              "en": "Orchestrating dozens of specialized coding and design agents is powerful—but it is not AGI.",
+              "vi": "Điều phối hàng chục agent chuyên biệt rất mạnh mẽ, nhưng đó vẫn chưa phải là AGI."
+            },
+            {
+              "segmentId": "s1_narrow_vs_general_seg_2",
+              "en": "Narrow systems rely on hand-crafted tools and workflows built for familiar problem spaces.",
+              "vi": "Hệ thống hẹp vẫn dựa vào bộ công cụ và quy trình thiết kế sẵn cho bài toán quen thuộc."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 2,
+          "chapterId": "s2_general_intelligence",
+          "titleEn": "2. Unified Cross-Domain Adaptation",
+          "titleVi": "2. Thích nghi & Suy luận xuyên lĩnh vực",
+          "segments": [
+            {
+              "segmentId": "s2_general_intelligence_seg_1",
+              "en": "Artificial General Intelligence targets fluid reasoning, continual learning, and novel transfer.",
+              "vi": "Trí tuệ Nhân tạo Tổng quát hướng tới suy luận linh hoạt, tự học liên tục và chuyển giao tri thức."
+            },
+            {
+              "segmentId": "s2_general_intelligence_seg_2",
+              "en": "It demands breakthroughs in world models, memory, safety alignment, and verification.",
+              "vi": "Điều này đòi hỏi đột phá về mô hình thế giới, trí nhớ dài hạn và an toàn căn chỉnh."
+            }
+          ]
+        },
+        {
+          "chapterNumber": 3,
+          "chapterId": "s3_long_horizon_rd",
+          "titleEn": "3. Long-Horizon R&D Milestone",
+          "titleVi": "3. Cột mốc Nghiên cứu Dài hạn của Studio",
+          "segments": [
+            {
+              "segmentId": "s3_long_horizon_rd_seg_1",
+              "en": "Real companies fund frontier research by first mastering reliable narrow AI products.",
+              "vi": "Các công ty thực tế tài trợ nghiên cứu biên giới bằng doanh thu từ sản phẩm AI ứng dụng."
+            },
+            {
+              "segmentId": "s3_long_horizon_rd_seg_2",
+              "en": "Treat AGI as a disciplined scientific horizon—grounded in engineering rigor and safety.",
+              "vi": "Hãy xem AGI là chân trời khoa học dài hạn, đặt trên nền tảng kỹ thuật chặt chẽ và an toàn."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

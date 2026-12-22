@@ -1,4 +1,5 @@
 export * from './accountManager';
+export * from './billingProfiles';
 export * from './clock';
 export * from './costCalculator';
 export * from './defaults';

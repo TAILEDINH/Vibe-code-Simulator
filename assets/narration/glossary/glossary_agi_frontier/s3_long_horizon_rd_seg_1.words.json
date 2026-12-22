@@ -1,0 +1,69 @@
+{
+  "segmentId": "s3_long_horizon_rd_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "bb987205b521444c",
+  "text": "Real companies fund frontier research by first mastering reliable narrow AI products.",
+  "durationSec": 6.312,
+  "words": [
+    {
+      "text": "Real",
+      "offset_s": 0.1,
+      "dur_s": 0.35
+    },
+    {
+      "text": "companies",
+      "offset_s": 0.4625,
+      "dur_s": 0.475
+    },
+    {
+      "text": "fund",
+      "offset_s": 0.95,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "frontier",
+      "offset_s": 1.225,
+      "dur_s": 0.525
+    },
+    {
+      "text": "research",
+      "offset_s": 1.7625,
+      "dur_s": 0.5125
+    },
+    {
+      "text": "by",
+      "offset_s": 2.2875,
+      "dur_s": 0.15
+    },
+    {
+      "text": "first",
+      "offset_s": 2.45,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "mastering",
+      "offset_s": 2.825,
+      "dur_s": 0.525
+    },
+    {
+      "text": "reliable",
+      "offset_s": 3.3625,
+      "dur_s": 0.525
+    },
+    {
+      "text": "narrow",
+      "offset_s": 3.9,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "AI",
+      "offset_s": 4.3,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "products",
+      "offset_s": 4.725,
+      "dur_s": 0.725
+    }
+  ]
+}

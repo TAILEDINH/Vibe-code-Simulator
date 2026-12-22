@@ -1,6 +1,12 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { memo, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronUp, HelpCircle, Target } from 'lucide-react';
-import type { GuideTopicId } from '../core/guide/types';
+import {
+  formatGuideUi,
+  getDemoObjectiveCopy,
+  getGuideUi,
+  type GuideTopicId,
+} from '../core/guide';
 import { getCurrentObjective } from '../engine/objectives';
 import { getDict } from '../i18n';
 import { formatHoursShort } from '../i18n/format';
@@ -38,17 +44,47 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
 }: ObjectiveTrackerProps) {
   const [collapsed, setCollapsed] = useState(false);
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
+  const guideUi = getGuideUi(state.locale);
+  const demoCopy = getDemoObjectiveCopy(state.locale);
   const objective = getCurrentObjective(state);
-  const resolvedTitle =
+
+  let resolvedTitle =
     (isVi ? objective.overrideTitleVi : objective.overrideTitleEn) ??
     d.objectives[objective.titleKey];
-  const resolvedDetail =
+  let resolvedDetail =
     (isVi ? objective.overrideDetailVi : objective.overrideDetailEn) ??
     d.objectives[objective.detailKey];
-  const resolvedCta =
+  let resolvedCta =
     (isVi ? objective.overrideCtaVi : objective.overrideCtaEn) ??
     d.objectives[objective.ctaKey];
+
+  if (objective.demoOverrideId === 'demo_complete') {
+    resolvedTitle = demoCopy.demoCompleteTitle;
+    resolvedDetail = demoCopy.demoCompleteDetail;
+    resolvedCta = demoCopy.demoCompleteCta;
+  } else if (objective.demoOverrideId === 'active_product_1') {
+    resolvedTitle = formatGuideUi(demoCopy.activeProduct1Title, {
+      title: objective.demoOverrideTitleParam ?? '',
+    });
+    resolvedDetail = demoCopy.activeProductDetail;
+    resolvedCta = demoCopy.activeProductCta;
+  } else if (objective.demoOverrideId === 'active_product_2') {
+    resolvedTitle = formatGuideUi(demoCopy.activeProduct2Title, {
+      title: objective.demoOverrideTitleParam ?? '',
+    });
+    resolvedDetail = demoCopy.activeProductDetail;
+    resolvedCta = demoCopy.activeProductCta;
+  } else if (objective.demoOverrideId === 'first_product') {
+    resolvedTitle = demoCopy.firstProductTitle;
+    resolvedDetail = demoCopy.firstProductDetail;
+    resolvedCta = demoCopy.firstProductCta;
+  } else if (objective.demoOverrideId === 'academy_lesson') {
+    resolvedDetail = demoCopy.academyLessonDetail;
+  } else if (objective.demoOverrideId === 'second_product') {
+    resolvedTitle = demoCopy.secondProductTitle;
+    resolvedDetail = demoCopy.secondProductDetail;
+  }
 
   if (collapsed) {
     return (
@@ -102,7 +138,7 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
         >
           <Target size={12} />
           <span>
-            {isVi ? 'Mục tiêu' : 'Objective'} {objective.stepIndex}/{objective.totalSteps}
+            {guideUi.objectiveLabel} {objective.stepIndex}/{objective.totalSteps}
           </span>
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -112,7 +148,7 @@ export const ObjectiveTracker = memo(function ObjectiveTracker({
               className="btn-icon"
               style={{ width: 24, height: 24, borderRadius: 7 }}
               onClick={() => onOpenGuide(mapWindowToGuideTopic(objective.targetWindow))}
-              aria-label={isVi ? 'Xem hướng dẫn mục tiêu' : 'Open objective guide'}
+              aria-label={guideUi.objectiveOpenGuideAria}
               title={resolvedDetail}
             >
               <HelpCircle size={12} color="var(--status-info)" />

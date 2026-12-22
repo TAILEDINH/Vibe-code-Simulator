@@ -1,0 +1,64 @@
+{
+  "segmentId": "s3_confident_launch_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "9a407f685737e3e1",
+  "text": "Great AI studios pair autonomous execution speed with decisive human accountability.",
+  "durationSec": 6.072,
+  "words": [
+    {
+      "text": "Great",
+      "offset_s": 0.1,
+      "dur_s": 0.35
+    },
+    {
+      "text": "AI",
+      "offset_s": 0.4625,
+      "dur_s": 0.35
+    },
+    {
+      "text": "studios",
+      "offset_s": 0.825,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "pair",
+      "offset_s": 1.425,
+      "dur_s": 0.3125
+    },
+    {
+      "text": "autonomous",
+      "offset_s": 1.75,
+      "dur_s": 0.575
+    },
+    {
+      "text": "execution",
+      "offset_s": 2.3375,
+      "dur_s": 0.7125
+    },
+    {
+      "text": "speed",
+      "offset_s": 3.0625,
+      "dur_s": 0.325
+    },
+    {
+      "text": "with",
+      "offset_s": 3.4,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "decisive",
+      "offset_s": 3.525,
+      "dur_s": 0.575
+    },
+    {
+      "text": "human",
+      "offset_s": 4.1125,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "accountability",
+      "offset_s": 4.3875,
+      "dur_s": 0.8125
+    }
+  ]
+}

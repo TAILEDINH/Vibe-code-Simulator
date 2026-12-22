@@ -2,144 +2,195 @@
   "videoId": "vid_glossary_accounts_quota",
   "lessonId": "glossary_accounts_quota",
   "slug": "glossary_accounts_quota",
-  "contentVersion": 2,
+  "contentVersion": 3,
   "aspectRatio": "16:9",
   "resolution": "1280x720",
   "fps": 24,
-  "durationSec": 27.0,
+  "durationSec": 44.92,
   "narrationLang": "en",
+  "narrationVoice": "en-US-ChristopherNeural",
   "subtitleLanguages": [
     "en",
     "vi"
   ],
   "chapters": [
     {
-      "id": "s1_dual_quota_pools",
+      "id": "scene_1_s1_dual_quota_pools_seg_1",
       "sceneNumber": 1,
-      "titleEn": "1. Separate 5-Hour & Weekly Token Pools",
-      "titleVi": "1. Hai hồ Quota 5 giờ và Tuần độc lập",
+      "titleEn": "1. Independent 5-Hour & Weekly Quota Pools",
+      "titleVi": "1. Hai bể hạn mức 5 giờ và Theo tuần độc lập",
       "startSec": 0.0,
-      "endSec": 9.0,
-      "learningPurposeEn": "5h Session Pool: Short burst throttle",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "endSec": 7.708,
+      "learningPurposeEn": "Visualizes rolling 5-hour burst limits alongside 7-day throughput caps.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "QUOTA",
-        "5H_POOL"
+        "POOL"
       ]
     },
     {
-      "id": "s2_prepaid_and_cap",
+      "id": "scene_2_s1_dual_quota_pools_seg_2",
       "sceneNumber": 2,
-      "titleEn": "2. API Credit Balance vs. Monthly Cap",
-      "titleVi": "2. Số dư Credit API vs. Trần chi tiêu Tháng",
-      "startSec": 9.0,
-      "endSec": 18.0,
-      "learningPurposeEn": "Prepaid Credit: Available USD funds",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "titleEn": "2. Clean Throttling & Automatic Reset",
+      "titleVi": "2. Tạm dừng an toàn & Tự hồi hạn mức",
+      "startSec": 7.708,
+      "endSec": 14.833,
+      "learningPurposeEn": "Shows how agents pause cleanly without corrupting state when a pool empties.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "API_CREDIT",
-        "SPENDING_CAP"
+        "THROTTLE",
+        "RESET"
       ]
     },
     {
-      "id": "s3_reconcile_recover",
+      "id": "scene_3_s2_prepaid_and_cap_seg_1",
       "sceneNumber": 3,
-      "titleEn": "3. Verify Status & Recover Without Drift",
-      "titleVi": "3. Xác minh trạng thái & Khôi phục chính xác",
-      "startSec": 18.0,
-      "endSec": 27.0,
-      "learningPurposeEn": "Refresh reconciles orphaned holds",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "titleEn": "3. Multi-Account Load Spreading",
+      "titleVi": "3. Chia tải trên nhiều tài khoản song song",
+      "startSec": 14.833,
+      "endSec": 22.792,
+      "learningPurposeEn": "Demonstrates splitting concurrent agents across accounts to avoid bottlenecks.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "RECOVERY",
-        "BILLING"
+        "CONCURRENCY",
+        "MULTI_ACCOUNT"
+      ]
+    },
+    {
+      "id": "scene_4_s2_prepaid_and_cap_seg_2",
+      "sceneNumber": 4,
+      "titleEn": "4. Prepaid API Credit Wallet",
+      "titleVi": "4. Ví Credit API trả trước theo token",
+      "startSec": 22.792,
+      "endSec": 30.5,
+      "learningPurposeEn": "Explains pay-as-you-go API token billing for burst traffic.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "API",
+        "PREPAID"
+      ]
+    },
+    {
+      "id": "scene_5_s3_reconcile_recover_seg_1",
+      "sceneNumber": 5,
+      "titleEn": "5. Hard Monthly Spend Caps",
+      "titleVi": "5. Trần chi tiêu hàng tháng bảo vệ dòng tiền",
+      "startSec": 30.5,
+      "endSec": 38.167,
+      "learningPurposeEn": "Shows how a strict spend ceiling stops runaway bills automatically.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "CAP",
+        "BUDGET"
+      ]
+    },
+    {
+      "id": "scene_6_s3_reconcile_recover_seg_2",
+      "sceneNumber": 6,
+      "titleEn": "6. Balanced Hybrid Capacity Strategy",
+      "titleVi": "6. Chiến lược kết hợp Gói Pool & API dự phòng",
+      "startSec": 38.167,
+      "endSec": 44.917,
+      "learningPurposeEn": "Combines predictable subscription pools with capped API burst capacity.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "HYBRID",
+        "RELIABILITY"
       ]
     }
   ],
   "segments": [
     {
       "id": "s1_dual_quota_pools_seg_1",
-      "sceneId": "s1_dual_quota_pools",
-      "startSec": 0.2,
-      "endSec": 4.4,
+      "sceneId": "scene_1_s1_dual_quota_pools_seg_1",
+      "startSec": 0.25,
+      "endSec": 7.042,
       "placement": "bottom",
       "en": {
         "text": "Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool.",
         "words": [
           {
             "text": "Every",
-            "startSec": 0.2,
-            "endSec": 0.471
+            "startSec": 0.35,
+            "endSec": 0.725
           },
           {
             "text": "AI",
-            "startSec": 0.481,
-            "endSec": 0.589
+            "startSec": 0.738,
+            "endSec": 1.138
           },
           {
             "text": "account",
-            "startSec": 0.599,
-            "endSec": 0.979
+            "startSec": 1.15,
+            "endSec": 1.512,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "tracks",
-            "startSec": 0.989,
-            "endSec": 1.314
+            "startSec": 1.525,
+            "endSec": 1.925
           },
           {
             "text": "two",
-            "startSec": 1.324,
-            "endSec": 1.487
+            "startSec": 1.938,
+            "endSec": 2.188
           },
           {
             "text": "independent",
-            "startSec": 1.497,
-            "endSec": 2.093
+            "startSec": 2.2,
+            "endSec": 2.725
           },
           {
             "text": "token",
-            "startSec": 2.103,
-            "endSec": 2.374
+            "startSec": 2.737,
+            "endSec": 3.087,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "reservoirs:",
-            "startSec": 2.384,
-            "endSec": 2.926
+            "startSec": 3.1,
+            "endSec": 3.737
           },
           {
             "text": "a",
-            "startSec": 2.936,
-            "endSec": 3.045
+            "startSec": 4.0,
+            "endSec": 4.088
           },
           {
             "text": "5-hour",
-            "startSec": 3.055,
-            "endSec": 3.38
+            "startSec": 4.1,
+            "endSec": 5.162
           },
           {
             "text": "pool",
-            "startSec": 3.39,
-            "endSec": 3.607
+            "startSec": 5.175,
+            "endSec": 5.263,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "and",
-            "startSec": 3.617,
-            "endSec": 3.779
+            "startSec": 5.275,
+            "endSec": 5.338
           },
           {
             "text": "a",
-            "startSec": 3.789,
-            "endSec": 3.898
+            "startSec": 5.35,
+            "endSec": 5.7
           },
           {
             "text": "weekly",
-            "startSec": 3.908,
-            "endSec": 4.233
+            "startSec": 5.713,
+            "endSec": 6.163
           },
           {
             "text": "pool.",
-            "startSec": 4.243,
-            "endSec": 4.4
+            "startSec": 6.163,
+            "endSec": 7.042,
+            "isKeyword": true,
+            "highlight": "blue"
           }
         ]
       },
@@ -148,175 +199,177 @@
         "words": [
           {
             "text": "Mỗi",
-            "startSec": 0.2,
-            "endSec": 0.413
+            "startSec": 0.25,
+            "endSec": 0.599
           },
           {
             "text": "tài",
-            "startSec": 0.423,
-            "endSec": 0.636
+            "startSec": 0.607,
+            "endSec": 0.956
           },
           {
             "text": "khoản",
-            "startSec": 0.646,
-            "endSec": 1.001
+            "startSec": 0.964,
+            "endSec": 1.547
           },
           {
             "text": "AI",
-            "startSec": 1.011,
-            "endSec": 1.153
+            "startSec": 1.555,
+            "endSec": 1.787
           },
           {
             "text": "theo",
-            "startSec": 1.163,
-            "endSec": 1.448
+            "startSec": 1.795,
+            "endSec": 2.261
           },
           {
             "text": "dõi",
-            "startSec": 1.458,
-            "endSec": 1.671
+            "startSec": 2.269,
+            "endSec": 2.618
           },
           {
             "text": "hai",
-            "startSec": 1.681,
-            "endSec": 1.894
+            "startSec": 2.626,
+            "endSec": 2.976
           },
           {
             "text": "hồ",
-            "startSec": 1.904,
-            "endSec": 2.046
+            "startSec": 2.984,
+            "endSec": 3.216
           },
           {
             "text": "token",
-            "startSec": 2.056,
-            "endSec": 2.411
+            "startSec": 3.224,
+            "endSec": 3.806
           },
           {
             "text": "độc",
-            "startSec": 2.421,
-            "endSec": 2.634
+            "startSec": 3.814,
+            "endSec": 4.164
           },
           {
             "text": "lập:",
-            "startSec": 2.644,
-            "endSec": 2.857
+            "startSec": 4.172,
+            "endSec": 4.521
           },
           {
             "text": "cửa",
-            "startSec": 2.867,
-            "endSec": 3.08
+            "startSec": 4.529,
+            "endSec": 4.878
           },
           {
             "text": "sổ",
-            "startSec": 3.09,
-            "endSec": 3.232
+            "startSec": 4.886,
+            "endSec": 5.119
           },
           {
             "text": "5",
-            "startSec": 3.242,
-            "endSec": 3.384
+            "startSec": 5.127,
+            "endSec": 5.36
           },
           {
             "text": "giờ",
-            "startSec": 3.394,
-            "endSec": 3.608
+            "startSec": 5.368,
+            "endSec": 5.717
           },
           {
             "text": "và",
-            "startSec": 3.618,
-            "endSec": 3.76
+            "startSec": 5.725,
+            "endSec": 5.958
           },
           {
             "text": "hạn",
-            "startSec": 3.77,
-            "endSec": 3.983
+            "startSec": 5.966,
+            "endSec": 6.315
           },
           {
             "text": "mức",
-            "startSec": 3.993,
-            "endSec": 4.206
+            "startSec": 6.323,
+            "endSec": 6.672
           },
           {
             "text": "tuần.",
-            "startSec": 4.216,
-            "endSec": 4.4
+            "startSec": 6.68,
+            "endSec": 7.042
           }
         ]
       }
     },
     {
       "id": "s1_dual_quota_pools_seg_2",
-      "sceneId": "s1_dual_quota_pools",
-      "startSec": 4.6,
-      "endSec": 8.7,
+      "sceneId": "scene_2_s1_dual_quota_pools_seg_2",
+      "startSec": 7.958,
+      "endSec": 14.174,
       "placement": "bottom",
       "en": {
         "text": "If either pool empties, calls pause cleanly until the reset timer replenishes capacity.",
         "words": [
           {
             "text": "If",
-            "startSec": 4.6,
-            "endSec": 4.71
+            "startSec": 8.058,
+            "endSec": 8.245
           },
           {
             "text": "either",
-            "startSec": 4.72,
-            "endSec": 5.051
+            "startSec": 8.258,
+            "endSec": 8.521
           },
           {
             "text": "pool",
-            "startSec": 5.061,
-            "endSec": 5.281
+            "startSec": 8.533,
+            "endSec": 8.896,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "empties,",
-            "startSec": 5.291,
-            "endSec": 5.676
+            "startSec": 8.908,
+            "endSec": 9.383
           },
           {
             "text": "calls",
-            "startSec": 5.686,
-            "endSec": 5.962
+            "startSec": 9.558,
+            "endSec": 9.896
           },
           {
             "text": "pause",
-            "startSec": 5.972,
-            "endSec": 6.247
+            "startSec": 9.908,
+            "endSec": 10.271
           },
           {
             "text": "cleanly",
-            "startSec": 6.257,
-            "endSec": 6.642
+            "startSec": 10.283,
+            "endSec": 10.721
           },
           {
             "text": "until",
-            "startSec": 6.652,
-            "endSec": 6.928
+            "startSec": 10.733,
+            "endSec": 11.033
           },
           {
             "text": "the",
-            "startSec": 6.938,
-            "endSec": 7.103
+            "startSec": 11.046,
+            "endSec": 11.146
           },
           {
             "text": "reset",
-            "startSec": 7.113,
-            "endSec": 7.388
+            "startSec": 11.158,
+            "endSec": 11.608
           },
           {
             "text": "timer",
-            "startSec": 7.398,
-            "endSec": 7.674
+            "startSec": 11.62,
+            "endSec": 11.945
           },
           {
             "text": "replenishes",
-            "startSec": 7.684,
-            "endSec": 8.289
+            "startSec": 11.958,
+            "endSec": 12.558
           },
           {
             "text": "capacity.",
-            "startSec": 8.299,
-            "endSec": 8.7
+            "startSec": 12.57,
+            "endSec": 13.295
           }
         ]
       },
@@ -325,170 +378,180 @@
         "words": [
           {
             "text": "Khi",
-            "startSec": 4.6,
-            "endSec": 4.815
+            "startSec": 7.958,
+            "endSec": 8.289
           },
           {
             "text": "một",
-            "startSec": 4.825,
-            "endSec": 5.041
+            "startSec": 8.297,
+            "endSec": 8.628
           },
           {
             "text": "trong",
-            "startSec": 5.051,
-            "endSec": 5.41
+            "startSec": 8.636,
+            "endSec": 9.187
           },
           {
             "text": "hai",
-            "startSec": 5.42,
-            "endSec": 5.635
+            "startSec": 9.195,
+            "endSec": 9.526
           },
           {
             "text": "hồ",
-            "startSec": 5.645,
-            "endSec": 5.789
+            "startSec": 9.534,
+            "endSec": 9.755
           },
           {
             "text": "cạn,",
-            "startSec": 5.799,
-            "endSec": 6.014
+            "startSec": 9.763,
+            "endSec": 10.093
           },
           {
             "text": "tác",
-            "startSec": 6.024,
-            "endSec": 6.239
+            "startSec": 10.101,
+            "endSec": 10.432
           },
           {
             "text": "vụ",
-            "startSec": 6.249,
-            "endSec": 6.393
+            "startSec": 10.44,
+            "endSec": 10.661
           },
           {
             "text": "tạm",
-            "startSec": 6.403,
-            "endSec": 6.618
+            "startSec": 10.669,
+            "endSec": 11.0
           },
           {
             "text": "dừng",
-            "startSec": 6.628,
-            "endSec": 6.915
+            "startSec": 11.008,
+            "endSec": 11.449
           },
           {
             "text": "an",
-            "startSec": 6.925,
-            "endSec": 7.069
+            "startSec": 11.457,
+            "endSec": 11.677
           },
           {
             "text": "toàn",
-            "startSec": 7.079,
-            "endSec": 7.366
+            "startSec": 11.685,
+            "endSec": 12.127
           },
           {
             "text": "cho",
-            "startSec": 7.376,
-            "endSec": 7.591
+            "startSec": 12.135,
+            "endSec": 12.465
           },
           {
             "text": "đến",
-            "startSec": 7.601,
-            "endSec": 7.817
+            "startSec": 12.473,
+            "endSec": 12.804
           },
           {
             "text": "mốc",
-            "startSec": 7.827,
-            "endSec": 8.042
+            "startSec": 12.812,
+            "endSec": 13.143
           },
           {
             "text": "reset",
-            "startSec": 8.052,
-            "endSec": 8.411
+            "startSec": 13.151,
+            "endSec": 13.703
           },
           {
             "text": "quota.",
-            "startSec": 8.421,
-            "endSec": 8.7
+            "startSec": 13.711,
+            "endSec": 14.174
           }
         ]
       }
     },
     {
       "id": "s2_prepaid_and_cap_seg_1",
-      "sceneId": "s2_prepaid_and_cap",
-      "startSec": 9.2,
-      "endSec": 13.5,
+      "sceneId": "scene_3_s2_prepaid_and_cap_seg_1",
+      "startSec": 15.083,
+      "endSec": 22.139,
       "placement": "bottom",
       "en": {
         "text": "Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap.",
         "words": [
           {
             "text": "Pay-As-You-Go",
-            "startSec": 9.2,
-            "endSec": 9.869
+            "startSec": 15.183,
+            "endSec": 17.32
           },
           {
             "text": "APIs",
-            "startSec": 9.879,
-            "endSec": 10.085
+            "startSec": 17.333,
+            "endSec": 17.545,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "also",
-            "startSec": 10.095,
-            "endSec": 10.301
+            "startSec": 17.558,
+            "endSec": 17.883
           },
           {
             "text": "check",
-            "startSec": 10.311,
-            "endSec": 10.568
+            "startSec": 17.895,
+            "endSec": 18.333
           },
           {
             "text": "two",
-            "startSec": 10.578,
-            "endSec": 10.732
+            "startSec": 18.633,
+            "endSec": 19.108
           },
           {
             "text": "billing",
-            "startSec": 10.742,
-            "endSec": 11.103
+            "startSec": 19.12,
+            "endSec": 19.458,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "gates:",
-            "startSec": 11.113,
-            "endSec": 11.37
+            "startSec": 19.471,
+            "endSec": 19.896
           },
           {
             "text": "prepaid",
-            "startSec": 11.38,
-            "endSec": 11.74
+            "startSec": 19.908,
+            "endSec": 20.071,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "credit",
-            "startSec": 11.75,
-            "endSec": 12.059
+            "startSec": 20.083,
+            "endSec": 20.433,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "balance",
-            "startSec": 12.069,
-            "endSec": 12.429
+            "startSec": 20.445,
+            "endSec": 20.858
           },
           {
             "text": "and",
-            "startSec": 12.439,
-            "endSec": 12.594
+            "startSec": 20.87,
+            "endSec": 21.27
           },
           {
             "text": "monthly",
-            "startSec": 12.604,
-            "endSec": 12.964
+            "startSec": 21.27,
+            "endSec": 21.56
           },
           {
             "text": "spending",
-            "startSec": 12.974,
-            "endSec": 13.386
+            "startSec": 21.56,
+            "endSec": 21.849
           },
           {
             "text": "cap.",
-            "startSec": 13.396,
-            "endSec": 13.5
+            "startSec": 21.849,
+            "endSec": 22.139,
+            "isKeyword": true,
+            "highlight": "red"
           }
         ]
       },
@@ -497,185 +560,191 @@
         "words": [
           {
             "text": "API",
-            "startSec": 9.2,
-            "endSec": 9.389
+            "startSec": 15.083,
+            "endSec": 15.397
           },
           {
             "text": "trả",
-            "startSec": 9.399,
-            "endSec": 9.588
+            "startSec": 15.405,
+            "endSec": 15.719
           },
           {
             "text": "theo",
-            "startSec": 9.598,
-            "endSec": 9.85
+            "startSec": 15.727,
+            "endSec": 16.146
           },
           {
             "text": "lượng",
-            "startSec": 9.86,
-            "endSec": 10.175
+            "startSec": 16.154,
+            "endSec": 16.678
           },
           {
             "text": "còn",
-            "startSec": 10.185,
-            "endSec": 10.374
+            "startSec": 16.686,
+            "endSec": 17.0
           },
           {
             "text": "kiểm",
-            "startSec": 10.384,
-            "endSec": 10.636
+            "startSec": 17.008,
+            "endSec": 17.427
           },
           {
             "text": "tra",
-            "startSec": 10.646,
-            "endSec": 10.835
+            "startSec": 17.435,
+            "endSec": 17.749
           },
           {
             "text": "hai",
-            "startSec": 10.845,
-            "endSec": 11.034
+            "startSec": 17.757,
+            "endSec": 18.071
           },
           {
             "text": "lớp:",
-            "startSec": 11.044,
-            "endSec": 11.233
+            "startSec": 18.079,
+            "endSec": 18.393
           },
           {
             "text": "số",
-            "startSec": 11.243,
-            "endSec": 11.369
+            "startSec": 18.401,
+            "endSec": 18.611
           },
           {
             "text": "dư",
-            "startSec": 11.379,
-            "endSec": 11.504
+            "startSec": 18.619,
+            "endSec": 18.828
           },
           {
             "text": "credit",
-            "startSec": 11.514,
-            "endSec": 11.892
+            "startSec": 18.836,
+            "endSec": 19.464
           },
           {
             "text": "nạp",
-            "startSec": 11.902,
-            "endSec": 12.091
+            "startSec": 19.472,
+            "endSec": 19.787
           },
           {
             "text": "trước",
-            "startSec": 12.101,
-            "endSec": 12.416
+            "startSec": 19.795,
+            "endSec": 20.318
           },
           {
             "text": "và",
-            "startSec": 12.426,
-            "endSec": 12.552
+            "startSec": 20.326,
+            "endSec": 20.536
           },
           {
             "text": "trần",
-            "startSec": 12.562,
-            "endSec": 12.814
+            "startSec": 20.544,
+            "endSec": 20.962
           },
           {
             "text": "chi",
-            "startSec": 12.824,
-            "endSec": 13.013
+            "startSec": 20.97,
+            "endSec": 21.285
           },
           {
             "text": "tiêu",
-            "startSec": 13.023,
-            "endSec": 13.275
+            "startSec": 21.293,
+            "endSec": 21.711
           },
           {
             "text": "tháng.",
-            "startSec": 13.285,
-            "endSec": 13.5
+            "startSec": 21.719,
+            "endSec": 22.139
           }
         ]
       }
     },
     {
       "id": "s2_prepaid_and_cap_seg_2",
-      "sceneId": "s2_prepaid_and_cap",
-      "startSec": 13.7,
-      "endSec": 17.7,
+      "sceneId": "scene_4_s2_prepaid_and_cap_seg_2",
+      "startSec": 23.042,
+      "endSec": 29.834,
       "placement": "bottom",
       "en": {
         "text": "Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised.",
         "words": [
           {
             "text": "Even",
-            "startSec": 13.7,
-            "endSec": 13.906
+            "startSec": 23.142,
+            "endSec": 23.43
           },
           {
             "text": "with",
-            "startSec": 13.916,
-            "endSec": 14.123
+            "startSec": 23.442,
+            "endSec": 23.579
           },
           {
             "text": "100%",
-            "startSec": 14.133,
-            "endSec": 14.339
+            "startSec": 23.592,
+            "endSec": 24.467
           },
           {
             "text": "quota",
-            "startSec": 14.349,
-            "endSec": 14.607
+            "startSec": 24.48,
+            "endSec": 24.867,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "and",
-            "startSec": 14.617,
-            "endSec": 14.772
+            "startSec": 24.88,
+            "endSec": 25.005
           },
           {
             "text": "fresh",
-            "startSec": 14.782,
-            "endSec": 15.039
+            "startSec": 25.017,
+            "endSec": 25.342
           },
           {
             "text": "credit,",
-            "startSec": 15.049,
-            "endSec": 15.359
+            "startSec": 25.355,
+            "endSec": 25.73,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "exceeding",
-            "startSec": 15.369,
-            "endSec": 15.833
+            "startSec": 26.017,
+            "endSec": 26.48
           },
           {
             "text": "your",
-            "startSec": 15.843,
-            "endSec": 16.049
+            "startSec": 26.492,
+            "endSec": 26.617
           },
           {
             "text": "monthly",
-            "startSec": 16.059,
-            "endSec": 16.421
+            "startSec": 26.63,
+            "endSec": 26.992
           },
           {
             "text": "cap",
-            "startSec": 16.431,
-            "endSec": 16.585
+            "startSec": 27.005,
+            "endSec": 27.317,
+            "isKeyword": true,
+            "highlight": "red"
           },
           {
             "text": "blocks",
-            "startSec": 16.595,
-            "endSec": 16.905
+            "startSec": 27.33,
+            "endSec": 27.717
           },
           {
             "text": "calls",
-            "startSec": 16.915,
-            "endSec": 17.173
+            "startSec": 27.73,
+            "endSec": 28.092
           },
           {
             "text": "until",
-            "startSec": 17.183,
-            "endSec": 17.441
+            "startSec": 28.105,
+            "endSec": 28.43
           },
           {
             "text": "raised.",
-            "startSec": 17.451,
-            "endSec": 17.7
+            "startSec": 28.442,
+            "endSec": 28.954
           }
         ]
       },
@@ -684,175 +753,181 @@
         "words": [
           {
             "text": "Dù",
-            "startSec": 13.7,
-            "endSec": 13.81
+            "startSec": 23.042,
+            "endSec": 23.232
           },
           {
             "text": "quota",
-            "startSec": 13.82,
-            "endSec": 14.096
+            "startSec": 23.24,
+            "endSec": 23.716
           },
           {
             "text": "100%",
-            "startSec": 14.106,
-            "endSec": 14.327
+            "startSec": 23.724,
+            "endSec": 24.104
           },
           {
             "text": "và",
-            "startSec": 14.337,
-            "endSec": 14.448
+            "startSec": 24.112,
+            "endSec": 24.302
           },
           {
             "text": "đã",
-            "startSec": 14.458,
-            "endSec": 14.568
+            "startSec": 24.31,
+            "endSec": 24.5
           },
           {
             "text": "nạp",
-            "startSec": 14.578,
-            "endSec": 14.744
+            "startSec": 24.508,
+            "endSec": 24.794
           },
           {
             "text": "thêm",
-            "startSec": 14.754,
-            "endSec": 14.975
+            "startSec": 24.802,
+            "endSec": 25.182
           },
           {
             "text": "tiền,",
-            "startSec": 14.985,
-            "endSec": 15.205
+            "startSec": 25.19,
+            "endSec": 25.571
           },
           {
             "text": "vượt",
-            "startSec": 15.215,
-            "endSec": 15.436
+            "startSec": 25.579,
+            "endSec": 25.959
           },
           {
             "text": "trần",
-            "startSec": 15.446,
-            "endSec": 15.667
+            "startSec": 25.967,
+            "endSec": 26.347
           },
           {
             "text": "tháng",
-            "startSec": 15.677,
-            "endSec": 15.953
+            "startSec": 26.355,
+            "endSec": 26.831
           },
           {
             "text": "vẫn",
-            "startSec": 15.963,
-            "endSec": 16.129
+            "startSec": 26.839,
+            "endSec": 27.124
           },
           {
             "text": "chặn",
-            "startSec": 16.139,
-            "endSec": 16.36
+            "startSec": 27.132,
+            "endSec": 27.513
           },
           {
             "text": "gọi",
-            "startSec": 16.37,
-            "endSec": 16.535
+            "startSec": 27.521,
+            "endSec": 27.806
           },
           {
             "text": "API",
-            "startSec": 16.545,
-            "endSec": 16.711
+            "startSec": 27.814,
+            "endSec": 28.099
           },
           {
             "text": "cho",
-            "startSec": 16.721,
-            "endSec": 16.887
+            "startSec": 28.107,
+            "endSec": 28.392
           },
           {
             "text": "tới",
-            "startSec": 16.897,
-            "endSec": 17.062
+            "startSec": 28.4,
+            "endSec": 28.686
           },
           {
             "text": "khi",
-            "startSec": 17.072,
-            "endSec": 17.238
+            "startSec": 28.694,
+            "endSec": 28.979
           },
           {
             "text": "nâng",
-            "startSec": 17.248,
-            "endSec": 17.469
+            "startSec": 28.987,
+            "endSec": 29.367
           },
           {
             "text": "hạn",
-            "startSec": 17.479,
-            "endSec": 17.644
+            "startSec": 29.375,
+            "endSec": 29.661
           },
           {
             "text": "mức.",
-            "startSec": 17.654,
-            "endSec": 17.7
+            "startSec": 29.669,
+            "endSec": 29.834
           }
         ]
       }
     },
     {
       "id": "s3_reconcile_recover_seg_1",
-      "sceneId": "s3_reconcile_recover",
-      "startSec": 18.2,
-      "endSec": 22.5,
+      "sceneId": "scene_5_s3_reconcile_recover_seg_1",
+      "startSec": 30.75,
+      "endSec": 37.518,
       "placement": "bottom",
       "en": {
         "text": "Always inspect quota, prepaid balance, active reservations, and spending cap separately.",
         "words": [
           {
             "text": "Always",
-            "startSec": 18.2,
-            "endSec": 18.542
+            "startSec": 30.85,
+            "endSec": 31.288
           },
           {
             "text": "inspect",
-            "startSec": 18.552,
-            "endSec": 18.951
+            "startSec": 31.3,
+            "endSec": 31.762
           },
           {
             "text": "quota,",
-            "startSec": 18.961,
-            "endSec": 19.246
+            "startSec": 31.775,
+            "endSec": 32.137,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "prepaid",
-            "startSec": 19.256,
-            "endSec": 19.656
+            "startSec": 32.388,
+            "endSec": 32.888,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "balance,",
-            "startSec": 19.666,
-            "endSec": 20.065
+            "startSec": 32.9,
+            "endSec": 33.4
           },
           {
             "text": "active",
-            "startSec": 20.075,
-            "endSec": 20.417
+            "startSec": 33.663,
+            "endSec": 34.0
           },
           {
             "text": "reservations,",
-            "startSec": 20.427,
-            "endSec": 21.111
+            "startSec": 34.013,
+            "endSec": 34.825
           },
           {
             "text": "and",
-            "startSec": 21.121,
-            "endSec": 21.292
+            "startSec": 35.05,
+            "endSec": 35.225
           },
           {
             "text": "spending",
-            "startSec": 21.302,
-            "endSec": 21.759
+            "startSec": 35.237,
+            "endSec": 35.675
           },
           {
             "text": "cap",
-            "startSec": 21.769,
-            "endSec": 21.94
+            "startSec": 35.688,
+            "endSec": 35.987,
+            "isKeyword": true,
+            "highlight": "red"
           },
           {
             "text": "separately.",
-            "startSec": 21.95,
-            "endSec": 22.5
+            "startSec": 36.0,
+            "endSec": 36.638
           }
         ]
       },
@@ -861,175 +936,179 @@
         "words": [
           {
             "text": "Hãy",
-            "startSec": 18.2,
-            "endSec": 18.389
+            "startSec": 30.75,
+            "endSec": 31.051
           },
           {
             "text": "kiểm",
-            "startSec": 18.399,
-            "endSec": 18.651
+            "startSec": 31.059,
+            "endSec": 31.461
           },
           {
             "text": "tra",
-            "startSec": 18.661,
-            "endSec": 18.85
+            "startSec": 31.469,
+            "endSec": 31.77
           },
           {
             "text": "tách",
-            "startSec": 18.86,
-            "endSec": 19.112
+            "startSec": 31.778,
+            "endSec": 32.18
           },
           {
             "text": "biệt",
-            "startSec": 19.122,
-            "endSec": 19.374
+            "startSec": 32.188,
+            "endSec": 32.59
           },
           {
             "text": "quota,",
-            "startSec": 19.384,
-            "endSec": 19.699
+            "startSec": 32.598,
+            "endSec": 33.1
           },
           {
             "text": "số",
-            "startSec": 19.709,
-            "endSec": 19.835
+            "startSec": 33.108,
+            "endSec": 33.308
           },
           {
             "text": "dư",
-            "startSec": 19.845,
-            "endSec": 19.971
+            "startSec": 33.316,
+            "endSec": 33.517
           },
           {
             "text": "nạp",
-            "startSec": 19.981,
-            "endSec": 20.17
+            "startSec": 33.525,
+            "endSec": 33.827
           },
           {
             "text": "trước,",
-            "startSec": 20.18,
-            "endSec": 20.494
+            "startSec": 33.835,
+            "endSec": 34.337
           },
           {
             "text": "phần",
-            "startSec": 20.504,
-            "endSec": 20.756
+            "startSec": 34.345,
+            "endSec": 34.746
           },
           {
             "text": "đang",
-            "startSec": 20.766,
-            "endSec": 21.018
+            "startSec": 34.754,
+            "endSec": 35.156
           },
           {
             "text": "giữ",
-            "startSec": 21.028,
-            "endSec": 21.217
+            "startSec": 35.164,
+            "endSec": 35.465
           },
           {
             "text": "chỗ",
-            "startSec": 21.227,
-            "endSec": 21.416
+            "startSec": 35.473,
+            "endSec": 35.774
           },
           {
             "text": "và",
-            "startSec": 21.426,
-            "endSec": 21.552
+            "startSec": 35.782,
+            "endSec": 35.983
           },
           {
             "text": "trần",
-            "startSec": 21.562,
-            "endSec": 21.814
+            "startSec": 35.991,
+            "endSec": 36.393
           },
           {
             "text": "chi",
-            "startSec": 21.824,
-            "endSec": 22.013
+            "startSec": 36.401,
+            "endSec": 36.702
           },
           {
             "text": "tiêu",
-            "startSec": 22.023,
-            "endSec": 22.275
+            "startSec": 36.71,
+            "endSec": 37.112
           },
           {
             "text": "tháng.",
-            "startSec": 22.285,
-            "endSec": 22.5
+            "startSec": 37.12,
+            "endSec": 37.518
           }
         ]
       }
     },
     {
       "id": "s3_reconcile_recover_seg_2",
-      "sceneId": "s3_reconcile_recover",
-      "startSec": 22.7,
-      "endSec": 26.6,
+      "sceneId": "scene_6_s3_reconcile_recover_seg_2",
+      "startSec": 38.417,
+      "endSec": 44.249,
       "placement": "bottom",
       "en": {
         "text": "Once the real blocker is cleared, agents resume from their exact checkpoint automatically.",
         "words": [
           {
             "text": "Once",
-            "startSec": 22.7,
-            "endSec": 22.901
+            "startSec": 38.517,
+            "endSec": 38.855
           },
           {
             "text": "the",
-            "startSec": 22.911,
-            "endSec": 23.062
+            "startSec": 38.867,
+            "endSec": 38.967
           },
           {
             "text": "real",
-            "startSec": 23.072,
-            "endSec": 23.273
+            "startSec": 38.98,
+            "endSec": 39.23
           },
           {
             "text": "blocker",
-            "startSec": 23.283,
-            "endSec": 23.635
+            "startSec": 39.242,
+            "endSec": 39.655
           },
           {
             "text": "is",
-            "startSec": 23.645,
-            "endSec": 23.745
+            "startSec": 39.667,
+            "endSec": 39.805
           },
           {
             "text": "cleared,",
-            "startSec": 23.755,
-            "endSec": 24.107
+            "startSec": 39.817,
+            "endSec": 40.23
           },
           {
             "text": "agents",
-            "startSec": 24.117,
-            "endSec": 24.419
+            "startSec": 40.48,
+            "endSec": 40.83,
+            "isKeyword": true,
+            "highlight": "violet"
           },
           {
             "text": "resume",
-            "startSec": 24.429,
-            "endSec": 24.73
+            "startSec": 40.842,
+            "endSec": 41.267
           },
           {
             "text": "from",
-            "startSec": 24.74,
-            "endSec": 24.941
+            "startSec": 41.279,
+            "endSec": 41.429
           },
           {
             "text": "their",
-            "startSec": 24.951,
-            "endSec": 25.203
+            "startSec": 41.442,
+            "endSec": 41.592
           },
           {
             "text": "exact",
-            "startSec": 25.213,
-            "endSec": 25.464
+            "startSec": 41.605,
+            "endSec": 42.055
           },
           {
             "text": "checkpoint",
-            "startSec": 25.474,
-            "endSec": 25.977
+            "startSec": 42.067,
+            "endSec": 42.58,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "automatically.",
-            "startSec": 25.987,
-            "endSec": 26.6
+            "startSec": 42.592,
+            "endSec": 43.367
           }
         ]
       },
@@ -1038,83 +1117,83 @@
         "words": [
           {
             "text": "Ngay",
-            "startSec": 22.7,
-            "endSec": 22.95
+            "startSec": 38.417,
+            "endSec": 38.797
           },
           {
             "text": "khi",
-            "startSec": 22.96,
-            "endSec": 23.148
+            "startSec": 38.805,
+            "endSec": 39.09
           },
           {
             "text": "gỡ",
-            "startSec": 23.158,
-            "endSec": 23.284
+            "startSec": 39.098,
+            "endSec": 39.288
           },
           {
             "text": "đúng",
-            "startSec": 23.294,
-            "endSec": 23.544
+            "startSec": 39.296,
+            "endSec": 39.675
           },
           {
             "text": "điểm",
-            "startSec": 23.554,
-            "endSec": 23.805
+            "startSec": 39.683,
+            "endSec": 40.063
           },
           {
             "text": "nghẽn,",
-            "startSec": 23.815,
-            "endSec": 24.128
+            "startSec": 40.071,
+            "endSec": 40.546
           },
           {
             "text": "agent",
-            "startSec": 24.138,
-            "endSec": 24.451
+            "startSec": 40.554,
+            "endSec": 41.029
           },
           {
             "text": "tự",
-            "startSec": 24.461,
-            "endSec": 24.586
+            "startSec": 41.037,
+            "endSec": 41.227
           },
           {
             "text": "động",
-            "startSec": 24.596,
-            "endSec": 24.847
+            "startSec": 41.235,
+            "endSec": 41.614
           },
           {
             "text": "tiếp",
-            "startSec": 24.857,
-            "endSec": 25.107
+            "startSec": 41.622,
+            "endSec": 42.002
           },
           {
             "text": "tục",
-            "startSec": 25.117,
-            "endSec": 25.305
+            "startSec": 42.01,
+            "endSec": 42.295
           },
           {
             "text": "từ",
-            "startSec": 25.315,
-            "endSec": 25.44
+            "startSec": 42.303,
+            "endSec": 42.493
           },
           {
             "text": "đúng",
-            "startSec": 25.45,
-            "endSec": 25.701
+            "startSec": 42.501,
+            "endSec": 42.881
           },
           {
             "text": "checkpoint",
-            "startSec": 25.711,
-            "endSec": 26.337
+            "startSec": 42.889,
+            "endSec": 43.838
           },
           {
             "text": "đã",
-            "startSec": 26.347,
-            "endSec": 26.472
+            "startSec": 43.846,
+            "endSec": 44.036
           },
           {
             "text": "lưu.",
-            "startSec": 26.482,
-            "endSec": 26.6
+            "startSec": 44.044,
+            "endSec": 44.249
           }
         ]
       }

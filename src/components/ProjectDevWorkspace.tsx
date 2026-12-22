@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
 import {
   Activity,
@@ -20,6 +21,7 @@ import {
   type ProjectWorkspaceFile,
   type StudioProject,
   type StudioProjectState,
+  computeAuthoritativeProjectProgressPct,
   resolveComplexityTier,
 } from '../core/projects';
 import { Locale } from '../i18n/types';
@@ -196,58 +198,7 @@ export function computeHonestProjectCompletionPct(
   project: StudioProject,
   liveTasks: ScheduledActivity[]
 ): number {
-  if (project.state === 'completed') return 100;
-  const effectiveState = resolveEffectiveProjectStage(project);
-  const currentId = STATE_TO_TEN_STAGE[effectiveState] ?? 'requirements';
-
-  const upgradeStages = project.upgradeMeta?.workflowStages;
-  if (upgradeStages && upgradeStages.length > 0) {
-    const activeStages: StudioProjectState[] = [...upgradeStages, 'final_review'];
-    const pos = Math.max(0, activeStages.indexOf(effectiveState));
-    const avgTaskProg =
-      liveTasks.length > 0
-        ? liveTasks.reduce((s, t) => s + Math.max(0, Math.min(1, t.progress)), 0) /
-          liveTasks.length
-        : 0;
-    const raw = Math.round(((pos + avgTaskProg * 0.85) / activeStages.length) * 95);
-    return Math.max(2, Math.min(96, Math.max(raw, Math.min(95, Math.round(project.progressPct)))));
-  }
-
-  const baseByTenStage: Record<TenStageId, [number, number]> = {
-    requirements: [4, 12],
-    research: [12, 22],
-    design: [22, 34],
-    architecture: [34, 46],
-    implementation: [46, 76],
-    testing: [76, 86],
-    bug_fixing: [82, 88],
-    review: [88, 94],
-    acceptance: [94, 96],
-    delivery: [100, 100],
-  };
-
-  const [floor, ceil] = baseByTenStage[currentId] ?? [4, 12];
-  const avgTaskProg =
-    liveTasks.length > 0
-      ? liveTasks.reduce((s, t) => s + Math.max(0, Math.min(1, t.progress)), 0) /
-        liveTasks.length
-      : project.activeGate
-      ? 0.9
-      : 0;
-
-  let milestonePct = floor + (ceil - floor) * avgTaskProg;
-  if (effectiveState === 'implementation' && project.subTasksTotal > 0) {
-    const wave = project.implWave ?? 1;
-    const waves = project.implWavesTotal ?? 1;
-    const subRatio =
-      ((wave - 1) * project.subTasksTotal + project.subTasksDone + avgTaskProg) /
-      Math.max(1, waves * project.subTasksTotal);
-    milestonePct = floor + (ceil - floor) * Math.min(1, subRatio);
-  }
-  if (project.activeGate && project.activeGate.gateType !== 'final_review') {
-    milestonePct = Math.min(milestonePct, ceil - 1);
-  }
-  return Math.max(2, Math.min(96, Math.round(milestonePct)));
+  return computeAuthoritativeProjectProgressPct(project, liveTasks);
 }
 
 /**
@@ -306,7 +257,7 @@ export function estimateRemainingSimHours(
 }
 
 export function getStageDisplayLabel(project: StudioProject, locale: Locale): string {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const effective = resolveEffectiveProjectStage(project);
   const id = STATE_TO_TEN_STAGE[effective] ?? 'requirements';
   const def = TEN_STAGE_DEFINITIONS.find((s) => s.id === id) ?? TEN_STAGE_DEFINITIONS[0];
@@ -323,7 +274,7 @@ function describeActiveTaskText(
   role: ProjectAgentRole,
   locale: Locale
 ): string {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const stage = (act.payload?.stage as StudioProjectState) ?? 'implementation';
   const p = act.progress ?? 0;
 
@@ -372,7 +323,7 @@ export function ProjectCompletionHero({
   simEpochMs: number;
   locale: Locale;
 }) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const pct = computeHonestProjectCompletionPct(project, liveTasks);
   const stageLabel = getStageDisplayLabel(project, locale);
   const etaHours = estimateRemainingSimHours(project, liveTasks, simEpochMs);
@@ -516,7 +467,7 @@ export function TenStagePipelineStepper({
   project: StudioProject;
   locale: Locale;
 }) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const nodes = buildTenStagePipeline(project);
 
   return (
@@ -682,7 +633,7 @@ export function groupProjectAgentActivities(
   liveTasks: ScheduledActivity[],
   locale: Locale = 'en'
 ): GroupedAgentActivitySummary[] {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const roles = new Set<ProjectAgentRole>(project.teamRoles ?? ['planner', 'coder', 'qa']);
   for (const t of liveTasks) {
     if (t.payload?.agentRole) roles.add(t.payload.agentRole as ProjectAgentRole);
@@ -809,7 +760,7 @@ export function buildExecutionActivitySummary(
   liveTasks: ScheduledActivity[],
   locale: Locale = 'en'
 ): ExecutionActivitySummary {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const feed = project.activityFeed ?? [];
   const terminals = project.terminalHistory ?? [];
   const errorCount =
@@ -850,7 +801,7 @@ export function ProjectDevWorkspace({
   artifactsExpanded = false,
   onToggleArtifacts,
 }: ProjectDevWorkspaceProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const files: ProjectWorkspaceFile[] = project.workspaceFiles ?? [];
   const feed: AgentActivityEvent[] = project.activityFeed ?? [];
   const terminals = project.terminalHistory ?? [];

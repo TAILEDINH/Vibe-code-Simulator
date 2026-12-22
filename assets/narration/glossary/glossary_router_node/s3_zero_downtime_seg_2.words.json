@@ -1,0 +1,79 @@
+{
+  "segmentId": "s3_zero_downtime_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "415733d16b9ae373",
+  "text": "Think of the Router as air-traffic control keeping every AI call fast and accountable.",
+  "durationSec": 5.64,
+  "words": [
+    {
+      "text": "Think",
+      "offset_s": 0.1,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "of",
+      "offset_s": 0.375,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "the",
+      "offset_s": 0.475,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "Router",
+      "offset_s": 0.575,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "as",
+      "offset_s": 0.975,
+      "dur_s": 0.15
+    },
+    {
+      "text": "air-traffic",
+      "offset_s": 1.1375,
+      "dur_s": 0.55
+    },
+    {
+      "text": "control",
+      "offset_s": 1.7,
+      "dur_s": 0.425
+    },
+    {
+      "text": "keeping",
+      "offset_s": 2.1375,
+      "dur_s": 0.425
+    },
+    {
+      "text": "every",
+      "offset_s": 2.575,
+      "dur_s": 0.275
+    },
+    {
+      "text": "AI",
+      "offset_s": 2.8625,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "call",
+      "offset_s": 3.3375,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "fast",
+      "offset_s": 3.6125,
+      "dur_s": 0.45
+    },
+    {
+      "text": "and",
+      "offset_s": 4.075,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "accountable",
+      "offset_s": 4.15,
+      "dur_s": 0.625
+    }
+  ]
+}

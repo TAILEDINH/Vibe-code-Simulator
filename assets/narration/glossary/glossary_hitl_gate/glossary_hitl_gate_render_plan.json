@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_hitl_gate",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 42.208,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_strategic_checkpoints_seg_1",
+      "segmentId": "s1_strategic_checkpoints_seg_1",
+      "startSec": 0.0,
+      "endSec": 6.792,
+      "frames": 163
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_strategic_checkpoints_seg_2",
+      "segmentId": "s1_strategic_checkpoints_seg_2",
+      "startSec": 6.792,
+      "endSec": 14.292,
+      "frames": 180
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_prevent_drift_seg_1",
+      "segmentId": "s2_prevent_drift_seg_1",
+      "startSec": 14.292,
+      "endSec": 21.25,
+      "frames": 167
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_prevent_drift_seg_2",
+      "segmentId": "s2_prevent_drift_seg_2",
+      "startSec": 21.25,
+      "endSec": 28.333,
+      "frames": 170
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_confident_launch_seg_1",
+      "segmentId": "s3_confident_launch_seg_1",
+      "startSec": 28.333,
+      "endSec": 35.25,
+      "frames": 166
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_confident_launch_seg_2",
+      "segmentId": "s3_confident_launch_seg_2",
+      "startSec": 35.25,
+      "endSec": 42.208,
+      "frames": 167
+    }
+  ]
+}

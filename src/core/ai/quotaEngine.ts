@@ -1,10 +1,19 @@
-import { isDemoEdition } from '../demo';
+import {
+  getDailyRateWindowBounds,
+  getEffectiveAccountRateLimits,
+  getProviderBillingProfile,
+  isUsageBasedApiAccount,
+  refillTokenBucket,
+  resolveAccountRateLimitStrategy,
+  resolveUsageTierForAccount,
+} from './billingProfiles';
 import { getWeekWindowBounds, resolveTimeZone } from './clock';
 import {
   AiAccountState,
   AiCoreState,
   FiveHourSessionPool,
   QuotaPoolStatus,
+  RateLimitStrategy,
   RateWindowEvent,
   WeeklyQuotaPool,
 } from './types';
@@ -574,17 +583,81 @@ export function reconcileAllPools(core: AiCoreState, nowMs: number): AiCoreState
 
   const nextAccounts: Record<string, AiAccountState> = {};
   for (const [id, acct] of Object.entries(core.accounts)) {
-    const cooled = acct.cooldownUntilMs && nowMs >= acct.cooldownUntilMs;
+    let updatedAcct = acct;
+    const cooled = Boolean(updatedAcct.cooldownUntilMs && nowMs >= updatedAcct.cooldownUntilMs);
     if (cooled) {
-      changed = true;
-      nextAccounts[id] = {
-        ...acct,
+      updatedAcct = {
+        ...updatedAcct,
         cooldownUntilMs: null,
-        status: acct.subscriptionActive ? 'active' : acct.status,
+        status: updatedAcct.subscriptionActive ? 'active' : updatedAcct.status,
       };
-    } else {
-      nextAccounts[id] = acct;
     }
+
+    if (
+      updatedAcct.providerOverloadUntilSimMs &&
+      nowMs >= updatedAcct.providerOverloadUntilSimMs
+    ) {
+      updatedAcct = {
+        ...updatedAcct,
+        providerOverloadUntilSimMs: null,
+      };
+    }
+
+    const profile = getProviderBillingProfile(updatedAcct.providerId);
+    const dailyBounds = getDailyRateWindowBounds(nowMs, profile.dailyResetUtcHour);
+    if (
+      updatedAcct.dailyRequestWindowKey &&
+      updatedAcct.dailyRequestWindowKey !== dailyBounds.windowKey
+    ) {
+      updatedAcct = {
+        ...updatedAcct,
+        dailyRequestCount: 0,
+        dailyRequestWindowKey: dailyBounds.windowKey,
+        dailyRequestResetAtSimMs: dailyBounds.nextResetSimMs,
+      };
+    }
+
+    if (isUsageBasedApiAccount(updatedAcct)) {
+      const { currentTier } = resolveUsageTierForAccount(updatedAcct, nowMs);
+      if (
+        updatedAcct.usageTierId !== currentTier.id ||
+        updatedAcct.usageTierLevel !== currentTier.level ||
+        updatedAcct.maxConcurrency < currentTier.concurrencyLimit
+      ) {
+        updatedAcct = {
+          ...updatedAcct,
+          usageTierId: currentTier.id,
+          usageTierLevel: currentTier.level,
+          maxConcurrency: Math.max(updatedAcct.maxConcurrency, currentTier.concurrencyLimit),
+        };
+      }
+
+      const strategy = resolveAccountRateLimitStrategy(updatedAcct);
+      if (strategy === 'token_bucket') {
+        const limits = getEffectiveAccountRateLimits(core, updatedAcct, null, nowMs);
+        const prevBucket = updatedAcct.tokenBucket;
+        if (!prevBucket || nowMs > prevBucket.lastRefillSimMs) {
+          const refilled = refillTokenBucket(prevBucket, limits, nowMs);
+          if (
+            !prevBucket ||
+            refilled.availableRequests !== prevBucket.availableRequests ||
+            refilled.availableInputTokens !== prevBucket.availableInputTokens ||
+            refilled.availableOutputTokens !== prevBucket.availableOutputTokens ||
+            refilled.capacityInputTokens !== prevBucket.capacityInputTokens
+          ) {
+            updatedAcct = {
+              ...updatedAcct,
+              tokenBucket: refilled,
+            };
+          }
+        }
+      }
+    }
+
+    if (updatedAcct !== acct) {
+      changed = true;
+    }
+    nextAccounts[id] = updatedAcct;
   }
 
   if (!changed) return core;
@@ -626,13 +699,27 @@ export function setAiCoreTimeZone(
 
 export function getRateWindowUsage(
   events: RateWindowEvent[] | undefined,
-  nowMs: number
-): { rpmUsed: number; tpmUsed: number; activeEvents: RateWindowEvent[] } {
-  const cutoff = nowMs - ONE_MINUTE_MS;
-  const activeEvents = (events ?? []).filter((e) => e.timestamp > cutoff);
+  nowMs: number,
+  strategy: RateLimitStrategy = 'rolling_window'
+): { rpmUsed: number; tpmUsed: number; activeEvents: RateWindowEvent[]; earliestExpiryMs: number | null } {
+  const cutoff =
+    strategy === 'fixed_window'
+      ? Math.floor(nowMs / ONE_MINUTE_MS) * ONE_MINUTE_MS
+      : nowMs - ONE_MINUTE_MS;
+  const activeEvents = (events ?? []).filter((e) =>
+    strategy === 'fixed_window'
+      ? e.timestamp >= cutoff && e.timestamp <= nowMs + 1_000
+      : e.timestamp > cutoff && e.timestamp <= nowMs + 1_000
+  );
   const rpmUsed = activeEvents.length;
   const tpmUsed = activeEvents.reduce((sum, e) => sum + e.tokens, 0);
-  return { rpmUsed, tpmUsed, activeEvents };
+  const earliestExpiryMs =
+    activeEvents.length === 0
+      ? null
+      : strategy === 'fixed_window'
+      ? cutoff + ONE_MINUTE_MS
+      : Math.min(...activeEvents.map((e) => e.timestamp)) + ONE_MINUTE_MS;
+  return { rpmUsed, tpmUsed, activeEvents, earliestExpiryMs };
 }
 
 export function getAccountPools(
@@ -709,6 +796,9 @@ export function getAggregateQuotaSummary(
       (includeDisabledForDisplay || acct.routingEnabled !== false);
     if (!isUsable) continue;
     activeAccountCount += 1;
+
+    // Usage-based API accounts do not consume 5h/weekly subscription token pools
+    if (isUsageBasedApiAccount(acct)) continue;
 
     const sess = core.sessionPools[acct.sessionPoolId];
     if (sess && !seenSessionIds.has(sess.id)) {
@@ -833,26 +923,42 @@ export function getAccountQuotaStatus(
     status: wk?.status ?? 'exhausted',
   };
 
-  const isDemoPayg =
-    isDemoEdition() &&
-    (acct.budget.billingModel === 'pay_as_you_go_api' ||
-      typeof acct.budget.prepaidCreditBalanceUsd === 'number');
+  const isApiPayg = isUsageBasedApiAccount(acct);
+  const limits = getEffectiveAccountRateLimits(core, acct, null, nowMs);
+  const profile = getProviderBillingProfile(acct.providerId);
+  const dailyBounds = getDailyRateWindowBounds(nowMs, profile.dailyResetUtcHour);
+  const dailyUsed =
+    acct.dailyRequestWindowKey === dailyBounds.windowKey
+      ? acct.dailyRequestCount ?? 0
+      : 0;
+  const rpdExhausted = limits.rpdLimit !== null && dailyUsed >= limits.rpdLimit;
+  const overloaded = Boolean(
+    acct.providerOverloadUntilSimMs && nowMs < acct.providerOverloadUntilSimMs
+  );
+
   const prepaidBalance = acct.budget.prepaidCreditBalanceUsd ?? 0;
+  const effectiveMonthlyCap =
+    acct.budget.monthlyBudgetUsd !== null && limits.tierMonthlySpendCeilingUsd !== null
+      ? Math.min(acct.budget.monthlyBudgetUsd, limits.tierMonthlySpendCeilingUsd)
+      : acct.budget.monthlyBudgetUsd ?? limits.tierMonthlySpendCeilingUsd;
   const capReached =
-    acct.budget.monthlyBudgetUsd !== null &&
-    acct.budget.spentThisPeriodUsd + 1e-9 >= acct.budget.monthlyBudgetUsd;
-  const isExhausted = isDemoPayg
-    ? prepaidBalance <= 0.0001 || capReached
-    : fiveHour.quotaRemaining <= 0 || weekly.quotaRemaining <= 0;
+    effectiveMonthlyCap !== null &&
+    acct.budget.spentThisPeriodUsd + 1e-9 >= effectiveMonthlyCap;
+  const isExhausted = isApiPayg
+    ? prepaidBalance <= 0.0001 || capReached || rpdExhausted || overloaded
+    : fiveHour.quotaRemaining <= 0 || weekly.quotaRemaining <= 0 || overloaded;
   const subStatus = sub ? sub.subscriptionStatus ?? sub.status : 'active';
   const subValid =
     acct.subscriptionActive &&
     acct.status === 'active' &&
     (!sub || (sub.status === 'active' && subStatus === 'active'));
-  const availableConcurrency = Math.max(0, acct.maxConcurrency - acct.activeConcurrency);
+  const availableConcurrency = Math.max(0, limits.concurrencyLimit - acct.activeConcurrency);
 
-  const nextResetCandidates = isDemoPayg
-    ? []
+  const nextResetCandidates = isApiPayg
+    ? [
+        rpdExhausted ? dailyBounds.nextResetSimMs : null,
+        overloaded ? acct.providerOverloadUntilSimMs ?? null : null,
+      ].filter((t): t is number => typeof t === 'number' && Number.isFinite(t) && t > nowMs)
     : [fiveHour.resetAt, weekly.resetAt].filter(
         (t): t is number => typeof t === 'number' && Number.isFinite(t) && t > nowMs
       );
@@ -869,16 +975,15 @@ export function getAccountQuotaStatus(
     fiveHour,
     weekly,
     activeConcurrency: acct.activeConcurrency,
-    maxConcurrency: acct.maxConcurrency,
+    maxConcurrency: limits.concurrencyLimit,
     availableConcurrency,
     earliestResetAt,
   };
 }
 
 /**
- * Returns the earliest upcoming quota reset timestamp (strictly > `afterMs`)
- * across active 5h session pools & weekly pools, so GameClock fast-forward
- * crosses exact quota reset boundaries cleanly.
+ * Returns the earliest upcoming quota or rate-limit reset timestamp (strictly > `afterMs`)
+ * across active subscription pools, daily RPD resets, and overload cooldowns.
  */
 export function getEarliestUpcomingQuotaResetMs(
   core: AiCoreState,
@@ -896,6 +1001,25 @@ export function getEarliestUpcomingQuotaResetMs(
     if (pool.nextResetAt > afterMs) {
       if (earliest === null || pool.nextResetAt < earliest) {
         earliest = pool.nextResetAt;
+      }
+    }
+  }
+  for (const acct of Object.values(core.accounts)) {
+    if (acct.providerOverloadUntilSimMs && acct.providerOverloadUntilSimMs > afterMs) {
+      if (earliest === null || acct.providerOverloadUntilSimMs < earliest) {
+        earliest = acct.providerOverloadUntilSimMs;
+      }
+    }
+    if (
+      acct.dailyRequestResetAtSimMs &&
+      acct.dailyRequestResetAtSimMs > afterMs &&
+      (acct.dailyRequestCount ?? 0) > 0
+    ) {
+      const limits = getEffectiveAccountRateLimits(core, acct, null, afterMs);
+      if (limits.rpdLimit !== null && (acct.dailyRequestCount ?? 0) >= limits.rpdLimit) {
+        if (earliest === null || acct.dailyRequestResetAtSimMs < earliest) {
+          earliest = acct.dailyRequestResetAtSimMs;
+        }
       }
     }
   }

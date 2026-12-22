@@ -29,10 +29,13 @@ export type RejectionReason =
   | 'concurrency_limit_reached'
   | 'rpm_limit_exceeded'
   | 'tpm_limit_exceeded'
+  | 'rpd_limit_exceeded'
+  | 'provider_overloaded'
   | 'session_quota_exhausted'
   | 'weekly_quota_exhausted'
   | 'budget_limit_exceeded'
   | 'insufficient_prepaid_credits'
+  | 'insufficient_wallet_for_overage'
   | 'duplicate_request_id'
   | 'pricing_unverified';
 
@@ -58,6 +61,119 @@ export type SubscriptionTier =
 
 export type PricingStatus = 'verified' | 'simulated_reference' | 'unknown';
 export type BillingModel = 'fixed_subscription' | 'pay_as_you_go_api';
+
+export type ProviderBillingModel =
+  | 'subscription_quota'
+  | 'prepaid_usage'
+  | 'pay_as_you_go'
+  | 'postpaid_invoice'
+  | 'aggregator_credits';
+
+export type RateLimitStrategy =
+  | 'fixed_window'
+  | 'rolling_window'
+  | 'token_bucket'
+  | 'concurrency'
+  | 'provider_managed';
+
+export type SubscriptionResetModel =
+  | 'five_hour_rolling'
+  | 'rolling_window'
+  | 'daily_allowance'
+  | 'weekly_allowance'
+  | 'fair_use_tiered';
+
+export interface UsageTierSpec {
+  id: string;
+  level: number;
+  nameEn: string;
+  nameVi: string;
+  /** Cumulative qualifying deposits or API spend (USD) required to unlock this tier. */
+  minQualifyingSpendUsd: number;
+  /** Minimum account tenure in simulated days (0 if immediate). */
+  minAccountAgeDays: number;
+  /** Provider-approved monthly spend ceiling for this usage tier (null = unlimited). */
+  tierMonthlySpendCeilingUsd: number | null;
+  rpmLimit: number;
+  tpmLimit: number;
+  /** Separate input/output token-per-minute limits (used by token_bucket providers). */
+  itpmLimit?: number;
+  otpmLimit?: number;
+  /** Requests per day (null = no explicit RPD cap). */
+  rpdLimit: number | null;
+  concurrencyLimit: number;
+}
+
+export interface ProviderBillingProfile {
+  providerId: string;
+  /** Fictional display name used in player-facing UI. */
+  displayName: string;
+  /** Billing model for this provider's API accounts. */
+  apiBillingModel: Exclude<ProviderBillingModel, 'subscription_quota'>;
+  /** Primary rate-limit & recovery mechanism for API accounts. */
+  apiRateLimitStrategy: RateLimitStrategy;
+  /** Subscription quota reset style when using this provider's monthly subscription plans. */
+  subscriptionResetModel: SubscriptionResetModel;
+  /** Session/short-window duration in hours for subscription plans (e.g. 5h vs 4h vs 24h). */
+  subscriptionSessionWindowHours: number;
+  /** Whether prompt-cached input tokens are excluded from ITPM/TPM rate-limit pressure. */
+  cachedTokensExemptFromItpm: boolean;
+  /** Whether API accounts qualify for usage tiers by deposits, cumulative spend, or both. */
+  tierQualificationBasis: 'cumulative_deposits' | 'cumulative_spend' | 'spend_and_tenure' | 'fixed';
+  /** Platform fee fraction charged on credit top-ups (e.g., 0.055 for 5.5% aggregator credit fee). */
+  creditTopUpFeeRate: number;
+  /** Minimum flat fee in USD when creditTopUpFeeRate > 0. */
+  creditTopUpMinFeeUsd: number;
+  /** Whether provider can experience transient shared-capacity overload (provider_overloaded). */
+  supportsSharedCapacityOverload: boolean;
+  /** Daily RPD reset hour in UTC (0 = 00:00 UTC, 8 = 00:00 PT / 08:00 UTC). */
+  dailyResetUtcHour: number;
+  /** Ordered usage tiers from lowest to highest for API accounts. */
+  usageTiers: UsageTierSpec[];
+  /** Concise player-facing summary (fictional branding only). */
+  summaryEn: string;
+  summaryVi: string;
+  /** Official research reference URLs (docs only — never rendered in gameplay UI). */
+  referenceUrls: string[];
+  lastResearchedDate: string;
+}
+
+export interface AccountTokenBucketState {
+  availableRequests: number;
+  capacityRequests: number;
+  refillRequestsPerMinute: number;
+  availableInputTokens: number;
+  capacityInputTokens: number;
+  refillInputTokensPerMinute: number;
+  availableOutputTokens: number;
+  capacityOutputTokens: number;
+  refillOutputTokensPerMinute: number;
+  lastRefillSimMs: number;
+}
+
+export type AccountBillingTransactionType =
+  | 'subscription_purchase'
+  | 'subscription_renewal'
+  | 'api_credit_topup'
+  | 'api_usage_charge'
+  | 'api_credit_overage'
+  | 'provider_fee'
+  | 'spending_cap_change'
+  | 'refund';
+
+export interface AccountBillingTransaction {
+  id: string;
+  timestampSimMs: number;
+  type: AccountBillingTransactionType;
+  accountId: string;
+  providerId: string;
+  requestId?: string | null;
+  modelId?: string | null;
+  amountUsd: number;
+  balanceAfterUsd: number | null;
+  noteEn: string;
+  noteVi: string;
+}
 
 export type AccountStatus =
   | 'active'
@@ -261,6 +377,9 @@ export interface RateLimitPolicy {
 export interface RateWindowEvent {
   timestamp: number;
   tokens: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedInputTokens?: number;
 }
 
 export interface SpendingBudgetPolicy {
@@ -272,6 +391,10 @@ export interface SpendingBudgetPolicy {
   prepaidCreditBalanceUsd?: number;
   totalPrepaidDepositedUsd?: number;
   totalApiSpendUsd?: number;
+  /** When true, usage beyond purchased credits is billed directly to the player's wallet. */
+  creditOveragesEnabled?: boolean;
+  /** Cumulative wallet overage USD billed beyond purchased credits. */
+  totalOverageSpendUsd?: number;
   autoRechargeEnabled?: boolean;
   autoRechargeThresholdUsd?: number;
   autoRechargeAmountUsd?: number;
@@ -351,6 +474,26 @@ export interface AiAccountState {
   budget: SpendingBudgetPolicy;
   /** Last simulation epoch (ms) when account billing/quota state was reconciled & verified. */
   lastVerifiedAtSimMs?: number | null;
+  /** Provider-specific canonical billing model (separates subscriptions from prepaid/paygo/aggregator APIs). */
+  providerBillingModel?: ProviderBillingModel;
+  /** Provider-specific rate limit & recovery strategy. */
+  rateLimitStrategy?: RateLimitStrategy;
+  /** Active usage tier metadata (progresses via qualifying deposits/spend). */
+  usageTierId?: string;
+  usageTierLevel?: number;
+  cumulativeQualifyingSpendUsd?: number;
+  /** Continuous token-bucket state for token_bucket providers (anchored strictly on simEpochMs). */
+  tokenBucket?: AccountTokenBucketState | null;
+  /** Daily request counter for RPD enforcement (keyed by daily UTC reset window). */
+  dailyRequestCount?: number;
+  dailyRequestWindowKey?: string;
+  dailyRequestResetAtSimMs?: number | null;
+  /** Optional explicit RPD override (otherwise derived from usage tier). */
+  rpdLimitOverride?: number | null;
+  /** Transient shared-capacity overload window end timestamp on simEpochMs. */
+  providerOverloadUntilSimMs?: number | null;
+  /** Per-account itemized billing transaction log (capped to recent 120 entries). */
+  billingTransactions?: AccountBillingTransaction[];
 }
 
 export type ApiCreditStatus =
@@ -366,9 +509,15 @@ export type AccountBlockingReason =
   | 'account_disabled'
   | 'subscription_inactive'
   | 'insufficient_prepaid_credits'
+  | 'insufficient_wallet_for_overage'
   | 'monthly_spending_cap_reached'
   | 'session_quota_exhausted'
   | 'weekly_quota_exhausted'
+  | 'rpm_limit_exceeded'
+  | 'tpm_limit_exceeded'
+  | 'rpd_limit_exceeded'
+  | 'provider_overloaded'
+  | 'model_unavailable'
   | 'concurrency_limit_reached'
   | 'cooldown_active';
 
@@ -416,6 +565,8 @@ export interface AccountCanonicalStatus {
     prepaidCreditBalanceUsd: number | null;
     availablePrepaidAfterReservationsUsd: number | null;
     creditStatus: ApiCreditStatus;
+    creditOveragesEnabled: boolean;
+    overageActive: boolean;
     autoRechargeEnabled: boolean;
     autoRechargeThresholdUsd: number;
     autoRechargeAmountUsd: number;
@@ -447,6 +598,41 @@ export interface AccountCanonicalStatus {
     cooldownActive: boolean;
   };
 
+  /** E. Provider-Specific Billing Profile, Usage Tier & Live Rate-Limit State */
+  billingProfile?: {
+    providerBillingModel: ProviderBillingModel;
+    rateLimitStrategy: RateLimitStrategy;
+    usesSubscriptionQuotaPools: boolean;
+    subscriptionResetModel: SubscriptionResetModel | null;
+    subscriptionSessionWindowHours: number | null;
+    usageTierId: string;
+    usageTierLevel: number;
+    usageTierNameEn: string;
+    usageTierNameVi: string;
+    cumulativeQualifyingSpendUsd: number;
+    nextTierNameEn: string | null;
+    nextTierNameVi: string | null;
+    nextTierSpendNeededUsd: number | null;
+    tierMonthlySpendCeilingUsd: number | null;
+    creditTopUpFeeRate: number;
+  };
+  rateLimits?: {
+    strategy: RateLimitStrategy;
+    rpmUsed: number;
+    rpmLimit: number;
+    tpmUsed: number;
+    tpmLimit: number;
+    itpmRemaining: number | null;
+    itpmLimit: number | null;
+    otpmRemaining: number | null;
+    otpmLimit: number | null;
+    rpdUsed: number;
+    rpdLimit: number | null;
+    rpdResetAtSimMs: number | null;
+    providerOverloadUntilSimMs: number | null;
+    retryAfterSimMs: number | null;
+  };
+
   /** Canonical Eligibility Verdict */
   eligible: boolean;
   blockingReason: AccountBlockingReason | null;
@@ -470,6 +656,8 @@ export interface ReservationRecord {
   modelId: string;
   reservedSessionTokens: number;
   reservedWeeklyTokens: number;
+  reservedInputTokens?: number;
+  reservedOutputTokens?: number;
   estimatedCostUsd: number;
   status: RequestLifecycleStatus;
 }
@@ -556,6 +744,10 @@ export interface RouterAccountDiagnostic {
     | 'weekly_quota_exhausted'
     | 'insufficient_prepaid_credits'
     | 'monthly_spending_cap_reached'
+    | 'rpm_limit_exceeded'
+    | 'tpm_limit_exceeded'
+    | 'rpd_limit_exceeded'
+    | 'provider_overloaded'
     | 'cooldown_active'
     | 'concurrency_limit_reached'
     | 'subscription_inactive'
@@ -721,6 +913,8 @@ export interface ActiveTokenStream {
   consumedCachedInTurn: number;
   consumedReasoningInTurn: number;
   consumedCostInTurn: number;
+  creditUsedInTurn?: number;
+  overageCostInTurn?: number;
   reservedInTurn: number;
   completedTurns: number;
   completedRequestIds: string[];

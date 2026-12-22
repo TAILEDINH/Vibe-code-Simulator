@@ -4,6 +4,8 @@
 
 **Vibe Code Simulator** is a 2.5D isometric desktop management simulation game built with React, TypeScript, HTML5 Canvas, and Tauri v2 (Rust). Start as a solo developer with `$120`, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, design modular 2.5D virtual offices for AI agents, ship software products through a 10-stage development pipeline, operate live products, and learn practical engineering, design, product, business, and AI skills along the way.
 
+> **Consolidated Full Game Baseline:** This repository (`integration/demo-to-full-game`) is the primary active **Full Game** workspace, consolidating all verified Demo Edition improvements (dual-time clock & time-lapse, AI billing & credit overages, negative-balance financial distress, product feedback & iteration loops, 2.5D ambient traffic, 15 locales & multi-currency, interactive Visual Guide, and Tauri v2 security hardening) while preserving the complete Full Game catalog and progression. See [docs/DEMO_TO_FULL_GAME_MIGRATION.md](docs/DEMO_TO_FULL_GAME_MIGRATION.md).
+
 | Light Mode | Dark Mode (Soft Cyber Layers) |
 | :---: | :---: |
 | ![Vibe Code Simulator — Main Menu (Light Mode)](docs/screenshots/main-menu.png) | ![Vibe Code Simulator — Main Menu (Dark Mode)](docs/screenshots/main-menu-dark.png) |

@@ -844,11 +844,17 @@ export function applyMarketingCampaignToProduct(params: {
       : 0;
   const qualifiedAdded = Math.floor(leadsAdded * (params.qualityScore >= 78 ? 0.45 : 0.2));
 
+  // Marketing cannot magically erase severe product weaknesses:
+  // exposing a buggy or low-quality product to more traffic slightly increases churn friction instead of boosting retention.
+  const effectiveRetentionMod =
+    params.knownIssuesCount >= 2 || params.qualityScore < 65
+      ? Math.min(0, params.campaign.retentionModifier) - 0.01
+      : params.campaign.retentionModifier;
   const nextRetention = Math.max(
     0.4,
     Math.min(
       0.96,
-      Math.round((m.retentionRate + params.campaign.retentionModifier) * 100) / 100
+      Math.round((m.retentionRate + effectiveRetentionMod) * 100) / 100
     )
   );
 

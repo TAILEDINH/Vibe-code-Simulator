@@ -1,0 +1,79 @@
+{
+  "segmentId": "s3_protect_retention_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "b5e7d0cc792c813c",
+  "text": "Invest in QA early to protect your product rating, retention curve, and recurring profit.",
+  "durationSec": 6.384,
+  "words": [
+    {
+      "text": "Invest",
+      "offset_s": 0.1,
+      "dur_s": 0.525
+    },
+    {
+      "text": "in",
+      "offset_s": 0.6375,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "QA",
+      "offset_s": 0.7625,
+      "dur_s": 0.475
+    },
+    {
+      "text": "early",
+      "offset_s": 1.25,
+      "dur_s": 0.325
+    },
+    {
+      "text": "to",
+      "offset_s": 1.5875,
+      "dur_s": 0.1
+    },
+    {
+      "text": "protect",
+      "offset_s": 1.7,
+      "dur_s": 0.375
+    },
+    {
+      "text": "your",
+      "offset_s": 2.0875,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "product",
+      "offset_s": 2.2125,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "rating",
+      "offset_s": 2.6125,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "retention",
+      "offset_s": 3.275,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "curve",
+      "offset_s": 3.775,
+      "dur_s": 0.375
+    },
+    {
+      "text": "and",
+      "offset_s": 4.4,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "recurring",
+      "offset_s": 4.525,
+      "dur_s": 0.45
+    },
+    {
+      "text": "profit",
+      "offset_s": 4.9875,
+      "dur_s": 0.525
+    }
+  ]
+}

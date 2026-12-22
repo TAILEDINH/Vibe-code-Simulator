@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
 import {
   AlertTriangle,
@@ -438,7 +439,7 @@ export function DevWorkspace({
                 {activeSubs.length === 0 ? (
                   <div className="inset-panel" style={{ fontSize: 12.5, background: 'var(--amber-soft)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     <span>
-                      {state.locale === 'vi'
+                      {isVietnameseLocale(state.locale)
                         ? 'Bạn chưa sở hữu tài khoản AI nào. Hãy mở Cửa hàng Nhà cung cấp để mua tài khoản (AetherMind Labs, Veridian Research, Solstice AI...).'
                         : 'No AI accounts owned yet. Open the Provider Store to purchase an account.'}
                     </span>
@@ -453,7 +454,7 @@ export function DevWorkspace({
                 ) : (
                   <div className="grid-3" style={{ gap: 8 }}>
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                      <strong>1. {state.locale === 'vi' ? 'Nhà cung cấp' : 'Provider'}</strong>
+                      <strong>1. {isVietnameseLocale(state.locale) ? 'Nhà cung cấp' : 'Provider'}</strong>
                       <select
                         value={selectedProviderId}
                         onChange={(e) => {
@@ -482,7 +483,7 @@ export function DevWorkspace({
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                      <strong>2. {state.locale === 'vi' ? 'Tài khoản' : 'Account'}</strong>
+                      <strong>2. {isVietnameseLocale(state.locale) ? 'Tài khoản' : 'Account'}</strong>
                       <select
                         value={selectedAcct?.id ?? ''}
                         onChange={(e) => {
@@ -517,7 +518,7 @@ export function DevWorkspace({
                     </label>
 
                     <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                      <strong>3. {state.locale === 'vi' ? 'Mô hình hợp lệ' : 'Supported Model'}</strong>
+                      <strong>3. {isVietnameseLocale(state.locale) ? 'Mô hình hợp lệ' : 'Supported Model'}</strong>
                       <select
                         value={resolvedModelId}
                         onChange={(e) =>
@@ -622,9 +623,6 @@ export function DevWorkspace({
                     <h2 style={{ margin: 0, fontSize: 16.5, fontWeight: 800 }}>
                       {d.workspace.stageTitles[stage]}
                     </h2>
-                    <p style={{ margin: '3px 0 0', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                      {d.workspace.stageEffects[stage]}
-                    </p>
                   </div>
                 </div>
 
@@ -731,16 +729,16 @@ export function DevWorkspace({
                           highlightIncidentFix &&
                           unresolvedIncidents[0]?.id === inc.id;
                         return (
-                          <div
-                            key={inc.id}
-                            className="inset-panel"
-                            style={{
-                              border: `1px solid ${
-                                inc.resolved ? 'var(--border-soft)' : 'var(--amber)'
-                              }`,
-                              background: inc.resolved ? 'var(--bg-tint)' : '#fff9f0',
-                            }}
-                          >
+                            <div
+                              key={inc.id}
+                              className="inset-panel"
+                              style={{
+                                border: `1px solid ${
+                                  inc.resolved ? 'var(--border-subtle)' : 'var(--status-warning-border)'
+                                }`,
+                                background: inc.resolved ? 'var(--surface-secondary)' : 'var(--status-warning-bg)',
+                              }}
+                            >
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                               <strong style={{ fontSize: 13.5 }}>
                                 #{idx + 1} {locInc?.title ?? inc.title}
@@ -844,9 +842,6 @@ export function DevWorkspace({
                   {d.workspace.deployPrepTitle}
                 </h2>
               </div>
-              <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)', lineHeight: 1.5 }}>
-                {d.workspace.deployPrepBody}
-              </p>
               <div>
                 <button
                   type="button"
@@ -902,14 +897,11 @@ export function DevWorkspace({
               )}
 
               <div className="card">
-                <h3 style={{ margin: '0 0 6px', fontSize: 15.5, fontWeight: 800 }}>
+                <h3 style={{ margin: '0 0 12px', fontSize: 15.5, fontWeight: 800 }}>
                   {d.workspace.chooseChannelTitle}
                 </h3>
-                <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                  {d.workspace.chooseChannelSubtitle}
-                </p>
 
-                <div className="grid-2" style={{ gap: 10 }}>
+                <div className="grid-2" style={{ gap: 12 }}>
                   {DISTRIBUTION_CHANNEL_LIST.map((ch) => {
                     const selected = selectedChannel === ch.id;
                     const meetsQuality =
@@ -931,10 +923,7 @@ export function DevWorkspace({
                             {formatCurrency(ch.launchCost, state.locale)}
                           </span>
                         </div>
-                        <p style={{ margin: '5px 0 6px', fontSize: 12, color: 'var(--ink-secondary)' }}>
-                          {locCh.desc}
-                        </p>
-                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
                           <span className="pill mono">
                             {d.workspace.initialUsersLabel} {ch.initialUsersMin}–{ch.initialUsersMax}
                           </span>
@@ -999,14 +988,14 @@ export function DevWorkspace({
                 <strong>
                   {resolvedModelId
                     ? state.aiCore.models[resolvedModelId]?.officialName ?? resolvedModelId
-                    : state.locale === 'vi'
+                    : isVietnameseLocale(state.locale)
                     ? 'Chưa chọn'
                     : 'Unassigned'}
                 </strong>
               </div>
               {selectedAcct && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{state.locale === 'vi' ? 'Tài khoản:' : 'Account:'}</span>
+                  <span>{isVietnameseLocale(state.locale) ? 'Tài khoản:' : 'Account:'}</span>
                   <strong>
                     {PROVIDER_REGISTRY[selectedAcct.providerId]?.name ?? selectedAcct.providerId} · {selectedAcct.displayName}
                   </strong>

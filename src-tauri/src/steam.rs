@@ -72,7 +72,15 @@ impl SteamManager {
     }
 
     unsafe fn try_load_and_init(status: &mut SteamStatus) -> Option<LoadedSteamApi> {
-        let lib = match Library::new("steam_api64.dll") {
+        let exe_dir = match std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+            Some(dir) => dir,
+            None => return None,
+        };
+        let dll_path = exe_dir.join("steam_api64.dll");
+        if !dll_path.is_file() {
+            return None;
+        }
+        let lib = match Library::new(&dll_path) {
             Ok(l) => l,
             Err(_) => return None,
         };

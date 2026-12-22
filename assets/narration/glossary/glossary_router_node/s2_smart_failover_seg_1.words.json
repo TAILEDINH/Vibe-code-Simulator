@@ -1,0 +1,89 @@
+{
+  "segmentId": "s2_smart_failover_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "8b93a0763b28e0e1",
+  "text": "When one account hits a rate limit or runs dry, an authorized router diverts calls cleanly.",
+  "durationSec": 6.24,
+  "words": [
+    {
+      "text": "When",
+      "offset_s": 0.1,
+      "dur_s": 0.225
+    },
+    {
+      "text": "one",
+      "offset_s": 0.3375,
+      "dur_s": 0.175
+    },
+    {
+      "text": "account",
+      "offset_s": 0.525,
+      "dur_s": 0.35
+    },
+    {
+      "text": "hits",
+      "offset_s": 0.8875,
+      "dur_s": 0.2
+    },
+    {
+      "text": "a",
+      "offset_s": 1.1,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "rate",
+      "offset_s": 1.175,
+      "dur_s": 0.3
+    },
+    {
+      "text": "limit",
+      "offset_s": 1.4875,
+      "dur_s": 0.325
+    },
+    {
+      "text": "or",
+      "offset_s": 1.825,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "runs",
+      "offset_s": 2.0,
+      "dur_s": 0.275
+    },
+    {
+      "text": "dry",
+      "offset_s": 2.2875,
+      "dur_s": 0.35
+    },
+    {
+      "text": "an",
+      "offset_s": 2.9125,
+      "dur_s": 0.1
+    },
+    {
+      "text": "authorized",
+      "offset_s": 3.025,
+      "dur_s": 0.6125
+    },
+    {
+      "text": "router",
+      "offset_s": 3.65,
+      "dur_s": 0.3
+    },
+    {
+      "text": "diverts",
+      "offset_s": 3.9625,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "calls",
+      "offset_s": 4.4625,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "cleanly",
+      "offset_s": 4.8125,
+      "dur_s": 0.5625
+    }
+  ]
+}

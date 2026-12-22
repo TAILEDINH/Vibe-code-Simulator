@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_qa_station",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 45.625,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_automated_evals_seg_1",
+      "segmentId": "s1_automated_evals_seg_1",
+      "startSec": 0.0,
+      "endSec": 8.208,
+      "frames": 197
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_automated_evals_seg_2",
+      "segmentId": "s1_automated_evals_seg_2",
+      "startSec": 8.208,
+      "endSec": 16.083,
+      "frames": 189
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_reproduce_patch_seg_1",
+      "segmentId": "s2_reproduce_patch_seg_1",
+      "startSec": 16.083,
+      "endSec": 24.25,
+      "frames": 196
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_reproduce_patch_seg_2",
+      "segmentId": "s2_reproduce_patch_seg_2",
+      "startSec": 24.25,
+      "endSec": 31.542,
+      "frames": 175
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_protect_retention_seg_1",
+      "segmentId": "s3_protect_retention_seg_1",
+      "startSec": 31.542,
+      "endSec": 38.333,
+      "frames": 163
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_protect_retention_seg_2",
+      "segmentId": "s3_protect_retention_seg_2",
+      "startSec": 38.333,
+      "endSec": 45.625,
+      "frames": 175
+    }
+  ]
+}

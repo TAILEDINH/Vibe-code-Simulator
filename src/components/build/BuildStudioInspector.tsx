@@ -1,11 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Move,
-  RotateCw,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
+import React from 'react';
+import { Move, RotateCw, Trash2, X } from 'lucide-react';
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import { formatCurrency } from '../../i18n/format';
 import type { VirtualOfficeWorkforce } from '../../core/office/agentWorkplaceMapper';
 import {
@@ -26,12 +22,13 @@ import {
   type ProductPodOption,
 } from '../OfficeRoomInspector';
 import { BuildItemThumbnail } from './BuildItemThumbnail';
+import { formatItemCompactStat } from './buildStudioConfig';
 
 export interface BuildStudioInspectorProps {
   office: VirtualOfficeState;
   workforce: VirtualOfficeWorkforce;
   money: number;
-  language: 'en' | 'vi';
+  language: Locale;
   toolState: OfficeBuilderToolState;
   selectedRoom: FreeformRoom | null;
   roomInspectorOpen: boolean;
@@ -39,12 +36,18 @@ export interface BuildStudioInspectorProps {
   onStartPlaceItem: (itemId: string) => void;
   onStopPlacing: () => void;
   onRotatePreview: () => void;
-  onRotatePlacedObject: (instanceId: string, nextRot: 0 | 90 | 180 | 270) => void;
+  onRotatePlacedObject: (
+    instanceId: string,
+    nextRot: 0 | 90 | 180 | 270
+  ) => void;
   onStartMovePlacedObject: (instanceId: string) => void;
   onSellPlacedObject: (instanceId: string) => void;
   onClearSelectedObject: () => void;
   onCloseRoomInspector: () => void;
-  onAssignDepartment: (roomId: string, departmentId: VirtualDepartmentId) => void;
+  onAssignDepartment: (
+    roomId: string,
+    departmentId: VirtualDepartmentId
+  ) => void;
   onRenameRoom: (roomId: string, name: string) => void;
   onPaintFloor: (roomId: string, floorStyle: FloorMaterialStyle) => void;
   onChangeWallStyle: (roomId: string, wallStyle: WallMaterialStyle) => void;
@@ -52,7 +55,11 @@ export interface BuildStudioInspectorProps {
     roomId: string,
     nextRect: { x: number; y: number; width: number; height: number }
   ) => void;
-  onSplitRoom: (roomId: string, axis: 'vertical' | 'horizontal', offset: number) => void;
+  onSplitRoom: (
+    roomId: string,
+    axis: 'vertical' | 'horizontal',
+    offset: number
+  ) => void;
   onMergeRooms: (roomAId: string, roomBId: string) => void;
   onDemolishRoom: (roomId: string) => void;
   onAssignProductPod: (opt: ProductPodOption, roomId: string) => void;
@@ -60,38 +67,69 @@ export interface BuildStudioInspectorProps {
   onSelectAgent: (agentKey: string) => void;
 }
 
-function listEffectLines(spec: OfficeItemSpec, isVi: boolean): string[] {
-  const out: string[] = [];
-  const fx = spec.effects;
+function buildEffectLines(item: OfficeItemSpec, isVi: boolean): string[] {
+  const lines: string[] = [];
+  const fx = item.effects;
   if (fx.workstationSlots) {
-    out.push(
+    lines.push(
       isVi
-        ? `+${fx.workstationSlots} trạm làm việc AI Agent`
-        : `+${fx.workstationSlots} AI Agent workstation slot`
+        ? `+${fx.workstationSlots} trạm làm việc cho AI Agent`
+        : `+${fx.workstationSlots} AI Agent workstation slot(s)`
     );
   }
   if (fx.speedBonusPct) {
-    out.push(isVi ? `+${fx.speedBonusPct}% tốc độ thực thi` : `+${fx.speedBonusPct}% execution speed`);
+    lines.push(
+      isVi
+        ? `+${fx.speedBonusPct}% tốc độ thực thi tác vụ`
+        : `+${fx.speedBonusPct}% task execution speed`
+    );
   }
   if (fx.qualityBonus) {
-    out.push(isVi ? `+${fx.qualityBonus} điểm chất lượng QA` : `+${fx.qualityBonus} QA quality score`);
+    lines.push(
+      isVi
+        ? `+${fx.qualityBonus} điểm chất lượng sản phẩm`
+        : `+${fx.qualityBonus} product quality score`
+    );
   }
   if (fx.reworkReductionPct) {
-    out.push(isVi ? `-${fx.reworkReductionPct}% tỉ lệ lỗi phải sửa` : `-${fx.reworkReductionPct}% rework rate`);
+    lines.push(
+      isVi
+        ? `-${fx.reworkReductionPct}% tỉ lệ lỗi và làm lại`
+        : `-${fx.reworkReductionPct}% rework and defect rate`
+    );
   }
   if (fx.quotaEfficiencyPct) {
-    out.push(isVi ? `+${fx.quotaEfficiencyPct}% hiệu suất quota AI` : `+${fx.quotaEfficiencyPct}% AI quota efficiency`);
+    lines.push(
+      isVi
+        ? `+${fx.quotaEfficiencyPct}% hiệu suất sử dụng Quota AI`
+        : `+${fx.quotaEfficiencyPct}% AI quota efficiency`
+    );
   }
   if (fx.opsEfficiencyPct) {
-    out.push(isVi ? `+${fx.opsEfficiencyPct}% hiệu suất vận hành` : `+${fx.opsEfficiencyPct}% operations efficiency`);
+    lines.push(
+      isVi
+        ? `+${fx.opsEfficiencyPct}% hiệu suất vận hành Studio`
+        : `+${fx.opsEfficiencyPct}% Studio ops efficiency`
+    );
   }
   if (fx.revenueBonusPct) {
-    out.push(isVi ? `+${fx.revenueBonusPct}% tăng trưởng doanh thu` : `+${fx.revenueBonusPct}% revenue bonus`);
+    lines.push(
+      isVi
+        ? `+${fx.revenueBonusPct}% thưởng doanh thu sản phẩm`
+        : `+${fx.revenueBonusPct}% product revenue bonus`
+    );
   }
   if (fx.maxConcurrentBonus) {
-    out.push(isVi ? `+${fx.maxConcurrentBonus} tác vụ song song` : `+${fx.maxConcurrentBonus} concurrent tasks`);
+    lines.push(
+      isVi
+        ? `+${fx.maxConcurrentBonus} dự án chạy song song`
+        : `+${fx.maxConcurrentBonus} concurrent project slot`
+    );
   }
-  return out;
+  if (lines.length === 0) {
+    lines.push(formatItemCompactStat(item, isVi));
+  }
+  return lines;
 }
 
 export const BuildStudioInspector: React.FC<BuildStudioInspectorProps> = ({
@@ -123,66 +161,162 @@ export const BuildStudioInspector: React.FC<BuildStudioInspectorProps> = ({
   onRemoveProductPod,
   onSelectAgent,
 }) => {
-  const isVi = language === 'vi';
-  const [confirmSellId, setConfirmSellId] = useState<string | null>(null);
+  const isVi = isVietnameseLocale(language);
 
-  useEffect(() => {
-    setConfirmSellId(null);
-  }, [toolState.selectedObjectId, toolState.selectedItemId]);
+  // 1. Active placement preview inspector
+  if (toolState.activeTool === 'place_item' && toolState.selectedItemId) {
+    const spec = OFFICE_ITEMS_BY_ID[toolState.selectedItemId];
+    if (spec) {
+      const affordable = money >= spec.cost;
+      const effects = buildEffectLines(spec, isVi);
+      const preferredDepts = (spec.preferredDepartments ?? [])
+        .map((id) => {
+          const d = DEPARTMENT_REQUIREMENTS_BY_ID[id];
+          return d ? (isVi ? d.nameVi : d.nameEn) : id;
+        })
+        .slice(0, 3);
 
-  if (roomInspectorOpen && selectedRoom) {
-    return (
-      <div className="build-right-inspector-wrap">
-        <OfficeRoomInspector
-          office={office}
-          room={selectedRoom}
-          workforce={workforce}
-          productOptions={productOptions}
-          language={language}
-          onClose={onCloseRoomInspector}
-          onAssignDepartment={onAssignDepartment}
-          onRenameRoom={onRenameRoom}
-          onPaintFloor={onPaintFloor}
-          onChangeWallStyle={onChangeWallStyle}
-          onResizeRoom={onResizeRoom}
-          onSplitRoom={onSplitRoom}
-          onMergeRooms={onMergeRooms}
-          onDemolishRoom={onDemolishRoom}
-          onAssignProductPod={onAssignProductPod}
-          onRemoveProductPod={onRemoveProductPod}
-          onSelectAgent={onSelectAgent}
-        />
-      </div>
-    );
-  }
-
-  const placedObj = toolState.selectedObjectId
-    ? office.placedObjects.find((o) => o.instanceId === toolState.selectedObjectId) ?? null
-    : null;
-  const placedSpec = placedObj ? OFFICE_ITEMS_BY_ID[placedObj.itemId] ?? null : null;
-
-  if (placedObj && placedSpec) {
-    const refund = Math.round(placedSpec.cost * 0.7);
-    const nextRot = ((placedObj.rotationDeg + 90) % 360) as 0 | 90 | 180 | 270;
-    const effectLines = listEffectLines(placedSpec, isVi);
-
-    return (
-      <div className="build-right-inspector-wrap">
-        <aside className="build-right-inspector" data-testid="build-object-inspector">
+      return (
+        <aside
+          className="build-right-inspector"
+          data-testid="build-item-inspector"
+          aria-label={isVi ? 'Chi tiết vật phẩm đang đặt' : 'Placement Inspector'}
+        >
           <div className="build-inspector-head">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
               <BuildItemThumbnail
-                item={placedSpec}
-                size="lg"
+                item={spec}
+                size="inspector"
+                rotationDeg={toolState.previewRotationDeg}
                 locale={language}
-                rotationDeg={placedObj.rotationDeg}
               />
               <div style={{ minWidth: 0 }}>
                 <div className="build-inspector-kicker">
-                  {isVi ? 'Vật thể đã đặt' : 'Placed Object'}
+                  {isVi ? 'Đang đặt vật phẩm' : 'Placing Item'}
                 </div>
                 <h3 className="build-inspector-title">
-                  {isVi ? placedSpec.nameVi : placedSpec.nameEn}
+                  {isVi ? spec.nameVi : spec.nameEn}
+                </h3>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={onStopPlacing}
+              aria-label={isVi ? 'Hủy đặt' : 'Cancel placement'}
+              style={{ width: 28, height: 28 }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+
+          <div className="build-inspector-metrics">
+            <div className="build-metric-cell">
+              <span>{isVi ? 'Giá' : 'Cost'}</span>
+              <strong
+                className="mono"
+                style={{
+                  color: affordable
+                    ? 'var(--status-success-text)'
+                    : 'var(--status-danger-text)',
+                }}
+              >
+                {formatCurrency(spec.cost, language)}
+              </strong>
+            </div>
+            <div className="build-metric-cell">
+              <span>{isVi ? 'Kích thước' : 'Size'}</span>
+              <strong className="mono">
+                {spec.width}×{spec.height}
+              </strong>
+            </div>
+            <div className="build-metric-cell">
+              <span>{isVi ? 'Góc xoay' : 'Angle'}</span>
+              <strong className="mono">{toolState.previewRotationDeg}°</strong>
+            </div>
+          </div>
+
+          <div className="build-inspector-section">
+            <div className="build-section-label">
+              {isVi ? 'Công dụng & Hiệu ứng' : 'Effects & Specs'}
+            </div>
+            <ul className="build-effects-list">
+              {effects.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+
+          {preferredDepts.length > 0 && (
+            <div className="build-dept-affinity">
+              {isVi ? 'Phù hợp:' : 'Best for:'} {preferredDepts.join(', ')}
+            </div>
+          )}
+
+          {!affordable && (
+            <div className="build-requirement-warn">
+              {isVi
+                ? 'Không đủ ngân sách để đặt vật phẩm này.'
+                : 'Insufficient funds to place this item.'}
+            </div>
+          )}
+
+          <div className="build-inspector-actions" style={{ display: 'flex', gap: 8 }}>
+            {spec.rotatable && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onRotatePreview}
+                style={{ flex: 1 }}
+              >
+                <RotateCw size={13} />
+                <span>{isVi ? 'Xoay 90°' : 'Rotate 90°'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={onStopPlacing}
+            >
+              {isVi ? 'Xong' : 'Done'}
+            </button>
+          </div>
+        </aside>
+      );
+    }
+  }
+
+  // 2. Selected placed object inspector
+  if (toolState.selectedObjectId) {
+    const placed = office.placedObjects.find(
+      (obj) => obj.instanceId === toolState.selectedObjectId
+    );
+    const spec = placed ? OFFICE_ITEMS_BY_ID[placed.itemId] : undefined;
+    if (placed && spec) {
+      const refund = Math.round(spec.cost * 0.7);
+      const nextRot = ((placed.rotationDeg + 90) % 360) as 0 | 90 | 180 | 270;
+      const effects = buildEffectLines(spec, isVi);
+
+      return (
+        <aside
+          className="build-right-inspector"
+          data-testid="build-object-inspector"
+          aria-label={isVi ? 'Chi tiết vật thể đã đặt' : 'Placed Object Inspector'}
+        >
+          <div className="build-inspector-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              <BuildItemThumbnail
+                item={spec}
+                size="inspector"
+                rotationDeg={placed.rotationDeg}
+                locale={language}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div className="build-inspector-kicker">
+                  {isVi ? 'Vật thể đã chọn' : 'Selected Object'}
+                </div>
+                <h3 className="build-inspector-title">
+                  {isVi ? spec.nameVi : spec.nameEn}
                 </h3>
               </div>
             </div>
@@ -191,6 +325,7 @@ export const BuildStudioInspector: React.FC<BuildStudioInspectorProps> = ({
               className="btn-icon"
               onClick={onClearSelectedObject}
               aria-label={isVi ? 'Đóng' : 'Close'}
+              style={{ width: 28, height: 28 }}
             >
               <X size={14} />
             </button>
@@ -200,12 +335,12 @@ export const BuildStudioInspector: React.FC<BuildStudioInspectorProps> = ({
             <div className="build-metric-cell">
               <span>{isVi ? 'Vị trí' : 'Tile'}</span>
               <strong className="mono">
-                ({placedObj.gridX}, {placedObj.gridY})
+                ({placed.gridX}, {placed.gridY})
               </strong>
             </div>
             <div className="build-metric-cell">
-              <span>{isVi ? 'Xoay' : 'Angle'}</span>
-              <strong className="mono">{placedObj.rotationDeg}°</strong>
+              <span>{isVi ? 'Góc' : 'Angle'}</span>
+              <strong className="mono">{placed.rotationDeg}°</strong>
             </div>
             <div className="build-metric-cell">
               <span>{isVi ? 'Hoàn tiền' : 'Refund'}</span>
@@ -213,215 +348,82 @@ export const BuildStudioInspector: React.FC<BuildStudioInspectorProps> = ({
             </div>
           </div>
 
-          {effectLines.length > 0 && (
-            <div className="build-inspector-section">
-              <div className="build-section-label">
-                <Sparkles size={12} />
-                <span>{isVi ? 'Hiệu ứng hoạt động' : 'Active Effects'}</span>
-              </div>
-              <ul className="build-effects-list">
-                {effectLines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
+          <div className="build-inspector-section">
+            <div className="build-section-label">
+              {isVi ? 'Công dụng' : 'Effects'}
             </div>
-          )}
+            <ul className="build-effects-list">
+              {effects.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
 
-          <div className="build-inspector-actions">
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-              {placedSpec.rotatable && (
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => onRotatePlacedObject(placedObj.instanceId, nextRot)}
-                >
-                  <RotateCw size={13} />
-                  <span>{isVi ? 'Xoay 90°' : 'Rotate 90°'}</span>
-                </button>
-              )}
+          <div
+            className="build-inspector-actions"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+          >
+            {spec.rotatable && (
               <button
                 type="button"
-                className="btn-secondary"
-                onClick={() => onStartMovePlacedObject(placedObj.instanceId)}
+                className="btn btn-secondary btn-xs"
+                onClick={() => onRotatePlacedObject(placed.instanceId, nextRot)}
               >
-                <Move size={13} />
-                <span>{isVi ? 'Di chuyển' : 'Move'}</span>
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => onStartPlaceItem(placedSpec.id)}
-            >
-              {isVi ? 'Đặt thêm bản sao' : 'Place Another Copy'}
-            </button>
-
-            {confirmSellId === placedObj.instanceId ? (
-              <div className="build-confirm-sell-box">
-                <span style={{ fontSize: 11, fontWeight: 700 }}>
-                  {isVi
-                    ? `Bán lấy lại ${formatCurrency(refund, language)}?`
-                    : `Sell for ${formatCurrency(refund, language)} refund?`}
-                </span>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    type="button"
-                    className="btn-danger"
-                    style={{ flex: 1 }}
-                    onClick={() => {
-                      onSellPlacedObject(placedObj.instanceId);
-                      setConfirmSellId(null);
-                    }}
-                  >
-                    {isVi ? 'Xác nhận bán' : 'Confirm Sell'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => setConfirmSellId(null)}
-                  >
-                    {isVi ? 'Hủy' : 'Cancel'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={() => setConfirmSellId(placedObj.instanceId)}
-              >
-                <Trash2 size={13} />
-                <span>
-                  {isVi
-                    ? `Bán (${formatCurrency(refund, language)})`
-                    : `Sell (${formatCurrency(refund, language)})`}
-                </span>
+                <RotateCw size={12} />
+                <span>{isVi ? 'Xoay' : 'Rotate'}</span>
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              onClick={() => onStartMovePlacedObject(placed.instanceId)}
+            >
+              <Move size={12} />
+              <span>{isVi ? 'Di chuyển' : 'Move'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-xs"
+              onClick={() => onStartPlaceItem(spec.id)}
+            >
+              <span>{isVi ? 'Đặt thêm' : 'Place More'}</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger btn-xs"
+              onClick={() => onSellPlacedObject(placed.instanceId)}
+            >
+              <Trash2 size={12} />
+              <span>{isVi ? 'Bán' : 'Sell'}</span>
+            </button>
           </div>
         </aside>
-      </div>
-    );
+      );
+    }
   }
 
-  const activePlaceSpec =
-    toolState.activeTool === 'place_item' && toolState.selectedItemId
-      ? OFFICE_ITEMS_BY_ID[toolState.selectedItemId] ?? null
-      : null;
-
-  if (activePlaceSpec) {
-    const affordable = money >= activePlaceSpec.cost;
-    const effectLines = listEffectLines(activePlaceSpec, isVi);
-    const deptLabels = (activePlaceSpec.preferredDepartments ?? [])
-      .map((d) => {
-        const meta = DEPARTMENT_REQUIREMENTS_BY_ID[d];
-        return meta ? (isVi ? meta.nameVi : meta.nameEn) : d;
-      })
-      .slice(0, 3);
-
+  // 3. Selected room inspector
+  if (roomInspectorOpen && selectedRoom) {
     return (
-      <div className="build-right-inspector-wrap">
-        <aside className="build-right-inspector" data-testid="build-item-inspector">
-          <div className="build-inspector-head">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', minWidth: 0 }}>
-              <BuildItemThumbnail
-                item={activePlaceSpec}
-                size="lg"
-                locale={language}
-                rotationDeg={toolState.previewRotationDeg}
-              />
-              <div style={{ minWidth: 0 }}>
-                <div className="build-inspector-kicker">
-                  {isVi ? 'Đang đặt vật phẩm' : 'Placing Item'}
-                </div>
-                <h3 className="build-inspector-title">
-                  {isVi ? activePlaceSpec.nameVi : activePlaceSpec.nameEn}
-                </h3>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={onStopPlacing}
-              aria-label={isVi ? 'Hủy đặt' : 'Cancel placement'}
-            >
-              <X size={14} />
-            </button>
-          </div>
-
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-            {isVi ? activePlaceSpec.descriptionVi : activePlaceSpec.descriptionEn}
-          </p>
-
-          <div className="build-inspector-metrics">
-            <div className="build-metric-cell">
-              <span>{isVi ? 'Giá' : 'Cost'}</span>
-              <strong
-                className="mono"
-                style={{
-                  color: affordable ? 'var(--status-success-text)' : 'var(--status-danger-text)',
-                }}
-              >
-                {formatCurrency(activePlaceSpec.cost, language)}
-              </strong>
-            </div>
-            <div className="build-metric-cell">
-              <span>{isVi ? 'Kích thước' : 'Size'}</span>
-              <strong className="mono">
-                {activePlaceSpec.width}×{activePlaceSpec.height}
-              </strong>
-            </div>
-            <div className="build-metric-cell">
-              <span>{isVi ? 'Hướng' : 'Angle'}</span>
-              <strong className="mono">{toolState.previewRotationDeg}°</strong>
-            </div>
-          </div>
-
-          {!affordable && (
-            <div className="build-requirement-warn">
-              {isVi
-                ? 'Chưa đủ ngân sách để đặt vật phẩm này.'
-                : 'Insufficient funds to place this item.'}
-            </div>
-          )}
-
-          {effectLines.length > 0 && (
-            <div className="build-inspector-section">
-              <div className="build-section-label">
-                <Sparkles size={12} />
-                <span>{isVi ? 'Lợi ích phòng' : 'Studio Bonuses'}</span>
-              </div>
-              <ul className="build-effects-list">
-                {effectLines.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {deptLabels.length > 0 && (
-            <div className="build-dept-affinity">
-              <span>
-                {isVi ? 'Phù hợp: ' : 'Best for: '}
-                {deptLabels.join(', ')}
-              </span>
-            </div>
-          )}
-
-          <div className="build-inspector-actions">
-            {activePlaceSpec.rotatable && (
-              <button type="button" className="btn-secondary" onClick={onRotatePreview}>
-                <RotateCw size={13} />
-                <span>{isVi ? 'Xoay hướng đặt (R)' : 'Rotate Preview (R)'}</span>
-              </button>
-            )}
-            <button type="button" className="btn-secondary" onClick={onStopPlacing}>
-              {isVi ? 'Dừng đặt (Esc)' : 'Stop Placing (Esc)'}
-            </button>
-          </div>
-        </aside>
-      </div>
+      <OfficeRoomInspector
+        office={office}
+        room={selectedRoom}
+        workforce={workforce}
+        productOptions={productOptions}
+        language={language}
+        onClose={onCloseRoomInspector}
+        onAssignDepartment={onAssignDepartment}
+        onRenameRoom={onRenameRoom}
+        onPaintFloor={onPaintFloor}
+        onChangeWallStyle={onChangeWallStyle}
+        onResizeRoom={onResizeRoom}
+        onSplitRoom={onSplitRoom}
+        onMergeRooms={onMergeRooms}
+        onDemolishRoom={onDemolishRoom}
+        onAssignProductPod={onAssignProductPod}
+        onRemoveProductPod={onRemoveProductPod}
+        onSelectAgent={onSelectAgent}
+      />
     );
   }
 

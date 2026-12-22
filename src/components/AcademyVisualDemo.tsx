@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useEffect, useState } from 'react';
 import {
   ChevronLeft,
@@ -318,7 +319,7 @@ export function AcademyVisualDemo({
   transcriptEn,
   externalReferences,
 }: AcademyVisualDemoProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const steps = DEMO_STEPS[demoType] ?? DEMO_STEPS.token_splitter;
 
   const [stepIdx, setStepIdx] = useState(0);

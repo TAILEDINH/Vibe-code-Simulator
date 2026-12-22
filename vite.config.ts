@@ -3,11 +3,18 @@ import path from 'path';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-const isDemoBuild = process.env.VITE_APP_EDITION === 'demo';
+const resolvedEdition = process.env.VITE_APP_EDITION?.trim() || 'full';
+const isDemoBuild = resolvedEdition === 'demo';
 const resolvedOutDir = isDemoBuild ? 'dist-demo' : 'dist';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
+  define:
+    mode === 'test'
+      ? undefined
+      : {
+          'import.meta.env.VITE_APP_EDITION': JSON.stringify(resolvedEdition),
+        },
   build: {
     outDir: resolvedOutDir,
   },
@@ -34,8 +41,19 @@ export default defineConfig({
       '@': path.resolve(__dirname, '.'),
     },
   },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    hmr: process.env.DISABLE_HMR !== 'true',
+    watch: process.env.DISABLE_HMR === 'true' ? null : {},
+  },
+  preview: {
+    host: '127.0.0.1',
+    port: 5173,
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
   },
-});
+}));

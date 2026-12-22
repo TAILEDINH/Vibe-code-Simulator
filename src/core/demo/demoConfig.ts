@@ -12,13 +12,33 @@ export const DEMO_MAX_LAUNCHED_PRODUCTS = 2;
 export const DEMO_MAX_PRODUCT_SLOTS = DEMO_MAX_LAUNCHED_PRODUCTS;
 export const DEMO_MAX_CONCURRENT_PROJECTS = 1;
 
-const BUILD_EDITION_RAW =
-  (import.meta as { env?: Record<string, string | undefined> }).env
-    ?.VITE_APP_EDITION ?? 'full';
+export function resolveRuntimeAppEdition(
+  env?: Record<string, string | undefined>,
+  _isTestRuntime = false
+): AppEdition {
+  const explicit = env?.VITE_APP_EDITION?.trim().toLowerCase();
+  if (explicit === 'demo') return 'demo';
+  return 'full';
+}
+
+const IMPORT_META_ENV = (
+  import.meta as { env?: Record<string, string | undefined> }
+).env;
+const IS_TEST_RUNTIME =
+  IMPORT_META_ENV?.MODE === 'test' ||
+  Boolean(IMPORT_META_ENV?.VITEST) ||
+  Boolean(
+    (globalThis as { process?: { env?: Record<string, string | undefined> } })
+      .process?.env?.VITEST
+  );
+
+const BUILD_EDITION_RAW: AppEdition = resolveRuntimeAppEdition(
+  IMPORT_META_ENV,
+  IS_TEST_RUNTIME
+);
 
 export const DEMO_STEAM_STORE_URL: string = String(
-  (import.meta as { env?: Record<string, string | undefined> }).env
-    ?.VITE_STEAM_STORE_URL ?? ''
+  IMPORT_META_ENV?.VITE_STEAM_STORE_URL ?? ''
 ).trim();
 
 let testDemoOverride: boolean | null = null;

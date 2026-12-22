@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { useMemo, useState } from 'react';
 import { FULL_DEFAULT_MODEL_CATALOG } from '../../core/ai/defaults';
 import { Locale } from '../../i18n/types';
@@ -29,7 +30,7 @@ const CONTEXT_CHUNKS = [
  * experimentation rather than textbook paragraphs.
  */
 export function InteractiveAiLabs({ locale }: InteractiveAiLabsProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [lab, setLab] = useState<AiLabId>('tokens');
 
   // Lab 1: Tokens

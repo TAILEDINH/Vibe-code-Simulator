@@ -21,8 +21,11 @@ const TEXT_INPUT_TYPES = new Set([
 ]);
 
 export function isEditableElement(node: EventTarget | null): boolean {
-  if (!(node instanceof Element)) return false;
-  const el = node instanceof HTMLElement ? node : node.parentElement;
+  if (typeof Element === 'undefined' || !(node instanceof Element)) return false;
+  const el =
+    typeof HTMLElement !== 'undefined' && node instanceof HTMLElement
+      ? node
+      : node.parentElement;
   if (!el) return false;
   if (el.isContentEditable) return true;
   if (el.tagName === 'TEXTAREA') {

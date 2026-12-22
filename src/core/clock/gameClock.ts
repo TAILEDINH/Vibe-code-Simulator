@@ -52,6 +52,8 @@ export interface GameClockState {
   simEpochMs: number;
   elapsedSimMinutes: number;
   speedMultiplier: GameSpeedMultiplier;
+  /** Remembered non-zero speed restored when unpausing via Space or resume control. */
+  lastNonZeroSpeed?: Exclude<GameSpeedMultiplier, 0>;
   paused: boolean;
   lastRealTickMs: number;
   scheduledActivities: ScheduledActivity[];
@@ -65,7 +67,7 @@ export interface GameClockState {
 export const GAME_START_DAY_MIDNIGHT_MS = Date.UTC(2026, 5, 1, 0, 0, 0, 0);
 export const GAME_START_SIM_EPOCH_MS = Date.UTC(2026, 5, 1, 8, 0, 0, 0);
 
-const ONE_MINUTE_MS = 60_000;
+export const ONE_MINUTE_MS = 60_000;
 const ONE_DAY_MS = 86_400_000;
 
 /**
@@ -95,6 +97,7 @@ export function createInitialGameClock(realNowMs = Date.now()): GameClockState {
     simEpochMs: GAME_START_SIM_EPOCH_MS,
     elapsedSimMinutes: 0,
     speedMultiplier: 1,
+    lastNonZeroSpeed: 1,
     paused: false,
     lastRealTickMs: realNowMs,
     scheduledActivities: [],
@@ -182,9 +185,16 @@ export function setClockSpeed(
   speed: GameSpeedMultiplier,
   realNowMs = Date.now()
 ): GameClockState {
+  const rememberedNonZero: Exclude<GameSpeedMultiplier, 0> =
+    speed !== 0
+      ? speed
+      : clock.speedMultiplier !== 0
+      ? clock.speedMultiplier
+      : clock.lastNonZeroSpeed ?? 1;
   return {
     ...clock,
     speedMultiplier: speed,
+    lastNonZeroSpeed: rememberedNonZero,
     paused: speed === 0,
     lastRealTickMs: realNowMs,
   };
@@ -194,11 +204,25 @@ export function toggleClockPause(
   clock: GameClockState,
   realNowMs = Date.now()
 ): GameClockState {
-  const paused = !clock.paused;
+  const isCurrentlyPaused = clock.paused || clock.speedMultiplier === 0;
+  if (!isCurrentlyPaused) {
+    const prevSpeed: Exclude<GameSpeedMultiplier, 0> =
+      clock.speedMultiplier !== 0 ? clock.speedMultiplier : clock.lastNonZeroSpeed ?? 1;
+    return {
+      ...clock,
+      paused: true,
+      speedMultiplier: 0,
+      lastNonZeroSpeed: prevSpeed,
+      lastRealTickMs: realNowMs,
+    };
+  }
+  const resumeSpeed: Exclude<GameSpeedMultiplier, 0> =
+    clock.lastNonZeroSpeed ?? (clock.speedMultiplier !== 0 ? clock.speedMultiplier : 1);
   return {
     ...clock,
-    paused,
-    speedMultiplier: paused ? 0 : clock.speedMultiplier === 0 ? 1 : clock.speedMultiplier,
+    paused: false,
+    speedMultiplier: resumeSpeed,
+    lastNonZeroSpeed: resumeSpeed,
     lastRealTickMs: realNowMs,
   };
 }
@@ -218,16 +242,106 @@ export function computeOfflineSimMinutes(
   return Math.min(maxOfflineSimHours * 60, rawSimMin);
 }
 
-export function computeRealDeltaSimMinutes(
+/** At 1x speed, 1 real second = 1 simulated minute (60,000 sim ms) -> 60 sim ms per real ms. */
+export const SIM_MS_PER_REAL_MS_AT_1X = ONE_MINUTE_MS / 1_000;
+
+/** Maximum real-time delta applied in a single normal simulation tick (protects against tab sleep spikes). */
+export const MAX_NORMAL_TICK_REAL_MS = 30_000;
+
+/**
+ * Computes exact integer simulated milliseconds elapsed since `clock.lastRealTickMs`.
+ * Preserves sub-minute fractional simulated time directly in `simEpochMs` (1/60,000 min precision)
+ * so 1x (~1000 ms/min), 2x (~500 ms/min), and 4x (~250 ms/min) advance smoothly without drift.
+ */
+export function computeRealDeltaSimMs(
   clock: GameClockState,
   realNowMs: number
 ): number {
   if (clock.paused || clock.speedMultiplier === 0) return 0;
-  const elapsedRealSec = Math.max(
+  const elapsedRealMs = Math.max(
     0,
-    Math.min(30, (realNowMs - clock.lastRealTickMs) / 1_000)
+    Math.min(MAX_NORMAL_TICK_REAL_MS, realNowMs - clock.lastRealTickMs)
   );
-  return elapsedRealSec * (SIM_MINUTES_PER_REAL_SECOND[clock.speedMultiplier] ?? 0);
+  if (elapsedRealMs <= 0) return 0;
+  const rate = SIM_MINUTES_PER_REAL_SECOND[clock.speedMultiplier] ?? 0;
+  if (rate <= 0) return 0;
+  return Math.round(elapsedRealMs * rate * SIM_MS_PER_REAL_MS_AT_1X);
+}
+
+export function computeRealDeltaSimMinutes(
+  clock: GameClockState,
+  realNowMs: number
+): number {
+  return computeRealDeltaSimMs(clock, realNowMs) / ONE_MINUTE_MS;
+}
+
+export interface SmoothClockCommitOptions {
+  /** True when a job, project stage, marketing campaign, or ops task is actively progressing. */
+  hasActiveProgress?: boolean;
+  /** Minimum real ms between intermediate progress commits when active tasks are running (default 250 ms). */
+  minActiveProgressCommitMs?: number;
+}
+
+/**
+ * Determines whether a high-resolution scheduler pulse should commit a simulation state tick.
+ * Guarantees:
+ * - Visible digital clock (`HH:MM`) updates immediately when each simulated minute is crossed:
+ *   1x -> ~1000 ms/min, 2x -> ~500 ms/min, 4x -> ~250 ms/min (never skipping +2m or +4m).
+ * - Scheduled activities (jobs, development stages, marketing, ops) settle on their exact completion tick.
+ * - Intermediate progress bars stay fluid (~4 Hz) when tasks are running, while idle CPU stays low.
+ * - Because `lastRealTickMs` is only updated on commit, zero fractional elapsed time is ever lost.
+ */
+export function shouldCommitSmoothClockTick(
+  clock: GameClockState,
+  realNowMs: number,
+  options?: SmoothClockCommitOptions
+): boolean {
+  if (clock.paused || clock.speedMultiplier === 0) return false;
+  const elapsedRealMs = realNowMs - clock.lastRealTickMs;
+  if (elapsedRealMs <= 0) return false;
+
+  const deltaSimMs = computeRealDeltaSimMs(clock, realNowMs);
+  if (deltaSimMs <= 0) return false;
+
+  const projectedSimMs = clock.simEpochMs + deltaSimMs;
+
+  // 1. Displayed minute boundary crossed (1x ~1000ms, 2x ~500ms, 4x ~250ms, 0.5x ~2000ms)
+  if (
+    Math.floor(projectedSimMs / ONE_MINUTE_MS) >
+    Math.floor(clock.simEpochMs / ONE_MINUTE_MS)
+  ) {
+    return true;
+  }
+
+  // 2. Any active scheduled activity completes within this pulse
+  for (const act of clock.scheduledActivities) {
+    if (act.status === 'in_progress' && act.completesAtSimMs <= projectedSimMs) {
+      return true;
+    }
+  }
+
+  // 3. Midnight or daily 08:00 recovery boundary crossed
+  if (
+    getNextSimMidnightMs(clock.simEpochMs) <= projectedSimMs ||
+    getNextDailyResetMs(clock.simEpochMs, BALANCE.dailyResetHour) <= projectedSimMs
+  ) {
+    return true;
+  }
+
+  // 4. Smooth live progress bar cadence while a job or project stage is actively running
+  if (options?.hasActiveProgress) {
+    const minProgressMs = options.minActiveProgressCommitMs ?? 250;
+    if (elapsedRealMs >= minProgressMs) {
+      return true;
+    }
+  }
+
+  // 5. Periodic 1-second heartbeat for slow speeds (0.5x / 0.25x) so quota/subscription checks stay responsive
+  if (elapsedRealMs >= 1_000) {
+    return true;
+  }
+
+  return false;
 }
 
 export function hasActivePlayerActivity(clock: GameClockState): boolean {

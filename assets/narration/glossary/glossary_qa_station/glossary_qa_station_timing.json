@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_qa_station",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 45.625,
+  "masterWavDurationSec": 45.625,
+  "scenes": [
+    {
+      "id": "scene_1_s1_automated_evals_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 8.208,
+      "frames": 197,
+      "segment": {
+        "id": "s1_automated_evals_seg_1",
+        "startSec": 0.25,
+        "endSec": 7.57,
+        "enText": "The QA and Evaluation Bench probes every feature for logic bugs, broken layouts, and crashes."
+      }
+    },
+    {
+      "id": "scene_2_s1_automated_evals_seg_2",
+      "sceneNumber": 2,
+      "startSec": 8.208,
+      "endSec": 16.083,
+      "frames": 189,
+      "segment": {
+        "id": "s1_automated_evals_seg_2",
+        "startSec": 8.458,
+        "endSec": 15.442,
+        "enText": "AI-generated code often looks plausible at first glance, so automated verification is mandatory."
+      }
+    },
+    {
+      "id": "scene_3_s2_reproduce_patch_seg_1",
+      "sceneNumber": 3,
+      "startSec": 16.083,
+      "endSec": 24.25,
+      "frames": 196,
+      "segment": {
+        "id": "s2_reproduce_patch_seg_1",
+        "startSec": 16.333,
+        "endSec": 23.605,
+        "enText": "Every caught defect follows a strict loop: reproduce reliably, patch root cause, and re-verify."
+      }
+    },
+    {
+      "id": "scene_4_s2_reproduce_patch_seg_2",
+      "sceneNumber": 4,
+      "startSec": 24.25,
+      "endSec": 31.542,
+      "frames": 175,
+      "segment": {
+        "id": "s2_reproduce_patch_seg_2",
+        "startSec": 24.5,
+        "endSec": 30.908,
+        "enText": "Skipping QA ships silent bugs that tank user ratings and bleed paying customers overnight."
+      }
+    },
+    {
+      "id": "scene_5_s3_protect_retention_seg_1",
+      "sceneNumber": 5,
+      "startSec": 31.542,
+      "endSec": 38.333,
+      "frames": 163,
+      "segment": {
+        "id": "s3_protect_retention_seg_1",
+        "startSec": 31.792,
+        "endSec": 37.672,
+        "enText": "Strong evaluation suites turn shipping from a gamble into a repeatable engineering habit."
+      }
+    },
+    {
+      "id": "scene_6_s3_protect_retention_seg_2",
+      "sceneNumber": 6,
+      "startSec": 38.333,
+      "endSec": 45.625,
+      "frames": 175,
+      "segment": {
+        "id": "s3_protect_retention_seg_2",
+        "startSec": 38.583,
+        "endSec": 44.967,
+        "enText": "Invest in QA early to protect your product rating, retention curve, and recurring profit."
+      }
+    }
+  ]
+}

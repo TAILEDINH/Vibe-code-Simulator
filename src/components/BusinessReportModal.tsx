@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -57,7 +58,7 @@ export function BusinessReportModal({
   secondaryNavLabel,
   onSecondaryNav,
 }: BusinessReportModalProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [period, setPeriod] = useState<ReportPeriod>('daily');
   const [section, setSection] = useState<'financials' | 'insights' | 'simulator'>('financials');
 
@@ -621,8 +622,8 @@ export function BusinessReportModal({
                 ) : (
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     {isVi
-                      ? 'Sản phẩm hiện không dùng gói đăng ký định kỳ (MRR = 0). Toàn bộ doanh thu được ghi nhận theo tiền mặt thực thu từ Quảng cáo, Mua 1 lần hoặc Hợp đồng B2B.'
-                      : 'This product uses non-recurring monetization (MRR = $0). Revenue is recorded directly on cash collection from Ads, One-Time purchases, or B2B deals.'}
+                      ? `Sản phẩm hiện không dùng gói đăng ký định kỳ (MRR = ${formatCurrency(0, locale)}). Toàn bộ doanh thu được ghi nhận theo tiền mặt thực thu từ Quảng cáo, Mua 1 lần hoặc Hợp đồng B2B.`
+                      : `This product uses non-recurring monetization (MRR = ${formatCurrency(0, locale)}). Revenue is recorded directly on cash collection from Ads, One-Time purchases, or B2B deals.`}
                   </div>
                 )}
               </div>

@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import { getAccountCanonicalStatus } from './accountManager';
 import { calculateRequestCost } from './costCalculator';
 import { scoreModelForTask } from './modelCatalog';
@@ -220,9 +222,9 @@ export interface RouteAndExecuteResult {
 
 export function formatRoutingRejectionReason(
   reason: string | null | undefined,
-  locale: 'en' | 'vi' = 'en'
+  locale: Locale = 'en'
 ): string {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   switch (reason) {
     case 'session_quota_exhausted':
       return isVi ? 'hết hạn mức phiên 5 giờ' : 'reached its 5-hour quota limit';
@@ -238,7 +240,13 @@ export function formatRoutingRejectionReason(
     case 'max_output_exceeded':
       return isVi ? 'vượt giới hạn token đầu ra' : 'exceeded max output token capacity';
     case 'rpm_limit_exceeded':
+      return isVi ? 'chạm giới hạn số yêu cầu mỗi phút (RPM)' : 'hit its requests-per-minute (RPM) limit';
     case 'tpm_limit_exceeded':
+      return isVi ? 'chạm giới hạn token mỗi phút (TPM)' : 'hit its tokens-per-minute (TPM) limit';
+    case 'rpd_limit_exceeded':
+      return isVi ? 'chạm giới hạn yêu cầu trong ngày (RPD)' : 'reached its daily request limit (RPD)';
+    case 'provider_overloaded':
+      return isVi ? 'nhà cung cấp đang quá tải tạm thời' : 'is experiencing temporary shared-capacity overload';
     case 'cooldown_active':
       return isVi ? 'đang giới hạn tốc độ tạm thời' : 'hit a temporary rate limit';
     case 'concurrency_limit_reached':
@@ -1256,6 +1264,26 @@ export function evaluateRouterDiagnostics(
           statusLabelEn = 'Monthly Spending Cap Reached';
           statusLabelVi = 'Chạm trần chi tháng';
           break;
+        case 'rpm_limit_exceeded':
+          statusCode = 'rpm_limit_exceeded';
+          statusLabelEn = 'RPM Limit Reached';
+          statusLabelVi = 'Chạm giới hạn RPM';
+          break;
+        case 'tpm_limit_exceeded':
+          statusCode = 'tpm_limit_exceeded';
+          statusLabelEn = 'TPM Limit Reached';
+          statusLabelVi = 'Chạm giới hạn TPM';
+          break;
+        case 'rpd_limit_exceeded':
+          statusCode = 'rpd_limit_exceeded';
+          statusLabelEn = 'Daily RPD Exhausted';
+          statusLabelVi = 'Hết hạn mức RPD ngày';
+          break;
+        case 'provider_overloaded':
+          statusCode = 'provider_overloaded';
+          statusLabelEn = 'Provider Overloaded';
+          statusLabelVi = 'Nhà cung cấp quá tải';
+          break;
         case 'cooldown_active':
           statusCode = 'cooldown_active';
           statusLabelEn = 'Rate Limited (Cooldown)';
@@ -1283,6 +1311,9 @@ export function evaluateRouterDiagnostics(
       canonical.quota.sessionResetAt,
       canonical.quota.weeklyResetAt,
       canonical.restrictions.cooldownUntilMs,
+      canonical.rateLimits?.rpdResetAtSimMs ?? null,
+      canonical.rateLimits?.providerOverloadUntilSimMs ?? null,
+      canonical.rateLimits?.retryAfterSimMs ?? null,
     ].filter((ts): ts is number => typeof ts === 'number' && ts > nowMs);
     const nextResetAt = resetCandidates.length > 0 ? Math.min(...resetCandidates) : null;
     if (!available && nextResetAt !== null) {

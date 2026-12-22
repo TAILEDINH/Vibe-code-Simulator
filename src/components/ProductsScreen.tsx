@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -18,7 +19,12 @@ import {
 import { AI_AGENTS } from '../data/agents';
 import { MARKETING_CAMPAIGNS } from '../data/marketing';
 import { DEMO_UNAVAILABLE_LABEL, isDemoEdition } from '../core/demo';
+import {
+  buildPostReleaseProductCoaching,
+  evaluateMarketingCampaignCompetency,
+} from '../core/academy';
 import { getDict } from '../i18n';
+import { getCompetencyUiCopy } from '../i18n/competencyCopy';
 import {
   formatCompactTokens,
   formatCurrency,
@@ -33,8 +39,11 @@ import {
   type ProductRecord,
   type UpgradeImprovementCategory,
   buildProductRevenueTrace,
+  buildVersionReleaseComparison,
   computeConversionBreakdown,
+  diagnoseProductIteration,
   getActiveMonetizationModels,
+  mapComplaintToAcademyLesson,
   summarizeProductReviews,
   validateMonetizationCombination,
 } from '../core/products';
@@ -86,6 +95,7 @@ interface ProductsScreenProps {
   onRetireProduct: (productId: string) => void;
   onGoToDevelopment: () => void;
   onGoToAcademy?: () => void;
+  onOpenAcademyConcept?: (conceptId: string, productId?: string) => void;
   onStartProductVersion?: (
     productId: string,
     options?: ProductUpgradeLaunchOptions
@@ -145,6 +155,7 @@ export function ProductsScreen({
   onRetireProduct,
   onGoToDevelopment,
   onGoToAcademy,
+  onOpenAcademyConcept,
   onStartProductVersion,
   onRollbackProductVersion,
   onArchiveStudioProduct,
@@ -186,7 +197,7 @@ export function ProductsScreen({
     initialDescription?: string;
   } | null>(null);
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const studioProducts = state.productRegistry ?? [];
   const mktCapacity = getMarketingCapacitySummary(state);
   const selectedStudioProduct = selectedStudioProdId
@@ -251,6 +262,11 @@ export function ProductsScreen({
       onLaunchUpgrade={(pid, opts) => onStartProductVersion(pid, opts)}
       onGoToAiAgents={onGoToAiAgents}
       onGoToAcademy={onGoToAcademy}
+      onOpenAcademyConcept={
+        onOpenAcademyConcept
+          ? (conceptId) => onOpenAcademyConcept(conceptId, upgradeModalState.product.productId)
+          : undefined
+      }
       onGoToDevelopment={onGoToDevelopment}
     />
   ) : null;
@@ -524,6 +540,252 @@ export function ProductsScreen({
             </div>
           </div>
         </div>
+
+        {/* Post-Release Founder Quality Assessment, Improvement Priorities & Before/After Comparison */}
+        {(() => {
+          const compCopy = getCompetencyUiCopy(state.locale);
+          const coaching = buildPostReleaseProductCoaching({
+            productId: selectedStudioProduct.productId,
+            qualityScore: aiQuality,
+            knownIssuesCount: selectedStudioProduct.knownIssues.length,
+            publicUserRating: revSummary.rawAverageRating,
+            monetizationModel: selectedStudioProduct.businessMetrics?.monetizationModel,
+            qualityBreakdown: selectedStudioProduct.qualityBreakdown,
+            academy: state.academy,
+            skills: state.skills,
+            locale: state.locale,
+          });
+          const diagnosis = diagnoseProductIteration({
+            product: selectedStudioProduct,
+            academy: state.academy,
+            skills: state.skills,
+          });
+          const versionComparison =
+            selectedStudioProduct.versions.length >= 2
+              ? buildVersionReleaseComparison(
+                  selectedStudioProduct,
+                  state.academy,
+                  state.skills
+                )
+              : null;
+          const qb = selectedStudioProduct.qualityBreakdown;
+          const upgradeLockedByDemo =
+            isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+          const formatSignedNum = (v: number, decimals = 0, suffix = '') => {
+            const fixed = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
+            return `${v > 0 ? '+' : ''}${fixed}${suffix}`;
+          };
+          return (
+            <>
+              <div
+                className="card"
+                data-testid="product-coaching-card"
+                style={{
+                  padding: '12px 14px',
+                  background: 'var(--bg-tint)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 12.5 }}>{compCopy.coachingTitle}</strong>
+                  <span className="pill pill-amber mono" style={{ fontSize: 11 }}>
+                    {compCopy.qualityPotential}: {coaching.estimatedStarBand}
+                  </span>
+                </div>
+                {qb && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dimProduct}: {qb.productClarity}
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dimDesign}: {qb.designUx}
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dimTechnical}: {qb.technicalStability}
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dimQa}: {qb.testingReliability}
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dimAi}: {qb.aiExecution}
+                    </span>
+                  </div>
+                )}
+
+                {/* Actionable Improvement Priorities */}
+                {diagnosis.priorities.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {compCopy.improvementPriorities}
+                    </div>
+                    {diagnosis.priorities.slice(0, 4).map((opt) => (
+                      <div
+                        key={opt.category}
+                        className="inset-panel"
+                        data-testid={`improvement-priority-${opt.category}`}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: 10,
+                          flexWrap: 'wrap',
+                          padding: '8px 11px',
+                        }}
+                      >
+                        <div style={{ fontSize: 11.5, flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                          <strong>{isVi ? opt.titleVi : opt.titleEn}</strong>
+                          <span
+                            className={`pill mono ${
+                              opt.status === 'critical'
+                                ? 'pill-amber'
+                                : opt.status === 'good'
+                                ? 'pill-teal'
+                                : ''
+                            }`}
+                            style={{ fontSize: 10 }}
+                          >
+                            {opt.currentScoreLabel}
+                          </span>
+                          <span
+                            className={`pill ${opt.unlocked ? 'pill-teal' : 'pill-amber'}`}
+                            style={{ fontSize: 9.8 }}
+                          >
+                            {opt.unlocked ? compCopy.unlockedReady : compCopy.lockedLesson}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                          {!opt.unlocked && opt.requiredConceptId && (onOpenAcademyConcept || onGoToAcademy) && (
+                            <button
+                              type="button"
+                              className="btn btn-xs btn-secondary"
+                              onClick={() => {
+                                if (onOpenAcademyConcept && opt.requiredConceptId) {
+                                  onOpenAcademyConcept(
+                                    opt.requiredConceptId,
+                                    selectedStudioProduct.productId
+                                  );
+                                } else {
+                                  onGoToAcademy?.();
+                                }
+                              }}
+                            >
+                              {compCopy.learnInAcademy}
+                            </button>
+                          )}
+                          {opt.unlocked &&
+                            onStartProductVersion &&
+                            selectedStudioProduct.currentStatus !== 'archived' && (
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-primary"
+                                disabled={upgradeLockedByDemo}
+                                title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                                onClick={() => {
+                                  if (upgradeLockedByDemo) return;
+                                  openUpgradeModal(
+                                    selectedStudioProduct,
+                                    [opt.category],
+                                    isVi ? opt.suggestedDescriptionVi : opt.suggestedDescriptionEn
+                                  );
+                                }}
+                              >
+                                <RefreshCw size={10} />
+                                {upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : compCopy.improveNow}
+                              </button>
+                            )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {coaching.recommendations.length === 0 && (
+                  <div style={{ fontSize: 11.2, color: 'var(--teal-dark)', fontWeight: 700 }}>
+                    {compCopy.allCompetenciesMastered}
+                  </div>
+                )}
+              </div>
+
+              {/* Compact Before vs After Release Comparison (shown once >= 2 versions exist) */}
+              {versionComparison && (
+                <div
+                  className="card"
+                  data-testid="version-comparison-card"
+                  style={{
+                    padding: '10px 13px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 7,
+                    borderLeft: '3px solid var(--teal)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 12.2 }}>
+                      {compCopy.beforeAfterTitle}:{' '}
+                      <span className="mono">
+                        {versionComparison.previousVersion} → {versionComparison.currentVersion}
+                      </span>
+                    </strong>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.devCostLabel}: {formatUsdCost(versionComparison.developmentCostUsd, state.locale)} •{' '}
+                      {formatCompactTokens(versionComparison.tokensUsed, state.locale)} tok
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span className={`pill mono ${versionComparison.overallQuality.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
+                      {compCopy.qualityLabel}: {versionComparison.overallQuality.before}→{versionComparison.overallQuality.after} ({formatSignedNum(versionComparison.overallQuality.delta)})
+                    </span>
+                    {versionComparison.customerRating.after !== null && (
+                      <span className={`pill mono ${(versionComparison.customerRating.delta ?? 0) > 0 ? 'pill-teal' : 'pill-amber'}`} style={{ fontSize: 10.5 }}>
+                        {compCopy.ratingLabel}:{' '}
+                        {versionComparison.customerRating.before !== null
+                          ? `${versionComparison.customerRating.before.toFixed(1)}→`
+                          : ''}
+                        {versionComparison.customerRating.after.toFixed(1)}★
+                        {versionComparison.customerRating.delta !== null
+                          ? ` (${formatSignedNum(versionComparison.customerRating.delta, 1)})`
+                          : ''}
+                      </span>
+                    )}
+                    <span className={`pill mono ${versionComparison.retentionPct.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
+                      {compCopy.retentionLabel}: {versionComparison.retentionPct.before}%→{versionComparison.retentionPct.after}% ({formatSignedNum(versionComparison.retentionPct.delta, 0, '%')})
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.activeUsersLabel}: {versionComparison.activeUsers.before}→{versionComparison.activeUsers.after}
+                    </span>
+                    <span className="pill mono" style={{ fontSize: 10.5 }}>
+                      {compCopy.dailyRevLabel}: {formatCurrency(versionComparison.dailyRevenueUsd.before, state.locale)}→{formatCurrency(versionComparison.dailyRevenueUsd.after, state.locale)}
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: 'var(--text-secondary)' }}>
+                    {(isVi ? versionComparison.improvedItemsVi : versionComparison.improvedItemsEn).length > 0 && (
+                      <span>
+                        <strong style={{ color: 'var(--teal-dark)' }}>{compCopy.whatImproved}:</strong>{' '}
+                        {(isVi ? versionComparison.improvedItemsVi : versionComparison.improvedItemsEn).join(', ')}
+                      </span>
+                    )}
+                    {(isVi ? versionComparison.unchangedItemsVi : versionComparison.unchangedItemsEn).length > 0 && (
+                      <span>
+                        <strong>{compCopy.stillNeedsWork}:</strong>{' '}
+                        {(isVi ? versionComparison.unchangedItemsVi : versionComparison.unchangedItemsEn).join(', ')}
+                      </span>
+                    )}
+                    {(isVi ? versionComparison.nextPriorityVi : versionComparison.nextPriorityEn) && (
+                      <span>
+                        <strong style={{ color: 'var(--amber-dark)' }}>{compCopy.nextPriority}:</strong>{' '}
+                        {isVi ? versionComparison.nextPriorityVi : versionComparison.nextPriorityEn}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          );
+        })()}
 
         {/* Sub-Navigation Tabs inside Product Detail */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -847,8 +1109,8 @@ export function ProductsScreen({
                         <strong>1. {isVi ? 'Kích hoạt Kế hoạch sau Release (Plan Only)' : 'Post-Release Marketing Brief Trigger'}</strong>
                         <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
                           {isVi
-                            ? 'Tự động lập bản nháp chiến dịch & dự toán reach khi phát hành phiên bản mới. Chi phí: 0 ₫ (chỉ chạy thật khi Founder bấm duyệt).'
-                            : 'Auto-drafts a launch brief & reach forecast on version releases. Cost: $0 (never spends until Founder authorizes).'}
+                            ? `Tự động lập bản nháp chiến dịch & dự toán reach khi phát hành phiên bản mới. Chi phí: ${formatCurrency(0, state.locale)} (chỉ chạy thật khi Founder bấm duyệt).`
+                            : `Auto-drafts a launch brief & reach forecast on version releases. Cost: ${formatCurrency(0, state.locale)} (never spends until Founder authorizes).`}
                         </div>
                       </div>
                       <div className="inset-panel" style={{ borderLeft: '3px solid var(--primary-accent)' }}>
@@ -1011,7 +1273,7 @@ export function ProductsScreen({
                       )}
 
                       {/* Preset 11 Campaign Agents Quick List */}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 240, overflowY: 'auto' }}>
                         {MARKETING_CAMPAIGNS.map((camp) => {
                           const locCamp =
                             d.catalogs.marketing[camp.id as keyof typeof d.catalogs.marketing];
@@ -1019,8 +1281,16 @@ export function ProductsScreen({
                           const noSlots = mktCapacity.availableSlots <= 0;
                           const noMoney = state.money < camp.moneyCost;
                           const noRep = state.reputation < camp.minReputation;
-                          const canRun = !alreadyRunning && !noSlots && !noMoney && !noRep;
-                          const blockerText = alreadyRunning
+                          const mktComp = isDemoEdition()
+                            ? evaluateMarketingCampaignCompetency(camp.id, state.academy, state.skills)
+                            : null;
+                          const compLocked = Boolean(mktComp && !mktComp.unlocked && mktComp.missing.length > 0);
+                          const firstMiss = mktComp?.missing[0];
+                          const compCopy = getCompetencyUiCopy(state.locale);
+                          const canRun = !alreadyRunning && !noSlots && !noMoney && !noRep && !compLocked;
+                          const blockerText = compLocked
+                            ? `🔒 ${compCopy.requiresLesson}`
+                            : alreadyRunning
                             ? isVi ? 'Đang chạy' : 'Running'
                             : noSlots
                             ? isVi ? 'Hết luồng' : 'At Capacity'
@@ -1034,29 +1304,46 @@ export function ProductsScreen({
                             <div
                               key={camp.id}
                               className="inset-panel"
-                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}
+                              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}
                             >
-                              <div style={{ fontSize: 11.5 }}>
+                              <div style={{ fontSize: 11.5, flex: 1, minWidth: 165 }}>
                                 <strong>{locCamp?.title ?? camp.title}</strong>
                                 <div style={{ color: 'var(--text-secondary)' }}>
                                   {formatCurrency(camp.moneyCost, state.locale)} •{' '}
                                   {formatHoursShort(camp.hoursCost, state.locale)} • +{camp.baseReachMin}..{camp.baseReachMax} reach
                                 </div>
+                                {compLocked && firstMiss && (
+                                  <div style={{ fontSize: 10.5, color: 'var(--status-warning-text)', marginTop: 2 }}>
+                                    🔒 {isVi ? firstMiss.lessonTitleVi : firstMiss.lessonTitleEn}
+                                  </div>
+                                )}
                               </div>
-                              <button
-                                type="button"
-                                className="btn-primary btn-xs"
-                                disabled={!canRun || !onLaunchStudioMarketing}
-                                onClick={() =>
-                                  onLaunchStudioMarketing?.(
-                                    selectedStudioProduct.productId,
-                                    camp.id,
-                                    aiAssistedMkt
-                                  )
-                                }
-                              >
-                                {blockerText ?? (isVi ? 'Chạy' : 'Launch')}
-                              </button>
+                              {compLocked && firstMiss && onOpenAcademyConcept ? (
+                                <button
+                                  type="button"
+                                  className="btn-secondary btn-xs"
+                                  onClick={() =>
+                                    onOpenAcademyConcept(firstMiss.conceptId, selectedStudioProduct.productId)
+                                  }
+                                >
+                                  {compCopy.learnInAcademy}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn-primary btn-xs"
+                                  disabled={!canRun || !onLaunchStudioMarketing}
+                                  onClick={() =>
+                                    onLaunchStudioMarketing?.(
+                                      selectedStudioProduct.productId,
+                                      camp.id,
+                                      aiAssistedMkt
+                                    )
+                                  }
+                                >
+                                  {blockerText ?? (isVi ? 'Chạy' : 'Launch')}
+                                </button>
+                              )}
                             </div>
                           );
                         })}
@@ -1176,55 +1463,91 @@ export function ProductsScreen({
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {revSummary.recurringComplaints.map((comp) => (
-                      <div
-                        key={comp.topic}
-                        className="inset-panel"
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 8,
-                          background: 'var(--surface-secondary)',
-                          borderColor: 'var(--border-soft)',
-                          borderLeft: '3px solid var(--status-warning)',
-                        }}
-                      >
-                        <div style={{ fontSize: 12, color: 'var(--text-primary)' }}>
-                          <strong>{isVi ? comp.titleVi : comp.titleEn}</strong>{' '}
-                          <span className="pill pill-amber mono" style={{ fontSize: 10 }}>
-                            {comp.count}x
-                          </span>
+                    {revSummary.recurringComplaints.map((comp) => {
+                      const compCopy = getCompetencyUiCopy(state.locale);
+                      const academyLink = mapComplaintToAcademyLesson(
+                        comp.topic,
+                        state.academy,
+                        state.skills
+                      );
+                      const upgradeLockedByDemo =
+                        isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+                      return (
+                        <div
+                          key={comp.topic}
+                          className="inset-panel"
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                            background: 'var(--surface-secondary)',
+                            borderColor: 'var(--border-soft)',
+                            borderLeft: '3px solid var(--status-warning)',
+                          }}
+                        >
+                          <div style={{ fontSize: 12, color: 'var(--text-primary)', flex: 1, minWidth: 190 }}>
+                            <div>
+                              <strong>{isVi ? comp.titleVi : comp.titleEn}</strong>{' '}
+                              <span className="pill pill-amber mono" style={{ fontSize: 10 }}>
+                                {comp.count}x
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 10.6, color: 'var(--text-secondary)', marginTop: 2 }}>
+                              {compCopy.recommendedLesson}:{' '}
+                              <strong>
+                                {isVi ? academyLink.lessonTitleVi : academyLink.lessonTitleEn}
+                              </strong>
+                              {academyLink.acquired ? ` (${compCopy.unlockedReady})` : ''}
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                            {!academyLink.acquired && (onOpenAcademyConcept || onGoToAcademy) && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => {
+                                  if (onOpenAcademyConcept) {
+                                    onOpenAcademyConcept(
+                                      academyLink.conceptId,
+                                      selectedStudioProduct.productId
+                                    );
+                                  } else {
+                                    onGoToAcademy?.();
+                                  }
+                                }}
+                              >
+                                {compCopy.learnInAcademy}
+                              </button>
+                            )}
+                            {onStartProductVersion && selectedStudioProduct.currentStatus !== 'archived' && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={upgradeLockedByDemo}
+                                title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                                onClick={() => {
+                                  if (upgradeLockedByDemo) return;
+                                  openUpgradeModal(
+                                    selectedStudioProduct,
+                                    [comp.suggestedCategory],
+                                    isVi ? comp.suggestedDescriptionVi : comp.suggestedDescriptionEn
+                                  );
+                                }}
+                              >
+                                <RefreshCw size={11} />
+                                {upgradeLockedByDemo
+                                  ? DEMO_UNAVAILABLE_LABEL
+                                  : isVi
+                                  ? 'Tạo Nâng cấp'
+                                  : 'Create Upgrade'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        {onStartProductVersion && selectedStudioProduct.currentStatus !== 'archived' && (() => {
-                          const upgradeLockedByDemo =
-                            isDemoEdition() && Boolean(state.demoState?.demoCompleted);
-                          return (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={upgradeLockedByDemo}
-                            title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
-                            onClick={() => {
-                              if (upgradeLockedByDemo) return;
-                              openUpgradeModal(
-                                selectedStudioProduct,
-                                [comp.suggestedCategory],
-                                isVi ? comp.suggestedDescriptionVi : comp.suggestedDescriptionEn
-                              );
-                            }}
-                          >
-                            <RefreshCw size={11} />
-                            {upgradeLockedByDemo
-                              ? DEMO_UNAVAILABLE_LABEL
-                              : isVi
-                              ? 'Tạo Nâng cấp'
-                              : 'Create Upgrade'}
-                          </button>
-                          );
-                        })()}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -1273,14 +1596,29 @@ export function ProductsScreen({
           </div>
         )}
 
-        {studioTab === 'versions' && (
+        {studioTab === 'versions' && (() => {
+          const compCopy = getCompetencyUiCopy(state.locale);
+          const ratingByVer = new Map(
+            revSummary.byVersion.map((bv) => [bv.versionNumber, bv])
+          );
+          const chronological = selectedStudioProduct.versions;
+          return (
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
-                {isVi ? 'Lịch sử Phiên bản & Khôi phục' : 'Product Version History & Rollback'} ({selectedStudioProduct.versions.length})
-              </h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
+                  {isVi ? 'Lịch sử Phiên bản & Khôi phục' : 'Product Version History & Rollback'} ({chronological.length})
+                </h3>
+                <div style={{ fontSize: 11.2, color: 'var(--text-secondary)', marginTop: 2 }}>
+                  {compCopy.versionHistorySubtitle}
+                </div>
+              </div>
             </div>
-            {[...selectedStudioProduct.versions].reverse().map((ver) => {
+            {[...chronological].reverse().map((ver) => {
+              const chronoIdx = chronological.findIndex((c) => c.versionId === ver.versionId && c.sourceProjectId === ver.sourceProjectId);
+              const prevVer = chronoIdx > 0 ? chronological[chronoIdx - 1] : undefined;
+              const qualityDelta = prevVer ? ver.qualityScore - prevVer.qualityScore : null;
+              const verRating = ratingByVer.get(ver.version);
               const isCurrent =
                 (ver.versionId ?? `${selectedStudioProduct.productId}_${ver.version}`) ===
                 selectedStudioProduct.currentVersionId ||
@@ -1307,11 +1645,31 @@ export function ProductsScreen({
                           {isVi ? 'Đang chạy' : 'Active'}
                         </span>
                       )}
-                      <span className="mono" style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
-                        AI Quality {ver.qualityScore}/100 • {formatCompactTokens(ver.totalTokenUsage, state.locale)} tok
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.qualityLabel} {ver.qualityScore}/100
+                        {qualityDelta !== null
+                          ? ` (${qualityDelta > 0 ? '+' : ''}${qualityDelta})`
+                          : ''}
+                      </span>
+                      {verRating && (
+                        <span className="pill pill-amber mono" style={{ fontSize: 10.5 }}>
+                          ★ {verRating.averageRating.toFixed(1)} ({verRating.reviewCount})
+                        </span>
+                      )}
+                      <span className="mono" style={{ fontSize: 10.8, color: 'var(--ink-secondary)' }}>
+                        {formatUsdCost(ver.totalEstimatedCost, state.locale)} • {formatCompactTokens(ver.totalTokenUsage, state.locale)} tok
                       </span>
                     </div>
                     <div style={{ marginTop: 3 }}>{ver.deliveryNotes}</div>
+                    {ver.improvementCategories && ver.improvementCategories.length > 0 && (
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                        {ver.improvementCategories.map((cat) => (
+                          <span key={cat} className="pill" style={{ fontSize: 9.8 }}>
+                            {cat.replace(/_/g, ' ')}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {ver.bugFixes && ver.bugFixes.length > 0 && (
                       <div style={{ fontSize: 11, color: 'var(--teal-dark)', marginTop: 2 }}>
                         {isVi ? 'Đã sửa:' : 'Fixed:'} {ver.bugFixes.join(', ')}
@@ -1334,7 +1692,8 @@ export function ProductsScreen({
               );
             })}
           </div>
-        )}
+          );
+        })()}
 
         {studioTab === 'specs' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

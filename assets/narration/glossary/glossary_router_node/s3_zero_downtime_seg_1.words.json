@@ -1,0 +1,69 @@
+{
+  "segmentId": "s3_zero_downtime_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "09b80b8a8abb32d5",
+  "text": "With clear routing policies and backup capacity, parallel projects keep shipping smoothly.",
+  "durationSec": 6.216,
+  "words": [
+    {
+      "text": "With",
+      "offset_s": 0.1,
+      "dur_s": 0.225
+    },
+    {
+      "text": "clear",
+      "offset_s": 0.3375,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "routing",
+      "offset_s": 0.6875,
+      "dur_s": 0.325
+    },
+    {
+      "text": "policies",
+      "offset_s": 1.025,
+      "dur_s": 0.6
+    },
+    {
+      "text": "and",
+      "offset_s": 1.6375,
+      "dur_s": 0.125
+    },
+    {
+      "text": "backup",
+      "offset_s": 1.775,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "capacity",
+      "offset_s": 2.225,
+      "dur_s": 0.6375
+    },
+    {
+      "text": "parallel",
+      "offset_s": 3.125,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "projects",
+      "offset_s": 3.55,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "keep",
+      "offset_s": 4.1,
+      "dur_s": 0.225
+    },
+    {
+      "text": "shipping",
+      "offset_s": 4.3375,
+      "dur_s": 0.4
+    },
+    {
+      "text": "smoothly",
+      "offset_s": 4.75,
+      "dur_s": 0.6
+    }
+  ]
+}

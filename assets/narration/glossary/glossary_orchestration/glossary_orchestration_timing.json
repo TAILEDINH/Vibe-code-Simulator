@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_orchestration",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 41.708,
+  "masterWavDurationSec": 41.708,
+  "scenes": [
+    {
+      "id": "scene_1_s1_planner_decomposition_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 6.625,
+      "frames": 159,
+      "segment": {
+        "id": "s1_planner_decomposition_seg_1",
+        "startSec": 0.25,
+        "endSec": 5.962,
+        "enText": "Orchestration starts with a central planner breaking a product brief into concrete stages."
+      }
+    },
+    {
+      "id": "scene_2_s1_planner_decomposition_seg_2",
+      "sceneNumber": 2,
+      "startSec": 6.625,
+      "endSec": 13.458,
+      "frames": 164,
+      "segment": {
+        "id": "s1_planner_decomposition_seg_2",
+        "startSec": 6.875,
+        "endSec": 12.827,
+        "enText": "Each step receives scoped context and acceptance criteria before any worker begins."
+      }
+    },
+    {
+      "id": "scene_3_s2_parallel_lanes_seg_1",
+      "sceneNumber": 3,
+      "startSec": 13.458,
+      "endSec": 21.333,
+      "frames": 189,
+      "segment": {
+        "id": "s2_parallel_lanes_seg_1",
+        "startSec": 13.708,
+        "endSec": 20.692,
+        "enText": "Independent workstreams fan out across parallel pods for research, UI design, and engineering."
+      }
+    },
+    {
+      "id": "scene_4_s2_parallel_lanes_seg_2",
+      "sceneNumber": 4,
+      "startSec": 21.333,
+      "endSec": 27.958,
+      "frames": 159,
+      "segment": {
+        "id": "s2_parallel_lanes_seg_2",
+        "startSec": 21.583,
+        "endSec": 27.295,
+        "enText": "Running specialists concurrently slashes delivery cycles without sacrificing depth."
+      }
+    },
+    {
+      "id": "scene_5_s3_converge_verify_seg_1",
+      "sceneNumber": 5,
+      "startSec": 27.958,
+      "endSec": 34.75,
+      "frames": 163,
+      "segment": {
+        "id": "s3_converge_verify_seg_1",
+        "startSec": 28.208,
+        "endSec": 34.112,
+        "enText": "Finished modules converge into a shared verification bay where regressions are caught early."
+      }
+    },
+    {
+      "id": "scene_6_s3_converge_verify_seg_2",
+      "sceneNumber": 6,
+      "startSec": 34.75,
+      "endSec": 41.708,
+      "frames": 167,
+      "segment": {
+        "id": "s3_converge_verify_seg_2",
+        "startSec": 35.0,
+        "endSec": 41.048,
+        "enText": "Well-orchestrated teams feel like a coordinated studio instead of noisy isolated chats."
+      }
+    }
+  ]
+}

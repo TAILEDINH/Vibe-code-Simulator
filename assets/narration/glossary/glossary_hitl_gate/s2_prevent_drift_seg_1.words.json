@@ -1,0 +1,84 @@
+{
+  "segmentId": "s2_prevent_drift_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "28c7fd24c7398e79",
+  "text": "Catching a wrong product assumption at the spec gate saves millions of wasted build tokens.",
+  "durationSec": 6.048,
+  "words": [
+    {
+      "text": "Catching",
+      "offset_s": 0.1,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "a",
+      "offset_s": 0.55,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "wrong",
+      "offset_s": 0.625,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "product",
+      "offset_s": 0.975,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "assumption",
+      "offset_s": 1.375,
+      "dur_s": 0.5
+    },
+    {
+      "text": "at",
+      "offset_s": 1.8875,
+      "dur_s": 0.075
+    },
+    {
+      "text": "the",
+      "offset_s": 1.975,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "spec",
+      "offset_s": 2.075,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "gate",
+      "offset_s": 2.45,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "saves",
+      "offset_s": 2.75,
+      "dur_s": 0.4
+    },
+    {
+      "text": "millions",
+      "offset_s": 3.1625,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "of",
+      "offset_s": 3.6125,
+      "dur_s": 0.1
+    },
+    {
+      "text": "wasted",
+      "offset_s": 3.725,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "build",
+      "offset_s": 4.225,
+      "dur_s": 0.275
+    },
+    {
+      "text": "tokens",
+      "offset_s": 4.5125,
+      "dur_s": 0.6625
+    }
+  ]
+}

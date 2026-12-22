@@ -1,0 +1,79 @@
+{
+  "segmentId": "s2_reproduce_patch_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "d9fbf1c0c1366c47",
+  "text": "Every caught defect follows a strict loop: reproduce reliably, patch root cause, and re-verify.",
+  "durationSec": 7.272,
+  "words": [
+    {
+      "text": "Every",
+      "offset_s": 0.1,
+      "dur_s": 0.35
+    },
+    {
+      "text": "caught",
+      "offset_s": 0.4625,
+      "dur_s": 0.3
+    },
+    {
+      "text": "defect",
+      "offset_s": 0.775,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "follows",
+      "offset_s": 1.275,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "a",
+      "offset_s": 1.675,
+      "dur_s": 0.075
+    },
+    {
+      "text": "strict",
+      "offset_s": 1.7625,
+      "dur_s": 0.375
+    },
+    {
+      "text": "loop",
+      "offset_s": 2.15,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "reproduce",
+      "offset_s": 2.7375,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "reliably",
+      "offset_s": 3.2875,
+      "dur_s": 0.6625
+    },
+    {
+      "text": "patch",
+      "offset_s": 4.1875,
+      "dur_s": 0.3
+    },
+    {
+      "text": "root",
+      "offset_s": 4.5,
+      "dur_s": 0.225
+    },
+    {
+      "text": "cause",
+      "offset_s": 4.7375,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "and",
+      "offset_s": 5.3875,
+      "dur_s": 0.1875
+    },
+    {
+      "text": "re-verify",
+      "offset_s": 5.5875,
+      "dur_s": 0.8125
+    }
+  ]
+}

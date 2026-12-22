@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import type { Locale } from '../../i18n/types';
 import type { ChatAgentIdentity } from './chatTypes';
 
@@ -129,7 +130,7 @@ export function getChatAgentByRole(role: string): ChatAgentIdentity {
 }
 
 export function formatAgentRoleLabel(agent: ChatAgentIdentity, locale: Locale): string {
-  return locale === 'vi' ? `${agent.name} — ${agent.roleVi}` : `${agent.name} — ${agent.roleEn}`;
+  return isVietnameseLocale(locale) ? `${agent.name} — ${agent.roleVi}` : `${agent.name} — ${agent.roleEn}`;
 }
 
 export function getBossIdentity(locale: Locale): {
@@ -142,7 +143,7 @@ export function getBossIdentity(locale: Locale): {
   return {
     senderId: 'boss_founder',
     senderName: 'Founder / CEO',
-    senderRole: locale === 'vi' ? 'Nhà sáng lập & Giám đốc' : 'Founder / CEO',
+    senderRole: isVietnameseLocale(locale) ? 'Nhà sáng lập & Giám đốc' : 'Founder / CEO',
     senderDepartment: 'command_center',
     avatarIcon: '👑',
   };

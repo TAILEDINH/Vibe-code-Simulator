@@ -211,9 +211,1258 @@ function fillFaceSubQuad(
 }
 
 /**
- * Renders an animated, grounded 2.5D isometric vehicle (compact hatchback, sedan, mini-SUV,
- * cream/teal delivery van, or mint/coral urban scooter with rider) aligned mathematically to
- * its exact road lane & smooth turning heading at Z = 0.
+ * Draws an oriented 3D circular wheel standing vertically along the vehicle's forward axis
+ * at local `(fwd, right, zCenter)`. Because each rim vertex is projected through `projectLocalWorld3D`,
+ * the wheel remains geometrically true at every straight and turning heading angle.
+ */
+function drawOrientedWheel3D(params: {
+  ctx: CanvasRenderingContext2D;
+  cx: number;
+  cy: number;
+  cosH: number;
+  sinH: number;
+  fwd: number;
+  right: number;
+  zCenter: number;
+  radiusFwd: number;
+  radiusZ: number;
+  originX: number;
+  originY: number;
+  zoom: number;
+  anchorZ: number;
+  tireColor?: string;
+  rimColor?: string;
+  spoked?: boolean;
+  spokePhase?: number;
+}): void {
+  const {
+    ctx,
+    cx,
+    cy,
+    cosH,
+    sinH,
+    fwd,
+    right,
+    zCenter,
+    radiusFwd,
+    radiusZ,
+    originX,
+    originY,
+    zoom,
+    anchorZ,
+    tireColor = '#222b36',
+    rimColor = '#cbd5e1',
+    spoked = false,
+    spokePhase = 0,
+  } = params;
+
+  const steps = 14;
+  ctx.beginPath();
+  for (let i = 0; i < steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const p = projectLocalWorld3D(
+      cx,
+      cy,
+      cosH,
+      sinH,
+      fwd + Math.cos(a) * radiusFwd,
+      right,
+      zCenter + Math.sin(a) * radiusZ,
+      originX,
+      originY,
+      zoom,
+      anchorZ
+    );
+    if (i === 0) ctx.moveTo(p.sx, p.sy);
+    else ctx.lineTo(p.sx, p.sy);
+  }
+  ctx.closePath();
+
+  if (spoked) {
+    // Open spoked bicycle wheel: thin rubber tire outer stroke + metallic inner rim + spokes
+    ctx.strokeStyle = tireColor;
+    ctx.lineWidth = Math.max(1.3, 1.9 * zoom);
+    ctx.stroke();
+
+    ctx.beginPath();
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const p = projectLocalWorld3D(
+        cx,
+        cy,
+        cosH,
+        sinH,
+        fwd + Math.cos(a) * radiusFwd * 0.78,
+        right,
+        zCenter + Math.sin(a) * radiusZ * 0.78,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      if (i === 0) ctx.moveTo(p.sx, p.sy);
+      else ctx.lineTo(p.sx, p.sy);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = Math.max(0.65, 0.85 * zoom);
+    ctx.stroke();
+
+    const hub = projectLocalWorld3D(cx, cy, cosH, sinH, fwd, right, zCenter, originX, originY, zoom, anchorZ);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.75)';
+    ctx.lineWidth = Math.max(0.45, 0.6 * zoom);
+    for (let s = 0; s < 4; s++) {
+      const a = spokePhase + (s / 4) * Math.PI;
+      const p0 = projectLocalWorld3D(
+        cx,
+        cy,
+        cosH,
+        sinH,
+        fwd + Math.cos(a) * radiusFwd * 0.76,
+        right,
+        zCenter + Math.sin(a) * radiusZ * 0.76,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      const p1 = projectLocalWorld3D(
+        cx,
+        cy,
+        cosH,
+        sinH,
+        fwd - Math.cos(a) * radiusFwd * 0.76,
+        right,
+        zCenter - Math.sin(a) * radiusZ * 0.76,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.beginPath();
+      ctx.moveTo(p0.sx, p0.sy);
+      ctx.lineTo(p1.sx, p1.sy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.arc(hub.sx, hub.sy, Math.max(0.8, 1.1 * zoom), 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+
+  // Solid rubber tire with alloy hubcap
+  ctx.fillStyle = tireColor;
+  ctx.fill();
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = Math.max(0.65, 0.9 * zoom);
+  ctx.stroke();
+
+  // Inner alloy rim
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const p = projectLocalWorld3D(
+      cx,
+      cy,
+      cosH,
+      sinH,
+      fwd + Math.cos(a) * radiusFwd * 0.48,
+      right,
+      zCenter + Math.sin(a) * radiusZ * 0.48,
+      originX,
+      originY,
+      zoom,
+      anchorZ
+    );
+    if (i === 0) ctx.moveTo(p.sx, p.sy);
+    else ctx.lineTo(p.sx, p.sy);
+  }
+  ctx.closePath();
+  ctx.fillStyle = rimColor;
+  ctx.fill();
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = Math.max(0.45, 0.6 * zoom);
+  ctx.stroke();
+}
+
+/**
+ * Helper to draw a projected 3D tube/limb segment in vehicle-local coordinates.
+ */
+function drawLocalSegment3D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  cosH: number,
+  sinH: number,
+  a: [number, number, number],
+  b: [number, number, number],
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number,
+  color: string,
+  widthPx: number,
+  outlineColor?: string
+): void {
+  const pa = projectLocalWorld3D(cx, cy, cosH, sinH, a[0], a[1], a[2], originX, originY, zoom, anchorZ);
+  const pb = projectLocalWorld3D(cx, cy, cosH, sinH, b[0], b[1], b[2], originX, originY, zoom, anchorZ);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (outlineColor) {
+    ctx.strokeStyle = outlineColor;
+    ctx.lineWidth = widthPx + Math.max(1.2, 1.5 * zoom);
+    ctx.beginPath();
+    ctx.moveTo(pa.sx, pa.sy);
+    ctx.lineTo(pb.sx, pb.sy);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = widthPx;
+  ctx.beginPath();
+  ctx.moveTo(pa.sx, pa.sy);
+  ctx.lineTo(pb.sx, pb.sy);
+  ctx.stroke();
+}
+
+/**
+ * Renders a complete 2-wheeled vehicle (`scooter`, `motorcycle`, or `bicycle`) with
+ * camera-aware back-to-front painter's order, clearly visible tires, frame, handlebars,
+ * lights, and a grounded seated rider with articulated legs, torso, arms gripping the bars,
+ * and helmeted head.
+ */
+function drawTwoWheelerVehicle(
+  ctx: CanvasRenderingContext2D,
+  v: InterpolatedVehicle,
+  originX: number,
+  originY: number,
+  zoom: number,
+  anchorZ: number
+): void {
+  const { style, x, y, headingRad, braking } = v;
+  const cosH = Math.cos(headingRad);
+  const sinH = Math.sin(headingRad);
+  const { halfLen, halfWid, colorA, colorB, colorAccent, archetype } = style;
+  const z0 = GROUND_ELEVATION_Z;
+  const outline = '#1e293b';
+
+  // Camera views from (+X, +Y). Positive dot means +fwd (front) is closer to camera than -fwd (rear).
+  const frontCloserToCam = cosH + sinH >= 0;
+  // Camera-facing lateral sign: right normal is (-sinH, cosH), camDot = cosH - sinH
+  const rightCamDot = cosH - sinH;
+  const nearSideSign = rightCamDot >= 0 ? 1 : -1;
+  const farSideSign = -nearSideSign;
+
+  const drawScooter = () => {
+    const rearWheelF = -halfLen * 0.72;
+    const frontWheelF = halfLen * 0.72;
+    const wheelR = 0.14;
+    const wheelZ = 2.4;
+
+    const drawRearWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: rearWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+      });
+
+    const drawFrontWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: frontWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+      });
+
+    const drawChassis = () => {
+      // Step-through lower floorboard (stays low between wheels so both wheels remain clearly visible!)
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: -halfLen * 0.25,
+        fwdMax: halfLen * 0.45,
+        halfWid: halfWid * 0.72,
+        zBot: z0 + 1.8,
+        zTop: z0 + 2.9,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: '#334155',
+        litSideColor: colorA,
+        shadedSideColor: colorB,
+        strokeColor: outline,
+      });
+
+      // Rear sculpted body fairing + dark saddle cushion
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: -halfLen * 0.86,
+        fwdMax: -halfLen * 0.04,
+        halfWid: halfWid * 0.74,
+        zBot: z0 + 2.9,
+        zTop: z0 + 5.7,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: '#334155', // dark leather saddle seat
+        litSideColor: colorA,
+        shadedSideColor: colorB,
+        rearColor: colorB,
+        strokeColor: outline,
+        onFaceDrawn: (faceKind, quad) => {
+          if (faceKind === 'rear') {
+            fillFaceSubQuad(
+              ctx,
+              quad,
+              0.28,
+              0.72,
+              0.22,
+              0.56,
+              braking ? '#ef4444' : '#b91c1c',
+              outline,
+              0.5 * zoom
+            );
+          }
+        },
+      });
+
+      // Upright front leg-shield cowl + front fender
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: halfLen * 0.40,
+        fwdMax: halfLen * 0.76,
+        halfWid: halfWid * 0.64,
+        zBot: z0 + 2.7,
+        zTop: z0 + 7.2,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: colorA,
+        litSideColor: colorA,
+        shadedSideColor: colorB,
+        frontColor: colorA,
+        strokeColor: outline,
+        onFaceDrawn: (faceKind, quad) => {
+          if (faceKind === 'front') {
+            fillFaceSubQuad(ctx, quad, 0.25, 0.75, 0.14, 0.44, '#fef08a', '#475569', 0.55 * zoom);
+            fillFaceSubQuad(ctx, quad, 0.34, 0.66, 0.54, 0.76, '#e2e8f0');
+          }
+        },
+      });
+    };
+
+    const drawHandlebars = () => {
+      // Steering column & handlebars with grips
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.56, 0, z0 + 6.8],
+        [halfLen * 0.50, 0, z0 + 8.5],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#cbd5e1',
+        Math.max(1.4, 2.0 * zoom),
+        outline
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.48, -halfWid * 1.15, z0 + 8.5],
+        [halfLen * 0.48, halfWid * 1.15, z0 + 8.5],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#334155',
+        Math.max(1.5, 2.1 * zoom),
+        outline
+      );
+      // Warm headlamp on cowl crown
+      const headPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        halfLen * 0.64,
+        0,
+        z0 + 8.2,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(0.6, 0.8 * zoom);
+      ctx.beginPath();
+      ctx.arc(headPt.sx, headPt.sy, Math.max(1.3, 1.9 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    const drawScooterRider = () => {
+      const jacket = '#475569';
+      const pants = '#2c3a4b';
+      const hipF = -halfLen * 0.36;
+      const shoulderF = -halfLen * 0.16;
+      const gripF = halfLen * 0.46;
+
+      // Far leg (hip -> knee -> boot resting on floorboard)
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, farSideSign * 0.08, z0 + 6.0],
+        [halfLen * 0.18, farSideSign * 0.11, z0 + 5.1],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(2.0, 2.7 * zoom),
+        outline
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.18, farSideSign * 0.11, z0 + 5.1],
+        [halfLen * 0.24, farSideSign * 0.10, z0 + 3.0],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Far arm gripping handlebar
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, farSideSign * 0.11, z0 + 10.2],
+        [gripF, farSideSign * halfWid * 1.05, z0 + 8.5],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.6, 2.2 * zoom),
+        outline
+      );
+
+      // Seated torso leaning slightly forward from saddle to shoulders
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, 0, z0 + 6.1],
+        [shoulderF, 0, z0 + 10.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(4.4, 6.0 * zoom),
+        outline
+      );
+
+      // Near leg resting solidly on floorboard
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, nearSideSign * 0.08, z0 + 6.0],
+        [halfLen * 0.18, nearSideSign * 0.11, z0 + 5.1],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(2.0, 2.7 * zoom),
+        outline
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.18, nearSideSign * 0.11, z0 + 5.1],
+        [halfLen * 0.24, nearSideSign * 0.10, z0 + 3.0],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#1e293b',
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Near arm reaching forward to grip handlebar
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, nearSideSign * 0.11, z0 + 10.2],
+        [gripF, nearSideSign * halfWid * 1.05, z0 + 8.5],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.7, 2.3 * zoom),
+        outline
+      );
+
+      // Helmeted head with directional visor
+      const headPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        shoulderF + 0.03,
+        0,
+        z0 + 13.0,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      const visorPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        shoulderF + 0.11,
+        0,
+        z0 + 12.8,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.fillStyle = colorAccent;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(0.75, 1.0 * zoom);
+      ctx.beginPath();
+      ctx.arc(headPt.sx, headPt.sy, 3.3 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tinted helmet visor oriented toward travel direction
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(visorPt.sx, visorPt.sy, 1.65 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    if (frontCloserToCam) {
+      drawRearWheel();
+      drawChassis();
+      drawScooterRider();
+      drawFrontWheel();
+      drawHandlebars();
+    } else {
+      drawFrontWheel();
+      drawHandlebars();
+      drawChassis();
+      drawScooterRider();
+      drawRearWheel();
+    }
+  };
+
+  const drawMotorcycle = () => {
+    const rearWheelF = -halfLen * 0.72;
+    const frontWheelF = halfLen * 0.74;
+    const wheelR = 0.17;
+    const wheelZ = 3.0;
+
+    const drawRearWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: rearWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        rimColor: '#94a3b8',
+      });
+
+    const drawFrontWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: frontWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        rimColor: '#94a3b8',
+      });
+
+    const drawBody = () => {
+      // Exposed dark engine block & metallic exhaust pipe
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: -halfLen * 0.28,
+        fwdMax: halfLen * 0.34,
+        halfWid: halfWid * 0.56,
+        zBot: z0 + 2.2,
+        zTop: z0 + 5.2,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: '#334155',
+        litSideColor: '#475569',
+        shadedSideColor: '#1e293b',
+        strokeColor: outline,
+      });
+      // Chrome exhaust pipe
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [-halfLen * 0.12, nearSideSign * 0.12, z0 + 2.6],
+        [-halfLen * 0.72, nearSideSign * 0.13, z0 + 3.4],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#cbd5e1',
+        Math.max(1.3, 1.8 * zoom),
+        outline
+      );
+      // Sculpted colored fuel tank
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: halfLen * 0.02,
+        fwdMax: halfLen * 0.44,
+        halfWid: halfWid * 0.64,
+        zBot: z0 + 5.2,
+        zTop: z0 + 7.8,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: colorA,
+        litSideColor: colorA,
+        shadedSideColor: colorB,
+        strokeColor: outline,
+      });
+      // Stepped sport saddle + tail cowl with brake light
+      drawOrientedWorldBox3D({
+        ctx,
+        cx: x,
+        cy: y,
+        headingRad,
+        fwdMin: -halfLen * 0.78,
+        fwdMax: halfLen * 0.04,
+        halfWid: halfWid * 0.54,
+        zBot: z0 + 4.8,
+        zTop: z0 + 6.4,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        topColor: '#1f2937',
+        litSideColor: colorA,
+        shadedSideColor: colorB,
+        rearColor: braking ? '#ef4444' : '#991b1b',
+        strokeColor: outline,
+      });
+    };
+
+    const drawForkAndBars = () => {
+      // Telescopic front fork tubes
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [frontWheelF, 0, z0 + wheelZ],
+        [halfLen * 0.44, 0, z0 + 8.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#94a3b8',
+        Math.max(1.6, 2.2 * zoom),
+        outline
+      );
+      // Wide roadster handlebars
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.40, -halfWid * 1.25, z0 + 8.6],
+        [halfLen * 0.40, halfWid * 1.25, z0 + 8.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#1e293b',
+        Math.max(1.5, 2.1 * zoom),
+        outline
+      );
+      // Round headlamp
+      const lamp = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        halfLen * 0.62,
+        0,
+        z0 + 7.5,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(0.65, 0.85 * zoom);
+      ctx.beginPath();
+      ctx.arc(lamp.sx, lamp.sy, Math.max(1.5, 2.1 * zoom), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    const drawMotoRider = () => {
+      const jacket = '#2c3645';
+      const pants = '#1e293b';
+      const hipF = -halfLen * 0.30;
+      const shoulderF = halfLen * 0.04;
+      const gripF = halfLen * 0.38;
+
+      // Far leg tucked onto mid footpeg
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, farSideSign * 0.09, z0 + 6.4],
+        [halfLen * 0.04, farSideSign * 0.13, z0 + 5.2],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(2.0, 2.7 * zoom),
+        outline
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.04, farSideSign * 0.13, z0 + 5.2],
+        [-halfLen * 0.14, farSideSign * 0.12, z0 + 3.0],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Far arm
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, farSideSign * 0.12, z0 + 10.6],
+        [gripF, farSideSign * halfWid * 1.15, z0 + 8.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.7, 2.3 * zoom),
+        outline
+      );
+
+      // Sport-leaning torso
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, 0, z0 + 6.5],
+        [shoulderF, 0, z0 + 10.8],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(4.6, 6.3 * zoom),
+        outline
+      );
+
+      // Near leg
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, nearSideSign * 0.09, z0 + 6.4],
+        [halfLen * 0.04, nearSideSign * 0.13, z0 + 5.2],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(2.0, 2.7 * zoom),
+        outline
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.04, nearSideSign * 0.13, z0 + 5.2],
+        [-halfLen * 0.14, nearSideSign * 0.12, z0 + 3.0],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#111827',
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Near arm
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, nearSideSign * 0.12, z0 + 10.6],
+        [gripF, nearSideSign * halfWid * 1.15, z0 + 8.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Full-face motorcycle helmet
+      const headPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        shoulderF + 0.06,
+        0,
+        z0 + 13.2,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      const visorPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        shoulderF + 0.14,
+        0,
+        z0 + 13.0,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.fillStyle = colorAccent;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(0.75, 1.0 * zoom);
+      ctx.beginPath();
+      ctx.arc(headPt.sx, headPt.sy, 3.4 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(visorPt.sx, visorPt.sy, 1.75 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    if (frontCloserToCam) {
+      drawRearWheel();
+      drawBody();
+      drawMotoRider();
+      drawFrontWheel();
+      drawForkAndBars();
+    } else {
+      drawFrontWheel();
+      drawForkAndBars();
+      drawBody();
+      drawMotoRider();
+      drawRearWheel();
+    }
+  };
+
+  const drawBicycle = () => {
+    const rearWheelF = -halfLen * 0.72;
+    const frontWheelF = halfLen * 0.74;
+    const wheelR = 0.17;
+    const wheelZ = 3.0;
+    const pedalPhase = (x + y) * 5.8;
+
+    const drawRearWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: rearWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        spoked: true,
+        spokePhase: pedalPhase,
+      });
+
+    const drawFrontWheel = () =>
+      drawOrientedWheel3D({
+        ctx,
+        cx: x,
+        cy: y,
+        cosH,
+        sinH,
+        fwd: frontWheelF,
+        right: 0,
+        zCenter: z0 + wheelZ,
+        radiusFwd: wheelR,
+        radiusZ: wheelZ,
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        spoked: true,
+        spokePhase: pedalPhase,
+      });
+
+    const drawFrame = () => {
+      const bb: [number, number, number] = [-halfLen * 0.05, 0, z0 + 2.9];
+      const seatTop: [number, number, number] = [-halfLen * 0.24, 0, z0 + 7.4];
+      const headTop: [number, number, number] = [halfLen * 0.42, 0, z0 + 7.5];
+      const rearAxle: [number, number, number] = [rearWheelF, 0, z0 + wheelZ];
+      const frontAxle: [number, number, number] = [frontWheelF, 0, z0 + wheelZ];
+      const tubeW = Math.max(1.2, 1.65 * zoom);
+
+      // Diamond bicycle frame tubes
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, rearAxle, bb, originX, originY, zoom, anchorZ, colorB, tubeW);
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, rearAxle, seatTop, originX, originY, zoom, anchorZ, colorA, tubeW);
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, bb, seatTop, originX, originY, zoom, anchorZ, colorA, tubeW);
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, bb, headTop, originX, originY, zoom, anchorZ, colorA, tubeW);
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, seatTop, headTop, originX, originY, zoom, anchorZ, colorA, tubeW);
+      // Front fork + handlebars
+      drawLocalSegment3D(ctx, x, y, cosH, sinH, frontAxle, headTop, originX, originY, zoom, anchorZ, colorB, tubeW);
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.42, 0, z0 + 7.5],
+        [halfLen * 0.36, 0, z0 + 8.9],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#cbd5e1',
+        tubeW
+      );
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [halfLen * 0.34, -halfWid * 1.15, z0 + 8.9],
+        [halfLen * 0.34, halfWid * 1.15, z0 + 8.9],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#334155',
+        Math.max(1.3, 1.8 * zoom)
+      );
+      // Compact dark saddle
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [-halfLen * 0.36, 0, z0 + 7.8],
+        [-halfLen * 0.12, 0, z0 + 7.8],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#1e293b',
+        Math.max(1.8, 2.4 * zoom)
+      );
+    };
+
+    const drawCyclist = () => {
+      const jacket = colorAccent;
+      const pants = '#334155';
+      const hipF = -halfLen * 0.24;
+      const shoulderF = halfLen * 0.04;
+      const gripF = halfLen * 0.34;
+      const crankR = 0.08;
+      const crankZ = 1.05;
+      const farPedalF = -halfLen * 0.05 + Math.cos(pedalPhase + Math.PI) * crankR;
+      const farPedalZ = z0 + 2.9 + Math.sin(pedalPhase + Math.PI) * crankZ;
+      const nearPedalF = -halfLen * 0.05 + Math.cos(pedalPhase) * crankR;
+      const nearPedalZ = z0 + 2.9 + Math.sin(pedalPhase) * crankZ;
+
+      // Far pedaling leg
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, farSideSign * 0.06, z0 + 7.9],
+        [farPedalF, farSideSign * 0.07, farPedalZ],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Far arm
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, farSideSign * 0.09, z0 + 11.4],
+        [gripF, farSideSign * halfWid * 1.05, z0 + 8.9],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.5, 2.0 * zoom),
+        outline
+      );
+
+      // Upright-leaning cyclist torso
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, 0, z0 + 8.0],
+        [shoulderF, 0, z0 + 11.6],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(3.8, 5.1 * zoom),
+        outline
+      );
+
+      // Near pedaling leg
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [hipF, nearSideSign * 0.06, z0 + 7.9],
+        [nearPedalF, nearSideSign * 0.07, nearPedalZ],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        pants,
+        Math.max(1.8, 2.4 * zoom),
+        outline
+      );
+
+      // Near arm
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [shoulderF, nearSideSign * 0.09, z0 + 11.4],
+        [gripF, nearSideSign * halfWid * 1.05, z0 + 8.9],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        jacket,
+        Math.max(1.5, 2.0 * zoom),
+        outline
+      );
+
+      // Head + commuter bike helmet
+      const headPt = projectLocalWorld3D(
+        x,
+        y,
+        cosH,
+        sinH,
+        shoulderF + 0.05,
+        0,
+        z0 + 13.8,
+        originX,
+        originY,
+        zoom,
+        anchorZ
+      );
+      ctx.fillStyle = '#e7bd99';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = Math.max(0.7, 0.9 * zoom);
+      ctx.beginPath();
+      ctx.arc(headPt.sx, headPt.sy, 2.8 * zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Helmet shell cap
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(headPt.sx, headPt.sy - 0.6 * zoom, 3.0 * zoom, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    if (frontCloserToCam) {
+      drawRearWheel();
+      drawFrame();
+      drawCyclist();
+      drawFrontWheel();
+    } else {
+      drawFrontWheel();
+      drawFrame();
+      drawCyclist();
+      drawRearWheel();
+    }
+  };
+
+  ctx.save();
+  if (archetype === 'scooter') drawScooter();
+  else if (archetype === 'motorcycle') drawMotorcycle();
+  else drawBicycle();
+  ctx.restore();
+}
+
+/**
+ * Renders an animated, grounded 2.5D isometric vehicle (`compact_car`, `compact_hatch`,
+ * `sedan`, `small_suv`, `delivery_van`, `scooter`, `motorcycle`, or `bicycle`) aligned
+ * mathematically to its exact road lane & smooth turning heading at Z = 0.
  */
 export function drawAmbientVehicle(
   ctx: CanvasRenderingContext2D,
@@ -227,13 +1476,16 @@ export function drawAmbientVehicle(
   const cosH = Math.cos(headingRad);
   const sinH = Math.sin(headingRad);
   const { halfLen, halfWid, bodyHeightZ, cabinHeightZ, colorA, colorB, colorAccent, archetype } = style;
+  const isTwoWheeler = archetype === 'scooter' || archetype === 'motorcycle' || archetype === 'bicycle';
 
   // 1. Grounded Contact Shadow directly on road asphalt (Z = 0)
+  const shPadF = isTwoWheeler ? 0.05 : 0.08;
+  const shPadW = isTwoWheeler ? 0.06 : 0.07;
   const shCorners: WorldPt2[] = [
-    { x: halfLen + 0.08, y: -(halfWid + 0.07) },
-    { x: halfLen + 0.08, y: halfWid + 0.07 },
-    { x: -(halfLen + 0.08), y: halfWid + 0.07 },
-    { x: -(halfLen + 0.08), y: -(halfWid + 0.07) },
+    { x: halfLen + shPadF, y: -(halfWid + shPadW) },
+    { x: halfLen + shPadF, y: halfWid + shPadW },
+    { x: -(halfLen + shPadF), y: halfWid + shPadW },
+    { x: -(halfLen + shPadF), y: -(halfWid + shPadW) },
   ];
   ctx.beginPath();
   for (let i = 0; i < 4; i++) {
@@ -254,109 +1506,48 @@ export function drawAmbientVehicle(
     else ctx.lineTo(sc.sx, sc.sy);
   }
   ctx.closePath();
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.fillStyle = isTwoWheeler ? 'rgba(15, 23, 42, 0.24)' : 'rgba(15, 23, 42, 0.28)';
   ctx.fill();
 
-  // 2. Specialized Scooter + Helmeted Rider rendering
-  if (archetype === 'scooter') {
-    // Front & rear rubber tires grounded at Z = 0
-    for (const fOff of [-halfLen * 0.62, halfLen * 0.62]) {
-      const wheelPt = projectLocalWorld3D(
-        x,
-        y,
-        cosH,
-        sinH,
-        fOff,
-        0,
-        GROUND_ELEVATION_Z + 2.2,
-        originX,
-        originY,
-        zoom,
-        anchorZ
-      );
-      ctx.fillStyle = '#2d3748';
-      ctx.beginPath();
-      ctx.ellipse(wheelPt.sx, wheelPt.sy, 3.0 * zoom, 2.6 * zoom, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Scooter chassis body
-    drawOrientedWorldBox3D({
-      ctx,
-      cx: x,
-      cy: y,
-      headingRad,
-      fwdMin: -halfLen * 0.85,
-      fwdMax: halfLen * 0.85,
-      halfWid: halfWid * 0.85,
-      zBot: GROUND_ELEVATION_Z + 2.0,
-      zTop: GROUND_ELEVATION_Z + 6.5,
-      originX,
-      originY,
-      zoom,
-      anchorZ,
-      topColor: colorA,
-      litSideColor: colorA,
-      shadedSideColor: colorB,
-    });
-
-    // Rider torso & helmet seated cleanly above scooter
-    const seatPt = projectLocalWorld3D(
-      x,
-      y,
-      cosH,
-      sinH,
-      -0.06,
-      0,
-      GROUND_ELEVATION_Z + 6.5,
-      originX,
-      originY,
-      zoom,
-      anchorZ
-    );
-    // Rider jacket
-    ctx.fillStyle = '#475569';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = Math.max(0.75, 1.0 * zoom);
-    ctx.beginPath();
-    ctx.roundRect(seatPt.sx - 3.6 * zoom, seatPt.sy - 7.5 * zoom, 7.2 * zoom, 7.5 * zoom, 2.5 * zoom);
-    ctx.fill();
-    ctx.stroke();
-
-    // Rounded scooter helmet
-    ctx.fillStyle = colorAccent;
-    ctx.beginPath();
-    ctx.arc(seatPt.sx, seatPt.sy - 10.2 * zoom, 3.6 * zoom, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Small glowing headlight on front cowl
-    const headPt = projectLocalWorld3D(
-      x,
-      y,
-      cosH,
-      sinH,
-      halfLen * 0.9,
-      0,
-      GROUND_ELEVATION_Z + 7.2,
-      originX,
-      originY,
-      zoom,
-      anchorZ
-    );
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(headPt.sx, headPt.sy, 1.7 * zoom, 0, Math.PI * 2);
-    ctx.fill();
+  // 2. Specialized Two-Wheeler Rendering (Scooter, Motorcycle, Bicycle + Seated Riders)
+  if (isTwoWheeler) {
+    drawTwoWheelerVehicle(ctx, v, originX, originY, zoom, anchorZ);
     return;
   }
 
-  // 3. Four-wheeled vehicles (Compact Hatch, Sedan, Mini-SUV, Delivery Van)
-  const wheelZ = GROUND_ELEVATION_Z + 1.4;
-  const bodyBotZ = GROUND_ELEVATION_Z + 1.8;
+  // 3. Four-wheeled vehicles (Compact Car, Compact Hatch, Sedan, Mini-SUV, Delivery Van)
+  const skirtBotZ = GROUND_ELEVATION_Z + 1.4;
+  const bodyBotZ = GROUND_ELEVATION_Z + 2.3;
   const bodyTopZ = bodyBotZ + bodyHeightZ;
+  const wheelRadiusFwd = archetype === 'delivery_van' || archetype === 'small_suv' ? 0.16 : 0.145;
+  const wheelRadiusZ = archetype === 'delivery_van' || archetype === 'small_suv' ? 2.6 : 2.35;
+  const frontWheelFwd = halfLen * 0.62;
+  const rearWheelFwd = -halfLen * 0.62;
 
-  // Lower Body Prism with crisp wheels, headlights, brake lights & van stripe!
+  // Lower dark bumper / rocker chassis skirt for authentic road clearance
+  drawOrientedWorldBox3D({
+    ctx,
+    cx: x,
+    cy: y,
+    headingRad,
+    fwdMin: -halfLen * 1.01,
+    fwdMax: halfLen * 1.01,
+    halfWid: halfWid * 0.96,
+    zBot: skirtBotZ,
+    zTop: bodyBotZ + 0.3,
+    originX,
+    originY,
+    zoom,
+    anchorZ,
+    topColor: '#2d3748',
+    litSideColor: '#374151',
+    shadedSideColor: '#1f2937',
+    frontColor: '#2d3748',
+    rearColor: '#1f2937',
+    strokeColor: '#111827',
+  });
+
+  // Main Lower Body Prism with crisp headlights, grille, taillights, van stripes & recessed arches
   drawOrientedWorldBox3D({
     ctx,
     cx: x,
@@ -378,66 +1569,119 @@ export function drawAmbientVehicle(
     rearColor: colorB,
     onFaceDrawn: (faceKind, quad) => {
       if (faceKind === 'front') {
-        // Warm headlights + compact grille
-        fillFaceSubQuad(ctx, quad, 0.08, 0.28, 0.34, 0.68, '#fef3c7', '#475569', 0.65 * zoom);
-        fillFaceSubQuad(ctx, quad, 0.72, 0.92, 0.34, 0.68, '#fef3c7', '#475569', 0.65 * zoom);
-        fillFaceSubQuad(ctx, quad, 0.34, 0.66, 0.45, 0.72, '#334155');
+        // Warm headlights + radiator grille + lower bumper accent
+        fillFaceSubQuad(ctx, quad, 0.07, 0.29, 0.28, 0.66, '#fef3c7', '#475569', 0.65 * zoom);
+        fillFaceSubQuad(ctx, quad, 0.71, 0.93, 0.28, 0.66, '#fef3c7', '#475569', 0.65 * zoom);
+        fillFaceSubQuad(ctx, quad, 0.34, 0.66, 0.40, 0.72, '#334155', '#1e293b', 0.45 * zoom);
       } else if (faceKind === 'rear') {
         // Red taillights that brighten vividly when braking or yielding at crosswalks!
         const tailColor = braking ? '#ef4444' : '#b94a48';
-        fillFaceSubQuad(ctx, quad, 0.08, 0.28, 0.32, 0.66, tailColor, '#334155', 0.65 * zoom);
-        fillFaceSubQuad(ctx, quad, 0.72, 0.92, 0.32, 0.66, tailColor, '#334155', 0.65 * zoom);
+        fillFaceSubQuad(ctx, quad, 0.07, 0.29, 0.26, 0.62, tailColor, '#334155', 0.65 * zoom);
+        fillFaceSubQuad(ctx, quad, 0.71, 0.93, 0.26, 0.62, tailColor, '#334155', 0.65 * zoom);
         // Subtle license plate
-        fillFaceSubQuad(ctx, quad, 0.4, 0.6, 0.56, 0.82, '#f1f5f9');
+        fillFaceSubQuad(ctx, quad, 0.39, 0.61, 0.54, 0.82, '#f1f5f9', '#64748b', 0.45 * zoom);
         if (archetype === 'delivery_van') {
-          // Teal stripe across rear cargo doors
-          fillFaceSubQuad(ctx, quad, 0.02, 0.98, 0.1, 0.28, colorAccent);
+          fillFaceSubQuad(ctx, quad, 0.02, 0.98, 0.08, 0.26, colorAccent);
         }
       } else {
-        // Side face: dark rubber wheel arches + delivery van teal accent stripe
+        // Side face: body crease or delivery van stripe + recessed wheel well arches
         if (archetype === 'delivery_van') {
-          fillFaceSubQuad(ctx, quad, 0.02, 0.98, 0.24, 0.48, colorAccent);
+          fillFaceSubQuad(ctx, quad, 0.02, 0.98, 0.22, 0.48, colorAccent);
+        } else {
+          // Subtle side beltline highlight for sculpted dimension
+          fillFaceSubQuad(ctx, quad, 0.04, 0.96, 0.14, 0.24, 'rgba(255,255,255,0.18)');
         }
-        // Two neat dark-charcoal tires seated along the lower side sill
-        const drawTire = (uCenter: number) => {
-          const [tl, tr, br, bl] = quad as [
-            { sx: number; sy: number },
-            { sx: number; sy: number },
-            { sx: number; sy: number },
-            { sx: number; sy: number }
-          ];
-          const tx = tl.sx + (tr.sx - tl.sx) * uCenter;
-          const ty = tl.sy + (tr.sy - tl.sy) * uCenter;
-          const bx = bl.sx + (br.sx - bl.sx) * uCenter;
-          const by = bl.sy + (br.sy - bl.sy) * uCenter;
-          const wx = tx + (bx - tx) * 0.92;
-          const wy = ty + (by - ty) * 0.92;
-          ctx.fillStyle = '#252f3d';
-          ctx.strokeStyle = '#111827';
-          ctx.lineWidth = Math.max(0.6, 0.85 * zoom);
-          ctx.beginPath();
-          ctx.ellipse(wx, wy, 3.3 * zoom, 2.7 * zoom, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          // Hubcap dot
-          ctx.fillStyle = '#94a3b8';
-          ctx.beginPath();
-          ctx.arc(wx, wy, 1.15 * zoom, 0, Math.PI * 2);
-          ctx.fill();
-        };
-        drawTire(0.22);
-        drawTire(0.78);
+        // Dark wheel well recesses
+        fillFaceSubQuad(ctx, quad, 0.11, 0.31, 0.56, 1.0, '#1e293b');
+        fillFaceSubQuad(ctx, quad, 0.69, 0.89, 0.56, 1.0, '#1e293b');
       }
     },
   });
 
+  // Draw mathematically projected 3D rubber tires on the camera-facing side of the vehicle
+  const rightFaceVisible = -sinH + cosH > 0.001;
+  const leftFaceVisible = sinH - cosH > 0.001;
+  const wheelSideOffset = halfWid + 0.015;
+  if (rightFaceVisible) {
+    drawOrientedWheel3D({
+      ctx,
+      cx: x,
+      cy: y,
+      cosH,
+      sinH,
+      fwd: rearWheelFwd,
+      right: wheelSideOffset,
+      zCenter: GROUND_ELEVATION_Z + wheelRadiusZ,
+      radiusFwd: wheelRadiusFwd,
+      radiusZ: wheelRadiusZ,
+      originX,
+      originY,
+      zoom,
+      anchorZ,
+    });
+    drawOrientedWheel3D({
+      ctx,
+      cx: x,
+      cy: y,
+      cosH,
+      sinH,
+      fwd: frontWheelFwd,
+      right: wheelSideOffset,
+      zCenter: GROUND_ELEVATION_Z + wheelRadiusZ,
+      radiusFwd: wheelRadiusFwd,
+      radiusZ: wheelRadiusZ,
+      originX,
+      originY,
+      zoom,
+      anchorZ,
+    });
+  }
+  if (leftFaceVisible) {
+    drawOrientedWheel3D({
+      ctx,
+      cx: x,
+      cy: y,
+      cosH,
+      sinH,
+      fwd: rearWheelFwd,
+      right: -wheelSideOffset,
+      zCenter: GROUND_ELEVATION_Z + wheelRadiusZ,
+      radiusFwd: wheelRadiusFwd,
+      radiusZ: wheelRadiusZ,
+      originX,
+      originY,
+      zoom,
+      anchorZ,
+    });
+    drawOrientedWheel3D({
+      ctx,
+      cx: x,
+      cy: y,
+      cosH,
+      sinH,
+      fwd: frontWheelFwd,
+      right: -wheelSideOffset,
+      zCenter: GROUND_ELEVATION_Z + wheelRadiusZ,
+      radiusFwd: wheelRadiusFwd,
+      radiusZ: wheelRadiusZ,
+      originX,
+      originY,
+      zoom,
+      anchorZ,
+    });
+  }
+
   // Upper Cabin / Greenhouse Prism tailored cleanly per archetype!
-  let cabFwdMin = -halfLen * 0.62;
+  let cabFwdMin = -halfLen * 0.60;
   let cabFwdMax = halfLen * 0.42;
   let cabHalfWid = halfWid * 0.84;
 
-  if (archetype === 'compact_hatch') {
-    cabFwdMin = -halfLen * 0.82;
+  if (archetype === 'compact_car') {
+    cabFwdMin = -halfLen * 0.74;
+    cabFwdMax = halfLen * 0.36;
+    cabHalfWid = halfWid * 0.85;
+  } else if (archetype === 'compact_hatch') {
+    cabFwdMin = -halfLen * 0.84;
     cabFwdMax = halfLen * 0.34;
     cabHalfWid = halfWid * 0.86;
   } else if (archetype === 'small_suv') {
@@ -450,6 +1694,14 @@ export function drawAmbientVehicle(
     cabHalfWid = halfWid * 0.92;
   }
 
+  const roofTopZ = bodyTopZ + cabinHeightZ;
+  const roofColor =
+    archetype === 'delivery_van'
+      ? '#f8f4eb'
+      : archetype === 'compact_car'
+      ? colorAccent
+      : colorA;
+
   drawOrientedWorldBox3D({
     ctx,
     cx: x,
@@ -459,46 +1711,71 @@ export function drawAmbientVehicle(
     fwdMax: cabFwdMax,
     halfWid: cabHalfWid,
     zBot: bodyTopZ,
-    zTop: bodyTopZ + cabinHeightZ,
+    zTop: roofTopZ,
     originX,
     originY,
     zoom,
     anchorZ,
-    topColor: archetype === 'delivery_van' ? '#f8f4eb' : colorA,
+    topColor: roofColor,
     litSideColor: colorA,
     shadedSideColor: colorB,
     frontColor: '#b7d4e3', // Sunlit windshield glass
     rearColor: archetype === 'delivery_van' ? '#e5dfd2' : '#89aec2',
     onFaceDrawn: (faceKind, quad) => {
       if (faceKind === 'front') {
-        // Crisp glass windshield reflection slash
-        fillFaceSubQuad(ctx, quad, 0.1, 0.9, 0.14, 0.84, '#cde5f0', '#334155', 0.6 * zoom);
-        fillFaceSubQuad(ctx, quad, 0.18, 0.38, 0.22, 0.72, 'rgba(255,255,255,0.45)');
+        // Crisp glass windshield + reflection slash
+        fillFaceSubQuad(ctx, quad, 0.09, 0.91, 0.14, 0.84, '#cde5f0', '#334155', 0.6 * zoom);
+        fillFaceSubQuad(ctx, quad, 0.18, 0.38, 0.22, 0.72, 'rgba(255,255,255,0.48)');
       } else if (faceKind === 'rear') {
         if (archetype === 'delivery_van') {
-          // Double rear cargo door seam
-          fillFaceSubQuad(ctx, quad, 0.47, 0.53, 0.08, 0.94, '#94a3b8');
+          // Double rear cargo door seam & handles
+          fillFaceSubQuad(ctx, quad, 0.47, 0.53, 0.06, 0.94, '#94a3b8');
+          fillFaceSubQuad(ctx, quad, 0.36, 0.43, 0.48, 0.64, '#475569');
+          fillFaceSubQuad(ctx, quad, 0.57, 0.64, 0.48, 0.64, '#475569');
         } else {
-          fillFaceSubQuad(ctx, quad, 0.14, 0.86, 0.18, 0.8, '#8eb1c4', '#334155', 0.55 * zoom);
+          fillFaceSubQuad(ctx, quad, 0.12, 0.88, 0.18, 0.80, '#8eb1c4', '#334155', 0.55 * zoom);
         }
       } else {
-        // Side cabin windows (delivery van has cab window only + solid cargo wall!)
         if (archetype === 'delivery_van') {
-          // Forward cab door window only
+          // Forward cab door window + solid cargo wall
           const isRightFace = faceKind === 'right';
           const u0 = isRightFace ? 0.08 : 0.66;
           const u1 = isRightFace ? 0.34 : 0.92;
           fillFaceSubQuad(ctx, quad, u0, u1, 0.16, 0.78, '#b5d2e0', '#334155', 0.6 * zoom);
+        } else if (archetype === 'small_suv') {
+          // Three-bay SUV side glass (front door, rear door, cargo quarter window)
+          fillFaceSubQuad(ctx, quad, 0.08, 0.36, 0.16, 0.78, '#a7c6d6', '#334155', 0.55 * zoom);
+          fillFaceSubQuad(ctx, quad, 0.42, 0.68, 0.16, 0.78, '#95b7c9', '#334155', 0.55 * zoom);
+          fillFaceSubQuad(ctx, quad, 0.74, 0.92, 0.18, 0.76, '#87abbf', '#334155', 0.55 * zoom);
         } else {
-          fillFaceSubQuad(ctx, quad, 0.12, 0.46, 0.18, 0.8, '#a7c6d6', '#334155', 0.55 * zoom);
-          fillFaceSubQuad(ctx, quad, 0.54, 0.88, 0.18, 0.8, '#95b7c9', '#334155', 0.55 * zoom);
+          // Front + rear cabin windows divided cleanly by B-pillar
+          fillFaceSubQuad(ctx, quad, 0.11, 0.46, 0.16, 0.80, '#a7c6d6', '#334155', 0.55 * zoom);
+          fillFaceSubQuad(ctx, quad, 0.54, 0.89, 0.16, 0.80, '#95b7c9', '#334155', 0.55 * zoom);
         }
       }
     },
   });
 
-  // Ensure wheelZ is intentionally referenced cleanly
-  void wheelZ;
+  // Subtle roof rails on mini-SUV for unmistakable silhouette variety
+  if (archetype === 'small_suv') {
+    for (const side of [-cabHalfWid * 0.72, cabHalfWid * 0.72]) {
+      drawLocalSegment3D(
+        ctx,
+        x,
+        y,
+        cosH,
+        sinH,
+        [cabFwdMin * 0.82, side, roofTopZ + 0.8],
+        [cabFwdMax * 0.78, side, roofTopZ + 0.8],
+        originX,
+        originY,
+        zoom,
+        anchorZ,
+        '#334155',
+        Math.max(0.9, 1.3 * zoom)
+      );
+    }
+  }
 }
 
 /**

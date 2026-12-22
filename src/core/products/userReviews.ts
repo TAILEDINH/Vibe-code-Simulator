@@ -1,3 +1,6 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
+import type { ProjectQualityBreakdown } from '../academy/competencySystem';
 import type { StudioIdeaCategory } from '../projects/ideaCatalog';
 import type { ProjectDefect } from '../projects/tokenEconomy';
 import type { ProductMonetizationModel } from './businessEconomy';
@@ -209,6 +212,7 @@ export function buildInitialExperienceDimensions(params: {
   monetizationModel?: ProductMonetizationModel;
   pricingUsd?: number;
   scope?: 'mvp' | 'standard' | 'ambitious';
+  qualityBreakdown?: ProjectQualityBreakdown;
   seed?: number;
 }): ExperienceDimensions {
   const designLvl = params.designSkillLevel ?? 5;
@@ -224,17 +228,11 @@ export function buildInitialExperienceDimensions(params: {
   const hasA11yBug = unresolved.some((d) => d.category === 'accessibility');
   const hasSecBug = unresolved.some((d) => d.category === 'security');
 
-  // UX/Product skills heavily govern real customer experience (unlike pure AI code cleanliness)
-  const uxFactor = Math.min(1.15, 0.52 + designLvl * 0.022);
-  const productFitFactor = Math.min(1.15, 0.55 + prodLvl * 0.022);
-  const scopeCompleteness =
-    params.scope === 'ambitious' ? 0.85 : params.scope === 'standard' ? 0.55 : 0.15;
-
   // Pricing friction penalty when price feels steep vs model
   const price = params.pricingUsd ?? 0;
   const pricingPenalty =
     params.monetizationModel === 'none' || params.monetizationModel === 'advertising'
-      ? -0.25
+      ? -0.15
       : params.monetizationModel === 'subscription' && price > 18
       ? 0.85
       : params.monetizationModel === 'saas' && price > 39
@@ -242,6 +240,84 @@ export function buildInitialExperienceDimensions(params: {
       : params.monetizationModel === 'one_time' && price > 45
       ? 0.75
       : 0.1;
+
+  if (params.qualityBreakdown) {
+    const qb = params.qualityBreakdown;
+    const dimToStar = (score: number) =>
+      1.65 + Math.max(0, Math.min(1, (score - 45) / 50)) * 3.35;
+    const microJitter = (offset: number) =>
+      (deterministicFloat(seed + offset) - 0.5) * 0.22;
+    const cap = Math.min(5, qb.maxExpectedStars + 0.12);
+    const bounded = (v: number) => clampScore(Math.min(cap, v), 1, 5);
+    const scopeDelta =
+      params.scope === 'ambitious' ? 0.2 : params.scope === 'standard' ? 0.08 : -0.12;
+
+    return {
+      easeOfUse: bounded(
+        dimToStar(qb.designUx * 0.7 + qb.productClarity * 0.3) -
+          (hasResponsiveBug ? 0.45 : 0) +
+          microJitter(1)
+      ),
+      userInterface: bounded(
+        dimToStar(qb.designUx) - (hasResponsiveBug ? 0.5 : 0) + microJitter(2)
+      ),
+      navigation: bounded(
+        dimToStar(qb.designUx * 0.75 + qb.productClarity * 0.25) -
+          (hasResponsiveBug ? 0.65 : 0) +
+          microJitter(3)
+      ),
+      performance: bounded(
+        dimToStar(qb.technicalStability * 0.75 + qb.aiExecution * 0.25) -
+          (hasLogicBug ? 0.4 : 0) +
+          microJitter(4)
+      ),
+      reliability: bounded(
+        dimToStar(qb.testingReliability * 0.6 + qb.technicalStability * 0.4) -
+          unresolved.length * 0.42 -
+          (hasLogicBug ? 0.4 : 0) -
+          (hasSecBug ? 0.45 : 0) +
+          microJitter(5)
+      ),
+      featureUsefulness: bounded(
+        dimToStar(qb.productClarity * 0.75 + qb.aiExecution * 0.25) + microJitter(6)
+      ),
+      featureCompleteness: bounded(
+        dimToStar(qb.productClarity * 0.7 + qb.technicalStability * 0.3) +
+          scopeDelta +
+          microJitter(7)
+      ),
+      accessibility: bounded(
+        dimToStar(qb.designUx * 0.8 + qb.testingReliability * 0.2) -
+          (hasA11yBug ? 0.85 : 0) -
+          (hasResponsiveBug ? 0.3 : 0) +
+          microJitter(8)
+      ),
+      contentQuality: bounded(
+        dimToStar(qb.productClarity * 0.6 + qb.designUx * 0.4) + microJitter(9)
+      ),
+      valueForMoney: bounded(
+        dimToStar(qb.overallScore) - pricingPenalty * 0.75 + microJitter(10)
+      ),
+      customerSupport: bounded(
+        dimToStar(qb.overallScore * 0.7 + qb.productClarity * 0.3) + microJitter(11)
+      ),
+      expectationFit: bounded(
+        dimToStar(qb.productClarity * 0.55 + qb.overallScore * 0.45) -
+          pricingPenalty * 0.35 +
+          microJitter(12)
+      ),
+    };
+  }
+
+  // Legacy / Full-Game non-grounded curve preserved intact
+  const uxFactor = Math.min(1.15, 0.52 + designLvl * 0.022);
+  const productFitFactor = Math.min(1.15, 0.55 + prodLvl * 0.022);
+  const scopeCompleteness =
+    params.scope === 'ambitious' ? 0.85 : params.scope === 'standard' ? 0.55 : 0.15;
+  const legacyPricingPenalty =
+    params.monetizationModel === 'none' || params.monetizationModel === 'advertising'
+      ? -0.25
+      : pricingPenalty;
 
   const jitter = (offset: number) => (deterministicFloat(seed + offset) - 0.5) * 0.45;
 
@@ -262,11 +338,11 @@ export function buildInitialExperienceDimensions(params: {
     ),
     contentQuality: clampScore(2.5 + productFitFactor * 1.45 + techNorm * 0.5 + jitter(9)),
     valueForMoney: clampScore(
-      3.1 + productFitFactor * 1.15 - pricingPenalty + (scopeCompleteness > 0.4 ? 0.3 : 0) + jitter(10)
+      3.1 + productFitFactor * 1.15 - legacyPricingPenalty + (scopeCompleteness > 0.4 ? 0.3 : 0) + jitter(10)
     ),
     customerSupport: clampScore(2.8 + prodLvl * 0.03 + jitter(11)),
     expectationFit: clampScore(
-      2.4 + productFitFactor * 1.55 - pricingPenalty * 0.4 + (techNorm >= 0.7 ? 0.3 : 0) + jitter(12)
+      2.4 + productFitFactor * 1.55 - legacyPricingPenalty * 0.4 + (techNorm >= 0.7 ? 0.3 : 0) + jitter(12)
     ),
   };
 }
@@ -279,8 +355,61 @@ export function applyUpgradeEffectToExperienceDimensions(
   categories: UpgradeImprovementCategory[],
   bugsResolvedCount: number,
   descriptionText: string,
-  newQualityScore: number
+  newQualityScore: number,
+  groundedTarget?: ExperienceDimensions
 ): ExperienceDimensions {
+  if (groundedTarget) {
+    const targeted = new Set<ExperienceDimensionKey>();
+    if (categories.includes('bug_fixes') || bugsResolvedCount > 0) {
+      targeted.add('reliability');
+      targeted.add('expectationFit');
+      targeted.add('performance');
+    }
+    if (categories.includes('ui_ux')) {
+      targeted.add('userInterface');
+      targeted.add('navigation');
+      targeted.add('easeOfUse');
+      targeted.add('accessibility');
+    }
+    if (categories.includes('new_features')) {
+      targeted.add('featureCompleteness');
+      targeted.add('featureUsefulness');
+      targeted.add('valueForMoney');
+    }
+    if (categories.includes('performance')) {
+      targeted.add('performance');
+      targeted.add('easeOfUse');
+    }
+    if (categories.includes('security_reliability')) {
+      targeted.add('reliability');
+      targeted.add('customerSupport');
+    }
+    if (categories.includes('content_business')) {
+      targeted.add('contentQuality');
+      targeted.add('valueForMoney');
+      targeted.add('expectationFit');
+    }
+    if (categories.includes('refactoring')) {
+      targeted.add('reliability');
+      targeted.add('performance');
+    }
+
+    const next = { ...current };
+    for (const key of ALL_DIM_KEYS) {
+      const targetVal = groundedTarget[key];
+      if (targeted.has(key)) {
+        // Targeted improvements raise dimensions up to the competency-grounded ceiling
+        const lifted = Math.max(current[key], current[key] * 0.15 + targetVal * 0.85);
+        next[key] = clampScore(Math.min(targetVal + 0.08, lifted));
+      } else {
+        // Untargeted dimensions gently converge without inflating past the grounded ceiling
+        const blended = current[key] * 0.5 + targetVal * 0.5;
+        next[key] = clampScore(Math.min(targetVal + 0.1, Math.max(current[key], blended)));
+      }
+    }
+    return next;
+  }
+
   const next = { ...current };
   const lowerDesc = descriptionText.toLowerCase();
   const boost = (key: ExperienceDimensionKey, delta: number) => {
@@ -525,7 +654,7 @@ export function generateReviewsForUserCohort(params: {
   existingReviewsCount: number;
   simEpochMs: number;
   seed: number;
-  locale: 'vi' | 'en';
+  locale: Locale;
   maxToGenerate?: number;
 }): UserReview[] {
   if (params.activeUsers <= 0 || params.cohortSize <= 0) {
@@ -591,7 +720,7 @@ export function generateReviewsForUserCohort(params: {
     const complaintTopic =
       sampleDims[weakestKey] < 3.85 ? DIMENSION_TO_COMPLAINT[weakestKey] ?? 'onboarding_clarity' : null;
 
-    const isVi = params.locale === 'vi';
+    const isVi = isVietnameseLocale(params.locale);
     const praiseText = PRAISE_PHRASES[strongestKey][isVi ? 'vi' : 'en'];
     const compMeta = complaintTopic ? COMPLAINT_META[complaintTopic] : null;
 

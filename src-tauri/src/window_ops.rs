@@ -111,8 +111,25 @@ pub fn app_quit(app: AppHandle) {
 #[tauri::command]
 pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
     let trimmed = url.trim();
-    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+        return Err("Invalid external URL length.".to_string());
+    }
+    if trimmed.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("External URL must not contain whitespace or control characters.".to_string());
+    }
+    let after_scheme = if let Some(rest) = trimmed.strip_prefix("https://") {
+        rest
+    } else if let Some(rest) = trimmed.strip_prefix("http://") {
+        rest
+    } else {
         return Err("Only http/https external URLs are permitted.".to_string());
+    };
+    let host = after_scheme
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("");
+    if host.is_empty() {
+        return Err("External URL must include a valid host.".to_string());
     }
     app.opener()
         .open_url(trimmed, None::<&str>)

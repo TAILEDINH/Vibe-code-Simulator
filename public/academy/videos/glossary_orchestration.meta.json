@@ -2,134 +2,181 @@
   "videoId": "vid_glossary_orchestration",
   "lessonId": "glossary_orchestration",
   "slug": "glossary_orchestration",
-  "contentVersion": 2,
+  "contentVersion": 3,
   "aspectRatio": "16:9",
   "resolution": "1280x720",
   "fps": 24,
-  "durationSec": 27.0,
+  "durationSec": 41.71,
   "narrationLang": "en",
+  "narrationVoice": "en-US-ChristopherNeural",
   "subtitleLanguages": [
     "en",
     "vi"
   ],
   "chapters": [
     {
-      "id": "s1_planner_decomposition",
+      "id": "scene_1_s1_planner_decomposition_seg_1",
       "sceneNumber": 1,
-      "titleEn": "1. Central Planner Splits Complex Goals",
-      "titleVi": "1. Bộ lập kế hoạch chia nhỏ mục tiêu lớn",
+      "titleEn": "1. From Solo Chatbot to Coordinated Team",
+      "titleVi": "1. Từ một Chatbot đơn lẻ tới đội ngũ phối hợp",
       "startSec": 0.0,
-      "endSec": 9.0,
-      "learningPurposeEn": "Turns 1 brief into typed sub-tasks",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "endSec": 6.625,
+      "learningPurposeEn": "Contrasts an overloaded single prompt with specialized role delegation.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "ORCHESTRATION",
+        "ROLES"
+      ]
+    },
+    {
+      "id": "scene_2_s1_planner_decomposition_seg_2",
+      "sceneNumber": 2,
+      "titleEn": "2. Planner Decomposes Brief Into Dependencies",
+      "titleVi": "2. Planner tách yêu cầu thành biểu đồ công việc",
+      "startSec": 6.625,
+      "endSec": 13.458,
+      "learningPurposeEn": "Shows a product brief broken into a clear DAG of subtasks.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "PLANNER",
+        "DAG"
+      ]
+    },
+    {
+      "id": "scene_3_s2_parallel_lanes_seg_1",
+      "sceneNumber": 3,
+      "titleEn": "3. Parallel Specialist Execution",
+      "titleVi": "3. Chạy song song các chuyên gia chuyên biệt",
+      "startSec": 13.458,
+      "endSec": 21.333,
+      "learningPurposeEn": "Illustrates UI, Frontend, Backend, and QA agents building concurrently.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "PARALLEL",
+        "THROUGHPUT"
+      ]
+    },
+    {
+      "id": "scene_4_s2_parallel_lanes_seg_2",
+      "sceneNumber": 4,
+      "titleEn": "4. Shared Spec & Memory Archive",
+      "titleVi": "4. Kho Đặc tả & Bộ nhớ dùng chung",
+      "startSec": 21.333,
+      "endSec": 27.958,
+      "learningPurposeEn": "Explains how shared artifacts prevent conflicting code and rework.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "SHARED_STATE",
         "SPEC"
       ]
     },
     {
-      "id": "s2_parallel_lanes",
-      "sceneNumber": 2,
-      "titleEn": "2. Parallel Specialist Pods Compress Time",
-      "titleVi": "2. Các pod chuyên trách chạy song song",
-      "startSec": 9.0,
-      "endSec": 18.0,
-      "learningPurposeEn": "Research, Design & Code run together",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "id": "scene_5_s3_converge_verify_seg_1",
+      "sceneNumber": 5,
+      "titleEn": "5. Verification & Integration Gate",
+      "titleVi": "5. Trạm Kiểm thử & Tích hợp tự động",
+      "startSec": 27.958,
+      "endSec": 34.75,
+      "learningPurposeEn": "Shows automated checks validating every branch before merging.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "PARALLEL",
-        "SUBAGENT"
+        "VERIFICATION",
+        "INTEGRATION"
       ]
     },
     {
-      "id": "s3_converge_verify",
-      "sceneNumber": 3,
-      "titleEn": "3. Merge Into QA & Concise Founder Reports",
-      "titleVi": "3. Hợp nhất kiểm thử & Báo cáo gọn cho Founder",
-      "startSec": 18.0,
-      "endSec": 27.0,
-      "learningPurposeEn": "Outputs merge into automated QA bay",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "id": "scene_6_s3_converge_verify_seg_2",
+      "sceneNumber": 6,
+      "titleEn": "6. Faster Cycles & Cleaner Modular Code",
+      "titleVi": "6. Chu kỳ nhanh hơn & Kiến trúc sạch hơn",
+      "startSec": 34.75,
+      "endSec": 41.708,
+      "learningPurposeEn": "Compares lead time and defect rates of orchestrated pipelines.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "QA",
-        "DELIVERY"
+        "VELOCITY",
+        "QUALITY"
       ]
     }
   ],
   "segments": [
     {
       "id": "s1_planner_decomposition_seg_1",
-      "sceneId": "s1_planner_decomposition",
-      "startSec": 0.2,
-      "endSec": 4.4,
+      "sceneId": "scene_1_s1_planner_decomposition_seg_1",
+      "startSec": 0.25,
+      "endSec": 5.962,
       "placement": "bottom",
       "en": {
         "text": "Orchestration starts with a central planner breaking a product brief into concrete stages.",
         "words": [
           {
             "text": "Orchestration",
-            "startSec": 0.2,
-            "endSec": 0.878
+            "startSec": 0.35,
+            "endSec": 1.112,
+            "isKeyword": true,
+            "highlight": "violet"
           },
           {
             "text": "starts",
-            "startSec": 0.888,
-            "endSec": 1.201
+            "startSec": 1.125,
+            "endSec": 1.488
           },
           {
             "text": "with",
-            "startSec": 1.211,
-            "endSec": 1.419
+            "startSec": 1.5,
+            "endSec": 1.613
           },
           {
             "text": "a",
-            "startSec": 1.429,
-            "endSec": 1.534
+            "startSec": 1.625,
+            "endSec": 1.688
           },
           {
             "text": "central",
-            "startSec": 1.544,
-            "endSec": 1.909
+            "startSec": 1.7,
+            "endSec": 2.087
           },
           {
             "text": "planner",
-            "startSec": 1.919,
-            "endSec": 2.284
+            "startSec": 2.1,
+            "endSec": 2.5,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "breaking",
-            "startSec": 2.294,
-            "endSec": 2.711
+            "startSec": 2.513,
+            "endSec": 2.863
           },
           {
             "text": "a",
-            "startSec": 2.721,
-            "endSec": 2.825
+            "startSec": 2.875,
+            "endSec": 2.938
           },
           {
             "text": "product",
-            "startSec": 2.835,
-            "endSec": 3.201
+            "startSec": 2.95,
+            "endSec": 3.375
           },
           {
             "text": "brief",
-            "startSec": 3.211,
-            "endSec": 3.471
+            "startSec": 3.388,
+            "endSec": 3.688
           },
           {
             "text": "into",
-            "startSec": 3.481,
-            "endSec": 3.69
+            "startSec": 3.7,
+            "endSec": 3.925
           },
           {
             "text": "concrete",
-            "startSec": 3.7,
-            "endSec": 4.117
+            "startSec": 3.938,
+            "endSec": 4.425
           },
           {
             "text": "stages.",
-            "startSec": 4.127,
-            "endSec": 4.4
+            "startSec": 4.438,
+            "endSec": 5.1
           }
         ]
       },
@@ -138,165 +185,165 @@
         "words": [
           {
             "text": "Orchestration",
-            "startSec": 0.2,
-            "endSec": 0.965
+            "startSec": 0.25,
+            "endSec": 1.303
           },
           {
             "text": "bắt",
-            "startSec": 0.975,
-            "endSec": 1.152
+            "startSec": 1.311,
+            "endSec": 1.554
           },
           {
             "text": "đầu",
-            "startSec": 1.162,
-            "endSec": 1.338
+            "startSec": 1.562,
+            "endSec": 1.806
           },
           {
             "text": "bằng",
-            "startSec": 1.348,
-            "endSec": 1.584
+            "startSec": 1.814,
+            "endSec": 2.138
           },
           {
             "text": "việc",
-            "startSec": 1.594,
-            "endSec": 1.829
+            "startSec": 2.146,
+            "endSec": 2.47
           },
           {
             "text": "bộ",
-            "startSec": 1.839,
-            "endSec": 1.957
+            "startSec": 2.478,
+            "endSec": 2.64
           },
           {
             "text": "lập",
-            "startSec": 1.967,
-            "endSec": 2.143
+            "startSec": 2.648,
+            "endSec": 2.891
           },
           {
             "text": "kế",
-            "startSec": 2.153,
-            "endSec": 2.271
+            "startSec": 2.899,
+            "endSec": 3.061
           },
           {
             "text": "hoạch",
-            "startSec": 2.281,
-            "endSec": 2.575
+            "startSec": 3.069,
+            "endSec": 3.474
           },
           {
             "text": "tách",
-            "startSec": 2.585,
-            "endSec": 2.821
+            "startSec": 3.482,
+            "endSec": 3.806
           },
           {
             "text": "yêu",
-            "startSec": 2.831,
-            "endSec": 3.007
+            "startSec": 3.814,
+            "endSec": 4.057
           },
           {
             "text": "cầu",
-            "startSec": 3.017,
-            "endSec": 3.194
+            "startSec": 4.065,
+            "endSec": 4.308
           },
           {
             "text": "lớn",
-            "startSec": 3.204,
-            "endSec": 3.381
+            "startSec": 4.316,
+            "endSec": 4.559
           },
           {
             "text": "thành",
-            "startSec": 3.391,
-            "endSec": 3.685
+            "startSec": 4.567,
+            "endSec": 4.973
           },
           {
             "text": "các",
-            "startSec": 3.695,
-            "endSec": 3.871
+            "startSec": 4.981,
+            "endSec": 5.224
           },
           {
             "text": "bước",
-            "startSec": 3.881,
-            "endSec": 4.117
+            "startSec": 5.232,
+            "endSec": 5.556
           },
           {
             "text": "rõ",
-            "startSec": 4.127,
-            "endSec": 4.245
+            "startSec": 5.564,
+            "endSec": 5.726
           },
           {
             "text": "ràng.",
-            "startSec": 4.255,
-            "endSec": 4.4
+            "startSec": 5.734,
+            "endSec": 5.962
           }
         ]
       }
     },
     {
       "id": "s1_planner_decomposition_seg_2",
-      "sceneId": "s1_planner_decomposition",
-      "startSec": 4.6,
-      "endSec": 8.7,
+      "sceneId": "scene_2_s1_planner_decomposition_seg_2",
+      "startSec": 6.875,
+      "endSec": 12.827,
       "placement": "bottom",
       "en": {
         "text": "Each step receives scoped context and acceptance criteria before any worker begins.",
         "words": [
           {
             "text": "Each",
-            "startSec": 4.6,
-            "endSec": 4.826
+            "startSec": 6.975,
+            "endSec": 7.262
           },
           {
             "text": "step",
-            "startSec": 4.836,
-            "endSec": 5.063
+            "startSec": 7.275,
+            "endSec": 7.562
           },
           {
             "text": "receives",
-            "startSec": 5.073,
-            "endSec": 5.526
+            "startSec": 7.575,
+            "endSec": 7.987
           },
           {
             "text": "scoped",
-            "startSec": 5.536,
-            "endSec": 5.876
+            "startSec": 8.0,
+            "endSec": 8.375
           },
           {
             "text": "context",
-            "startSec": 5.886,
-            "endSec": 6.282
+            "startSec": 8.387,
+            "endSec": 9.05
           },
           {
             "text": "and",
-            "startSec": 6.292,
-            "endSec": 6.462
+            "startSec": 9.062,
+            "endSec": 9.15
           },
           {
             "text": "acceptance",
-            "startSec": 6.472,
-            "endSec": 7.038
+            "startSec": 9.162,
+            "endSec": 9.688
           },
           {
             "text": "criteria",
-            "startSec": 7.048,
-            "endSec": 7.501
+            "startSec": 9.7,
+            "endSec": 10.362
           },
           {
             "text": "before",
-            "startSec": 7.511,
-            "endSec": 7.851
+            "startSec": 10.375,
+            "endSec": 10.775
           },
           {
             "text": "any",
-            "startSec": 7.861,
-            "endSec": 8.031
+            "startSec": 10.787,
+            "endSec": 10.975
           },
           {
             "text": "worker",
-            "startSec": 8.041,
-            "endSec": 8.38
+            "startSec": 10.988,
+            "endSec": 11.325
           },
           {
             "text": "begins.",
-            "startSec": 8.39,
-            "endSec": 8.7
+            "startSec": 11.338,
+            "endSec": 11.963
           }
         ]
       },
@@ -305,165 +352,167 @@
         "words": [
           {
             "text": "Mỗi",
-            "startSec": 4.6,
-            "endSec": 4.791
+            "startSec": 6.875,
+            "endSec": 7.157
           },
           {
             "text": "bước",
-            "startSec": 4.801,
-            "endSec": 5.057
+            "startSec": 7.165,
+            "endSec": 7.54
           },
           {
             "text": "nhận",
-            "startSec": 5.067,
-            "endSec": 5.322
+            "startSec": 7.548,
+            "endSec": 7.923
           },
           {
             "text": "ngữ",
-            "startSec": 5.332,
-            "endSec": 5.523
+            "startSec": 7.931,
+            "endSec": 8.213
           },
           {
             "text": "cảnh",
-            "startSec": 5.533,
-            "endSec": 5.789
+            "startSec": 8.221,
+            "endSec": 8.596
           },
           {
             "text": "và",
-            "startSec": 5.799,
-            "endSec": 5.926
+            "startSec": 8.604,
+            "endSec": 8.792
           },
           {
             "text": "tiêu",
-            "startSec": 5.936,
-            "endSec": 6.191
+            "startSec": 8.8,
+            "endSec": 9.175
           },
           {
             "text": "chí",
-            "startSec": 6.201,
-            "endSec": 6.393
+            "startSec": 9.183,
+            "endSec": 9.465
           },
           {
             "text": "nghiệm",
-            "startSec": 6.403,
-            "endSec": 6.786
+            "startSec": 9.473,
+            "endSec": 10.036
           },
           {
             "text": "thu",
-            "startSec": 6.796,
-            "endSec": 6.987
+            "startSec": 10.044,
+            "endSec": 10.325
           },
           {
             "text": "riêng",
-            "startSec": 6.997,
-            "endSec": 7.316
+            "startSec": 10.333,
+            "endSec": 10.802
           },
           {
             "text": "trước",
-            "startSec": 7.326,
-            "endSec": 7.645
+            "startSec": 10.81,
+            "endSec": 11.28
           },
           {
             "text": "khi",
-            "startSec": 7.655,
-            "endSec": 7.847
+            "startSec": 11.288,
+            "endSec": 11.569
           },
           {
             "text": "agent",
-            "startSec": 7.857,
-            "endSec": 8.176
+            "startSec": 11.577,
+            "endSec": 12.046
           },
           {
             "text": "bắt",
-            "startSec": 8.186,
-            "endSec": 8.377
+            "startSec": 12.054,
+            "endSec": 12.336
           },
           {
             "text": "tay",
-            "startSec": 8.387,
-            "endSec": 8.579
+            "startSec": 12.344,
+            "endSec": 12.625
           },
           {
             "text": "làm.",
-            "startSec": 8.589,
-            "endSec": 8.7
+            "startSec": 12.633,
+            "endSec": 12.827
           }
         ]
       }
     },
     {
       "id": "s2_parallel_lanes_seg_1",
-      "sceneId": "s2_parallel_lanes",
-      "startSec": 9.2,
-      "endSec": 13.5,
+      "sceneId": "scene_3_s2_parallel_lanes_seg_1",
+      "startSec": 13.708,
+      "endSec": 20.692,
       "placement": "bottom",
       "en": {
         "text": "Independent workstreams fan out across parallel pods for research, UI design, and engineering.",
         "words": [
           {
             "text": "Independent",
-            "startSec": 9.2,
-            "endSec": 9.788
+            "startSec": 13.808,
+            "endSec": 14.421
           },
           {
             "text": "workstreams",
-            "startSec": 9.798,
-            "endSec": 10.385
+            "startSec": 14.433,
+            "endSec": 15.083
           },
           {
             "text": "fan",
-            "startSec": 10.395,
-            "endSec": 10.555
+            "startSec": 15.095,
+            "endSec": 15.383
           },
           {
             "text": "out",
-            "startSec": 10.565,
-            "endSec": 10.726
+            "startSec": 15.396,
+            "endSec": 15.546
           },
           {
             "text": "across",
-            "startSec": 10.736,
-            "endSec": 11.056
+            "startSec": 15.558,
+            "endSec": 15.933
           },
           {
             "text": "parallel",
-            "startSec": 11.066,
-            "endSec": 11.494
+            "startSec": 15.945,
+            "endSec": 16.395,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "pods",
-            "startSec": 11.504,
-            "endSec": 11.717
+            "startSec": 16.408,
+            "endSec": 16.821
           },
           {
             "text": "for",
-            "startSec": 11.727,
-            "endSec": 11.887
+            "startSec": 16.833,
+            "endSec": 17.008
           },
           {
             "text": "research,",
-            "startSec": 11.897,
-            "endSec": 12.325
+            "startSec": 17.02,
+            "endSec": 17.583
           },
           {
             "text": "UI",
-            "startSec": 12.335,
-            "endSec": 12.442
+            "startSec": 17.82,
+            "endSec": 18.158
           },
           {
             "text": "design,",
-            "startSec": 12.452,
-            "endSec": 12.772
+            "startSec": 18.171,
+            "endSec": 18.708
           },
           {
             "text": "and",
-            "startSec": 12.782,
-            "endSec": 12.942
+            "startSec": 18.958,
+            "endSec": 19.145
           },
           {
             "text": "engineering.",
-            "startSec": 12.952,
-            "endSec": 13.5
+            "startSec": 19.158,
+            "endSec": 19.821
           }
         ]
       },
@@ -472,145 +521,145 @@
         "words": [
           {
             "text": "Các",
-            "startSec": 9.2,
-            "endSec": 9.401
+            "startSec": 13.708,
+            "endSec": 14.039
           },
           {
             "text": "nhánh",
-            "startSec": 9.411,
-            "endSec": 9.746
+            "startSec": 14.047,
+            "endSec": 14.598
           },
           {
             "text": "độc",
-            "startSec": 9.756,
-            "endSec": 9.957
+            "startSec": 14.606,
+            "endSec": 14.936
           },
           {
             "text": "lập",
-            "startSec": 9.967,
-            "endSec": 10.168
+            "startSec": 14.944,
+            "endSec": 15.275
           },
           {
             "text": "chạy",
-            "startSec": 10.178,
-            "endSec": 10.446
+            "startSec": 15.283,
+            "endSec": 15.724
           },
           {
             "text": "song",
-            "startSec": 10.456,
-            "endSec": 10.724
+            "startSec": 15.732,
+            "endSec": 16.173
           },
           {
             "text": "song",
-            "startSec": 10.734,
-            "endSec": 11.002
+            "startSec": 16.181,
+            "endSec": 16.622
           },
           {
             "text": "ở",
-            "startSec": 11.012,
-            "endSec": 11.146
+            "startSec": 16.63,
+            "endSec": 16.85
           },
           {
             "text": "từng",
-            "startSec": 11.156,
-            "endSec": 11.423
+            "startSec": 16.858,
+            "endSec": 17.299
           },
           {
             "text": "phòng",
-            "startSec": 11.433,
-            "endSec": 11.768
+            "startSec": 17.307,
+            "endSec": 17.858
           },
           {
             "text": "nghiên",
-            "startSec": 11.778,
-            "endSec": 12.18
+            "startSec": 17.866,
+            "endSec": 18.528
           },
           {
             "text": "cứu,",
-            "startSec": 12.19,
-            "endSec": 12.391
+            "startSec": 18.536,
+            "endSec": 18.866
           },
           {
             "text": "thiết",
-            "startSec": 12.401,
-            "endSec": 12.736
+            "startSec": 18.874,
+            "endSec": 19.425
           },
           {
             "text": "kế",
-            "startSec": 12.746,
-            "endSec": 12.88
+            "startSec": 19.433,
+            "endSec": 19.654
           },
           {
             "text": "và",
-            "startSec": 12.89,
-            "endSec": 13.024
+            "startSec": 19.662,
+            "endSec": 19.882
           },
           {
             "text": "lập",
-            "startSec": 13.034,
-            "endSec": 13.235
+            "startSec": 19.89,
+            "endSec": 20.221
           },
           {
             "text": "trình.",
-            "startSec": 13.245,
-            "endSec": 13.5
+            "startSec": 20.229,
+            "endSec": 20.692
           }
         ]
       }
     },
     {
       "id": "s2_parallel_lanes_seg_2",
-      "sceneId": "s2_parallel_lanes",
-      "startSec": 13.7,
-      "endSec": 17.7,
+      "sceneId": "scene_4_s2_parallel_lanes_seg_2",
+      "startSec": 21.583,
+      "endSec": 27.295,
       "placement": "bottom",
       "en": {
         "text": "Running specialists concurrently slashes delivery cycles without sacrificing depth.",
         "words": [
           {
             "text": "Running",
-            "startSec": 13.7,
-            "endSec": 14.071
+            "startSec": 21.683,
+            "endSec": 22.033
           },
           {
             "text": "specialists",
-            "startSec": 14.081,
-            "endSec": 14.664
+            "startSec": 22.045,
+            "endSec": 22.72
           },
           {
             "text": "concurrently",
-            "startSec": 14.674,
-            "endSec": 15.309
+            "startSec": 22.733,
+            "endSec": 23.308
           },
           {
             "text": "slashes",
-            "startSec": 15.319,
-            "endSec": 15.69
+            "startSec": 23.32,
+            "endSec": 23.845
           },
           {
             "text": "delivery",
-            "startSec": 15.7,
-            "endSec": 16.124
+            "startSec": 23.858,
+            "endSec": 24.308
           },
           {
             "text": "cycles",
-            "startSec": 16.134,
-            "endSec": 16.452
+            "startSec": 24.32,
+            "endSec": 24.82
           },
           {
             "text": "without",
-            "startSec": 16.462,
-            "endSec": 16.832
+            "startSec": 24.833,
+            "endSec": 25.158
           },
           {
             "text": "sacrificing",
-            "startSec": 16.842,
-            "endSec": 17.425
+            "startSec": 25.17,
+            "endSec": 25.97
           },
           {
             "text": "depth.",
-            "startSec": 17.435,
-            "endSec": 17.7
+            "startSec": 25.983,
+            "endSec": 26.433
           }
         ]
       },
@@ -619,170 +668,172 @@
         "words": [
           {
             "text": "Chạy",
-            "startSec": 13.7,
-            "endSec": 13.945
+            "startSec": 21.583,
+            "endSec": 21.938
           },
           {
             "text": "đồng",
-            "startSec": 13.955,
-            "endSec": 14.2
+            "startSec": 21.945,
+            "endSec": 22.3
           },
           {
             "text": "thời",
-            "startSec": 14.21,
-            "endSec": 14.455
+            "startSec": 22.308,
+            "endSec": 22.663
           },
           {
             "text": "nhiều",
-            "startSec": 14.465,
-            "endSec": 14.771
+            "startSec": 22.671,
+            "endSec": 23.114
           },
           {
             "text": "chuyên",
-            "startSec": 14.781,
-            "endSec": 15.149
+            "startSec": 23.122,
+            "endSec": 23.653
           },
           {
             "text": "viên",
-            "startSec": 15.159,
-            "endSec": 15.404
+            "startSec": 23.661,
+            "endSec": 24.016
           },
           {
             "text": "giúp",
-            "startSec": 15.414,
-            "endSec": 15.659
+            "startSec": 24.024,
+            "endSec": 24.378
           },
           {
             "text": "rút",
-            "startSec": 15.669,
-            "endSec": 15.852
+            "startSec": 24.386,
+            "endSec": 24.652
           },
           {
             "text": "ngắn",
-            "startSec": 15.862,
-            "endSec": 16.107
+            "startSec": 24.66,
+            "endSec": 25.015
           },
           {
             "text": "tiến",
-            "startSec": 16.117,
-            "endSec": 16.362
+            "startSec": 25.023,
+            "endSec": 25.377
           },
           {
             "text": "độ",
-            "startSec": 16.372,
-            "endSec": 16.495
+            "startSec": 25.385,
+            "endSec": 25.563
           },
           {
             "text": "mà",
-            "startSec": 16.505,
-            "endSec": 16.627
+            "startSec": 25.571,
+            "endSec": 25.748
           },
           {
             "text": "vẫn",
-            "startSec": 16.637,
-            "endSec": 16.821
+            "startSec": 25.756,
+            "endSec": 26.022
           },
           {
             "text": "giữ",
-            "startSec": 16.831,
-            "endSec": 17.015
+            "startSec": 26.03,
+            "endSec": 26.296
           },
           {
             "text": "độ",
-            "startSec": 17.025,
-            "endSec": 17.148
+            "startSec": 26.304,
+            "endSec": 26.481
           },
           {
             "text": "sâu",
-            "startSec": 17.158,
-            "endSec": 17.341
+            "startSec": 26.489,
+            "endSec": 26.755
           },
           {
             "text": "kỹ",
-            "startSec": 17.351,
-            "endSec": 17.474
+            "startSec": 26.763,
+            "endSec": 26.94
           },
           {
             "text": "thuật.",
-            "startSec": 17.484,
-            "endSec": 17.7
+            "startSec": 26.948,
+            "endSec": 27.295
           }
         ]
       }
     },
     {
       "id": "s3_converge_verify_seg_1",
-      "sceneId": "s3_converge_verify",
-      "startSec": 18.2,
-      "endSec": 22.5,
+      "sceneId": "scene_5_s3_converge_verify_seg_1",
+      "startSec": 28.208,
+      "endSec": 34.112,
       "placement": "bottom",
       "en": {
         "text": "Finished modules converge into a shared verification bay where regressions are caught early.",
         "words": [
           {
             "text": "Finished",
-            "startSec": 18.2,
-            "endSec": 18.622
+            "startSec": 28.308,
+            "endSec": 28.783
           },
           {
             "text": "modules",
-            "startSec": 18.632,
-            "endSec": 19.001
+            "startSec": 28.795,
+            "endSec": 29.308
           },
           {
             "text": "converge",
-            "startSec": 19.011,
-            "endSec": 19.433
+            "startSec": 29.32,
+            "endSec": 29.82
           },
           {
             "text": "into",
-            "startSec": 19.443,
-            "endSec": 19.654
+            "startSec": 29.833,
+            "endSec": 30.045
           },
           {
             "text": "a",
-            "startSec": 19.664,
-            "endSec": 19.77
+            "startSec": 30.058,
+            "endSec": 30.118
           },
           {
             "text": "shared",
-            "startSec": 19.78,
-            "endSec": 20.096
+            "startSec": 30.12,
+            "endSec": 30.495
           },
           {
             "text": "verification",
-            "startSec": 20.106,
-            "endSec": 20.739
+            "startSec": 30.508,
+            "endSec": 31.27,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "bay",
-            "startSec": 20.749,
-            "endSec": 20.908
+            "startSec": 31.283,
+            "endSec": 31.558
           },
           {
             "text": "where",
-            "startSec": 20.918,
-            "endSec": 21.181
+            "startSec": 31.57,
+            "endSec": 31.808
           },
           {
             "text": "regressions",
-            "startSec": 21.191,
-            "endSec": 21.772
+            "startSec": 31.82,
+            "endSec": 32.383
           },
           {
             "text": "are",
-            "startSec": 21.782,
-            "endSec": 21.94
+            "startSec": 32.395,
+            "endSec": 32.52
           },
           {
             "text": "caught",
-            "startSec": 21.95,
-            "endSec": 22.266
+            "startSec": 32.533,
+            "endSec": 32.833
           },
           {
             "text": "early.",
-            "startSec": 22.276,
-            "endSec": 22.5
+            "startSec": 32.846,
+            "endSec": 33.245
           }
         ]
       },
@@ -791,155 +842,155 @@
         "words": [
           {
             "text": "Các",
-            "startSec": 18.2,
-            "endSec": 18.43
+            "startSec": 28.208,
+            "endSec": 28.528
           },
           {
             "text": "module",
-            "startSec": 18.44,
-            "endSec": 18.901
+            "startSec": 28.536,
+            "endSec": 29.176
           },
           {
             "text": "hoàn",
-            "startSec": 18.911,
-            "endSec": 19.217
+            "startSec": 29.184,
+            "endSec": 29.61
           },
           {
             "text": "thiện",
-            "startSec": 19.227,
-            "endSec": 19.611
+            "startSec": 29.618,
+            "endSec": 30.151
           },
           {
             "text": "hội",
-            "startSec": 19.621,
-            "endSec": 19.851
+            "startSec": 30.159,
+            "endSec": 30.479
           },
           {
             "text": "tụ",
-            "startSec": 19.861,
-            "endSec": 20.015
+            "startSec": 30.487,
+            "endSec": 30.7
           },
           {
             "text": "về",
-            "startSec": 20.025,
-            "endSec": 20.178
+            "startSec": 30.708,
+            "endSec": 30.921
           },
           {
             "text": "trạm",
-            "startSec": 20.188,
-            "endSec": 20.495
+            "startSec": 30.929,
+            "endSec": 31.356
           },
           {
             "text": "kiểm",
-            "startSec": 20.505,
-            "endSec": 20.812
+            "startSec": 31.364,
+            "endSec": 31.79
           },
           {
             "text": "thử",
-            "startSec": 20.822,
-            "endSec": 21.052
+            "startSec": 31.798,
+            "endSec": 32.118
           },
           {
             "text": "chung",
-            "startSec": 21.062,
-            "endSec": 21.446
+            "startSec": 32.126,
+            "endSec": 32.659
           },
           {
             "text": "để",
-            "startSec": 21.456,
-            "endSec": 21.609
+            "startSec": 32.667,
+            "endSec": 32.881
           },
           {
             "text": "chặn",
-            "startSec": 21.619,
-            "endSec": 21.926
+            "startSec": 32.889,
+            "endSec": 33.315
           },
           {
             "text": "lỗi",
-            "startSec": 21.936,
-            "endSec": 22.166
+            "startSec": 33.323,
+            "endSec": 33.643
           },
           {
             "text": "từ",
-            "startSec": 22.176,
-            "endSec": 22.33
+            "startSec": 33.651,
+            "endSec": 33.864
           },
           {
             "text": "sớm.",
-            "startSec": 22.34,
-            "endSec": 22.5
+            "startSec": 33.872,
+            "endSec": 34.112
           }
         ]
       }
     },
     {
       "id": "s3_converge_verify_seg_2",
-      "sceneId": "s3_converge_verify",
-      "startSec": 22.7,
-      "endSec": 26.6,
+      "sceneId": "scene_6_s3_converge_verify_seg_2",
+      "startSec": 35.0,
+      "endSec": 41.048,
       "placement": "bottom",
       "en": {
         "text": "Well-orchestrated teams feel like a coordinated studio instead of noisy isolated chats.",
         "words": [
           {
             "text": "Well-orchestrated",
-            "startSec": 22.7,
-            "endSec": 23.554
+            "startSec": 35.1,
+            "endSec": 36.388
           },
           {
             "text": "teams",
-            "startSec": 23.564,
-            "endSec": 23.816
+            "startSec": 36.4,
+            "endSec": 36.6
           },
           {
             "text": "feel",
-            "startSec": 23.826,
-            "endSec": 24.027
+            "startSec": 36.612,
+            "endSec": 36.762
           },
           {
             "text": "like",
-            "startSec": 24.037,
-            "endSec": 24.238
+            "startSec": 36.775,
+            "endSec": 36.837
           },
           {
             "text": "a",
-            "startSec": 24.248,
-            "endSec": 24.348
+            "startSec": 36.85,
+            "endSec": 37.475
           },
           {
             "text": "coordinated",
-            "startSec": 24.358,
-            "endSec": 24.911
+            "startSec": 37.487,
+            "endSec": 38.037
           },
           {
             "text": "studio",
-            "startSec": 24.921,
-            "endSec": 25.223
+            "startSec": 38.05,
+            "endSec": 38.412
           },
           {
             "text": "instead",
-            "startSec": 25.233,
-            "endSec": 25.585
+            "startSec": 38.425,
+            "endSec": 38.512
           },
           {
             "text": "of",
-            "startSec": 25.595,
-            "endSec": 25.695
+            "startSec": 38.525,
+            "endSec": 38.975
           },
           {
             "text": "noisy",
-            "startSec": 25.705,
-            "endSec": 25.957
+            "startSec": 38.987,
+            "endSec": 39.587
           },
           {
             "text": "isolated",
-            "startSec": 25.967,
-            "endSec": 26.369
+            "startSec": 39.6,
+            "endSec": 40.188
           },
           {
             "text": "chats.",
-            "startSec": 26.379,
-            "endSec": 26.6
+            "startSec": 40.188,
+            "endSec": 41.048
           }
         ]
       },
@@ -948,98 +999,98 @@
         "words": [
           {
             "text": "Điều",
-            "startSec": 22.7,
-            "endSec": 22.918
+            "startSec": 35.0,
+            "endSec": 35.343
           },
           {
             "text": "phối",
-            "startSec": 22.928,
-            "endSec": 23.147
+            "startSec": 35.351,
+            "endSec": 35.695
           },
           {
             "text": "tốt",
-            "startSec": 23.157,
-            "endSec": 23.32
+            "startSec": 35.703,
+            "endSec": 35.96
           },
           {
             "text": "biến",
-            "startSec": 23.33,
-            "endSec": 23.549
+            "startSec": 35.968,
+            "endSec": 36.311
           },
           {
             "text": "đội",
-            "startSec": 23.559,
-            "endSec": 23.722
+            "startSec": 36.319,
+            "endSec": 36.577
           },
           {
             "text": "ngũ",
-            "startSec": 23.732,
-            "endSec": 23.896
+            "startSec": 36.585,
+            "endSec": 36.842
           },
           {
             "text": "AI",
-            "startSec": 23.906,
-            "endSec": 24.015
+            "startSec": 36.85,
+            "endSec": 37.022
           },
           {
             "text": "thành",
-            "startSec": 24.025,
-            "endSec": 24.298
+            "startSec": 37.03,
+            "endSec": 37.459
           },
           {
             "text": "dây",
-            "startSec": 24.308,
-            "endSec": 24.472
+            "startSec": 37.467,
+            "endSec": 37.725
           },
           {
             "text": "chuyền",
-            "startSec": 24.482,
-            "endSec": 24.809
+            "startSec": 37.733,
+            "endSec": 38.248
           },
           {
             "text": "nhịp",
-            "startSec": 24.819,
-            "endSec": 25.037
+            "startSec": 38.256,
+            "endSec": 38.599
           },
           {
             "text": "nhàng",
-            "startSec": 25.047,
-            "endSec": 25.32
+            "startSec": 38.607,
+            "endSec": 39.036
           },
           {
             "text": "thay",
-            "startSec": 25.33,
-            "endSec": 25.549
+            "startSec": 39.044,
+            "endSec": 39.387
           },
           {
             "text": "vì",
-            "startSec": 25.559,
-            "endSec": 25.668
+            "startSec": 39.395,
+            "endSec": 39.567
           },
           {
             "text": "các",
-            "startSec": 25.678,
-            "endSec": 25.841
+            "startSec": 39.575,
+            "endSec": 39.833
           },
           {
             "text": "phiên",
-            "startSec": 25.851,
-            "endSec": 26.124
+            "startSec": 39.841,
+            "endSec": 40.27
           },
           {
             "text": "chat",
-            "startSec": 26.134,
-            "endSec": 26.353
+            "startSec": 40.278,
+            "endSec": 40.621
           },
           {
             "text": "rời",
-            "startSec": 26.363,
-            "endSec": 26.526
+            "startSec": 40.629,
+            "endSec": 40.887
           },
           {
             "text": "rạc.",
-            "startSec": 26.536,
-            "endSec": 26.6
+            "startSec": 40.895,
+            "endSec": 41.048
           }
         ]
       }

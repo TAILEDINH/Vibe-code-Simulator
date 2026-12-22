@@ -94,6 +94,9 @@ export interface AudioDebugState {
   };
   loadedBuffersCount: number;
   activeVoicesByCategory: Record<string, number>;
+  activeMusicVoiceCount: number;
+  activeAmbientVoiceCount: number;
+  narrationActive: boolean;
   lastPlayedSfx: SfxAssetId | null;
   totalSfxPlayed: number;
 }
@@ -138,6 +141,8 @@ interface ActiveLoopVoice {
   id: MusicTrackId | AmbientBedId;
   source: AudioBufferSourceNode;
   gain: GainNode;
+  stopping?: boolean;
+  cleanupTimer?: number;
 }
 
 class CentralizedAudioManager {
@@ -156,11 +161,15 @@ class CentralizedAudioManager {
   private musicContext: MusicContext = 'none';
   private activeMusicTrack: MusicTrackId | null = null;
   private musicVoice: ActiveLoopVoice | null = null;
+  private activeMusicVoices = new Set<ActiveLoopVoice>();
+  private musicInFlightTrack: MusicTrackId | null = null;
   private musicTransitionToken = 0;
 
   private ambientContext: AmbientContext = 'none';
   private activeAmbientBed: AmbientBedId | null = null;
   private ambientVoice: ActiveLoopVoice | null = null;
+  private activeAmbientVoices = new Set<ActiveLoopVoice>();
+  private ambientInFlightBed: AmbientBedId | null = null;
   private ambientTransitionToken = 0;
 
   private paused = false;
@@ -171,6 +180,8 @@ class CentralizedAudioManager {
 
   private previewSettings: AppSettings | null = null;
   private duckMultiplier = 1.0;
+  private narrationActiveCount = 0;
+  private narrationDuckMultiplier = 1.0;
   private duckRestoreTimer: number | null = null;
 
   private activeVoicesByCategory = new Map<AudioCategory, number>();
@@ -292,19 +303,35 @@ class CentralizedAudioManager {
         .then(() => {
           this.syncBusGains(0.12);
           // Start deferred music/ambient smoothly once browser permits playback
-          if (this.musicContext !== 'none' && !this.musicVoice) {
+          if (
+            this.musicContext !== 'none' &&
+            !this.musicVoice &&
+            this.musicInFlightTrack !== this.activeMusicTrack
+          ) {
             void this.startMusicForCurrentContext();
           }
-          if (this.ambientContext !== 'none' && !this.ambientVoice) {
+          if (
+            this.ambientContext !== 'none' &&
+            !this.ambientVoice &&
+            this.ambientInFlightBed !== this.activeAmbientBed
+          ) {
             void this.startAmbientForCurrentContext();
           }
         })
         .catch(() => {});
     } else if (ctx.state === 'running') {
-      if (this.musicContext !== 'none' && !this.musicVoice) {
+      if (
+        this.musicContext !== 'none' &&
+        !this.musicVoice &&
+        this.musicInFlightTrack !== this.activeMusicTrack
+      ) {
         void this.startMusicForCurrentContext();
       }
-      if (this.ambientContext !== 'none' && !this.ambientVoice) {
+      if (
+        this.ambientContext !== 'none' &&
+        !this.ambientVoice &&
+        this.ambientInFlightBed !== this.activeAmbientBed
+      ) {
         void this.startAmbientForCurrentContext();
       }
     }
@@ -326,7 +353,8 @@ class CentralizedAudioManager {
     const pauseMusicMul = this.paused ? 0.5 : 1.0;
     const pauseAmbientMul = this.paused ? 0.0 : 1.0;
 
-    const musicVal = s.musicVolume * pauseMusicMul * this.duckMultiplier;
+    const musicVal =
+      s.musicVolume * pauseMusicMul * this.duckMultiplier * this.narrationDuckMultiplier;
     const ambientVal = s.ambientVolume * pauseAmbientMul;
     const sfxVal = s.sfxVolume;
     const uiVal = s.uiVolume;
@@ -388,6 +416,18 @@ class CentralizedAudioManager {
     this.syncBusGains(0.16);
   }
 
+  public setNarrationActive(active: boolean): void {
+    this.narrationActiveCount = Math.max(
+      0,
+      this.narrationActiveCount + (active ? 1 : -1)
+    );
+    const nextMul = this.narrationActiveCount > 0 ? 0.1 : 1.0;
+    if (this.narrationDuckMultiplier !== nextMul) {
+      this.narrationDuckMultiplier = nextMul;
+      this.syncBusGains(active ? 0.12 : 0.28);
+    }
+  }
+
   /** Subtle music ducking during major milestone fanfares without abruptly cutting music */
   public duckMusic(targetFactor = 0.56, durationMs = 1550): void {
     this.duckMultiplier = Math.max(0.35, Math.min(1, targetFactor));
@@ -435,42 +475,122 @@ class CentralizedAudioManager {
     return promise;
   }
 
-  private fadeOutAndStopVoice(voice: ActiveLoopVoice | null, fadeSec: number): void {
-    if (!voice || !this.ctx) return;
-    const now = this.ctx.currentTime;
+  private cleanupLoopVoice(voice: ActiveLoopVoice, registry: Set<ActiveLoopVoice>): void {
+    if (voice.cleanupTimer !== undefined && typeof window !== 'undefined') {
+      window.clearTimeout(voice.cleanupTimer);
+      voice.cleanupTimer = undefined;
+    }
     try {
+      voice.source.disconnect();
+    } catch {
+      // Already disconnected
+    }
+    try {
+      voice.gain.disconnect();
+    } catch {
+      // Already disconnected
+    }
+    registry.delete(voice);
+  }
+
+  private fadeOutAndStopVoice(
+    voice: ActiveLoopVoice | null,
+    fadeSec: number,
+    registry: Set<ActiveLoopVoice>
+  ): void {
+    if (!voice) return;
+    if (voice.stopping) return;
+    voice.stopping = true;
+
+    const ctx = this.ctx;
+    const stopImmediately = !ctx || ctx.state !== 'running' || fadeSec <= 0.01;
+    try {
+      if (stopImmediately) {
+        voice.gain.gain.value = 0.0001;
+        voice.source.stop();
+        this.cleanupLoopVoice(voice, registry);
+        return;
+      }
+
+      const now = ctx.currentTime;
       voice.gain.gain.cancelScheduledValues(now);
       voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
       voice.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      voice.source.stop(now + fadeSec + 0.08);
+      voice.source.stop(now + fadeSec + 0.04);
+      voice.source.onended = () => {
+        this.cleanupLoopVoice(voice, registry);
+      };
+      if (typeof window !== 'undefined') {
+        voice.cleanupTimer = window.setTimeout(() => {
+          try {
+            voice.source.stop();
+          } catch {
+            // Already stopped
+          }
+          this.cleanupLoopVoice(voice, registry);
+        }, Math.ceil((fadeSec + 0.25) * 1000));
+      }
     } catch {
-      // Ignore already stopped sources
+      this.cleanupLoopVoice(voice, registry);
     }
+  }
+
+  private stopAllVoicesInRegistry(
+    registry: Set<ActiveLoopVoice>,
+    fadeSec: number,
+    except?: ActiveLoopVoice | null
+  ): void {
+    Array.from(registry).forEach((voice) => {
+      if (except && voice === except) return;
+      this.fadeOutAndStopVoice(voice, fadeSec, registry);
+    });
+  }
+
+  public disposeAllLoops(): void {
+    this.stopAllVoicesInRegistry(this.activeMusicVoices, 0);
+    this.stopAllVoicesInRegistry(this.activeAmbientVoices, 0);
+    this.musicVoice = null;
+    this.ambientVoice = null;
+    this.musicInFlightTrack = null;
+    this.ambientInFlightBed = null;
   }
 
   private async startMusicForCurrentContext(): Promise<void> {
     const targetTrack = this.activeMusicTrack;
     const token = ++this.musicTransitionToken;
-    const crossfadeSec = 1.65;
+    const fadeOutSec = 0.28;
+    const fadeInSec = 0.45;
 
     if (!targetTrack) {
-      this.fadeOutAndStopVoice(this.musicVoice, 0.9);
+      this.musicInFlightTrack = null;
       this.musicVoice = null;
+      this.stopAllVoicesInRegistry(this.activeMusicVoices, 0.25);
       return;
     }
 
-    if (this.musicVoice && this.musicVoice.id === targetTrack) {
+    if (this.musicVoice && this.musicVoice.id === targetTrack && !this.musicVoice.stopping) {
+      this.stopAllVoicesInRegistry(this.activeMusicVoices, fadeOutSec, this.musicVoice);
+      return;
+    }
+
+    if (this.musicInFlightTrack === targetTrack) {
       return;
     }
 
     const ctx = this.ensureContext();
     if (!ctx || !this.busGains.music) return;
 
+    this.musicInFlightTrack = targetTrack;
     const buffer = await this.loadBuffer(targetTrack);
+    if (this.musicInFlightTrack === targetTrack) {
+      this.musicInFlightTrack = null;
+    }
     if (!buffer || token !== this.musicTransitionToken) return;
     if (this.activeMusicTrack !== targetTrack) return;
 
-    const prevVoice = this.musicVoice;
+    // Guarantee NO duplicate or orphaned background music tracks ever remain active
+    this.stopAllVoicesInRegistry(this.activeMusicVoices, fadeOutSec);
+
     const entry = AUDIO_MANIFEST[targetTrack];
     const now = ctx.currentTime;
 
@@ -483,16 +603,22 @@ class CentralizedAudioManager {
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(entry.defaultGain, now + crossfadeSec);
+      gain.gain.linearRampToValueAtTime(entry.defaultGain, now + fadeInSec);
 
       source.connect(gain);
       gain.connect(this.busGains.music);
-      source.start(now);
 
-      this.musicVoice = { id: targetTrack, source, gain };
-      if (prevVoice) {
-        this.fadeOutAndStopVoice(prevVoice, crossfadeSec);
-      }
+      const nextVoice: ActiveLoopVoice = { id: targetTrack, source, gain };
+      source.onended = () => {
+        this.cleanupLoopVoice(nextVoice, this.activeMusicVoices);
+        if (this.musicVoice === nextVoice) {
+          this.musicVoice = null;
+        }
+      };
+
+      this.activeMusicVoices.add(nextVoice);
+      this.musicVoice = nextVoice;
+      source.start(now);
     } catch {
       // Fail gracefully without crashing gameplay
     }
@@ -501,26 +627,38 @@ class CentralizedAudioManager {
   private async startAmbientForCurrentContext(): Promise<void> {
     const targetBed = this.activeAmbientBed;
     const token = ++this.ambientTransitionToken;
-    const crossfadeSec = 1.3;
+    const fadeOutSec = 0.35;
+    const fadeInSec = 0.55;
 
     if (!targetBed) {
-      this.fadeOutAndStopVoice(this.ambientVoice, 0.8);
+      this.ambientInFlightBed = null;
       this.ambientVoice = null;
+      this.stopAllVoicesInRegistry(this.activeAmbientVoices, 0.3);
       return;
     }
 
-    if (this.ambientVoice && this.ambientVoice.id === targetBed) {
+    if (this.ambientVoice && this.ambientVoice.id === targetBed && !this.ambientVoice.stopping) {
+      this.stopAllVoicesInRegistry(this.activeAmbientVoices, fadeOutSec, this.ambientVoice);
+      return;
+    }
+
+    if (this.ambientInFlightBed === targetBed) {
       return;
     }
 
     const ctx = this.ensureContext();
     if (!ctx || !this.busGains.ambient) return;
 
+    this.ambientInFlightBed = targetBed;
     const buffer = await this.loadBuffer(targetBed);
+    if (this.ambientInFlightBed === targetBed) {
+      this.ambientInFlightBed = null;
+    }
     if (!buffer || token !== this.ambientTransitionToken) return;
     if (this.activeAmbientBed !== targetBed) return;
 
-    const prevVoice = this.ambientVoice;
+    this.stopAllVoicesInRegistry(this.activeAmbientVoices, fadeOutSec);
+
     const entry = AUDIO_MANIFEST[targetBed];
     const now = ctx.currentTime;
 
@@ -532,16 +670,22 @@ class CentralizedAudioManager {
 
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(entry.defaultGain, now + crossfadeSec);
+      gain.gain.linearRampToValueAtTime(entry.defaultGain, now + fadeInSec);
 
       source.connect(gain);
       gain.connect(this.busGains.ambient);
-      source.start(now);
 
-      this.ambientVoice = { id: targetBed, source, gain };
-      if (prevVoice) {
-        this.fadeOutAndStopVoice(prevVoice, crossfadeSec);
-      }
+      const nextVoice: ActiveLoopVoice = { id: targetBed, source, gain };
+      source.onended = () => {
+        this.cleanupLoopVoice(nextVoice, this.activeAmbientVoices);
+        if (this.ambientVoice === nextVoice) {
+          this.ambientVoice = null;
+        }
+      };
+
+      this.activeAmbientVoices.add(nextVoice);
+      this.ambientVoice = nextVoice;
+      source.start(now);
     } catch {
       // Fail gracefully
     }
@@ -828,6 +972,9 @@ class CentralizedAudioManager {
       },
       loadedBuffersCount: this.bufferCache.size,
       activeVoicesByCategory: voicesObj,
+      activeMusicVoiceCount: this.activeMusicVoices.size,
+      activeAmbientVoiceCount: this.activeAmbientVoices.size,
+      narrationActive: this.narrationActiveCount > 0,
       lastPlayedSfx: this.lastPlayedSfx,
       totalSfxPlayed: this.totalSfxPlayed,
     };
@@ -835,6 +982,7 @@ class CentralizedAudioManager {
 
   /** Helper strictly for automated tests to reset state cleanly */
   public _resetForTests(): void {
+    this.disposeAllLoops();
     this.musicContext = 'none';
     this.activeMusicTrack = null;
     this.ambientContext = 'none';
@@ -842,6 +990,8 @@ class CentralizedAudioManager {
     this.paused = false;
     this.previewSettings = null;
     this.duckMultiplier = 1.0;
+    this.narrationActiveCount = 0;
+    this.narrationDuckMultiplier = 1.0;
     this.activeVoicesByCategory.clear();
     this.lastCategoryPlayMs.clear();
     this.lastAssetPlayMs.clear();
@@ -852,3 +1002,12 @@ class CentralizedAudioManager {
 }
 
 export const audioManager = new CentralizedAudioManager();
+
+const hotMeta = (import.meta as unknown as {
+  hot?: { dispose: (cb: () => void) => void };
+}).hot;
+if (hotMeta) {
+  hotMeta.dispose(() => {
+    audioManager.disposeAllLoops();
+  });
+}

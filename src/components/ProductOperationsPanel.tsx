@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
 import {
   Activity,
@@ -95,7 +96,7 @@ export function ProductOperationsPanel({
   onCreateUpgradeFromOps,
   onGoToAiAgents,
 }: ProductOperationsPanelProps) {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   if (isDemoEdition()) {
     return (
       <div

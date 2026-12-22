@@ -1,12 +1,21 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Info, Plus, X } from 'lucide-react';
 import {
   PROVIDER_LIST,
   SUBSCRIPTION_PLAN_REGISTRY,
+  getAccountCanonicalStatus,
   getAccountQuotaStatus,
   getSelectableModelsForSubscription,
+  isUsageBasedApiAccount,
 } from '../core/ai';
+import { getUi } from '../i18n';
 import { AiAccountState, AiCoreState, CoreModelSpec } from '../core/ai/types';
+import {
+  isDemoEdition,
+  isDemoModelAllowed,
+  isDemoProviderAllowed,
+} from '../core/demo';
 import { formatCompactTokens, formatCurrency } from '../i18n/format';
 import { Locale } from '../i18n/types';
 import { ProviderEmblem } from './visuals';
@@ -35,7 +44,7 @@ export function getCompactModelTag(
   locale: Locale = 'en'
 ): string {
   const caps = model.capabilities;
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   if (!caps) return isVi ? 'Cân bằng' : 'Balanced';
   if (caps.reasoning >= 90 && caps.reasoning >= caps.coding) {
     return isVi ? 'Suy luận' : 'Reasoning';
@@ -60,7 +69,7 @@ export function getModelStrengthWeaknessSummary(
   weaknesses: string[];
   useCases: string;
 } {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const caps = model.capabilities ?? {
     speed: 75,
     coding: 75,
@@ -132,7 +141,7 @@ export function CompactAiSelectionBar({
   onQuickAddAccount,
   providerIdsOverride,
 }: CompactAiSelectionBarProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const providerStripRef = useRef<HTMLDivElement | null>(null);
   const accountStripRef = useRef<HTMLDivElement | null>(null);
   const modelStripRef = useRef<HTMLDivElement | null>(null);
@@ -152,11 +161,19 @@ export function CompactAiSelectionBar({
     accountsByProvider[acct.providerId].push(acct);
   }
 
-  const providersToShow = providerIdsOverride
+  const baseProviders = providerIdsOverride
     ? PROVIDER_LIST.filter((p) => providerIdsOverride.includes(p.id))
     : PROVIDER_LIST;
+  const providersToShow = isDemoEdition()
+    ? baseProviders.filter((p) => isDemoProviderAllowed(p.id))
+    : baseProviders;
 
-  const providerAccounts = accountsByProvider[selectedProviderId] ?? [];
+  const effectiveSelectedProviderId =
+    providersToShow.some((p) => p.id === selectedProviderId)
+      ? selectedProviderId
+      : providersToShow[0]?.id ?? selectedProviderId;
+
+  const providerAccounts = accountsByProvider[effectiveSelectedProviderId] ?? [];
   const activeAccount =
     providerAccounts.find((a) => a.id === selectedAccountId) ?? providerAccounts[0] ?? null;
 
@@ -164,13 +181,19 @@ export function CompactAiSelectionBar({
     ? aiCore.subscriptions?.[activeAccount.subscriptionInstanceId]
     : undefined;
   const activePlan = activeSub ? SUBSCRIPTION_PLAN_REGISTRY[activeSub.planId] : undefined;
-  const selectableModels: CoreModelSpec[] = activeSub
+  const rawSelectableModels: CoreModelSpec[] = activeSub
     ? getSelectableModelsForSubscription(aiCore, activeSub.id)
     : activeAccount
     ? activeAccount.allowedModelIds
         .map((id) => aiCore.models[id])
         .filter((m): m is CoreModelSpec => Boolean(m))
     : [];
+  const selectableModels: CoreModelSpec[] =
+    isDemoEdition() && activeAccount
+      ? rawSelectableModels.filter((m) =>
+          isDemoModelAllowed(m.id, activeAccount.providerId)
+        )
+      : rawSelectableModels;
 
   const inspectedModel =
     detailModelId && aiCore.models[detailModelId] ? aiCore.models[detailModelId] : null;
@@ -208,7 +231,7 @@ export function CompactAiSelectionBar({
         >
           {providersToShow.map((prov) => {
             const count = (accountsByProvider[prov.id] ?? []).length;
-            const active = selectedProviderId === prov.id;
+            const active = effectiveSelectedProviderId === prov.id;
             return (
               <button
                 key={prov.id}
@@ -298,16 +321,22 @@ export function CompactAiSelectionBar({
         >
           {providerAccounts.map((acct) => {
             const q = getAccountQuotaStatus(aiCore, acct.id, quotaNowMs);
+            const canonical = getAccountCanonicalStatus(aiCore, acct.id, quotaNowMs);
             const sub = acct.subscriptionInstanceId
               ? aiCore.subscriptions?.[acct.subscriptionInstanceId]
               : undefined;
             const plan = sub ? SUBSCRIPTION_PLAN_REGISTRY[sub.planId] : undefined;
-            const isPayg =
-              plan?.billingModel === 'pay_as_you_go_api' ||
-              acct.budget.billingModel === 'pay_as_you_go_api';
+            const isPayg = isUsageBasedApiAccount(acct);
             const wkRem = q?.weekly.quotaRemaining ?? 0;
             const wkTot = q?.weekly.quotaTotal ?? 0;
             const chosen = activeAccount?.id === acct.id;
+            const isEligible = canonical.eligible;
+            const dotColor = isEligible
+              ? canonical.severity === 'warning'
+                ? '#d97706'
+                : '#0d9488'
+              : '#dc2626';
+            const dotTitle = isVi ? canonical.statusBadgeVi : canonical.statusBadgeEn;
 
             return (
               <button
@@ -347,15 +376,16 @@ export function CompactAiSelectionBar({
                       height: 7,
                       borderRadius: 999,
                       flexShrink: 0,
-                      background: q?.available ? '#0d9488' : '#d97706',
+                      background: dotColor,
                     }}
-                    title={q?.available ? 'Available' : 'Unavailable'}
+                    title={dotTitle}
                   />
                 </div>
                 <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {isPayg ? (
                     <span className="mono">
-                      API • {formatCurrency(acct.budget.prepaidCreditBalanceUsd ?? 0, locale)} credit
+                      API · {formatCurrency(acct.budget.prepaidCreditBalanceUsd ?? 0, locale)}
+                      {canonical.billingProfile ? ` · T${canonical.billingProfile.usageTierLevel}` : ''}
                     </span>
                   ) : (
                     <span>
@@ -559,10 +589,8 @@ export function CompactAiSelectionBar({
                     </div>
                     <div>
                       <strong>{isVi ? 'Phù hợp nhất:' : 'Recommended for:'}</strong> {summary.useCases} •{' '}
-                      {activePlan?.billingModel === 'pay_as_you_go_api'
-                        ? isVi
-                          ? 'Tính phí theo Token thật từ ví Prepaid Credit'
-                          : 'Billed per actual token from Prepaid Credits'
+                      {activeAccount && isUsageBasedApiAccount(activeAccount)
+                        ? getUi(locale).aiBilling.noSubscriptionQuotaNote
                         : isVi
                         ? `Nằm trong gói ${activePlan?.name ?? 'Subscription'} (dùng chung Pool 5h/Tuần)`
                         : `Included in ${activePlan?.name ?? 'Subscription'} (shared 5h/weekly pool)`}

@@ -11,8 +11,14 @@ import { getActiveSubscriptions } from '../core/ai';
 import { getCanonicalAcademyProgress } from '../core/academy';
 import { isActiveDevelopmentProject } from '../core/projects';
 import { UPGRADES } from '../data/upgrades';
-import { getDict } from '../i18n';
+import { getDict, getUi } from '../i18n';
 import { GameState, WindowId } from '../types/game';
+import {
+  formatComboForDisplay,
+  getEffectivePrimaryCombo,
+  shortcutManager,
+  type ShortcutActionId,
+} from '../core/shortcuts';
 
 interface BottomToolbarProps {
   activeWindow: WindowId | null;
@@ -26,7 +32,7 @@ export const BottomToolbar = memo(function BottomToolbar({
   state,
 }: BottomToolbarProps) {
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const bt = getUi(state.locale).bottomToolbar;
 
   const activeDevCount = state.studioProjects.filter(isActiveDevelopmentProject).length;
   const academyProgress = getCanonicalAcademyProgress(state.academy);
@@ -44,31 +50,31 @@ export const BottomToolbar = memo(function BottomToolbar({
   }> = [
     {
       id: 'work',
-      label: isVi ? 'Việc làm' : 'Jobs',
+      label: bt.jobs,
       icon: Briefcase,
     },
     {
       id: 'development',
-      label: isVi ? 'Dự án' : 'Build',
+      label: bt.build,
       icon: Laptop,
       badge: activeDevCount > 0 ? `${activeDevCount}` : undefined,
     },
     {
       id: 'products',
-      label: isVi ? 'Sản phẩm' : 'Products',
+      label: bt.products,
       icon: Package,
       badge: totalProducts > 0 ? `${totalProducts}` : undefined,
     },
     {
       id: 'ai_agents',
-      label: isVi ? 'AI & Ops' : 'AI & Ops',
+      label: bt.aiOps,
       icon: Bot,
       badge: needsAiPlan ? '!' : undefined,
       alert: needsAiPlan,
     },
     {
       id: 'studio',
-      label: isVi ? 'Studio' : 'Studio',
+      label: bt.studio,
       icon: Building2,
       badge:
         state.ownedUpgrades.length > 0
@@ -77,11 +83,21 @@ export const BottomToolbar = memo(function BottomToolbar({
     },
     {
       id: 'academy',
-      label: isVi ? 'Học viện' : 'Academy',
+      label: bt.academy,
       icon: GraduationCap,
       badge: `${academyProgress.completedCount}/${academyProgress.totalLessons}`,
     },
   ];
+
+  const shortcutOverrides = shortcutManager.getOverrides();
+  const dockShortcutAction: Record<WindowId, ShortcutActionId> = {
+    work: 'nav.open_jobs',
+    development: 'nav.open_development',
+    products: 'nav.open_products',
+    ai_agents: 'nav.open_ai',
+    studio: 'nav.open_studio',
+    academy: 'nav.open_academy',
+  };
 
   return (
     <nav
@@ -92,6 +108,7 @@ export const BottomToolbar = memo(function BottomToolbar({
       {items.map((item) => {
         const Icon = item.icon;
         const active = activeWindow === item.id;
+        const combo = getEffectivePrimaryCombo(dockShortcutAction[item.id], shortcutOverrides);
         return (
           <button
             key={item.id}
@@ -99,6 +116,7 @@ export const BottomToolbar = memo(function BottomToolbar({
             data-testid={`nav-dock-${item.id}`}
             aria-current={active ? 'page' : undefined}
             className={`toolbar-btn ${active ? 'active' : ''}`}
+            title={combo ? `${item.label} (${formatComboForDisplay(combo)})` : item.label}
             onClick={() => onSelectWindow(item.id)}
           >
             <Icon size={16} />

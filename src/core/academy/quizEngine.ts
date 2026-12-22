@@ -11,6 +11,8 @@ import {
 import { SkillId, SkillProgressionLedger, SkillState } from '../../types/game';
 import type { Locale } from '../../i18n/types';
 import type { AcademyEfficiencyInput } from '../projects/tokenEconomy';
+import { isDemoEdition } from '../demo/demoConfig';
+import { resolveDemoSafeConceptForMistake } from './competencySystem';
 import {
   ACADEMY_LESSON_COMPLETION_XP,
   ACADEMY_TRACK_COMPLETION_BONUS_XP,
@@ -995,9 +997,16 @@ export function recommendLessonForMistake(
   sourceProjectId: string,
   simEpochMs: number
 ): PlayerAcademyState {
-  const map = MISTAKE_TO_CONCEPT[mistakeType];
+  const demoMap = isDemoEdition()
+    ? resolveDemoSafeConceptForMistake(mistakeType)
+    : null;
+  const map = demoMap ?? MISTAKE_TO_CONCEPT[mistakeType];
   const lesson =
-    ACADEMY_LESSONS.find((l) => l.conceptId === map.conceptId) ?? ACADEMY_LESSONS[0];
+    (demoMap
+      ? ACADEMY_LESSONS.find((l) => l.id === demoMap.lessonId)
+      : undefined) ??
+    ACADEMY_LESSONS.find((l) => l.conceptId === map.conceptId) ??
+    ACADEMY_LESSONS[0];
   const already = academy.recommendations.some(
     (r) => r.mistakeType === mistakeType && !r.dismissed
   );

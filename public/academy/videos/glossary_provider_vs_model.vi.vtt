@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:04.400
+00:00:00.250 --> 00:00:06.250
 Provider là nền tảng đám mây quản lý tài khoản, gói cước và hạn mức sử dụng của bạn.
 
 2
-00:00:04.600 --> 00:00:08.700
+00:00:07.167 --> 00:00:12.807
 Một tài khoản Provider có thể cấp quyền cho nhiều dự án trong giới hạn chạy đồng thời.
 
 3
-00:00:09.200 --> 00:00:13.500
+00:00:13.708 --> 00:00:20.020
 Bên trong mỗi Provider có nhiều Model chuyên biệt cho tốc độ, lập trình hoặc suy luận sâu.
 
 4
-00:00:13.700 --> 00:00:17.700
+00:00:20.917 --> 00:00:26.725
 Đổi Model thay đổi năng lực và chi phí token mà không cần đổi tài khoản Provider.
 
 5
-00:00:18.200 --> 00:00:22.500
+00:00:27.625 --> 00:00:33.793
 Dùng model nhanh cho bản nháp nhẹ và dành model cao cấp cho kiến trúc và sửa lỗi khó.
 
 6
-00:00:22.700 --> 00:00:26.600
+00:00:34.708 --> 00:00:40.396
 Phân biệt rõ Provider và Model giúp studio làm chủ cả chi phí lẫn chất lượng sản phẩm.

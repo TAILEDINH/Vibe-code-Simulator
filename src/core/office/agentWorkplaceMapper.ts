@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import { ScheduledActivity } from '../clock/gameClock';
 import { ProductOperationsState } from '../operations';
 import { ProjectAgentRole, StudioProject } from '../projects/projectOrchestrator';
@@ -249,7 +251,7 @@ export function deriveVirtualOfficeWorkforce(params: {
   studioProjects: StudioProject[];
   scheduledActivities: ScheduledActivity[];
   productOperations?: ProductOperationsState;
-  locale: 'en' | 'vi';
+  locale: Locale;
   scopeProductId?: string | null;
   scopeProjectId?: string | null;
 }): VirtualOfficeWorkforce {
@@ -266,7 +268,7 @@ export function deriveVirtualOfficeWorkforce(params: {
     scopeProductId && scopeProductId !== 'studio_flagship_hq'
       ? scopeProductId
       : null;
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const employees: VirtualOfficeEmployee[] = [];
   const allWorkstations = computeUsableWorkstations(office);
   const claimedSlotIds = new Set<string>();

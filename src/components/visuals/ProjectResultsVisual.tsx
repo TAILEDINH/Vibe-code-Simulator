@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { getProviderDisplayName } from '../../core/ai';
 import { StudioProject } from '../../core/projects';
 import { formatCompactTokens, formatCurrency, formatUsdCost } from '../../i18n/format';
@@ -18,7 +19,7 @@ export function ProjectResultsVisual({
   project,
   locale,
 }: ProjectResultsVisualProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const score = Math.max(0, Math.min(100, Math.round(project.qualityScore)));
   const r = 34;
   const circ = 2 * Math.PI * r;

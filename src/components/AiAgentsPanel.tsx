@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { isVietnameseLocale } from '../i18n/locales';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -7,6 +8,7 @@ import {
   Database,
   Globe,
   Layers,
+  Lock,
   Network,
   Plus,
   ReceiptText,
@@ -46,24 +48,33 @@ import {
   getAccountQuotaStatus,
   getAccountsByProvider,
   getActiveOwnedAccounts,
-  getActiveSubscriptions,
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
   getModelDisplayName,
   getPlanDisplayName,
   getPlansForProvider,
+  getProviderBillingProfile,
   getProviderDisplayName,
   getSelectableModelsForSubscription,
+  isUsageBasedApiAccount,
   listCatalogModels,
 } from '../core/ai';
-import type { RoutingStrategy, TaskCategory } from '../core/ai/types';
+import type {
+  ProviderBillingModel,
+  RateLimitStrategy,
+  RoutingStrategy,
+  TaskCategory,
+} from '../core/ai/types';
 import {
   DEMO_UNAVAILABLE_LABEL,
   isDemoEdition,
+  isDemoModelAllowed,
   isDemoProviderAllowed,
   isDemoProviderVisibleInStore,
 } from '../core/demo';
-import { getDict, interpolate } from '../i18n';
+import { getDict, getUi, interpolate } from '../i18n';
+import { getCreditOverageCopy } from '../i18n/creditOverageCopy';
+import { getProviderRecoveryCopy } from '../i18n/providerRecoveryCopy';
 import {
   formatCompactTokens,
   formatCurrency,
@@ -72,12 +83,14 @@ import {
 } from '../i18n/format';
 import { AIPlanId, GameState } from '../types/game';
 import { CompactAiSelectionBar } from './CompactAiSelectionBar';
+import { ToggleSwitch } from './ToggleSwitch';
 import {
   ModelSpecCard,
   ProviderEmblem,
   QuotaReservoir,
   RouterNetworkDiagram,
 } from './visuals';
+import { shortcutManager } from '../core/shortcuts';
 
 const COMMON_TIMEZONES = [
   'Asia/Ho_Chi_Minh',
@@ -141,6 +154,7 @@ interface AiAgentsPanelProps {
     accountId: string,
     settings: {
       monthlyBudgetUsd?: number | null;
+      creditOveragesEnabled?: boolean;
       autoRechargeEnabled?: boolean;
       autoRechargeThresholdUsd?: number;
       autoRechargeAmountUsd?: number;
@@ -186,18 +200,72 @@ export function AiAgentsPanel({
 
   // Catalog filter & comparison state
   const [catalogSearch, setCatalogSearch] = useState('');
+  const catalogSearchRef = useRef<HTMLInputElement | null>(null);
   const [devFilter, setDevFilter] = useState('all');
+
+  useEffect(() => {
+    const unsubs = [
+      shortcutManager.registerHandler('ai.tab_accounts', () => {
+        setActiveTab('accounts');
+        return true;
+      }),
+      shortcutManager.registerHandler('ai.tab_catalog', () => {
+        setActiveTab('catalog');
+        return true;
+      }),
+      shortcutManager.registerHandler('search.focus', () => {
+        if (activeTab !== 'catalog') {
+          setActiveTab('catalog');
+          window.setTimeout(() => {
+            catalogSearchRef.current?.focus();
+            catalogSearchRef.current?.select();
+          }, 0);
+          return true;
+        }
+        const el = catalogSearchRef.current;
+        if (!el) return false;
+        el.focus();
+        el.select();
+        return true;
+      }),
+      shortcutManager.registerEscapeLayer('ai_delete_confirm', 440, () => {
+        if (deleteTargetAccountId) {
+          setDeleteTargetAccountId(null);
+          return true;
+        }
+        return false;
+      }),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [activeTab, deleteTargetAccountId]);
   const [taskSort, setTaskSort] = useState<TaskCategory | 'none'>('none');
   const [onlyAvailableModels, setOnlyAvailableModels] = useState(true);
   const [onlyVisionModels, setOnlyVisionModels] = useState(false);
-  const [compareIds, setCompareIds] = useState<string[]>([
-    'anthropic/claude-sonnet-4.5',
-    'openai/gpt-5',
-    'deepseek/deepseek-v4-pro',
-  ]);
+  const [compareIds, setCompareIds] = useState<string[]>(() => {
+    const models = Object.values(state.aiCore.models);
+    const eligible = isDemoEdition()
+      ? models.filter((m) =>
+          isDemoModelAllowed(m.id, m.developerId ?? m.originId)
+        )
+      : models;
+    const picked: string[] = [];
+    const seenProviders = new Set<string>();
+    for (const m of eligible) {
+      const prov = m.developerId ?? m.originId;
+      if (!seenProviders.has(prov)) {
+        seenProviders.add(prov);
+        picked.push(m.id);
+        if (picked.length >= 3) break;
+      }
+    }
+    return picked;
+  });
 
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const ab = getUi(state.locale).aiBilling;
+  const isVi = isVietnameseLocale(state.locale);
   const tz = GAME_CLOCK_TIMEZONE;
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
@@ -206,13 +274,46 @@ export function AiAgentsPanel({
 
   const agg = getAggregateQuotaSummary(state.aiCore, quotaNowMs);
   const ownedAccounts = getActiveOwnedAccounts(state.aiCore);
+  const apiOwnedAccounts = ownedAccounts.filter((a) => isUsageBasedApiAccount(a));
+  const subOwnedAccounts = ownedAccounts.filter((a) => !isUsageBasedApiAccount(a));
   const accountsByProvider = getAccountsByProvider(state.aiCore);
-  const activeSubs = getActiveSubscriptions(state.aiCore);
 
+  const getBillingModelLabel = (model: ProviderBillingModel | undefined): string => {
+    switch (model) {
+      case 'prepaid_usage':
+        return ab.modelPrepaidUsage;
+      case 'pay_as_you_go':
+        return ab.modelPayAsYouGo;
+      case 'postpaid_invoice':
+        return ab.modelPostpaidInvoice;
+      case 'aggregator_credits':
+        return ab.modelAggregatorCredits;
+      default:
+        return ab.modelSubscription;
+    }
+  };
+  const getRateStrategyLabel = (strategy: RateLimitStrategy | undefined): string => {
+    switch (strategy) {
+      case 'token_bucket':
+        return ab.strategyTokenBucket;
+      case 'provider_managed':
+        return ab.strategyProviderManaged;
+      case 'fixed_window':
+        return ab.strategyFixedWindow;
+      case 'concurrency':
+        return ab.strategyConcurrency;
+      default:
+        return ab.strategyRollingWindow;
+    }
+  };
+
+  const firstSubAcct = subOwnedAccounts[0];
   const primarySessPool =
+    (firstSubAcct ? state.aiCore.sessionPools[firstSubAcct.sessionPoolId] : undefined) ??
     Object.values(state.aiCore.sessionPools)[0] ??
     state.aiCore.sessionPools[DEFAULT_SESSION_POOL_ID];
   const primaryWeekPool =
+    (firstSubAcct ? state.aiCore.weeklyPools[firstSubAcct.weeklyPoolId] : undefined) ??
     Object.values(state.aiCore.weeklyPools)[0] ??
     state.aiCore.weeklyPools[DEFAULT_WEEKLY_POOL_ID];
 
@@ -222,24 +323,47 @@ export function AiAgentsPanel({
     ? COMMON_TIMEZONES
     : [tz, ...COMMON_TIMEZONES];
 
-  const allModelsCount = Object.keys(state.aiCore.models).length;
-  const filteredModels = useMemo(
-    () =>
-      listCatalogModels(state.aiCore.models, {
-        search: catalogSearch,
-        developerId: devFilter,
-        onlyAvailable: onlyAvailableModels,
-        requiresVision: onlyVisionModels,
-        taskCategory: taskSort === 'none' ? undefined : taskSort,
-      }),
-    [state.aiCore.models, catalogSearch, devFilter, onlyAvailableModels, onlyVisionModels, taskSort]
-  );
+  const catalogVisibleModels = useMemo(() => {
+    const all = Object.values(state.aiCore.models);
+    if (!isDemoEdition()) return all;
+    return all.filter((m) =>
+      isDemoProviderVisibleInStore(m.developerId ?? m.originId)
+    );
+  }, [state.aiCore.models]);
+  const allModelsCount = catalogVisibleModels.length;
+  const filteredModels = useMemo(() => {
+    const base = listCatalogModels(state.aiCore.models, {
+      search: catalogSearch,
+      developerId: devFilter,
+      onlyAvailable: onlyAvailableModels,
+      requiresVision: onlyVisionModels,
+      taskCategory: taskSort === 'none' ? undefined : taskSort,
+    });
+    if (!isDemoEdition()) return base;
+    return base.filter((m) => {
+      const provId = m.developerId ?? m.originId;
+      if (!isDemoProviderVisibleInStore(provId)) return false;
+      if (onlyAvailableModels && !isDemoModelAllowed(m.id, provId)) return false;
+      return true;
+    });
+  }, [state.aiCore.models, catalogSearch, devFilter, onlyAvailableModels, onlyVisionModels, taskSort]);
   const comparedModels = useMemo(
-    () => compareModels(state.aiCore.models, compareIds),
+    () =>
+      compareModels(state.aiCore.models, compareIds).filter(
+        (m) => !isDemoEdition() || isDemoModelAllowed(m.id, m.developerId ?? m.originId)
+      ),
     [state.aiCore.models, compareIds]
   );
 
   const toggleCompareModel = (id: string) => {
+    const spec = state.aiCore.models[id];
+    if (
+      isDemoEdition() &&
+      spec &&
+      !isDemoModelAllowed(spec.id, spec.developerId ?? spec.originId)
+    ) {
+      return;
+    }
     setCompareIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev.slice(-2), id]
     );
@@ -262,6 +386,8 @@ export function AiAgentsPanel({
         : null,
     [deleteTargetAccountId, state]
   );
+  const recoveryCopy = getProviderRecoveryCopy(state.locale);
+  const overageCopy = getCreditOverageCopy(state.locale);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -304,8 +430,8 @@ export function AiAgentsPanel({
 
             <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)' }}>
               {isVi
-                ? `Tài khoản "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". Lịch sử sử dụng token và chi phí trong sổ cái sẽ luôn được bảo toàn nguyên vẹn.`
-                : `Account "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". Historical token & cost usage records in the ledger are strictly preserved.`}
+                ? `Tài khoản "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". ${recoveryCopy.deleteModalNotePreserved}`
+                : `Account "${getAccountDisplayName(deleteTargetAccountId, state.aiCore.accounts)}". ${recoveryCopy.deleteModalNotePreserved}`}
             </div>
 
             {deleteDeps.hasDependencies ? (
@@ -319,6 +445,9 @@ export function AiAgentsPanel({
                     <strong>{deleteDeps.activeProjects.map((p) => p.title).join(', ')}</strong>
                   </div>
                 )}
+                <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                  {recoveryCopy.deleteModalHintReassign}
+                </div>
                 {deleteDeps.opsTeams.length > 0 && (
                   <div>
                     • {isVi ? 'Đội vận hành sản phẩm:' : 'Product Ops teams:'}{' '}
@@ -486,7 +615,8 @@ export function AiAgentsPanel({
             </span>
           </div>
 
-          {/* Unambiguous Aggregate Unique-Pool Quota Cards */}
+          {/* Aggregate Quota Cards (ONLY shown when player owns Subscription accounts or no accounts yet) */}
+          {(subOwnedAccounts.length > 0 || ownedAccounts.length === 0) && (
           <div className="grid-2">
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -613,7 +743,7 @@ export function AiAgentsPanel({
                     type="button"
                     className="btn btn-outline btn-sm"
                     disabled={
-                      (state.aiPlanId === 'none' && activeSubs.length === 0) ||
+                      (state.aiPlanId === 'none' && subOwnedAccounts.length === 0) ||
                       state.money < BALANCE.quotaTopUpCost
                     }
                     onClick={onBuyExtraQuota}
@@ -625,6 +755,64 @@ export function AiAgentsPanel({
               </div>
             </div>
           </div>
+          )}
+
+          {/* Usage-Based API Accounts Economy Summary (Strictly separate from 5h/weekly subscription pools) */}
+          {apiOwnedAccounts.length > 0 && (() => {
+            const totalApiBal = apiOwnedAccounts.reduce(
+              (s, a) => s + Math.max(0, a.budget.prepaidCreditBalanceUsd ?? 0),
+              0
+            );
+            const totalApiSpend = apiOwnedAccounts.reduce(
+              (s, a) => s + Math.max(0, a.budget.spentThisPeriodUsd ?? 0),
+              0
+            );
+            const maxTier = apiOwnedAccounts.reduce(
+              (m, a) => Math.max(m, a.usageTierLevel ?? 1),
+              0
+            );
+            return (
+              <div
+                className="card"
+                data-testid="api-accounts-summary-card"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 12,
+                  flexWrap: 'wrap',
+                  borderLeft: '3px solid var(--status-warning)',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ fontSize: 13.5, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Activity size={14} color="var(--status-warning)" />
+                    {ab.apiAccountsSummaryTitle} ({apiOwnedAccounts.length})
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>{ab.totalApiBalanceLabel}</div>
+                    <strong className="mono" style={{ fontSize: 14, color: 'var(--status-success)' }}>
+                      {formatCurrency(totalApiBal, state.locale)}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>{ab.totalApiSpendLabel}</div>
+                    <strong className="mono" style={{ fontSize: 14 }}>
+                      {formatCurrency(totalApiSpend, state.locale)}
+                    </strong>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)' }}>{ab.usageTierLabel}</div>
+                    <strong className="mono" style={{ fontSize: 14 }}>
+                      T{maxTier}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Compact Horizontal Provider -> Single-Row Account -> Model Selector + Single Active Card */}
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -632,13 +820,8 @@ export function AiAgentsPanel({
               <div>
                 <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Layers size={15} color="var(--teal-dark)" />
-                  {isVi ? 'Điều phối Tài khoản & Mô hình (Dạng Ngang Gọn)' : 'Compact Horizontal Account & Model Selector'} ({ownedAccounts.length})
+                  {isVi ? 'Tài khoản & Mô hình' : 'Accounts & Models'} ({ownedAccounts.length})
                 </h3>
-                <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                  {isVi
-                    ? 'Tài khoản cùng Nhà cung cấp giữ gọn trên 1 hàng ngang cuộn mượt; bấm (i) ở từng Model để xem điểm mạnh/hạn chế.'
-                    : 'Multiple accounts under one Provider stay in one single scrollable row; click (i) on any compact Model chip for full details.'}
-                </div>
               </div>
             </div>
 
@@ -715,6 +898,7 @@ export function AiAgentsPanel({
                 const statusPillClass = isBlocked
                   ? canonical?.blockingReason === 'monthly_spending_cap_reached' ||
                     canonical?.blockingReason === 'insufficient_prepaid_credits' ||
+                    canonical?.blockingReason === 'insufficient_wallet_for_overage' ||
                     canonical?.blockingReason === 'subscription_inactive'
                     ? 'pill-rose'
                     : 'pill-amber'
@@ -804,9 +988,13 @@ export function AiAgentsPanel({
                                 )}
                               </div>
                             )}
-                            <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                              {planDef?.name ?? getPlanDisplayName(sub?.planId ?? acct.planKey)} •{' '}
-                              {isPayg ? (isVi ? 'API Trả theo lượt (Prepaid)' : 'API Pay-as-you-go (Prepaid)') : isVi ? 'Thuê bao Tháng' : 'Monthly Subscription'}
+                            <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 2 }}>
+                              <span>{planDef?.name ?? getPlanDisplayName(sub?.planId ?? acct.planKey)}</span>
+                              {!isPayg && (
+                                <span className="pill" style={{ fontSize: 10 }}>
+                                  {getBillingModelLabel(canonical?.billingProfile?.providerBillingModel)}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -816,7 +1004,7 @@ export function AiAgentsPanel({
                         </span>
                       </div>
 
-                      {!(isDemoEdition() && isPayg) && (
+                      {!isPayg && (
                         <div className="grid-2" style={{ gap: 8 }}>
                           <QuotaReservoir
                             locale={state.locale}
@@ -843,35 +1031,37 @@ export function AiAgentsPanel({
                         </div>
                       )}
 
-                      {/* Usage-Based API Prepaid Controls OR Monthly Subscription Controls */}
+                      {/* Usage-Based API Billing, Tier Progression & Live Rate-Limit Controls OR Monthly Subscription Controls */}
                       {isPayg ? (
                         <div
                           className="card"
+                          data-testid="api-account-billing-panel"
                           style={{
-                            padding: '10px 12px',
+                            padding: '14px 16px',
                             background: canonical?.restrictions.spendingCapReached || canonical?.credit.creditStatus === 'exhausted'
-                              ? 'rgba(239, 68, 68, 0.14)'
+                              ? 'var(--status-error-bg)'
                               : 'var(--surface-secondary)',
                             borderColor: canonical?.restrictions.spendingCapReached || canonical?.credit.creditStatus === 'exhausted'
-                              ? 'rgba(239, 68, 68, 0.55)'
-                              : 'var(--border-soft)',
+                              ? 'var(--status-error-border)'
+                              : 'var(--border-subtle)',
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 8,
-                            fontSize: 11.5,
+                            gap: 10,
+                            fontSize: 12,
                           }}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                                <span>
-                                  <strong>{isVi ? 'Số dư API Prepaid Credit:' : 'API Prepaid Credit Balance:'}</strong>{' '}
+                          {/* Row 1: Balance, Monthly Spend / Cap & Top Up */}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                                <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6 }}>
+                                  <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>{ab.balanceLabel}</span>
                                   <span
                                     className="mono"
                                     style={{
-                                      fontSize: 13.5,
+                                      fontSize: 14,
                                       fontWeight: 800,
-                                      color: (canonical?.credit.availablePrepaidAfterReservationsUsd ?? 0) > 0 ? 'var(--status-success)' : '#FCA5A5',
+                                      color: (canonical?.credit.availablePrepaidAfterReservationsUsd ?? 0) > 0 ? 'var(--status-success-fg)' : 'var(--status-error-fg)',
                                     }}
                                   >
                                     {formatCurrency(acct.budget.prepaidCreditBalanceUsd ?? 0, state.locale)}
@@ -882,28 +1072,85 @@ export function AiAgentsPanel({
                                     {isVi ? 'Đang giữ:' : 'Reserved:'} {formatUsdCost(canonical.reservations.reservedCostUsd, state.locale)}
                                   </span>
                                 )}
-                                <span>
-                                  • {isVi ? 'Đã chi tháng này:' : 'Spent this month:'}{' '}
+                                <span style={{ fontSize: 11.5, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'baseline', gap: 5 }}>
+                                  <span>{ab.spentLabel}</span>
                                   <span
                                     className="mono"
                                     style={{
-                                      fontWeight: 700,
-                                      color: canonical?.restrictions.spendingCapReached ? '#FCA5A5' : 'var(--text-primary)',
+                                      fontWeight: 600,
+                                      color: canonical?.restrictions.spendingCapReached ? 'var(--status-error-fg)' : 'var(--text-secondary)',
                                     }}
                                   >
                                     {formatCurrency(acct.budget.spentThisPeriodUsd, state.locale)}
-                                    {acct.budget.monthlyBudgetUsd !== null
-                                      ? ` / ${formatCurrency(acct.budget.monthlyBudgetUsd, state.locale)}`
-                                      : isVi
-                                      ? ' / Không giới hạn'
-                                      : ' / Unlimited'}
+                                    {canonical?.restrictions.monthlySpendingCapUsd !== null && canonical?.restrictions.monthlySpendingCapUsd !== undefined
+                                      ? ` / ${formatCurrency(canonical.restrictions.monthlySpendingCapUsd, state.locale)}`
+                                      : ` / ${getUi(state.locale).common.unlimited}`}
                                   </span>
                                 </span>
+                                {canonical?.credit.overageActive ? (
+                                  <span className="pill pill-amber" style={{ fontSize: 10 }}>
+                                    {overageCopy.overageActiveBadge}
+                                  </span>
+                                ) : (acct.budget.prepaidCreditBalanceUsd ?? 0) > 0 ? (
+                                  <span className="pill pill-teal" style={{ fontSize: 10 }}>
+                                    {overageCopy.usingCreditsBadge}
+                                  </span>
+                                ) : null}
                               </div>
-                              {canonical?.lastVerifiedAtSimMs && (
-                                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                                  {isVi ? 'Xác minh gần nhất:' : 'Last Verified:'}{' '}
-                                  <span className="mono">{formatSimDayAndTime(canonical.lastVerifiedAtSimMs, state.locale)}</span>
+                              {canonical?.billingProfile && (
+                                <div style={{ fontSize: 11, color: 'var(--text-tertiary)', display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <span>
+                                    {ab.usageTierLabel}:{' '}
+                                    <span className="mono" style={{ color: 'var(--text-secondary)' }}>
+                                      {isVi ? canonical.billingProfile.usageTierNameVi : canonical.billingProfile.usageTierNameEn}
+                                    </span>
+                                  </span>
+                                  {canonical.billingProfile.nextTierNameEn ? (
+                                    <span className="mono" style={{ fontSize: 10.5, color: 'var(--text-tertiary)' }}>
+                                      {ab.nextTierLabel}: {isVi ? canonical.billingProfile.nextTierNameVi : canonical.billingProfile.nextTierNameEn} (+{formatCurrency(canonical.billingProfile.nextTierSpendNeededUsd ?? 0, state.locale)})
+                                    </span>
+                                  ) : (
+                                    <span className="pill pill-teal" style={{ fontSize: 9.5 }}>
+                                      {ab.maxTierLabel}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              {canonical?.rateLimits && (
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    gap: 14,
+                                    flexWrap: 'wrap',
+                                    fontSize: 10.5,
+                                    color: 'var(--text-tertiary)',
+                                  }}
+                                  className="mono"
+                                >
+                                  <span>
+                                    RPM {canonical.rateLimits.rpmUsed}/{canonical.rateLimits.rpmLimit}
+                                  </span>
+                                  {canonical.rateLimits.strategy === 'token_bucket' &&
+                                  canonical.rateLimits.itpmLimit !== null &&
+                                  canonical.rateLimits.otpmLimit !== null ? (
+                                    <>
+                                      <span>
+                                        ITPM {formatCompactTokens(canonical.rateLimits.itpmRemaining ?? 0, state.locale)}/{formatCompactTokens(canonical.rateLimits.itpmLimit, state.locale)}
+                                      </span>
+                                      <span>
+                                        OTPM {formatCompactTokens(canonical.rateLimits.otpmRemaining ?? 0, state.locale)}/{formatCompactTokens(canonical.rateLimits.otpmLimit, state.locale)}
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span>
+                                      TPM {formatCompactTokens(canonical.rateLimits.tpmUsed, state.locale)}/{formatCompactTokens(canonical.rateLimits.tpmLimit, state.locale)}
+                                    </span>
+                                  )}
+                                  {canonical.rateLimits.rpdLimit !== null && (
+                                    <span>
+                                      {ab.dailyRpdLabel}: {canonical.rateLimits.rpdUsed}/{canonical.rateLimits.rpdLimit}
+                                    </span>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -978,24 +1225,43 @@ export function AiAgentsPanel({
                               >
                                 {isVi ? 'Không giới hạn' : 'Unlimited'}
                               </button>
-                              <button
-                                type="button"
-                                className={`btn btn-sm ${acct.budget.autoRechargeEnabled ? 'btn-secondary' : 'btn-outline'}`}
-                                style={{ padding: '2px 8px', fontSize: 10.5 }}
-                                onClick={() =>
+                              <ToggleSwitch
+                                checked={Boolean(acct.budget.creditOveragesEnabled)}
+                                label={overageCopy.toggleLabel}
+                                stateLabel={
+                                  acct.budget.creditOveragesEnabled
+                                    ? overageCopy.toggleOnBadge
+                                    : overageCopy.toggleOffBadge
+                                }
+                                title={overageCopy.toggleHelp}
+                                testId={`toggle-credit-overages-${acct.id}`}
+                                compact
+                                onChange={() =>
+                                  onUpdateApiBillingSettings(acct.id, {
+                                    creditOveragesEnabled: !acct.budget.creditOveragesEnabled,
+                                  })
+                                }
+                              />
+                              <ToggleSwitch
+                                checked={Boolean(acct.budget.autoRechargeEnabled)}
+                                label={
+                                  isVi
+                                    ? `Tự nạp <${formatCurrency(25, state.locale)}`
+                                    : `Auto Top-Up <${formatCurrency(25, state.locale)}`
+                                }
+                                stateLabel={
+                                  acct.budget.autoRechargeEnabled
+                                    ? overageCopy.toggleOnBadge
+                                    : overageCopy.toggleOffBadge
+                                }
+                                testId={`toggle-auto-recharge-${acct.id}`}
+                                compact
+                                onChange={() =>
                                   onUpdateApiBillingSettings(acct.id, {
                                     autoRechargeEnabled: !acct.budget.autoRechargeEnabled,
                                   })
                                 }
-                              >
-                                {acct.budget.autoRechargeEnabled
-                                  ? isVi
-                                    ? `Tự nạp <${formatCurrency(25, state.locale)}: BẬT (+${formatCurrency(100, state.locale)})`
-                                    : `Auto-Recharge <${formatCurrency(25, state.locale)}: ON`
-                                  : isVi
-                                  ? `Tự nạp <${formatCurrency(25, state.locale)}: TẮT`
-                                  : 'Auto-Recharge: OFF'}
-                              </button>
+                              />
                             </div>
                           )}
                         </div>
@@ -1023,16 +1289,18 @@ export function AiAgentsPanel({
                             ) : '--'}
                           </div>
                           {onToggleSubscriptionAutoRenew && (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${autoRenew ? 'btn-secondary' : 'btn-outline'}`}
-                              style={{ padding: '2px 8px', fontSize: 10.5 }}
-                              onClick={() => onToggleSubscriptionAutoRenew(sub.id)}
-                            >
-                              {autoRenew
-                                ? isVi ? 'Tự gia hạn: BẬT' : 'Auto-Renew: ON'
-                                : isVi ? 'Tự gia hạn: TẮT' : 'Auto-Renew: OFF'}
-                            </button>
+                            <ToggleSwitch
+                              checked={autoRenew}
+                              label={isVi ? 'Tự gia hạn' : 'Auto-Renew'}
+                              stateLabel={
+                                autoRenew
+                                  ? overageCopy.toggleOnBadge
+                                  : overageCopy.toggleOffBadge
+                              }
+                              testId={`toggle-auto-renew-${sub.id}`}
+                              compact
+                              onChange={() => onToggleSubscriptionAutoRenew(sub.id)}
+                            />
                           )}
                         </div>
                       ) : null}
@@ -1153,17 +1421,10 @@ export function AiAgentsPanel({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>
-                    {isVi
-                      ? 'Cửa hàng Nhà cung cấp — Gói Thuê bao Tháng & API Trả theo lượt'
-                      : 'Provider Store — Monthly Subscriptions & API Prepaid Credits'}
+                    {isVi ? 'Cửa hàng Nhà cung cấp' : 'Provider Store'}
                   </h3>
-                  <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-                    {isVi
-                      ? 'Thuê bao tháng cấp quota cố định theo gói; API Pay-as-you-go nạp Prepaid Credit và trả phí từng token thật theo đơn giá Model.'
-                      : 'Subscriptions bill a fixed monthly rate for 5h/weekly quotas; API Pay-as-you-go deducts per-model token costs from your Prepaid Credits.'}
-                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: 4, overflowX: 'auto', flexWrap: 'nowrap', maxWidth: '100%' }}>
+                <div style={{ display: 'flex', gap: 8, overflowX: 'auto', flexWrap: 'nowrap', maxWidth: '100%', paddingBottom: 6 }}>
                   <button
                     type="button"
                     className={`btn btn-sm ${providerFilter === 'all' ? 'btn-primary' : 'btn-outline'}`}
@@ -1182,40 +1443,31 @@ export function AiAgentsPanel({
                       key={p.id}
                       type="button"
                       className={`btn btn-sm ${providerFilter === p.id ? 'btn-primary' : 'btn-outline'}`}
+                      title={provLocked ? DEMO_UNAVAILABLE_LABEL : p.name}
                       style={{
                         flex: '0 0 auto',
                         whiteSpace: 'nowrap',
-                        ...(provLocked ? { opacity: 0.65 } : undefined),
+                        ...(provLocked ? { opacity: 0.6, color: 'var(--text-tertiary)' } : undefined),
                       }}
                       onClick={() => setProviderFilter(p.id)}
                     >
-                      {p.name} ({provLocked ? 'DEMO LOCKED' : accountsByProvider[p.id]?.length ?? 0})
+                      {provLocked ? <Lock size={11} /> : null}
+                      {p.name}
+                      {!provLocked && (
+                        <span style={{ opacity: 0.72, fontWeight: 600 }}>
+                          ({accountsByProvider[p.id]?.length ?? 0})
+                        </span>
+                      )}
                     </button>
                     );
                   })}
                 </div>
               </div>
 
-              {isDemoEdition() && (
-                <div
-                  className="inset-panel"
-                  style={{
-                    fontSize: 11.5,
-                    background: 'var(--status-info-bg)',
-                    borderColor: 'var(--teal-dark)',
-                  }}
-                >
-                  <strong>{isVi ? 'Hệ sinh thái AI trong Bản Demo:' : 'Demo AI Ecosystem:'}</strong>{' '}
-                  {isVi
-                    ? '3 Nhà cung cấp khởi đầu khả dụng đầy đủ (AetherMind Labs, Veridian Research, Solstice AI). 4 nhà cung cấp xem trước hiển thị trạng thái UNAVAILABLE IN DEMO cùng +6 nhà cung cấp chuyên sâu khác trong Bản Đầy Đủ.'
-                    : '3 starter providers are fully playable (AetherMind Labs, Veridian Research, Solstice AI). 4 preview providers show UNAVAILABLE IN DEMO, with +6 additional specialty providers in the Full Game.'}
-                </div>
-              )}
-
               {/* Section 1: Fixed Monthly Subscriptions */}
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--teal-dark)', marginBottom: 6 }}>
-                  {isVi ? '1. Gói Thuê bao Tháng Cố định (Fixed Monthly Subscriptions)' : '1. Fixed Monthly Subscriptions'}
+              <div style={{ marginTop: 4 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal-dark)', marginBottom: 10 }}>
+                  {isVi ? '1. Gói Thuê bao Tháng' : '1. Monthly Subscriptions'}
                 </div>
                 <div className="grid-3">
                   {getEffectiveSubscriptionPlanList()
@@ -1232,14 +1484,14 @@ export function AiAgentsPanel({
                     return (
                       <div
                         key={pl.id}
-                        className="inset-panel"
+                        className="vcs-pkg-card"
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                           gap: 8,
                           ...(planLocked
-                            ? { opacity: 0.56, filter: 'grayscale(0.55)' }
+                            ? { opacity: 0.62, filter: 'grayscale(0.45)' }
                             : undefined),
                         }}
                       >
@@ -1256,19 +1508,16 @@ export function AiAgentsPanel({
                                 {DEMO_UNAVAILABLE_LABEL}
                               </span>
                             ) : (
-                              <span className="pill pill-teal mono" style={{ fontSize: 10 }}>
+                              <span className="pill pill-teal mono" style={{ fontSize: 10.5, fontWeight: 800 }}>
                                 {formatCurrency(pl.monthlyPrice, state.locale)}/{isVi ? 'th' : 'mo'}
                               </span>
                             )}
                           </div>
-                          <strong style={{ fontSize: 12.5, display: 'block', marginTop: 4 }}>{pl.name}</strong>
-                          <div style={{ fontSize: 11, color: 'var(--teal-dark)', fontWeight: 700, marginTop: 2 }}>
-                            {formatCompactTokens(pl.fiveHourTokenAllowance, state.locale)}/5h •{' '}
-                            {formatCompactTokens(econ.effectiveWeeklyQuota, state.locale)}/{isVi ? 'tuần' : 'wk'} •{' '}
-                            Conc {pl.concurrencyLimit}
-                          </div>
-                          <div style={{ fontSize: 10.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                            ~${econ.costPerMillionUsableTokensUsd}/1M usable • {pl.includedModelIds.length} models
+                          <div className="vcs-pkg-card-title" style={{ marginTop: 6 }}>{pl.name}</div>
+                          <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700, marginTop: 3 }}>
+                            {formatCompactTokens(pl.fiveHourTokenAllowance, state.locale)}/5h ·{' '}
+                            {formatCompactTokens(econ.effectiveWeeklyQuota, state.locale)}/{isVi ? 'tuần' : 'wk'} ·{' '}
+                            {pl.includedModelIds.length} models
                           </div>
                         </div>
                         <button
@@ -1300,10 +1549,8 @@ export function AiAgentsPanel({
                   (providerFilter === 'all' || pl.providerId === providerFilter)
               ) && (
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#b45309', marginBottom: 6 }}>
-                    {isVi
-                      ? '2. API Pay-as-you-go — Ví Prepaid Credit (Trả phí theo từng 1M Token thật, tách biệt Thuê bao)'
-                      : '2. Usage-Based API Pay-As-You-Go (Prepaid Credit Balance + Real $/1M Token Billing)'}
+                  <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--price-highlight)', marginBottom: 6 }}>
+                    {isVi ? '2. API Pay-As-You-Go' : '2. API Pay-As-You-Go'}
                   </div>
                   <div className="grid-3">
                     {getEffectiveSubscriptionPlanList()
@@ -1314,6 +1561,7 @@ export function AiAgentsPanel({
                           (providerFilter === 'all' || pl.providerId === providerFilter)
                       ).map((pl) => {
                       const prov = PROVIDER_REGISTRY[pl.providerId];
+                      const provProfile = getProviderBillingProfile(pl.providerId);
                       const econ = evaluateProviderPlanEconomics(pl);
                       const deposit = pl.initialPrepaidCreditUsd ?? pl.purchaseCost;
                       const canAfford = state.money >= deposit;
@@ -1321,17 +1569,15 @@ export function AiAgentsPanel({
                       return (
                         <div
                           key={pl.id}
-                          className="inset-panel"
+                          className="vcs-pkg-card"
                           style={{
-                            background: 'var(--surface-secondary)',
-                            borderColor: 'var(--border-soft)',
-                            borderLeft: '3px solid var(--status-warning)',
+                            borderLeft: '3px solid var(--price-highlight)',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
                             gap: 8,
                             ...(planLocked
-                              ? { opacity: 0.56, filter: 'grayscale(0.55)' }
+                              ? { opacity: 0.62, filter: 'grayscale(0.45)' }
                               : undefined),
                           }}
                         >
@@ -1349,17 +1595,17 @@ export function AiAgentsPanel({
                                 </span>
                               ) : (
                                 <span className="pill pill-amber mono" style={{ fontSize: 10 }}>
-                                  {formatCurrency(0, state.locale)}/{isVi ? 'th' : 'mo'} + Prepaid
+                                  {getBillingModelLabel(provProfile.apiBillingModel)}
                                 </span>
                               )}
                             </div>
-                            <strong style={{ fontSize: 12.5, display: 'block', marginTop: 4, color: 'var(--text-primary)' }}>{pl.name}</strong>
-                            <div style={{ fontSize: 11, color: '#FBBF24', fontWeight: 700, marginTop: 2 }}>
-                              {isVi ? 'Nạp sẵn:' : 'Deposit:'} {formatCurrency(deposit, state.locale)} • Cap{' '}
+                            <div className="vcs-pkg-card-title" style={{ marginTop: 6 }}>{pl.name}</div>
+                            <div style={{ fontSize: 11, color: 'var(--price-highlight)', fontWeight: 700, marginTop: 3 }}>
+                              {isVi ? 'Nạp sẵn:' : 'Deposit:'} {formatCurrency(deposit, state.locale)} · {ab.monthlyCapLabel}{' '}
                               {formatCurrency(econ.defaultMonthlySpendingCapUsd ?? 350, state.locale)}/{isVi ? 'th' : 'mo'}
                             </div>
                             <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                              ~{formatCurrency(econ.blendedModelRatePerMillionUsd ?? 0, state.locale)}/1M {isVi ? 'phí token hỗn hợp' : 'blended model fee'} • Conc {pl.concurrencyLimit}
+                              {getRateStrategyLabel(provProfile.apiRateLimitStrategy)} · {pl.includedModelIds.length} models
                             </div>
                           </div>
                           <button
@@ -1734,7 +1980,7 @@ export function AiAgentsPanel({
                               </span>
                             </td>
                             <td className="mono" style={{ padding: '6px', whiteSpace: 'nowrap' }}>
-                              {isDemoEdition() && row.isPayg ? (
+                              {row.isPayg ? (
                                 <span style={{ color: 'var(--teal-dark)', fontWeight: 600 }}>
                                   {isVi ? 'Theo mức dùng API' : 'Usage-Based (API)'}
                                 </span>
@@ -1804,9 +2050,7 @@ export function AiAgentsPanel({
             </h3>
             {!routerState || routerState.history.length === 0 ? (
               <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-secondary)' }}>
-                {isVi
-                  ? 'Chưa có lượt định tuyến nào. Khi AI chạy nghiên cứu, lập trình hoặc Sub-Agent, từng quyết định chọn tài khoản & fallback sẽ hiển thị tại đây.'
-                  : 'No routing decisions yet. Any AI task or Sub-Agent run logs account selection and fallback reasons here.'}
+                {isVi ? 'Chưa có lượt định tuyến nào.' : 'No routing decisions yet.'}
               </p>
             ) : (
               <div style={{ overflowX: 'auto' }}>
@@ -1905,13 +2149,26 @@ export function AiAgentsPanel({
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border-soft)', borderRadius: 8, padding: '4px 8px', background: 'var(--surface-input)' }}>
+              <label
+                data-shortcut-search-scope="true"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, border: '1px solid var(--border-soft)', borderRadius: 8, padding: '4px 8px', background: 'var(--surface-input)' }}
+              >
                 <Search size={13} color="var(--text-secondary)" />
                 <input
+                  ref={catalogSearchRef}
                   type="text"
+                  data-shortcut-search-input="true"
+                  data-testid="ai-catalog-search-input"
                   placeholder={isVi ? 'Tìm model, family, developer...' : 'Search model, family, dev...'}
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && catalogSearch.length > 0) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setCatalogSearch('');
+                    }
+                  }}
                   style={{ border: 'none', outline: 'none', fontSize: 12, width: 185, background: 'transparent', color: 'var(--text-primary)' }}
                 />
               </label>
@@ -1922,12 +2179,25 @@ export function AiAgentsPanel({
                 onChange={(e) => setDevFilter(e.target.value)}
                 style={{ fontSize: 12, padding: '5px 8px', borderRadius: 8, border: '1px solid var(--border-soft)', background: 'white' }}
               >
-                <option value="all">{isVi ? 'Tất cả Nhà phát triển (14+)' : 'All Developers (14+)'}</option>
-                {Object.values(MODEL_DEVELOPERS).map((dev) => (
-                  <option key={dev.id} value={dev.id}>
-                    {dev.name} ({dev.country})
-                  </option>
-                ))}
+                <option value="all">
+                  {isDemoEdition()
+                    ? isVi
+                      ? 'Nhà phát triển Demo'
+                      : 'Demo Catalog Developers'
+                    : isVi
+                    ? 'Tất cả Nhà phát triển (14+)'
+                    : 'All Developers (14+)'}
+                </option>
+                {Object.values(MODEL_DEVELOPERS)
+                  .filter((dev) => !isDemoEdition() || isDemoProviderVisibleInStore(dev.id))
+                  .map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      {dev.name} ({dev.country})
+                      {isDemoEdition() && !isDemoProviderAllowed(dev.id)
+                        ? ` — ${DEMO_UNAVAILABLE_LABEL}`
+                        : ''}
+                    </option>
+                  ))}
               </select>
 
               <select
@@ -2009,12 +2279,16 @@ export function AiAgentsPanel({
             <div className="grid-2" style={{ maxHeight: 440, overflowY: 'auto' }}>
               {filteredModels.map((m) => {
                 const isSelectedCompare = compareIds.includes(m.id);
+                const modelDemoLocked =
+                  isDemoEdition() &&
+                  !isDemoModelAllowed(m.id, m.developerId ?? m.originId);
                 return (
                   <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                     <ModelSpecCard
                       model={m}
                       locale={state.locale}
-                      selected={isSelectedCompare}
+                      selected={isSelectedCompare && !modelDemoLocked}
+                      demoLocked={modelDemoLocked}
                       onSelect={() => toggleCompareModel(m.id)}
                       compact
                     />

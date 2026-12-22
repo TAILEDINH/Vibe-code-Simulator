@@ -77,9 +77,10 @@ pub fn run() {
     let app = builder
         .manage(AuditReportTarget(Mutex::new(audit_report_path)))
         .setup(|app| {
+            let identifier = app.config().identifier.clone();
             let auto_cloud_dir = resolve_app_data_dir(app.handle())
                 .map(|p| p.join("saves").to_string_lossy().to_string())
-                .unwrap_or_else(|_| "%APPDATA%/com.aifactory.simulator/saves".to_string());
+                .unwrap_or_else(|_| format!("%APPDATA%/{identifier}/saves"));
 
             let steam_mgr = SteamManager::init(auto_cloud_dir);
             let steam_initialized = steam_mgr.get_status().initialized;

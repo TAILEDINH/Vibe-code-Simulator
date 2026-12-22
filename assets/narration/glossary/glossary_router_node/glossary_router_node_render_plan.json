@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_router_node",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 42.167,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_central_switch_seg_1",
+      "segmentId": "s1_central_switch_seg_1",
+      "startSec": 0.0,
+      "endSec": 7.125,
+      "frames": 171
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_central_switch_seg_2",
+      "segmentId": "s1_central_switch_seg_2",
+      "startSec": 7.125,
+      "endSec": 14.792,
+      "frames": 184
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_smart_failover_seg_1",
+      "segmentId": "s2_smart_failover_seg_1",
+      "startSec": 14.792,
+      "endSec": 21.917,
+      "frames": 171
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_smart_failover_seg_2",
+      "segmentId": "s2_smart_failover_seg_2",
+      "startSec": 21.917,
+      "endSec": 28.5,
+      "frames": 158
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_zero_downtime_seg_1",
+      "segmentId": "s3_zero_downtime_seg_1",
+      "startSec": 28.5,
+      "endSec": 35.625,
+      "frames": 171
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_zero_downtime_seg_2",
+      "segmentId": "s3_zero_downtime_seg_2",
+      "startSec": 35.625,
+      "endSec": 42.167,
+      "frames": 157
+    }
+  ]
+}

@@ -14,7 +14,8 @@ import {
   Star,
 } from 'lucide-react';
 import { DEMO_STEAM_STORE_URL } from '../core/demo';
-import { formatCurrency } from '../i18n/format';
+import { getUi, interpolate } from '../i18n';
+import { formatCurrency, formatNumber } from '../i18n/format';
 import { openExternalUrl } from '../platform';
 import { GameState } from '../types/game';
 
@@ -29,7 +30,8 @@ export function DemoEndingModal({
   onReviewProducts,
   onReturnToMainMenu,
 }: DemoEndingModalProps) {
-  const isVi = state.locale === 'vi';
+  const ui = getUi(state.locale);
+  const de = ui.demoEnding;
   const [urlNotice, setUrlNotice] = useState(false);
 
   const products = state.productRegistry ?? [];
@@ -80,21 +82,17 @@ export function DemoEndingModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="pill pill-teal mono" style={{ width: 'fit-content', fontSize: 11, fontWeight: 800 }}>
-              <Rocket size={13} /> {isVi ? 'HOÀN THÀNH BẢN DEMO • 2/2 SẢN PHẨM' : 'DEMO COMPLETED • 2/2 PRODUCTS LAUNCHED'}
+              <Rocket size={13} /> {de.badge}
             </span>
             <h2 style={{ margin: 0, fontSize: 22, fontWeight: 900, lineHeight: 1.2 }}>
-              {isVi
-                ? 'Bạn đã xây dựng 2 sản phẩm đầu tiên. Đây mới chỉ là khởi đầu.'
-                : 'You have built your first two products. This is only the beginning.'}
+              {de.headline}
             </h2>
             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
-              {isVi
-                ? 'Từ căn phòng trọ nhỏ với số vốn ít ỏi, bạn đã làm chủ quy trình AI, phát hành 2 phần mềm thực thụ và đặt nền móng cho studio của riêng mình.'
-                : 'From a modest rented room with limited capital, you mastered AI-assisted development, shipped two real software products, and built the foundation of your studio.'}
+              {de.story}
             </p>
           </div>
           <div className="pill pill-amber mono" style={{ fontSize: 12, fontWeight: 800 }}>
-            <Award size={14} /> {formatCurrency(state.money, state.locale)} • {totalUsers.toLocaleString()} {isVi ? 'users' : 'users'}
+            <Award size={14} /> {formatCurrency(state.money, state.locale)} • {formatNumber(totalUsers, state.locale)} {ui.common.users}
           </div>
         </div>
 
@@ -127,9 +125,9 @@ export function DemoEndingModal({
               </div>
               <div style={{ fontWeight: 800, fontSize: 14 }}>{prod.title}</div>
               <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                <span>{isVi ? 'Chất lượng:' : 'Quality:'} <strong>{Math.round(prod.qualityScore)}/100</strong></span>
-                <span>{isVi ? 'Người dùng:' : 'Users:'} <strong>{prod.activeUsers.toLocaleString()}</strong></span>
-                <span>{isVi ? 'Doanh thu:' : 'Revenue:'} <strong>{formatCurrency(prod.businessMetrics?.lifetimeRevenue ?? 0, state.locale)}</strong></span>
+                <span>{ui.common.quality}: <strong>{Math.round(prod.qualityScore)}/100</strong></span>
+                <span>{ui.common.users}: <strong>{formatNumber(prod.activeUsers, state.locale)}</strong></span>
+                <span>{ui.common.revenue}: <strong>{formatCurrency(prod.businessMetrics?.lifetimeRevenue ?? 0, state.locale)}</strong></span>
               </div>
             </div>
           ))}
@@ -148,42 +146,37 @@ export function DemoEndingModal({
         >
           <div style={{ fontWeight: 800, fontSize: 13.5, display: 'flex', alignItems: 'center', gap: 7 }}>
             <Sparkles size={15} color="var(--teal-dark)" />
-            {isVi ? 'Điều gì đang chờ bạn trong Bản Đầy Đủ (Full Game)?' : 'What Awaits in the Full Game'}
+            {de.fullGameTitle}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8, fontSize: 12 }}>
             <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
               <Layers size={15} color="var(--teal-dark)" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                <strong>{isVi ? '10 Danh mục Sản phẩm:' : '10 Product Categories:'}</strong>{' '}
-                {isVi ? 'Mở khóa Phần mềm Desktop, Game, Tự động hóa, Data Analytics & Digital Products.' : 'Unlock Desktop Software, Games, Automation Tools, Analytics & Digital Products.'}
+                <strong>{de.featCategoriesTitle}</strong> {de.featCategoriesBody}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
               <Cpu size={15} color="var(--teal-dark)" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                <strong>{isVi ? '13 Nhà cung cấp AI:' : '13 AI Providers & 74 Models:'}</strong>{' '}
-                {isVi ? 'Đầy đủ các gói Pro, Pay-as-you-go API và mô hình chuyên sâu.' : 'Full Pro plans, Pay-as-you-go API billing, and specialized reasoning/coding models.'}
+                <strong>{de.featProvidersTitle}</strong> {de.featProvidersBody}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
               <Network size={15} color="var(--teal-dark)" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                <strong>{isVi ? 'Tự động hóa AI Router:' : 'AI Router Automation:'}</strong>{' '}
-                {isVi ? 'Tự động fallback, cân bằng hạn mức và phục hồi dự án 24/7.' : 'Automatic provider fallback, quota balancing, and multi-account orchestration.'}
+                <strong>{de.featRouterTitle}</strong> {de.featRouterBody}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
               <GraduationCap size={15} color="var(--teal-dark)" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                <strong>{isVi ? '42 Bài học Học viện:' : '42 Academy Lessons:'}</strong>{' '}
-                {isVi ? 'Trọn bộ 5 Học viện & cây AI 8 cấp độ kèm video minh họa.' : 'Complete 5 Skill Academies, 8-level AI mastery tree, interactive labs & videos.'}
+                <strong>{de.featAcademyTitle}</strong> {de.featAcademyBody}
               </span>
             </div>
             <div style={{ display: 'flex', gap: 7, alignItems: 'flex-start' }}>
               <Building2 size={15} color="var(--teal-dark)" style={{ flexShrink: 0, marginTop: 2 }} />
               <span>
-                <strong>{isVi ? 'Mở rộng Đế chế Studio:' : 'Studio & HQ Progression:'}</strong>{' '}
-                {isVi ? 'Giai đoạn 2–7, nhiều phòng ban 2.5D và Trung tâm Vận hành Tự động.' : 'Stages 2–7, multi-department 2.5D offices & Autonomous Product Operations.'}
+                <strong>{de.featStudioTitle}</strong> {de.featStudioBody}
               </span>
             </div>
           </div>
@@ -199,9 +192,7 @@ export function DemoEndingModal({
               color: 'var(--ink-primary)',
             }}
           >
-            {isVi
-              ? 'URL Steam Store chưa được cấu hình trong bản dựng Demo này (biến môi trường VITE_STEAM_STORE_URL đang trống). Hãy cung cấp URL Steam chính thức khi phát hành trên Steam.'
-              : 'Steam Store URL is not yet configured in this Demo build (VITE_STEAM_STORE_URL is unset). Supply the official Steam Store URL when publishing on Steam.'}
+            {de.steamUrlNotice}
           </div>
         )}
 
@@ -213,7 +204,7 @@ export function DemoEndingModal({
               onClick={onReviewProducts}
             >
               <CheckCircle2 size={15} />
-              {isVi ? 'Xem Sản phẩm & Báo cáo' : 'Review Products & Reports'}
+              {de.reviewProductsBtn}
             </button>
             <button
               type="button"
@@ -221,7 +212,7 @@ export function DemoEndingModal({
               onClick={onReturnToMainMenu}
             >
               <Home size={15} />
-              {isVi ? 'Về Menu Chính' : 'Return to Main Menu'}
+              {de.returnMainMenuBtn}
             </button>
           </div>
 
@@ -233,14 +224,14 @@ export function DemoEndingModal({
             onClick={handleWishlistClick}
           >
             <ExternalLink size={16} />
-            WISHLIST ON STEAM
+            {de.wishlistBtn}
           </button>
         </div>
 
         <div style={{ fontSize: 11, color: 'var(--ink-secondary)', textAlign: 'right' }}>
-          {isVi
-            ? `Tổng doanh thu Demo: ${formatCurrency(totalRevenue, state.locale)} • Việc tạo mới & nâng cấp đã khóa sau khi hoàn thành Demo.`
-            : `Total Demo revenue: ${formatCurrency(totalRevenue, state.locale)} • New product creation & upgrades are locked after Demo completion.`}
+          {interpolate(de.footerSummary, {
+            revenue: formatCurrency(totalRevenue, state.locale),
+          })}
         </div>
       </div>
     </div>

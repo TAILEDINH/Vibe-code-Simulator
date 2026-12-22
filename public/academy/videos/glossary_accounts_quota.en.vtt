@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:04.400
+00:00:00.250 --> 00:00:07.042
 Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool.
 
 2
-00:00:04.600 --> 00:00:08.700
+00:00:07.958 --> 00:00:14.174
 If either pool empties, calls pause cleanly until the reset timer replenishes capacity.
 
 3
-00:00:09.200 --> 00:00:13.500
+00:00:15.083 --> 00:00:22.139
 Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap.
 
 4
-00:00:13.700 --> 00:00:17.700
+00:00:23.042 --> 00:00:29.834
 Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised.
 
 5
-00:00:18.200 --> 00:00:22.500
+00:00:30.750 --> 00:00:37.518
 Always inspect quota, prepaid balance, active reservations, and spending cap separately.
 
 6
-00:00:22.700 --> 00:00:26.600
+00:00:38.417 --> 00:00:44.249
 Once the real blocker is cleared, agents resume from their exact checkpoint automatically.

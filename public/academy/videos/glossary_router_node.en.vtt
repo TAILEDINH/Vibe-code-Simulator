@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:04.400
+00:00:00.250 --> 00:00:06.466
 An AI Routing Hub sits between your studio workflows and every connected provider account.
 
 2
-00:00:04.600 --> 00:00:08.700
+00:00:07.375 --> 00:00:14.143
 Before dispatching a prompt, it verifies quota health, concurrency slots, and credit limits.
 
 3
-00:00:09.200 --> 00:00:13.500
+00:00:15.042 --> 00:00:21.282
 When one account hits a rate limit or runs dry, an authorized router diverts calls cleanly.
 
 4
-00:00:13.700 --> 00:00:17.700
+00:00:22.167 --> 00:00:27.831
 If you pin a project to a specific account, the router honors your lock instead of guessing.
 
 5
-00:00:18.200 --> 00:00:22.500
+00:00:28.750 --> 00:00:34.966
 With clear routing policies and backup capacity, parallel projects keep shipping smoothly.
 
 6
-00:00:22.700 --> 00:00:26.600
+00:00:35.875 --> 00:00:41.515
 Think of the Router as air-traffic control keeping every AI call fast and accountable.

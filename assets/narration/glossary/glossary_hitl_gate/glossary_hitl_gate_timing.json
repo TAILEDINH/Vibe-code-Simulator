@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_hitl_gate",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 42.208,
+  "masterWavDurationSec": 42.208,
+  "scenes": [
+    {
+      "id": "scene_1_s1_strategic_checkpoints_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 6.792,
+      "frames": 163,
+      "segment": {
+        "id": "s1_strategic_checkpoints_seg_1",
+        "startSec": 0.25,
+        "endSec": 6.13,
+        "enText": "Human-in-the-Loop gates insert deliberate Founder checkpoints inside autonomous pipelines."
+      }
+    },
+    {
+      "id": "scene_2_s1_strategic_checkpoints_seg_2",
+      "sceneNumber": 2,
+      "startSec": 6.792,
+      "endSec": 14.292,
+      "frames": 180,
+      "segment": {
+        "id": "s1_strategic_checkpoints_seg_2",
+        "startSec": 7.042,
+        "endSec": 13.642,
+        "enText": "Instead of rubber-stamping every line, you review high-impact specs, designs, and spend."
+      }
+    },
+    {
+      "id": "scene_3_s2_prevent_drift_seg_1",
+      "sceneNumber": 3,
+      "startSec": 14.292,
+      "endSec": 21.25,
+      "frames": 167,
+      "segment": {
+        "id": "s2_prevent_drift_seg_1",
+        "startSec": 14.542,
+        "endSec": 20.59,
+        "enText": "Catching a wrong product assumption at the spec gate saves millions of wasted build tokens."
+      }
+    },
+    {
+      "id": "scene_4_s2_prevent_drift_seg_2",
+      "sceneNumber": 4,
+      "startSec": 21.25,
+      "endSec": 28.333,
+      "frames": 170,
+      "segment": {
+        "id": "s2_prevent_drift_seg_2",
+        "startSec": 21.5,
+        "endSec": 27.668,
+        "enText": "Financial actions like ad campaigns stay strictly idle until explicitly approved by you."
+      }
+    },
+    {
+      "id": "scene_5_s3_confident_launch_seg_1",
+      "sceneNumber": 5,
+      "startSec": 28.333,
+      "endSec": 35.25,
+      "frames": 166,
+      "segment": {
+        "id": "s3_confident_launch_seg_1",
+        "startSec": 28.583,
+        "endSec": 34.607,
+        "enText": "Once verified, one clear approval opens the gate straight onto the production launch pad."
+      }
+    },
+    {
+      "id": "scene_6_s3_confident_launch_seg_2",
+      "sceneNumber": 6,
+      "startSec": 35.25,
+      "endSec": 42.208,
+      "frames": 167,
+      "segment": {
+        "id": "s3_confident_launch_seg_2",
+        "startSec": 35.5,
+        "endSec": 41.572,
+        "enText": "Great AI studios pair autonomous execution speed with decisive human accountability."
+      }
+    }
+  ]
+}

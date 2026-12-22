@@ -18,11 +18,14 @@ import {
   type SaveLoadResult,
   type SaveSlotMetadata,
 } from '../engine/saveManager';
+import { getDict, getUi, normalizeLocale } from '../i18n';
 import type { Locale } from '../i18n/types';
+import { LanguageSelector } from './LanguageSelector';
 import { MainMenuSceneCanvas } from './MainMenuSceneCanvas';
 import { SaveManagerModal } from './SaveManagerModal';
 import { SettingsModal } from './SettingsModal';
 import { audioManager } from '../core/audio/audioManager';
+import { shortcutManager } from '../core/shortcuts';
 
 interface MainMenuScreenProps {
   settings: AppSettings;
@@ -57,7 +60,11 @@ export function MainMenuScreen({
   onSlotsChanged,
   onOpenGuide,
 }: MainMenuScreenProps) {
-  const isVi = settings.locale === 'vi';
+  const activeLocale = normalizeLocale(settings.locale);
+  const d = getDict(activeLocale);
+  const ui = getUi(activeLocale);
+  const mm = ui.mainMenu;
+
   const [newGameOpen, setNewGameOpen] = useState(false);
   const [loadOpen, setLoadOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -73,10 +80,44 @@ export function MainMenuScreen({
     onExternalModalHandled?.();
   }, [externalModal, onExternalModalHandled]);
 
+  useEffect(() => {
+    const unsubEsc = shortcutManager.registerEscapeLayer('main_menu_modals', 350, () => {
+      if (exitOpen) {
+        setExitOpen(false);
+        return true;
+      }
+      if (creditsOpen) {
+        setCreditsOpen(false);
+        return true;
+      }
+      if (loadOpen) {
+        setLoadOpen(false);
+        return true;
+      }
+      if (newGameOpen) {
+        setNewGameOpen(false);
+        return true;
+      }
+      return false;
+    });
+    const unsubSettings = shortcutManager.registerHandler('nav.settings', () => {
+      if (settingsOpen) return false;
+      audioManager.playUi('ui_panel_open');
+      setNewGameOpen(false);
+      setLoadOpen(false);
+      setCreditsOpen(false);
+      setExitOpen(false);
+      setSettingsOpen(true);
+      return true;
+    });
+    return () => {
+      unsubEsc();
+      unsubSettings();
+    };
+  }, [newGameOpen, loadOpen, settingsOpen, creditsOpen, exitOpen]);
+
   const [studioNameDraft, setStudioNameDraft] = useState('NovaForge AI Studio');
-  const [slotNameDraft, setSlotNameDraft] = useState(
-    isVi ? 'Hành trình Mới' : 'Fresh Run'
-  );
+  const [slotNameDraft, setSlotNameDraft] = useState(ui.saveManager.defaultSaveName);
   const [startSpeedDraft, setStartSpeedDraft] = useState<0.5 | 1 | 2>(
     settings.defaultSimSpeed
   );
@@ -94,31 +135,25 @@ export function MainMenuScreen({
       {/* Measured left editorial scrim keeping right-side studio art crisp & unobstructed */}
       <div className="main-menu-scrim" aria-hidden="true" />
 
-      {/* Compact top-right language switcher */}
+      {/* Compact top-right 15-language selector */}
       <div className="main-menu-topbar">
-        <div className="menu-lang-switch" role="group" aria-label="Language">
-          {(['vi', 'en'] as const).map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              className={settings.locale === loc ? 'active' : ''}
-              onClick={() => {
-                audioManager.playUi('ui_tab');
-                onToggleLocaleQuick(loc);
-              }}
-            >
-              {loc.toUpperCase()}
-            </button>
-          ))}
-        </div>
+        <LanguageSelector
+          value={activeLocale}
+          onChange={(nextLoc) => {
+            audioManager.playUi('ui_tab');
+            onToggleLocaleQuick(nextLoc);
+          }}
+          ariaLabel={ui.settings.languageTitle}
+          testId="menu-language-select"
+          variant="menu"
+          align="right"
+        />
       </div>
 
       {/* Left-anchored Main Menu Navigation Column */}
       <aside className="main-menu-rail" aria-label="Main Menu">
         <div className="main-menu-brand">
-          <div className="main-menu-kicker">
-            {isVi ? 'MÔ PHỎNG XÂY DỰNG STUDIO AI' : 'AUTONOMOUS AI STUDIO SIMULATION'}
-          </div>
+          <div className="main-menu-kicker">{d.app.tagline.toUpperCase()}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h1 className="main-menu-title" style={{ margin: 0 }}>VIBE CODE SIMULATOR</h1>
             {isDemoEdition() && (
@@ -127,18 +162,14 @@ export function MainMenuScreen({
                 className="pill pill-teal mono"
                 style={{ fontSize: 11, fontWeight: 900, letterSpacing: '0.06em' }}
               >
-                DEMO EDITION
+                {mm.demoEdition.toUpperCase()}
               </span>
             )}
           </div>
           <p className="main-menu-tagline">
             {isDemoEdition()
-              ? isVi
-                ? 'Phiên bản Demo — Xây dựng & phát hành 2 sản phẩm phần mềm hoàn chỉnh (Website hoặc App Di động) từ căn phòng nhỏ.'
-                : 'Demo Edition — Build & launch two complete software products (Website or Mobile App) from your starter studio.'
-              : isVi
-              ? 'Từ căn phòng nhỏ đến đế chế AI tự vận hành — thiết kế, đào tạo đội ngũ robot và phát hành sản phẩm toàn cầu.'
-              : 'Grow from a rented apartment into a living 42nd-floor AI studio — orchestrate agents, ship products, and scale.'}
+              ? ui.demoEnding.story
+              : d.app.tagline}
           </p>
         </div>
 
@@ -156,7 +187,7 @@ export function MainMenuScreen({
             >
               <div className="menu-nav-row-top">
                 <Play size={18} />
-                <span>{isVi ? 'Tiếp Tục' : 'Continue'}</span>
+                <span>{mm.continueGame}</span>
               </div>
             </button>
           ) : (
@@ -165,11 +196,11 @@ export function MainMenuScreen({
               className="menu-nav-item muted-disabled"
               data-testid="menu-continue-btn"
               disabled
-              title={isVi ? 'Chưa có bản lưu hợp lệ' : 'No saved game yet'}
+              title={ui.saveManager.emptySlots}
             >
               <div className="menu-nav-row-top">
                 <Play size={17} />
-                <span>{isVi ? 'Tiếp Tục' : 'Continue'}</span>
+                <span>{mm.continueGame}</span>
               </div>
             </button>
           )}
@@ -181,18 +212,14 @@ export function MainMenuScreen({
             onMouseEnter={() => audioManager.playUi('ui_hover')}
             onClick={() => {
               audioManager.playUi('ui_panel_open');
-              setSlotNameDraft(
-                isVi
-                  ? `Hành trình Mới`
-                  : `New Studio Run`
-              );
+              setSlotNameDraft(ui.saveManager.defaultSaveName);
               setStartSpeedDraft(settings.defaultSimSpeed);
               setNewGameOpen(true);
             }}
           >
             <div className="menu-nav-row-top">
               <Plus size={18} />
-              <span>{isVi ? 'Trò Chơi Mới' : 'New Game'}</span>
+              <span>{mm.newGame}</span>
             </div>
           </button>
 
@@ -208,7 +235,7 @@ export function MainMenuScreen({
           >
             <div className="menu-nav-row-top">
               <FolderOpen size={17} />
-              <span>{isVi ? 'Tải Trò Chơi' : 'Load Game'}</span>
+              <span>{mm.loadGame}</span>
             </div>
           </button>
 
@@ -225,7 +252,7 @@ export function MainMenuScreen({
             >
               <div className="menu-nav-row-top">
                 <HelpCircle size={17} color="#38BDF8" />
-                <span>{isVi ? 'Hướng Dẫn Chơi' : 'Guide Center'}</span>
+                <span>{mm.guideCenter}</span>
               </div>
             </button>
           )}
@@ -242,7 +269,7 @@ export function MainMenuScreen({
           >
             <div className="menu-nav-row-top">
               <Settings size={17} />
-              <span>{isVi ? 'Cài Đặt' : 'Settings'}</span>
+              <span>{mm.settings}</span>
             </div>
           </button>
 
@@ -258,7 +285,7 @@ export function MainMenuScreen({
           >
             <div className="menu-nav-row-top">
               <Award size={17} />
-              <span>{isVi ? 'Thông Tin & Tác Giả' : 'Credits'}</span>
+              <span>{mm.credits}</span>
             </div>
           </button>
 
@@ -274,7 +301,7 @@ export function MainMenuScreen({
           >
             <div className="menu-nav-row-top">
               <Power size={17} />
-              <span>{isVi ? 'Thoát Trò Chơi' : 'Exit Game'}</span>
+              <span>{mm.exitGame}</span>
             </div>
           </button>
         </nav>
@@ -282,7 +309,7 @@ export function MainMenuScreen({
         <footer className="main-menu-footer mono">
           <span>v{APP_DISPLAY_VERSION}</span>
           <span>·</span>
-          <span>{isDemoEdition() ? 'Demo Edition' : isVi ? 'Phiên bản Studio 2.5D' : '2.5D Studio Edition'}</span>
+          <span>{isDemoEdition() ? mm.demoEdition : mm.studioEdition}</span>
         </footer>
       </aside>
 
@@ -297,20 +324,14 @@ export function MainMenuScreen({
           <div className="menu-dialog-shell menu-dialog-compact">
             <header className="menu-dialog-header">
               <div>
-                <h2 className="menu-dialog-title">
-                  {isVi ? 'Bắt Đầu Trò Chơi Mới' : 'Start New Game'}
-                </h2>
-                <p className="menu-dialog-subtitle">
-                  {isVi
-                    ? 'Khởi đầu hành trình mới từ căn phòng trọ. Mọi bản lưu hiện có vẫn được giữ nguyên an toàn.'
-                    : 'Begin a fresh founder run from Day 1. All existing save slots remain completely preserved.'}
-                </p>
+                <h2 className="menu-dialog-title">{mm.startNewGameTitle}</h2>
+                <p className="menu-dialog-subtitle">{mm.startNewGameSubtitle}</p>
               </div>
               <button
                 type="button"
                 className="menu-icon-close"
                 onClick={() => setNewGameOpen(false)}
-                aria-label={isVi ? 'Đóng' : 'Close'}
+                aria-label={ui.common.close}
               >
                 <X size={16} />
               </button>
@@ -319,7 +340,7 @@ export function MainMenuScreen({
             <div className="menu-dialog-body">
               <div>
                 <label className="menu-field-label" htmlFor="ng-studio-name">
-                  {isVi ? 'Tên Studio của bạn' : 'Studio Name'}
+                  {mm.studioNameLabel}
                 </label>
                 <input
                   id="ng-studio-name"
@@ -333,7 +354,7 @@ export function MainMenuScreen({
 
               <div>
                 <label className="menu-field-label" htmlFor="ng-slot-name">
-                  {isVi ? 'Tên ô lưu mới' : 'Save Slot Name'}
+                  {mm.saveSlotNameLabel}
                 </label>
                 <input
                   id="ng-slot-name"
@@ -346,9 +367,7 @@ export function MainMenuScreen({
               </div>
 
               <div>
-                <label className="menu-field-label">
-                  {isVi ? 'Tốc độ mô phỏng khởi đầu' : 'Starting Simulation Speed'}
-                </label>
+                <label className="menu-field-label">{mm.startingSpeedLabel}</label>
                 <div className="menu-segmented">
                   {([0.5, 1, 2] as const).map((sp) => (
                     <button
@@ -373,7 +392,7 @@ export function MainMenuScreen({
                   setNewGameOpen(false);
                 }}
               >
-                {isVi ? 'Hủy' : 'Cancel'}
+                {ui.common.cancel}
               </button>
               <button
                 type="button"
@@ -384,13 +403,13 @@ export function MainMenuScreen({
                   setNewGameOpen(false);
                   onStartNewGame({
                     studioName: studioNameDraft.trim() || 'NovaForge AI Studio',
-                    slotName: slotNameDraft.trim() || studioNameDraft.trim() || 'New Run',
+                    slotName: slotNameDraft.trim() || studioNameDraft.trim() || ui.saveManager.defaultSaveName,
                     startingSpeed: startSpeedDraft,
                   });
                 }}
               >
                 <Play size={15} />
-                <span>{isVi ? 'Bắt Đầu Hành Trình' : 'Start New Studio'}</span>
+                <span>{mm.startNewStudioBtn}</span>
               </button>
             </footer>
           </div>
@@ -401,7 +420,7 @@ export function MainMenuScreen({
       <SaveManagerModal
         open={loadOpen}
         mode="load"
-        locale={settings.locale}
+        locale={activeLocale}
         activeSlotId={activeSlotId}
         onClose={() => setLoadOpen(false)}
         onLoaded={(res) => {
@@ -430,9 +449,7 @@ export function MainMenuScreen({
           <div className="menu-dialog-shell menu-dialog-compact">
             <header className="menu-dialog-header">
               <div>
-                <h2 className="menu-dialog-title">
-                  {isVi ? 'Thông Tin & Tác Giả' : 'Credits'}
-                </h2>
+                <h2 className="menu-dialog-title">{mm.creditsTitle}</h2>
                 <p className="menu-dialog-subtitle mono">
                   Vibe Code Simulator · v{APP_DISPLAY_VERSION}
                 </p>
@@ -441,40 +458,32 @@ export function MainMenuScreen({
                 type="button"
                 className="menu-icon-close"
                 onClick={() => setCreditsOpen(false)}
-                aria-label={isVi ? 'Đóng' : 'Close'}
+                aria-label={ui.common.close}
               >
                 <X size={16} />
               </button>
             </header>
             <div className="menu-dialog-body" style={{ gap: 14 }}>
               <div>
-                <div className="menu-field-label">
-                  {isVi ? 'Thiết kế Mô phỏng & Kiến trúc 2.5D' : 'Simulation Design & 2.5D World Architecture'}
-                </div>
+                <div className="menu-field-label">{mm.creditsDesignHeading}</div>
                 <p className="credits-text">
                   Vibe Code Simulator Studio Team — Isometric Physical Neighborhood, 42nd-Floor Virtual Studio, Autonomous Agent Orchestration & Economic Engine.
                 </p>
               </div>
               <div>
-                <div className="menu-field-label">
-                  {isVi ? 'Nhân vật & Hình ảnh' : 'Character & Environment Direction'}
-                </div>
+                <div className="menu-field-label">{mm.creditsVisualHeading}</div>
                 <p className="credits-text">
                   Stylized Daylight Architectural Isometric Cast — Redesigned Founder, Neighborhood Pedestrians, Vehicle Traffic & Ceramic AI Agent Robots.
                 </p>
               </div>
               <div>
-                <div className="menu-field-label">
-                  {isVi ? 'Nhạc Nền Gốc & Thiết Kế Âm Thanh' : 'Original Soundtrack & Sound Design'}
-                </div>
+                <div className="menu-field-label">{mm.creditsAudioHeading}</div>
                 <p className="credits-text">
-                  Vibe Code Simulator Audio Studio — Original 4-Theme Instrumental Soundtrack (Dawn of the Studio, Neighborhood Morning, 42nd Floor Pulse, Quiet Focus), Spatial Neighborhood & High-Rise Ambient Beds, and 33 Custom UI/World/Construction SFX (100% Original Royalty-Free Assets).
+                  Vibe Code Simulator Audio Studio — Original 4-Theme Instrumental Soundtrack, Spatial Neighborhood & High-Rise Ambient Beds, and 33 Custom UI/World/Construction SFX.
                 </p>
               </div>
               <div>
-                <div className="menu-field-label">
-                  {isVi ? 'Tài nguyên mở & Kiểu chữ' : 'Open Assets & Typography'}
-                </div>
+                <div className="menu-field-label">{mm.creditsAssetsHeading}</div>
                 <p className="credits-text">
                   Kenney Furniture Pack (CC0 1.0 Universal) · Lucide Icons · Be Vietnam Pro & JetBrains Mono Typography.
                 </p>
@@ -490,7 +499,7 @@ export function MainMenuScreen({
                   setCreditsOpen(false);
                 }}
               >
-                {isVi ? 'Đóng' : 'Close'}
+                {ui.common.close}
               </button>
             </footer>
           </div>
@@ -508,28 +517,20 @@ export function MainMenuScreen({
           <div className="menu-dialog-shell menu-dialog-compact">
             <header className="menu-dialog-header">
               <div>
-                <h2 className="menu-dialog-title">
-                  {isVi ? 'Thoát Vibe Code Simulator?' : 'Exit Vibe Code Simulator?'}
-                </h2>
+                <h2 className="menu-dialog-title">{mm.exitTitle}</h2>
               </div>
               <button
                 type="button"
                 className="menu-icon-close"
                 onClick={() => setExitOpen(false)}
-                aria-label={isVi ? 'Đóng' : 'Close'}
+                aria-label={ui.common.close}
               >
                 <X size={16} />
               </button>
             </header>
             <div className="menu-dialog-body">
               <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55, color: 'var(--ink-secondary)' }}>
-                {isElectronDesktop
-                  ? isVi
-                    ? 'Tất cả bản lưu và cài đặt đã được ghi an toàn vào ổ đĩa. Bạn muốn đóng ứng dụng ngay bây giờ?'
-                    : 'All saves and settings are safely written to disk. Close the application now?'
-                  : isVi
-                  ? 'Tất cả bản lưu và cài đặt đã được lưu trữ an toàn trên trình duyệt. Bạn có thể đóng tab trình duyệt này bất kỳ lúc nào.'
-                  : 'All saves and settings are safely stored in your browser. You may safely close this browser tab at any time.'}
+                {isElectronDesktop ? mm.exitDesktopBody : mm.exitBrowserBody}
               </p>
             </div>
             <footer className="menu-dialog-footer">
@@ -538,7 +539,7 @@ export function MainMenuScreen({
                 className="menu-btn-secondary"
                 onClick={() => setExitOpen(false)}
               >
-                {isVi ? 'Ở lại Menu' : 'Stay on Menu'}
+                {mm.stayOnMenu}
               </button>
               {isElectronDesktop && (
                 <button
@@ -547,7 +548,7 @@ export function MainMenuScreen({
                   onClick={() => window.desktopSettings?.quitApp?.()}
                 >
                   <Power size={14} />
-                  <span>{isVi ? 'Đóng Ứng Dụng' : 'Quit Application'}</span>
+                  <span>{mm.quitApp}</span>
                 </button>
               )}
             </footer>

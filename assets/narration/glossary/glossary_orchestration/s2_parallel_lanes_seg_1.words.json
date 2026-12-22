@@ -1,0 +1,74 @@
+{
+  "segmentId": "s2_parallel_lanes_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "0d4a98c0b99d6610",
+  "text": "Independent workstreams fan out across parallel pods for research, UI design, and engineering.",
+  "durationSec": 6.984,
+  "words": [
+    {
+      "text": "Independent",
+      "offset_s": 0.1,
+      "dur_s": 0.6125
+    },
+    {
+      "text": "workstreams",
+      "offset_s": 0.725,
+      "dur_s": 0.65
+    },
+    {
+      "text": "fan",
+      "offset_s": 1.3875,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "out",
+      "offset_s": 1.6875,
+      "dur_s": 0.15
+    },
+    {
+      "text": "across",
+      "offset_s": 1.85,
+      "dur_s": 0.375
+    },
+    {
+      "text": "parallel",
+      "offset_s": 2.2375,
+      "dur_s": 0.45
+    },
+    {
+      "text": "pods",
+      "offset_s": 2.7,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "for",
+      "offset_s": 3.125,
+      "dur_s": 0.175
+    },
+    {
+      "text": "research",
+      "offset_s": 3.3125,
+      "dur_s": 0.5625
+    },
+    {
+      "text": "UI",
+      "offset_s": 4.1125,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "design",
+      "offset_s": 4.4625,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "and",
+      "offset_s": 5.25,
+      "dur_s": 0.1875
+    },
+    {
+      "text": "engineering",
+      "offset_s": 5.45,
+      "dur_s": 0.6625
+    }
+  ]
+}

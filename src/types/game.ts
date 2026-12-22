@@ -628,6 +628,26 @@ export interface FinancialLedgerState {
   openingCashUsd?: number;
 }
 
+export interface FinancialDistressState {
+  isInDistress: boolean;
+  /** UTC YYYY-MM-DD calendar date when balance first dropped below 0 */
+  firstNegativeDayKey: string | null;
+  /** Simulated GameClock epoch ms when balance first dropped below 0 */
+  firstNegativeSimMs: number | null;
+  /** Consecutive in-game calendar days spent with a negative balance (1 on first day, 0 when solvent) */
+  consecutiveNegativeDays: number;
+  /** Most recent calendar date reconciled while in negative balance */
+  lastTrackedDayKey: string | null;
+  /** Calendar date of the most recent daily warning shown */
+  lastWarningShownDayKey: string | null;
+  /** Calendar date on which the player dismissed the daily warning (prevents reopening same day) */
+  warningDismissedDayKey: string | null;
+  /** True on Days 1–5 of negative balance; false starting on Day 6+ */
+  workOptionAvailable: boolean;
+  /** Count of distinct warning days triggered during this distress episode (capped at 5) */
+  warningDaysShownCount: number;
+}
+
 export interface DemoProgressState {
   slotsConsumed: number;
   consumedProjectIds: string[];
@@ -665,6 +685,7 @@ export interface GameState {
   productOperations?: ProductOperationsState;
   companyChat?: CompanyChatState;
   financialLedger?: FinancialLedgerState;
+  financialDistress?: FinancialDistressState;
   pendingDailySummary?: DailyFinancialSummary | null;
   academy: PlayerAcademyState;
   skills: Record<SkillId, SkillState>;

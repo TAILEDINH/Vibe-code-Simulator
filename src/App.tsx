@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from './i18n/locales';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
@@ -21,6 +22,7 @@ import { StudioInfraPanel } from './components/StudioInfraPanel';
 import { TimeStatusHud } from './components/TimeStatusHud';
 import { TopBar } from './components/TopBar';
 import { FinancialLedgerModal } from './components/FinancialLedgerModal';
+import { FinancialDistressModal } from './components/FinancialDistressModal';
 import { SleepConfirmModal } from './components/SleepConfirmModal';
 import { GuideCenterModal } from './components/GuideCenterModal';
 import { GuidedWalkthroughOverlay } from './components/GuidedWalkthroughOverlay';
@@ -30,6 +32,7 @@ import type { ConceptKey } from './components/visuals/ConceptIllustrations';
 import {
   WINDOW_TO_GUIDE_TOPIC,
   dismissOnboardingHint,
+  getWindowOnboardingHint,
   loadGuideProgress,
   markGuideTopicViewed,
   markWalkthroughCompleted,
@@ -50,6 +53,8 @@ import {
   resolveProductDeepLink,
 } from './core/navigation/productDeepLink';
 import { formatCurrency, formatSignedCurrency } from './i18n/format';
+import { getFinancialDistressCopy } from './i18n/financialDistressCopy';
+import { shouldAutoShowFinancialDistressWarning } from './core/finance';
 import { OfficeBuildToolbar } from './components/OfficeBuildToolbar';
 import { type ProductPodOption } from './components/OfficeRoomInspector';
 import { BuildStudioInspector } from './components/build/BuildStudioInspector';
@@ -85,6 +90,7 @@ import {
   createInitialState,
   demolishFreeformRoomAction,
   dismissDailySummaryAction,
+  dismissFinancialDistressWarningAction,
   dismissLearningRecommendationAction,
   dismissAgentProposalAction,
   enrollCourse,
@@ -134,7 +140,6 @@ import {
   setViewingMapStageAction,
   setWallEdgeFeatureAction,
   shipProductUpdate,
-  sleepAndAdvanceDayAction,
   splitFreeformRoomAction,
   startMarketingActivityAction,
   startPersonalProject,
@@ -146,11 +151,13 @@ import {
   submitAcademyQuizAnswerAction,
   submitProjectHumanGateAction,
   switchActiveSpaceAction,
+  cancelStudioProjectAction,
   switchProjectAccountAction,
   tickGameSimulation,
   refreshAiAccountStatusAction,
   topUpApiAccountCreditsAction,
   rejectOperationalTaskAction,
+  toggleGamePause,
   toggleOperationalAgentAction,
   toggleSubscriptionAutoRenewAction,
   triggerOperationsCycleAction,
@@ -165,7 +172,19 @@ import {
 } from './engine/simulation';
 import type { ProductUpgradeLaunchOptions } from './engine/simulation';
 import type { RoutingStrategy } from './core/ai/types';
-import { gameClockScheduler, setClockSpeed } from './core/clock';
+import {
+  TIME_LAPSE_STEP_INTERVAL_MS,
+  cancelTimeLapseSession,
+  createTimeLapseSession,
+  gameClockScheduler,
+  inferTimeLapseKind,
+  setClockSpeed,
+  shouldCommitSmoothClockTick,
+  stepTimeLapseSession,
+  worldTimeBus,
+  type TimeLapseKind,
+  type TimeLapseSession,
+} from './core/clock';
 import {
   BuildToolCategory,
   FloorMaterialStyle,
@@ -206,13 +225,20 @@ import {
   saveAppSettings,
   type AppSettings,
 } from './core/settings/appSettings';
+import { shortcutManager, type ShortcutScope } from './core/shortcuts';
 import { demoRuntimeTiming, isDemoEdition } from './core/demo';
 import { DemoEndingModal } from './components/DemoEndingModal';
 import { MainMenuScreen } from './components/MainMenuScreen';
 import { PauseMenuModal } from './components/PauseMenuModal';
 import { SaveManagerModal } from './components/SaveManagerModal';
 import { SettingsModal } from './components/SettingsModal';
-import { getDict } from './i18n';
+import {
+  getDict,
+  getUi,
+  normalizeLocale,
+  setActiveCurrency,
+  subscribeActiveCurrency,
+} from './i18n';
 import { Locale } from './i18n/types';
 import {
   AIPlanId,
@@ -232,9 +258,12 @@ import {
 export default function App() {
   const [appSettings, setAppSettings] = useState<AppSettings>(() => {
     const loaded = loadAppSettings();
+    setActiveCurrency(loaded.currency);
     applyAppSettingsToDom(loaded);
     return loaded;
   });
+  const [, setCurrencyVersion] = useState(0);
+  useEffect(() => subscribeActiveCurrency(() => setCurrencyVersion((v) => v + 1)), []);
 
   // Ensure any pre-existing legacy save is non-destructively registered in multi-slot manager
   const [latestSave, setLatestSave] = useState<SaveSlotMetadata | null>(() => {
@@ -264,6 +293,13 @@ export default function App() {
   const [devView, setDevView] = useState<DevView>('studio_ideas');
   const [academyFilter, setAcademyFilter] = useState<SkillId | 'all'>('all');
   const [academyConceptId, setAcademyConceptId] = useState<string | null>(null);
+  const [academyOpenSeq, setAcademyOpenSeq] = useState<number>(0);
+  const [academyReturnContext, setAcademyReturnContext] = useState<{
+    window: 'development' | 'products';
+    devView?: DevView;
+    productId?: string | null;
+    targetConceptId?: string | null;
+  } | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [activeProductRoute, setActiveProductRoute] = useState<ActiveProductRoute | null>(null);
   const [selectedHudAccountId, setSelectedHudAccountId] = useState<string | null>(null);
@@ -291,8 +327,10 @@ export default function App() {
     selectedAgentKey: null,
   });
   const simSpeed: SimSpeed = state.gameClock.speedMultiplier;
+  const [timeLapseSession, setTimeLapseSession] = useState<TimeLapseSession | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [manualDistressOpen, setManualDistressOpen] = useState(false);
   const [sleepModalOpen, setSleepModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideTopicId, setGuideTopicId] = useState<GuideTopicId>('getting_started');
@@ -307,6 +345,9 @@ export default function App() {
 
   const stateRef = useRef(state);
   stateRef.current = state;
+  const timeLapseRef = useRef<TimeLapseSession | null>(timeLapseSession);
+  timeLapseRef.current = timeLapseSession;
+  const handleCancelTimeLapseRef = useRef<(overrideSpeed?: SimSpeed) => void>(() => {});
   const appScreenRef = useRef(appScreen);
   appScreenRef.current = appScreen;
   const pauseMenuOpenRef = useRef(pauseMenuOpen);
@@ -322,6 +363,33 @@ export default function App() {
   activeSlotIdRef.current = activeSlotId;
   const appSettingsRef = useRef(appSettings);
   appSettingsRef.current = appSettings;
+  const resetOpenRef = useRef(resetOpen);
+  resetOpenRef.current = resetOpen;
+  const sleepModalOpenRef = useRef(sleepModalOpen);
+  sleepModalOpenRef.current = sleepModalOpen;
+  const guideOpenRef = useRef(guideOpen);
+  guideOpenRef.current = guideOpen;
+  const guideVideoConceptRef = useRef(guideVideoConcept);
+  guideVideoConceptRef.current = guideVideoConcept;
+  const companyChatOpenRef = useRef(companyChatOpen);
+  companyChatOpenRef.current = companyChatOpen;
+  const ledgerOpenRef = useRef(ledgerOpen);
+  ledgerOpenRef.current = ledgerOpen;
+  const officeBuildModeRef = useRef(officeBuildMode);
+  officeBuildModeRef.current = officeBuildMode;
+  const roomInspectorOpenRef = useRef(roomInspectorOpen);
+  roomInspectorOpenRef.current = roomInspectorOpen;
+  const officeToolStateRef = useRef(officeToolState);
+  officeToolStateRef.current = officeToolState;
+  const activeWalkthroughIdRef = useRef(activeWalkthroughId);
+  activeWalkthroughIdRef.current = activeWalkthroughId;
+  const offlineSummaryRef = useRef(offlineSummary);
+  offlineSummaryRef.current = offlineSummary;
+  const effectiveHierarchyViewRef = useRef<string>('product_studio');
+  const openWindowRef = useRef<
+    (win: WindowId, targetDevView?: DevView, toggleIfSame?: boolean) => void
+  >(() => undefined);
+  const handleOpenGuideRef = useRef<(topicId?: GuideTopicId) => void>(() => undefined);
 
   const d = getDict(state.locale);
 
@@ -332,12 +400,10 @@ export default function App() {
 
   const performAutosave = useCallback(
     (targetState: GameState) => {
+      const targetUi = getUi(targetState.locale);
       const slot = saveToSlot(targetState, {
         slotId: AUTOSAVE_SLOT_ID,
-        name:
-          targetState.locale === 'vi'
-            ? `Tự động lưu — ${targetState.studioName}`
-            : `Autosave — ${targetState.studioName}`,
+        name: `${targetUi.common.autosavePrefix} — ${targetState.studioName}`,
         kind: 'autosave',
         playtimeSec: playtimeSecRef.current,
         mirrorLegacy: true,
@@ -350,7 +416,15 @@ export default function App() {
 
   const pushToast = useCallback((toast: ToastMessage) => {
     setToasts((prev) => {
-      if (prev.some((item) => item.id === toast.id)) return prev;
+      if (
+        prev.some(
+          (item) =>
+            item.id === toast.id ||
+            (item.title === toast.title && item.detail === toast.detail)
+        )
+      ) {
+        return prev;
+      }
       return [...prev.slice(-1), toast];
     });
     window.setTimeout(() => {
@@ -368,6 +442,7 @@ export default function App() {
     },
     [activeWindow]
   );
+  handleOpenGuideRef.current = handleOpenGuide;
 
   const handleGuideTopicViewed = useCallback((topicId: GuideTopicId) => {
     setGuideProgress((prev) => markGuideTopicViewed(prev, topicId));
@@ -390,13 +465,11 @@ export default function App() {
       setActiveWalkthroughId(null);
       setGuideProgress((prev) => markWalkthroughCompleted(prev, wtId));
       audioManager.playUi('ui_confirm');
-      const isVi = stateRef.current.locale === 'vi';
+      const ui = getUi(stateRef.current.locale);
       pushToast({
         id: `wt_done_${Date.now()}`,
-        title: isVi ? 'Hoàn thành Hướng dẫn Trực tiếp' : 'Live Walkthrough Completed',
-        detail: isVi
-          ? 'Bạn có thể mở lại Trung tâm Hướng dẫn bất cứ lúc nào.'
-          : 'Reopen Guide Center anytime from the top bar.',
+        title: ui.common.walkthroughDoneTitle,
+        detail: ui.common.walkthroughDoneDetail,
         tone: 'success',
       });
     },
@@ -592,14 +665,28 @@ export default function App() {
     };
   }, [performAutosave]);
 
-  // Single authoritative GameClock subscription — cleanly suspended on Main Menu & Pause Menu!
+  // Single authoritative high-resolution GameClock subscription — smoothly commits each minute boundary
+  // (~1000ms at 1x, ~500ms at 2x, ~250ms at 4x) without jumping +2m/+4m or wasting idle renders.
   useEffect(() => {
     return gameClockScheduler.subscribe((now) => {
       if (
         appScreenRef.current !== 'playing' ||
         pauseMenuOpenRef.current ||
         inGameSaveModeRef.current !== null ||
-        inGameSettingsOpenRef.current
+        inGameSettingsOpenRef.current ||
+        timeLapseRef.current !== null
+      ) {
+        return;
+      }
+      const current = stateRef.current;
+      const hasActiveProgress = current.gameClock.scheduledActivities.some(
+        (a) => a.status === 'in_progress'
+      );
+      if (
+        !shouldCommitSmoothClockTick(current.gameClock, now, {
+          hasActiveProgress,
+          minActiveProgressCommitMs: 250,
+        })
       ) {
         return;
       }
@@ -645,46 +732,216 @@ export default function App() {
     });
   }, [pushToast]);
 
-  // Global Esc shortcut for Pause Menu & clean modal dismissal during gameplay
+  // Keep the centralized 60fps World Time Bus synchronized with authoritative GameClock & acceleration sessions
   useEffect(() => {
-    if (appScreen !== 'playing') return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (inGameSettingsOpen) return; // Settings handles its own unsaved-changes guard
-      if (inGameSaveMode !== null) {
+    const blockedByUiPause =
+      appScreen !== 'playing' ||
+      pauseMenuOpen ||
+      inGameSaveMode !== null ||
+      inGameSettingsOpen;
+    worldTimeBus.sync({
+      gameClock: {
+        simEpochMs: state.gameClock.simEpochMs,
+        paused: blockedByUiPause ? true : state.gameClock.paused,
+        speedMultiplier: blockedByUiPause ? 0 : state.gameClock.speedMultiplier,
+      },
+      activeSession: blockedByUiPause ? null : timeLapseSession,
+    });
+  }, [
+    appScreen,
+    pauseMenuOpen,
+    inGameSaveMode,
+    inGameSettingsOpen,
+    state.gameClock.simEpochMs,
+    state.gameClock.paused,
+    state.gameClock.speedMultiplier,
+    timeLapseSession,
+  ]);
+
+  // Dedicated incremental Global World Acceleration loop (strictly transient runtime state; never persisted in GameState)
+  const isTimeLapseRunning = timeLapseSession !== null;
+  useEffect(() => {
+    if (!isTimeLapseRunning) return;
+    if (
+      appScreen !== 'playing' ||
+      pauseMenuOpen ||
+      inGameSaveMode !== null ||
+      inGameSettingsOpen
+    ) {
+      handleCancelTimeLapseRef.current();
+      return;
+    }
+
+    let deferredCompletionToast: ToastMessage | undefined;
+
+    const timerId = window.setInterval(() => {
+      const active = timeLapseRef.current;
+      if (!active) return;
+      const now = Date.now();
+      const latest = stateRef.current;
+      const stepped = stepTimeLapseSession(latest, active, now, advanceGameTime);
+      stateRef.current = stepped.nextState;
+      worldTimeBus.sync({
+        gameClock: stepped.nextState.gameClock,
+        activeSession: stepped.completed ? null : stepped.nextSession,
+      });
+      setState(stepped.nextState);
+      if (stepped.toast) {
+        deferredCompletionToast = stepped.toast;
+      }
+
+      if (stepped.completed) {
+        timeLapseRef.current = null;
+        setTimeLapseSession(null);
+        demoRuntimeTiming.recordInstantJump(
+          active.kind === 'sleep' ? 'sleep_advance_day' : 'fast_forward',
+          active.startSimEpochMs,
+          stepped.nextState.gameClock.simEpochMs,
+          active.kind === 'sleep'
+            ? 'sleep_0800'
+            : `+${Math.round(active.totalSimMinutes)}m`
+        );
+        if (deferredCompletionToast) {
+          pushToast(deferredCompletionToast);
+          deferredCompletionToast = undefined;
+        }
+        if (stepped.nextState.soundEnabled) {
+          playCue('complete');
+        }
+        scheduleSaveGameState(stepped.nextState);
+        if (active.kind === 'sleep') {
+          performAutosave(stepped.nextState);
+        }
+      } else {
+        timeLapseRef.current = stepped.nextSession;
+        setTimeLapseSession(stepped.nextSession);
+      }
+    }, TIME_LAPSE_STEP_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timerId);
+    };
+  }, [
+    isTimeLapseRunning,
+    appScreen,
+    pauseMenuOpen,
+    inGameSaveMode,
+    inGameSettingsOpen,
+    pushToast,
+    performAutosave,
+  ]);
+
+  // Sync custom shortcut overrides from AppSettings into centralized shortcut manager
+  useEffect(() => {
+    shortcutManager.setOverrides(appSettings.keyboardShortcuts);
+  }, [appSettings.keyboardShortcuts]);
+
+  // Centralized keyboard shortcut architecture: context provider, Escape stack, and core handlers
+  useEffect(() => {
+    const uninstall = shortcutManager.install();
+
+    const clearContext = shortcutManager.setContextProvider(() => {
+      const scopes = new Set<ShortcutScope>(['global']);
+      const curState = stateRef.current;
+
+      if (guideOpenRef.current && !guideVideoConceptRef.current) {
+        scopes.add('searchable_panel');
+      }
+
+      const demoEndingActive =
+        isDemoEdition() &&
+        Boolean(curState.demoState?.demoCompleted) &&
+        !curState.demoState?.endingModalDismissed;
+
+      const blockedByModal =
+        pauseMenuOpenRef.current ||
+        inGameSaveModeRef.current !== null ||
+        inGameSettingsOpenRef.current ||
+        resetOpenRef.current ||
+        sleepModalOpenRef.current ||
+        guideOpenRef.current ||
+        guideVideoConceptRef.current !== null ||
+        offlineSummaryRef.current !== null ||
+        demoEndingActive;
+
+      if (appScreenRef.current === 'playing' && !blockedByModal) {
+        scopes.add('gameplay');
+
+        const win = activeWindowRef.current;
+        const overlaysClear =
+          win === null &&
+          !ledgerOpenRef.current &&
+          !companyChatOpenRef.current &&
+          !activeWalkthroughIdRef.current;
+
+        if (overlaysClear) {
+          scopes.add('world_viewport');
+          if (
+            (curState.activeSpace ?? 'physical') === 'virtual' &&
+            officeBuildModeRef.current &&
+            effectiveHierarchyViewRef.current === 'product_studio'
+          ) {
+            scopes.add('virtual_build');
+            scopes.add('searchable_panel');
+          }
+        }
+
+        if (win === 'development' && !ledgerOpenRef.current && !companyChatOpenRef.current) {
+          scopes.add('project_workspace');
+        }
+
+        if (win === 'ai_agents' && !ledgerOpenRef.current && !companyChatOpenRef.current) {
+          scopes.add('ai_panel');
+          scopes.add('searchable_panel');
+        }
+      }
+
+      return { activeScopes: scopes };
+    });
+
+    const unregisterEscape = shortcutManager.registerEscapeLayer('app_gameplay_stack', 200, () => {
+      if (appScreenRef.current !== 'playing') return false;
+      if (inGameSettingsOpenRef.current) return false; // SettingsModal owns Escape at priority 400
+      if (inGameSaveModeRef.current !== null) {
         setInGameSaveMode(null);
-        return;
+        return true;
       }
-      if (resetOpen) {
+      if (resetOpenRef.current) {
         setResetOpen(false);
-        return;
+        return true;
       }
-      if (sleepModalOpen) {
+      if (sleepModalOpenRef.current) {
         setSleepModalOpen(false);
-        return;
+        return true;
       }
-      if (guideOpen) {
-        setGuideOpen(false);
-        return;
+      if (timeLapseRef.current !== null) {
+        handleCancelTimeLapseRef.current();
+        return true;
       }
-      if (companyChatOpen) {
+      if (offlineSummaryRef.current !== null) {
+        setOfflineSummary(null);
+        return true;
+      }
+      if (companyChatOpenRef.current) {
         setCompanyChatOpen(false);
-        return;
+        return true;
       }
-      if (ledgerOpen) {
+      if (ledgerOpenRef.current) {
         setLedgerOpen(false);
-        return;
+        return true;
       }
-      if (activeWindow !== null) {
+      if (activeWindowRef.current !== null) {
+        setActiveProductRoute(null);
         setActiveWindow(null);
-        return;
+        return true;
       }
-      if (officeBuildMode) {
+      if (officeBuildModeRef.current) {
+        const tool = officeToolStateRef.current;
         if (
-          officeToolState.selectedObjectId ||
-          roomInspectorOpen ||
-          officeToolState.activeTool === 'place_item' ||
-          officeToolState.activeTool === 'apply_template'
+          tool.selectedObjectId ||
+          roomInspectorOpenRef.current ||
+          tool.activeTool === 'place_item' ||
+          tool.activeTool === 'apply_template'
         ) {
           setRoomInspectorOpen(false);
           setOfficeToolState((prev) => ({
@@ -693,37 +950,166 @@ export default function App() {
             selectedObjectId: null,
             selectedItemId: null,
           }));
-          return;
+          return true;
         }
         setOfficeBuildMode(false);
-        return;
+        return true;
       }
       setPauseMenuOpen((prev) => !prev);
+      return true;
+    });
+
+    const cleanups: Array<() => void> = [
+      shortcutManager.registerHandler('nav.guide', () => {
+        if (inGameSettingsOpenRef.current || inGameSaveModeRef.current !== null) return false;
+        if (guideVideoConceptRef.current) {
+          setGuideVideoConcept(null);
+          return true;
+        }
+        if (guideOpenRef.current) {
+          audioManager.playUi('ui_panel_close');
+          setGuideOpen(false);
+          return true;
+        }
+        handleOpenGuideRef.current();
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.settings', () => {
+        if (appScreenRef.current !== 'playing') return false;
+        if (inGameSettingsOpenRef.current) return false;
+        audioManager.playUi('ui_panel_open');
+        setPauseMenuOpen(false);
+        setInGameSettingsOpen(true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.finance', () => {
+        audioManager.playUi(ledgerOpenRef.current ? 'ui_panel_close' : 'ui_panel_open');
+        setLedgerOpen((prev) => !prev);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_jobs', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('work', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_development', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('development', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_products', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('products', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_ai', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('ai_agents', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_studio', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('studio', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('nav.open_academy', () => {
+        setLedgerOpen(false);
+        setCompanyChatOpen(false);
+        openWindowRef.current('academy', undefined, true);
+        return true;
+      }),
+      shortcutManager.registerHandler('clock.toggle_pause', () => {
+        audioManager.playUi('ui_click');
+        if (timeLapseRef.current !== null) {
+          handleCancelTimeLapseRef.current(0);
+          return true;
+        }
+        setState((prev) => toggleGamePause(prev));
+        return true;
+      }),
+      shortcutManager.registerHandler('clock.speed_1x', () => {
+        audioManager.playUi('ui_click');
+        if (timeLapseRef.current !== null) {
+          handleCancelTimeLapseRef.current(1);
+          return true;
+        }
+        setState((prev) => setGameClockSpeed(prev, 1));
+        return true;
+      }),
+      shortcutManager.registerHandler('clock.speed_2x', () => {
+        audioManager.playUi('ui_click');
+        if (timeLapseRef.current !== null) {
+          handleCancelTimeLapseRef.current(2);
+          return true;
+        }
+        setState((prev) => setGameClockSpeed(prev, 2));
+        return true;
+      }),
+      shortcutManager.registerHandler('clock.speed_4x', () => {
+        audioManager.playUi('ui_click');
+        if (timeLapseRef.current !== null) {
+          handleCancelTimeLapseRef.current(4);
+          return true;
+        }
+        setState((prev) => setGameClockSpeed(prev, 4));
+        return true;
+      }),
+      shortcutManager.registerHandler('clock.speed_slow', () => {
+        audioManager.playUi('ui_click');
+        if (timeLapseRef.current !== null) {
+          handleCancelTimeLapseRef.current(0.5);
+          return true;
+        }
+        setState((prev) => setGameClockSpeed(prev, 0.5));
+        return true;
+      }),
+      shortcutManager.registerHandler('world.switch_space', () => {
+        const nextSpace =
+          (stateRef.current.activeSpace ?? 'physical') === 'physical' ? 'virtual' : 'physical';
+        audioManager.playSfx('office_door');
+        setState((prev) => switchActiveSpaceAction(prev, nextSpace));
+        if (nextSpace === 'physical') {
+          setOfficeBuildMode(false);
+          setRoomInspectorOpen(false);
+        }
+        return true;
+      }),
+      shortcutManager.registerHandler('world.toggle_build', () => {
+        if (
+          (stateRef.current.activeSpace ?? 'physical') !== 'virtual' ||
+          effectiveHierarchyViewRef.current !== 'product_studio'
+        ) {
+          return false;
+        }
+        const nextOpen = !officeBuildModeRef.current;
+        audioManager.playUi(nextOpen ? 'ui_panel_open' : 'ui_panel_close');
+        setOfficeBuildMode(nextOpen);
+        if (!nextOpen) {
+          setRoomInspectorOpen(false);
+        }
+        return true;
+      }),
+    ];
+
+    return () => {
+      cleanups.forEach((fn) => fn());
+      unregisterEscape();
+      clearContext();
+      uninstall();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [
-    appScreen,
-    inGameSettingsOpen,
-    inGameSaveMode,
-    resetOpen,
-    sleepModalOpen,
-    guideOpen,
-    companyChatOpen,
-    ledgerOpen,
-    activeWindow,
-    officeBuildMode,
-    officeToolState.selectedObjectId,
-    officeToolState.activeTool,
-    roomInspectorOpen,
-  ]);
+  }, []);
 
   const enterLoadedSave = useCallback(
     (result: SaveLoadResult) => {
       if (!result.ok || !result.state) {
         pushToast({
           id: `load_err_${Date.now()}`,
-          title: appSettingsRef.current.locale === 'vi' ? 'Lỗi tải bản lưu' : 'Save Load Error',
+          title: getUi(appSettingsRef.current.locale).common.saveLoadErrorTitle,
           detail: result.error || 'Could not load save.',
           tone: 'warning',
         });
@@ -753,11 +1139,11 @@ export default function App() {
         pushToast({
           id: `bak_rec_${Date.now()}`,
           title:
-            nextState.locale === 'vi'
+            isVietnameseLocale(nextState.locale)
               ? 'Đã khôi phục từ bản dự phòng'
               : 'Recovered from Backup',
           detail:
-            nextState.locale === 'vi'
+            isVietnameseLocale(nextState.locale)
               ? 'Tệp chính bị lỗi nên trò chơi đã tự động khôi phục từ bản sao lưu an toàn.'
               : 'Primary save was damaged; your progress was restored from automatic backup.',
           tone: 'info',
@@ -766,11 +1152,11 @@ export default function App() {
         pushToast({
           id: `mig_${Date.now()}`,
           title:
-            nextState.locale === 'vi'
+            isVietnameseLocale(nextState.locale)
               ? 'Đã nâng cấp bản lưu cũ'
               : 'Legacy Save Migrated',
           detail:
-            nextState.locale === 'vi'
+            isVietnameseLocale(nextState.locale)
               ? `Tiến trình v${result.migratedFromVersion} đã được chuyển đổi tương thích hoàn toàn.`
               : `Your v${result.migratedFromVersion} save was safely migrated to the latest format.`,
           tone: 'success',
@@ -826,18 +1212,25 @@ export default function App() {
   );
 
   const handleSettingsApplied = useCallback((next: AppSettings) => {
+    setActiveCurrency(next.currency);
     setAppSettings(next);
     setState((prev) => ({
-      ...prev,
-      locale: next.locale,
+      ...setLocale(prev, next.locale),
       soundEnabled: !next.muted,
     }));
   }, []);
 
   const handleQuickLocaleToggle = useCallback((loc: Locale) => {
-    const next = saveAppSettings({ ...appSettingsRef.current, locale: loc });
+    const normalized = normalizeLocale(loc);
+    const current = appSettingsRef.current;
+    const next = saveAppSettings({
+      ...current,
+      locale: normalized,
+      localeManuallySelected: true,
+    });
+    setActiveCurrency(next.currency);
     setAppSettings(next);
-    setState((prev) => setLocale(prev, loc));
+    setState((prev) => setLocale(prev, normalized));
   }, []);
 
   const handleReturnToMainMenu = useCallback(
@@ -853,6 +1246,7 @@ export default function App() {
       setRoomInspectorOpen(false);
       setCompanyChatOpen(false);
       setLedgerOpen(false);
+      setManualDistressOpen(false);
       setSleepModalOpen(false);
       setResetOpen(false);
       refreshSaveSummary();
@@ -957,6 +1351,7 @@ export default function App() {
       state.studioProjects,
     ]
   );
+  effectiveHierarchyViewRef.current = effectiveHierarchy.activeView;
 
   const activeStudioRecord = useMemo(
     () => getActiveProductStudio(effectiveHierarchy),
@@ -1107,6 +1502,8 @@ export default function App() {
       routerEnabled: Boolean(state.aiCore.router?.enabled),
       ownedAccountsCount,
       simEpochMs: state.gameClock.simEpochMs,
+      isAccelerating: timeLapseSession !== null,
+      isSleeping: timeLapseSession?.kind === 'sleep',
       activeWorkShift,
     };
   }, [
@@ -1136,6 +1533,7 @@ export default function App() {
     pauseMenuOpen,
     inGameSaveMode,
     inGameSettingsOpen,
+    timeLapseSession,
   ]);
 
   const openWindow = useCallback(
@@ -1164,6 +1562,8 @@ export default function App() {
       }
       if (win === 'academy') {
         setAcademyFilter('all');
+        setAcademyConceptId(null);
+        setAcademyOpenSeq((n) => n + 1);
       }
       if (win === 'products') {
         setSelectedProductId(null);
@@ -1174,6 +1574,7 @@ export default function App() {
     },
     [activeWindow]
   );
+  openWindowRef.current = openWindow;
 
   const navigateToProductFromChat = useCallback(
     (destination: ProductNavigationDestination, requestedProductId: string) => {
@@ -1208,7 +1609,7 @@ export default function App() {
           id: `nav_err_${Date.now()}`,
           title: getDict(currentState.locale).toasts.actionUnavailable,
           detail:
-            currentState.locale === 'vi'
+            isVietnameseLocale(currentState.locale)
               ? resolved.errorMessageVi ??
                 'Không thể mở trang sản phẩm được yêu cầu.'
               : resolved.errorMessageEn ??
@@ -1625,14 +2026,14 @@ export default function App() {
 
   const virtualBadgeLabel = useMemo(() => {
     if (effectiveHierarchy.activeView === 'root') {
-      return state.locale === 'vi' ? 'Tổng quan Vibe Studio' : 'Vibe Studio Root';
+      return isVietnameseLocale(state.locale) ? 'Tổng quan Vibe Studio' : 'Vibe Studio Root';
     }
     if (effectiveHierarchy.activeView === 'industry') {
       const ind = effectiveHierarchy.industries.find(
         (i) => i.id === effectiveHierarchy.activeIndustryId
       );
       return `${ind?.icon ?? '🏢'} ${
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? ind?.nameVi ?? 'Ngành hàng'
           : ind?.nameEn ?? 'Industry Division'
       }`;
@@ -1645,7 +2046,7 @@ export default function App() {
           p.id === activeStudioRecord?.productId ||
           p.targetProductId === activeStudioRecord?.productId
       )?.title ??
-      (state.locale === 'vi' ? 'Product Studio 2.5D' : 'Product Studio 2.5D');
+      (isVietnameseLocale(state.locale) ? 'Product Studio 2.5D' : 'Product Studio 2.5D');
     return `🚀 ${studioTitle} (${effectiveVirtualOffice.rooms.length})`;
   }, [
     effectiveHierarchy,
@@ -1738,38 +2139,94 @@ export default function App() {
     [effectiveVirtualOffice]
   );
 
+  const handleCancelTimeLapse = useCallback((overrideSpeed?: SimSpeed) => {
+    const active = timeLapseRef.current;
+    if (!active) return;
+    const now = Date.now();
+    const latest = stateRef.current;
+    timeLapseRef.current = null;
+    setTimeLapseSession(null);
+
+    const cancelled = cancelTimeLapseSession(latest, active, now, overrideSpeed);
+    stateRef.current = cancelled.nextState;
+    worldTimeBus.sync({
+      gameClock: cancelled.nextState.gameClock,
+      activeSession: null,
+    });
+    setState(cancelled.nextState);
+    if (cancelled.advancedSimMinutes > 0) {
+      demoRuntimeTiming.recordInstantJump(
+        active.kind === 'sleep' ? 'sleep_advance_day' : 'fast_forward',
+        active.startSimEpochMs,
+        cancelled.nextState.gameClock.simEpochMs,
+        `${active.kind}_cancelled_${Math.round(cancelled.advancedSimMinutes)}m`
+      );
+    }
+    scheduleSaveGameState(cancelled.nextState);
+  }, []);
+  handleCancelTimeLapseRef.current = handleCancelTimeLapse;
+
+  const startTimeLapse = useCallback(
+    (kind: TimeLapseKind, customSimMinutes?: number) => {
+      // Prevent overlapping Time-Lapse requests cleanly
+      if (timeLapseRef.current !== null) return;
+      const now = Date.now();
+      let latest = stateRef.current;
+      // Flush any accumulated normal-speed fractional elapsed time before entering acceleration
+      if (
+        !latest.gameClock.paused &&
+        latest.gameClock.speedMultiplier > 0 &&
+        now > latest.gameClock.lastRealTickMs
+      ) {
+        const flushed = tickGameSimulation(latest, now);
+        latest = flushed.state;
+        stateRef.current = latest;
+        setState(latest);
+        if (flushed.toast) {
+          window.setTimeout(() => pushToast(flushed.toast!), 0);
+        }
+      }
+      const session = createTimeLapseSession(
+        latest,
+        kind,
+        now,
+        customSimMinutes
+      );
+      if (!session) return;
+      audioManager.playUi('ui_click');
+      timeLapseRef.current = session;
+      worldTimeBus.sync({
+        gameClock: latest.gameClock,
+        activeSession: session,
+      });
+      setTimeLapseSession(session);
+    },
+    [pushToast]
+  );
+
+  const handleChangeSpeed = useCallback(
+    (speed: SimSpeed) => {
+      if (timeLapseRef.current !== null) {
+        handleCancelTimeLapse(speed);
+        return;
+      }
+      setState((prev) => setGameClockSpeed(prev, speed));
+    },
+    [handleCancelTimeLapse]
+  );
+
   const handleFastForward = useCallback(
     (simMinutes: number) => {
-      const latest = stateRef.current;
-      const beforeSim = latest.gameClock.simEpochMs;
-      const res = advanceGameTime(latest, simMinutes, 'fast_forward');
-      if (applyActionResult(res, 'complete', true)) {
-        demoRuntimeTiming.recordInstantJump(
-          'fast_forward',
-          beforeSim,
-          res.state.gameClock.simEpochMs,
-          `+${simMinutes}m`
-        );
-      }
+      startTimeLapse(inferTimeLapseKind(simMinutes), simMinutes);
     },
-    [applyActionResult]
+    [startTimeLapse]
   );
 
   const handleConfirmSleep = useCallback(() => {
     setSleepModalOpen(false);
-    const latest = stateRef.current;
-    const beforeSim = latest.gameClock.simEpochMs;
-    const sleepRes = sleepAndAdvanceDayAction(latest);
-    if (applyActionResult(sleepRes, 'complete')) {
-      demoRuntimeTiming.recordInstantJump(
-        'sleep_advance_day',
-        beforeSim,
-        sleepRes.state.gameClock.simEpochMs,
-        'sleep_0800'
-      );
-      performAutosave(sleepRes.state);
-    }
-  }, [applyActionResult, performAutosave]);
+    setActiveWindow(null);
+    startTimeLapse('sleep');
+  }, [startTimeLapse]);
 
   const handleSelectBuildCategory = useCallback((cat: BuildToolCategory) => {
     audioManager.playSfx('build_select');
@@ -2230,7 +2687,7 @@ export default function App() {
                   selectedObjectId: instanceId,
                 }));
                 setOfficeStatusMsg(
-                  state.locale === 'vi'
+                  isVietnameseLocale(state.locale)
                     ? 'Nhấn vào ô trống trên sàn 32×32 để dời vật thể tới vị trí mới'
                     : 'Click an open tile on the 32×32 grid to move this object'
                 );
@@ -2324,6 +2781,7 @@ export default function App() {
         onRequestReset={() => setResetOpen(true)}
         onOpenAiQuota={() => openWindow('ai_agents')}
         onOpenFinancialLedger={() => setLedgerOpen(true)}
+        onOpenFinancialDistress={() => setManualDistressOpen(true)}
         onOpenGuide={(topicId) => handleOpenGuide(topicId)}
         onReopenDemoEnding={() =>
           setState((prev) => setDemoEndingModalDismissedAction(prev, false))
@@ -2345,7 +2803,7 @@ export default function App() {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <strong style={{ fontSize: 13 }}>
-              {state.locale === 'vi'
+              {isVietnameseLocale(state.locale)
                 ? `Tổng kết Ngày ${state.pendingDailySummary.dayNumber} (${state.pendingDailySummary.dayKey})`
                 : `Day ${state.pendingDailySummary.dayNumber} Statement (${state.pendingDailySummary.dayKey})`}
             </strong>
@@ -2359,14 +2817,14 @@ export default function App() {
                   setState((prev) => dismissDailySummaryAction(prev));
                 }}
               >
-                {state.locale === 'vi' ? 'Mở Sổ cái' : 'Open Ledger'}
+                {getUi(state.locale).dailySummary.openLedger}
               </button>
               <button
                 type="button"
                 className="btn btn-outline btn-sm"
                 style={{ fontSize: 11, padding: '2px 7px' }}
                 onClick={() => setState((prev) => dismissDailySummaryAction(prev))}
-                aria-label={state.locale === 'vi' ? 'Đóng tổng kết ngày' : 'Dismiss daily summary'}
+                aria-label={getUi(state.locale).dailySummary.dismissAria}
               >
                 ✕
               </button>
@@ -2374,19 +2832,19 @@ export default function App() {
           </div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, marginTop: 5 }}>
             <span>
-              {state.locale === 'vi' ? 'Thu:' : 'In:'}{' '}
+              {getUi(state.locale).dailySummary.incomeShort}{' '}
               <strong className="mono" style={{ color: 'var(--emerald)' }}>
                 +{formatCurrency(state.pendingDailySummary.totalIncomeUsd, state.locale)}
               </strong>
             </span>
             <span>
-              {state.locale === 'vi' ? 'Chi:' : 'Out:'}{' '}
+              {getUi(state.locale).dailySummary.expenseShort}{' '}
               <strong className="mono" style={{ color: 'var(--danger)' }}>
                 -{formatCurrency(state.pendingDailySummary.totalExpenseUsd, state.locale)}
               </strong>
             </span>
             <span>
-              {state.locale === 'vi' ? 'Ròng:' : 'Net:'}{' '}
+              {getUi(state.locale).dailySummary.netShort}{' '}
               <strong
                 className="mono"
                 style={{
@@ -2409,7 +2867,7 @@ export default function App() {
           {state.pendingDailySummary.events.length > 0 && (
             <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--ink-secondary)' }}>
               {state.pendingDailySummary.events.slice(0, 2).map((ev, idx) => (
-                <div key={idx}>• {state.locale === 'vi' ? ev.titleVi : ev.titleEn}</div>
+                <div key={idx}>• {isVietnameseLocale(state.locale) ? ev.titleVi : ev.titleEn}</div>
               ))}
             </div>
           )}
@@ -2442,11 +2900,14 @@ export default function App() {
         state={state}
         dailyNetEst={dailyNetEst}
         simSpeed={simSpeed}
-        onChangeSpeed={(speed) =>
-          setState((prev) => setGameClockSpeed(prev, speed))
-        }
+        timeLapseSession={timeLapseSession}
+        onChangeSpeed={handleChangeSpeed}
         onFastForward={handleFastForward}
-        onEndDay={() => setSleepModalOpen(true)}
+        onCancelTimeLapse={() => handleCancelTimeLapse()}
+        onEndDay={() => {
+          if (timeLapseRef.current !== null) return;
+          setSleepModalOpen(true);
+        }}
         onZoomIn={() =>
           window.dispatchEvent(new CustomEvent('studio25d:zoom', { detail: 0.14 }))
         }
@@ -2470,6 +2931,10 @@ export default function App() {
         onOpenGuide={(topicId) => handleOpenGuide(topicId)}
         onClose={() => {
           audioManager.playUi('ui_panel_close');
+          if (activeWindow === 'academy') {
+            setAcademyFilter('all');
+            setAcademyConceptId(null);
+          }
           setActiveProductRoute(null);
           setActiveWindow(null);
         }}
@@ -2481,32 +2946,7 @@ export default function App() {
             dismissed={guideProgress.dismissedHints.includes(
               WINDOW_TO_GUIDE_TOPIC[activeWindow]
             )}
-            textEn={
-              activeWindow === 'work'
-                ? 'Take shifts to build starting capital, then transition to scalable AI products.'
-                : activeWindow === 'development'
-                ? 'Select a project scope and healthy AI account—your pipeline builds automatically across 10 stages.'
-                : activeWindow === 'products'
-                ? 'Inspect public ratings and top customer complaints to plan high-ROI upgrades and marketing.'
-                : activeWindow === 'ai_agents'
-                ? 'Track 5h quota, weekly pool, API prepaid credits, and monthly caps here—paused projects auto-resume once funded.'
-                : activeWindow === 'studio'
-                ? 'Expand Physical Space, Virtual Studio pods, Hardware Upgrades, and Hosting capacity as user load grows.'
-                : 'Combine hands-on studio XP with 6 interactive labs and 15 bilingual explainer videos.'
-            }
-            textVi={
-              activeWindow === 'work'
-                ? 'Nhận ca làm để tích vốn khởi đầu, sau đó chuyển sang xây sản phẩm AI có doanh thu định kỳ.'
-                : activeWindow === 'development'
-                ? 'Chọn phạm vi dự án và tài khoản AI khỏe mạnh—dây chuyền tự chạy qua 10 giai đoạn kỹ thuật.'
-                : activeWindow === 'products'
-                ? 'Xem đánh giá công khai và phàn nàn nổi bật để lên kế hoạch nâng cấp và marketing hiệu quả.'
-                : activeWindow === 'ai_agents'
-                ? 'Quản lý hạn mức 5h, quỹ tuần, credit API và trần tháng tại đây—dự án tạm dừng sẽ tự chạy lại khi đủ hạn mức.'
-                : activeWindow === 'studio'
-                ? 'Mở rộng Không gian Vật lý, Studio Ảo, Phần cứng và Máy chủ tương xứng với lượng người dùng.'
-                : 'Kết hợp kinh nghiệm thực chiến với 6 phòng lab tương tác và 15 video thuật ngữ song ngữ.'
-            }
+            text={getWindowOnboardingHint(activeWindow, state.locale)}
             onDismiss={handleDismissOnboardingHint}
             onOpenGuide={handleOpenGuide}
           />
@@ -2527,6 +2967,7 @@ export default function App() {
             state={state}
             activeView={devView}
             focusedProjectId={focusedProjectId}
+            onFocusProject={(projId) => setFocusedProjectId(projId)}
             onChangeView={setDevView}
             onResearchIdea={(ideaId, useAi) =>
               applyActionResult(researchIdea(state, ideaId, useAi), 'click')
@@ -2609,6 +3050,13 @@ export default function App() {
                 true
               )
             }
+            onCancelStudioProject={(projectId) =>
+              applyActionResult(
+                cancelStudioProjectAction(state, projectId),
+                'click',
+                true
+              )
+            }
             onWaitForQuotaReset={(projectId) =>
               applyActionResult(
                 waitProjectForQuotaResetAction(state, projectId),
@@ -2635,10 +3083,16 @@ export default function App() {
               })
             }
             onFastForward={handleFastForward}
+            isTimeLapseActive={timeLapseSession !== null}
             onOpenMyProducts={() => openWindow('products')}
             onOpenAcademyConcept={(conceptId) => {
               setAcademyConceptId(conceptId);
               setAcademyFilter('all');
+              setAcademyReturnContext({
+                window: 'development',
+                devView: devView,
+                targetConceptId: conceptId,
+              });
               setActiveWindow('academy');
             }}
           />
@@ -2646,10 +3100,22 @@ export default function App() {
 
         {activeWindow === 'academy' && (
           <SkillAcademy
-            key={`${academyFilter}_${academyConceptId ?? 'default'}`}
+            key={`${academyOpenSeq}_${academyFilter}_${academyConceptId ?? 'overview'}`}
             state={state}
             initialSkillFilter={academyFilter}
             initialConceptId={academyConceptId}
+            returnContext={academyReturnContext}
+            onReturnToContext={() => {
+              if (!academyReturnContext) return;
+              const ctx = academyReturnContext;
+              setAcademyReturnContext(null);
+              if (ctx.window === 'products') {
+                if (ctx.productId) setSelectedProductId(ctx.productId);
+                openWindow('products');
+              } else {
+                openWindow('development', ctx.devView ?? 'studio_projects');
+              }
+            }}
             onEnrollCourse={(courseId) =>
               applyActionResult(enrollCourse(state, courseId), 'click')
             }
@@ -2743,7 +3209,23 @@ export default function App() {
               applyActionResult(retireProduct(state, productId), 'click')
             }
             onGoToDevelopment={() => openWindow('development', 'studio_ideas')}
-            onGoToAcademy={() => openWindow('academy')}
+            onGoToAcademy={() => {
+              setAcademyReturnContext({
+                window: 'products',
+                productId: selectedProductId,
+              });
+              openWindow('academy');
+            }}
+            onOpenAcademyConcept={(conceptId, productId) => {
+              setAcademyConceptId(conceptId);
+              setAcademyFilter('all');
+              setAcademyReturnContext({
+                window: 'products',
+                productId: productId ?? selectedProductId,
+                targetConceptId: conceptId,
+              });
+              setActiveWindow('academy');
+            }}
             onStartProductVersion={(
               productId,
               upgradeOptions?: ProductUpgradeLaunchOptions
@@ -2998,9 +3480,69 @@ export default function App() {
         open={ledgerOpen}
         state={state}
         onClose={() => setLedgerOpen(false)}
+        onOpenFinancialDistress={() => setManualDistressOpen(true)}
         onOpenGuide={() => {
           setLedgerOpen(false);
           handleOpenGuide('finance_ledger');
+        }}
+      />
+
+      <FinancialDistressModal
+        open={
+          !timeLapseSession &&
+          state.money < 0 &&
+          (manualDistressOpen ||
+            shouldAutoShowFinancialDistressWarning(
+              state.financialDistress,
+              state.money,
+              state.gameClock.simEpochMs
+            ))
+        }
+        state={state}
+        onDismissForToday={() => {
+          setManualDistressOpen(false);
+          setState((prev) => dismissFinancialDistressWarningAction(prev));
+        }}
+        onOpenWork={() => {
+          setManualDistressOpen(false);
+          setState((prev) => dismissFinancialDistressWarningAction(prev));
+          openWindow('work');
+        }}
+        onConfirmBankruptcy={() => {
+          setManualDistressOpen(false);
+          clearGameState();
+          const fresh = createInitialState();
+          fresh.locale = appSettingsRef.current.locale;
+          fresh.soundEnabled = !appSettingsRef.current.muted;
+          fresh.gameClock = setClockSpeed(
+            fresh.gameClock,
+            appSettingsRef.current.defaultSimSpeed,
+            Date.now()
+          );
+          demoRuntimeTiming.resetAndStart(
+            fresh.gameClock.simEpochMs,
+            fresh.gameClock.speedMultiplier
+          );
+          saveGameState(fresh);
+          performAutosave(fresh);
+          stateRef.current = fresh;
+          setState(fresh);
+          playtimeSecRef.current = 0;
+          setPlaytimeSec(0);
+          setOfflineSummary(null);
+          setActiveWindow(null);
+          setLedgerOpen(false);
+          setOfficeBuildMode(false);
+          setRoomInspectorOpen(false);
+          setDevView('studio_ideas');
+          setSelectedProductId(null);
+          const distressCopy = getFinancialDistressCopy(fresh.locale);
+          pushToast({
+            id: `bankruptcy_${Date.now()}`,
+            title: distressCopy.bankruptcyToastTitle,
+            detail: distressCopy.bankruptcyToastDetail,
+            tone: 'warning',
+          });
         }}
       />
 
@@ -3099,7 +3641,7 @@ export default function App() {
           refreshSaveSummary();
           pushToast({
             id: `saved_${Date.now()}`,
-            title: state.locale === 'vi' ? 'Đã lưu trò chơi' : 'Game Saved',
+            title: isVietnameseLocale(state.locale) ? 'Đã lưu trò chơi' : 'Game Saved',
             detail: slot.name,
             tone: 'success',
           });

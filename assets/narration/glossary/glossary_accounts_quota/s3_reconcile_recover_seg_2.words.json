@@ -1,0 +1,74 @@
+{
+  "segmentId": "s3_reconcile_recover_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "4ad33017d8bc595b",
+  "text": "Once the real blocker is cleared, agents resume from their exact checkpoint automatically.",
+  "durationSec": 5.832,
+  "words": [
+    {
+      "text": "Once",
+      "offset_s": 0.1,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "the",
+      "offset_s": 0.45,
+      "dur_s": 0.1
+    },
+    {
+      "text": "real",
+      "offset_s": 0.5625,
+      "dur_s": 0.25
+    },
+    {
+      "text": "blocker",
+      "offset_s": 0.825,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "is",
+      "offset_s": 1.25,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "cleared",
+      "offset_s": 1.4,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "agents",
+      "offset_s": 2.0625,
+      "dur_s": 0.35
+    },
+    {
+      "text": "resume",
+      "offset_s": 2.425,
+      "dur_s": 0.425
+    },
+    {
+      "text": "from",
+      "offset_s": 2.8625,
+      "dur_s": 0.15
+    },
+    {
+      "text": "their",
+      "offset_s": 3.025,
+      "dur_s": 0.15
+    },
+    {
+      "text": "exact",
+      "offset_s": 3.1875,
+      "dur_s": 0.45
+    },
+    {
+      "text": "checkpoint",
+      "offset_s": 3.65,
+      "dur_s": 0.5125
+    },
+    {
+      "text": "automatically",
+      "offset_s": 4.175,
+      "dur_s": 0.775
+    }
+  ]
+}

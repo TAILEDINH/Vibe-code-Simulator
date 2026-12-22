@@ -1,0 +1,84 @@
+{
+  "segmentId": "s1_dual_quota_pools_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "b66d9bc66fc64a8e",
+  "text": "Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool.",
+  "durationSec": 6.792,
+  "words": [
+    {
+      "text": "Every",
+      "offset_s": 0.1,
+      "dur_s": 0.375
+    },
+    {
+      "text": "AI",
+      "offset_s": 0.4875,
+      "dur_s": 0.4
+    },
+    {
+      "text": "account",
+      "offset_s": 0.9,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "tracks",
+      "offset_s": 1.275,
+      "dur_s": 0.4
+    },
+    {
+      "text": "two",
+      "offset_s": 1.6875,
+      "dur_s": 0.25
+    },
+    {
+      "text": "independent",
+      "offset_s": 1.95,
+      "dur_s": 0.525
+    },
+    {
+      "text": "token",
+      "offset_s": 2.4875,
+      "dur_s": 0.35
+    },
+    {
+      "text": "reservoirs",
+      "offset_s": 2.85,
+      "dur_s": 0.6375
+    },
+    {
+      "text": "a",
+      "offset_s": 3.75,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "5-hour",
+      "offset_s": 3.85,
+      "dur_s": 0.6375
+    },
+    {
+      "text": "pool",
+      "offset_s": 4.5,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "and",
+      "offset_s": 4.925,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "a",
+      "offset_s": 5.025,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "weekly",
+      "offset_s": 5.1,
+      "dur_s": 0.35
+    },
+    {
+      "text": "pool",
+      "offset_s": 5.4625,
+      "dur_s": 0.45
+    }
+  ]
+}

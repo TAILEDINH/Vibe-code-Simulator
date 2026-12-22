@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -34,7 +35,10 @@ import {
 } from '../core/ai';
 import {
   computeAcademyGameplayModifiers,
+  evaluateGateOptionCompetency,
+  evaluateProjectSetupCompetencies,
 } from '../core/academy';
+import { getCompetencyUiCopy } from '../i18n/competencyCopy';
 import {
   resolvePlayerFacingError,
   sanitizeErrorForPlayer,
@@ -80,8 +84,10 @@ import {
   getDemoLaunchesRemaining,
   isDemoCategoryAllowed,
   isDemoEdition,
+  isDemoProviderAllowed,
 } from '../core/demo';
 import { formatCompactTokens, formatCurrency, formatUsdCost } from '../i18n/format';
+import { getProviderRecoveryCopy } from '../i18n/providerRecoveryCopy';
 import { GameState } from '../types/game';
 import { CompactAiSelectionBar } from './CompactAiSelectionBar';
 import {
@@ -96,11 +102,13 @@ import {
   ProviderEmblem,
   QuotaReservoir,
 } from './visuals';
+import { shortcutManager } from '../core/shortcuts';
 
 interface StudioProjectsPanelProps {
   state: GameState;
   mode: 'studio_ideas' | 'studio_projects';
   focusedProjectId?: string | null;
+  onFocusProject?: (projectId: string | null) => void;
   onLaunchProject: (setup: ProjectSetupConfig) => void;
   onSubmitHumanGate: (projectId: string, optionId: string) => void;
   onSwitchProjectAccount?: (
@@ -108,6 +116,7 @@ interface StudioProjectsPanelProps {
     targetAccountId: string,
     newModelId?: string
   ) => void;
+  onCancelProject?: (projectId: string) => void;
   onWaitForQuotaReset?: (projectId: string) => void;
   onRefreshAiAccountStatus?: (accountId: string) => void;
   onTopUpApiCredits?: (accountId: string, amountUsd: number) => void;
@@ -115,12 +124,14 @@ interface StudioProjectsPanelProps {
     accountId: string,
     settings: {
       monthlyBudgetUsd?: number | null;
+      creditOveragesEnabled?: boolean;
       autoRechargeEnabled?: boolean;
       autoRechargeThresholdUsd?: number;
       autoRechargeAmountUsd?: number;
     }
   ) => void;
   onFastForward: (simMinutes: number) => void;
+  isTimeLapseActive?: boolean;
   onOpenAiWindow: () => void;
   onSwitchMode: (mode: 'studio_ideas' | 'studio_projects') => void;
   onOpenMyProducts?: () => void;
@@ -175,20 +186,24 @@ export function StudioProjectsPanel({
   state,
   mode,
   focusedProjectId,
+  onFocusProject,
   onLaunchProject,
   onSubmitHumanGate,
   onSwitchProjectAccount,
+  onCancelProject,
   onWaitForQuotaReset,
   onRefreshAiAccountStatus,
   onTopUpApiCredits,
   onUpdateApiBillingSettings,
   onFastForward,
+  isTimeLapseActive = false,
   onOpenAiWindow,
   onSwitchMode,
   onOpenMyProducts,
   onOpenAcademyConcept,
 }: StudioProjectsPanelProps) {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
+  const recoveryCopy = getProviderRecoveryCopy(state.locale);
   const _tz = GAME_CLOCK_TIMEZONE;
   void _tz;
   const quotaNowMs = getEffectiveQuotaClockMs(
@@ -223,6 +238,48 @@ export function StudioProjectsPanel({
       };
     });
   };
+
+  // Contextual Project Workflow shortcuts (active only while Development window is open)
+  useEffect(() => {
+    const { active: activeProjects } = partitionStudioProjects(state.studioProjects);
+    const unsubs = [
+      shortcutManager.registerHandler('project.tab_ideas', () => {
+        onSwitchMode('studio_ideas');
+        return true;
+      }),
+      shortcutManager.registerHandler('project.tab_active', () => {
+        onSwitchMode('studio_projects');
+        return true;
+      }),
+      shortcutManager.registerHandler('project.prev_project', () => {
+        if (mode !== 'studio_projects' || activeProjects.length === 0) return false;
+        const curIdx = activeProjects.findIndex((p) => p.id === focusedProjectId);
+        const nextIdx =
+          curIdx <= 0 ? activeProjects.length - 1 : curIdx - 1;
+        onFocusProject?.(activeProjects[nextIdx].id);
+        return true;
+      }),
+      shortcutManager.registerHandler('project.next_project', () => {
+        if (mode !== 'studio_projects' || activeProjects.length === 0) return false;
+        const curIdx = activeProjects.findIndex((p) => p.id === focusedProjectId);
+        const nextIdx =
+          curIdx < 0 || curIdx >= activeProjects.length - 1 ? 0 : curIdx + 1;
+        onFocusProject?.(activeProjects[nextIdx].id);
+        return true;
+      }),
+      shortcutManager.registerHandler('project.toggle_logs', () => {
+        if (mode !== 'studio_projects' || activeProjects.length === 0) return false;
+        const target =
+          activeProjects.find((p) => p.id === focusedProjectId) ?? activeProjects[0];
+        if (!target) return false;
+        toggleProjectSection(target.id, 'logs', false);
+        return true;
+      }),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [mode, state.studioProjects, focusedProjectId, onFocusProject, onSwitchMode]);
 
   // Idea Board & 4-Step Project Setup state
   const [categoryFilter, setCategoryFilter] = useState<'all' | StudioIdeaCategory>('all');
@@ -268,7 +325,7 @@ export function StudioProjectsPanel({
   useEffect(() => {
     if (isCustomIdea) {
       if (!titleEditedByUser) {
-        setTitle(state.locale === 'vi' ? 'Ý tưởng Dự án Tùy chỉnh' : 'Custom AI Product Concept');
+        setTitle(isVietnameseLocale(state.locale) ? 'Ý tưởng Dự án Tùy chỉnh' : 'Custom AI Product Concept');
       }
       return;
     }
@@ -329,6 +386,7 @@ export function StudioProjectsPanel({
   const [switchOpenForProjId, setSwitchOpenForProjId] = useState<string | null>(null);
   const [switchTargetAcctId, setSwitchTargetAcctId] = useState<string>('');
   const [switchTargetModelId, setSwitchTargetModelId] = useState<string>('');
+  const [cancelConfirmProjId, setCancelConfirmProjId] = useState<string | null>(null);
 
   // Keep Provider -> Account -> Model synchronized cleanly
   const providerAccounts = useMemo(
@@ -653,6 +711,7 @@ export function StudioProjectsPanel({
             <button
               type="button"
               className="btn btn-outline btn-sm"
+              disabled={isTimeLapseActive}
               onClick={() => onFastForward(60)}
             >
               <FastForward size={12} /> +1{isVi ? 'g' : 'h'}
@@ -660,6 +719,7 @@ export function StudioProjectsPanel({
             <button
               type="button"
               className="btn btn-outline btn-sm"
+              disabled={isTimeLapseActive}
               onClick={() => onFastForward(120)}
             >
               <FastForward size={12} /> +2{isVi ? 'g' : 'h'}
@@ -667,6 +727,7 @@ export function StudioProjectsPanel({
             <button
               type="button"
               className="btn btn-outline btn-sm"
+              disabled={isTimeLapseActive}
               onClick={() => onFastForward(300)}
             >
               <FastForward size={12} /> +5{isVi ? 'g' : 'h'}
@@ -704,11 +765,11 @@ export function StudioProjectsPanel({
             <p style={{ margin: '0 0 12px', color: 'var(--ink-secondary)' }}>
               {projectListTab === 'active'
                 ? isVi
-                  ? 'Không có dự án phát triển nào đang chạy. Các dự án đã bàn giao đã được chuyển sang Lịch sử & Sản phẩm của tôi.'
-                  : 'No active AI development projects right now. Delivered projects are archived under Project History and registered in My Products.'
+                  ? 'Chưa có dự án đang chạy.'
+                  : 'No active projects.'
                 : isVi
-                ? 'Chưa có dự án nào trong Lịch sử.'
-                : 'No completed, failed, or cancelled projects in history yet.'}
+                ? 'Chưa có lịch sử dự án.'
+                : 'No project history yet.'}
             </p>
             {projectListTab === 'active' && (
               <button
@@ -755,20 +816,46 @@ export function StudioProjectsPanel({
                   a.status === 'in_progress'
               );
               const isExpanded = expandedTimelineId === proj.id;
+              const assignedAcct = state.aiCore.accounts[proj.accountId];
+              const isAssignedAcctRemoved = !assignedAcct || Boolean(assignedAcct.removedAt);
+              const isAssignedAcctInactive = Boolean(
+                assignedAcct &&
+                  (!assignedAcct.subscriptionActive || assignedAcct.status !== 'active')
+              );
+              const isTerminalProj =
+                proj.state === 'completed' ||
+                proj.state === 'cancelled' ||
+                proj.state === 'failed';
+              const needsProviderRecovery =
+                !isTerminalProj &&
+                (proj.state === 'waiting_for_resources' ||
+                  proj.state === 'paused' ||
+                  proj.waitingReason === 'manual_account_selection' ||
+                  isAssignedAcctRemoved ||
+                  isAssignedAcctInactive ||
+                  Boolean(proj.pauseInfo));
+
               const statusLabel =
-                proj.state === 'waiting_for_resources' && isDemoEdition()
+                proj.pauseInfo?.reason === 'account_removed' ||
+                proj.providerRecoveryReason === 'account_deleted'
+                  ? recoveryCopy.statusAccountRemoved
+                  : proj.pauseInfo?.reason === 'provider_reassignment_required' ||
+                    (needsProviderRecovery && isAssignedAcctRemoved)
+                  ? recoveryCopy.statusProviderRequired
+                  : proj.pauseInfo?.reason === 'subscription_inactive'
+                  ? recoveryCopy.statusSubscriptionExpired
+                  : proj.pauseInfo?.reason === 'model_unavailable' ||
+                    proj.pauseInfo?.reason === 'model_incompatible'
+                  ? recoveryCopy.statusModelUnavailable
+                  : proj.state === 'waiting_for_resources'
                   ? proj.pauseInfo?.reason === 'budget_exhausted'
-                    ? isVi
-                      ? 'Tạm dừng — Hết số dư API'
-                      : 'Paused — Insufficient API Balance'
+                    ? recoveryCopy.statusBudgetExhausted
                     : proj.pauseInfo?.reason === 'rate_limited'
-                    ? isVi
-                      ? 'Tạm dừng — Giới hạn tốc độ'
-                      : 'Paused — Rate Limited'
+                    ? recoveryCopy.statusRateLimited
                     : STATE_LABELS[proj.state]?.[isVi ? 'vi' : 'en'] ?? proj.state
                   : STATE_LABELS[proj.state]?.[isVi ? 'vi' : 'en'] ?? proj.state;
 
-              // Target account candidate setup for Manual Switching
+              // Target account candidate setup for Manual Switching / Provider Recovery
               const switchCandidates = Object.values(state.aiCore.accounts).filter(
                 (a) => a.id !== proj.accountId && !a.removedAt && a.subscriptionActive
               );
@@ -790,6 +877,62 @@ export function StudioProjectsPanel({
                 : chosenSwitchModels.some((m) => m.id === switchTargetModelId)
                 ? switchTargetModelId
                 : chosenSwitchModels[0]?.id ?? '';
+              const chosenSwitchBlockReason: string | null = (() => {
+                if (!chosenSwitchAcct) return null;
+                if (isDemoEdition() && !isDemoProviderAllowed(chosenSwitchAcct.providerId)) {
+                  return recoveryCopy.reasonDemoLocked;
+                }
+                const candSub = chosenSwitchAcct.subscriptionInstanceId
+                  ? state.aiCore.subscriptions?.[chosenSwitchAcct.subscriptionInstanceId]
+                  : undefined;
+                if (
+                  chosenSwitchAcct.removedAt ||
+                  !chosenSwitchAcct.subscriptionActive ||
+                  chosenSwitchAcct.status !== 'active' ||
+                  !candSub ||
+                  candSub.status !== 'active'
+                ) {
+                  return recoveryCopy.reasonInactive;
+                }
+                const candCanon = getAccountCanonicalStatus(
+                  state.aiCore,
+                  chosenSwitchAcct.id,
+                  quotaNowMs,
+                  1,
+                  0.01,
+                  state.money
+                );
+                if (candCanon.blockingReason === 'insufficient_prepaid_credits') {
+                  return recoveryCopy.reasonCreditLow;
+                }
+                if (candCanon.blockingReason === 'insufficient_wallet_for_overage') {
+                  return isVi
+                    ? 'Ví tiền không đủ để chi vượt hạn mức tín dụng AI'
+                    : 'Insufficient wallet balance for AI credit overages';
+                }
+                if (candCanon.blockingReason === 'monthly_spending_cap_reached') {
+                  return recoveryCopy.reasonCapReached;
+                }
+                if (
+                  candCanon.blockingReason === 'session_quota_exhausted' ||
+                  candCanon.blockingReason === 'weekly_quota_exhausted'
+                ) {
+                  return recoveryCopy.reasonQuotaEmpty;
+                }
+                if (
+                  candCanon.blockingReason === 'provider_overloaded' ||
+                  candCanon.blockingReason === 'rpd_limit_exceeded'
+                ) {
+                  return recoveryCopy.reasonOverloaded;
+                }
+                if (chosenSwitchAcct.activeConcurrency >= chosenSwitchAcct.maxConcurrency) {
+                  return recoveryCopy.reasonConcurrencyFull;
+                }
+                if (chosenSwitchModels.length === 0) {
+                  return recoveryCopy.reasonIncompatibleModel;
+                }
+                return null;
+              })();
 
               return (
                 <div
@@ -828,7 +971,7 @@ export function StudioProjectsPanel({
                         <strong style={{ fontSize: 15 }}>{proj.title}</strong>
                         <span
                           className={`pill ${
-                            proj.state === 'waiting_for_resources' || proj.activeGate
+                            needsProviderRecovery || proj.activeGate
                               ? 'pill-amber'
                               : proj.state === 'completed'
                               ? 'pill-teal'
@@ -841,13 +984,9 @@ export function StudioProjectsPanel({
                         {proj.waitingReason && (
                           <span className="pill" style={{ fontSize: 10 }}>
                             {proj.waitingReason === 'quota_reset'
-                              ? isVi
-                                ? 'Chờ Reset Hạn mức'
-                                : 'Awaiting Quota Reset'
+                              ? recoveryCopy.statusQuotaExhausted
                               : proj.waitingReason === 'manual_account_selection'
-                              ? isVi
-                                ? 'Cần Đổi Tài khoản / Nạp Credit'
-                                : 'Needs Account Switch / Top-up'
+                              ? recoveryCopy.statusProviderRequired
                               : proj.waitingReason === 'human_approval'
                               ? isVi
                                 ? 'Chờ Phê duyệt'
@@ -856,9 +995,7 @@ export function StudioProjectsPanel({
                               ? isVi
                                 ? 'Chờ Luồng Trống'
                                 : 'Waiting for Slot'
-                              : isVi
-                              ? 'Đang chờ tài nguyên'
-                              : 'Waiting for Resources'}
+                              : recoveryCopy.statusProviderUnavailable}
                           </span>
                         )}
                         {proj.state !== 'completed' && proj.state !== 'cancelled' && (
@@ -920,7 +1057,7 @@ export function StudioProjectsPanel({
 
                   {/* Live Account Quota Tank OR Demo API Pay-As-You-Go Balance Status */}
                   {liveQuota && proj.state !== 'completed' && (
-                    isDemoEdition() && canonicalAcct?.credit.isPaygApi ? (
+                    canonicalAcct?.credit.isPaygApi ? (
                       <div
                         className="card"
                         style={{
@@ -1020,85 +1157,98 @@ export function StudioProjectsPanel({
 
                   {/* Always-visible Gate / Blocker placement goes immediately after pipeline & resource tanks */}
 
-                  {/* Paused — Live Canonical Blocker Diagnostics & Recovery Controls */}
-                  {proj.state === 'waiting_for_resources' && proj.pauseInfo && (() => {
+                  {/* Paused / Provider Recovery — Always-Accessible Diagnostics & Change AI Provider Controls */}
+                  {needsProviderRecovery && (() => {
                     const liveBlocker = canonicalAcct?.blockingReason ?? null;
                     const live5hRemaining =
                       canonicalAcct?.quota.sessionRemainingTokens ??
                       liveQuota?.fiveHour.quotaRemaining ??
-                      proj.pauseInfo.quotaRemaining;
+                      proj.pauseInfo?.quotaRemaining ??
+                      0;
                     const live5hTotal =
                       canonicalAcct?.quota.sessionTotalTokens ??
                       liveQuota?.fiveHour.quotaTotal ??
-                      proj.pauseInfo.quotaTotal;
+                      proj.pauseInfo?.quotaTotal ??
+                      0;
                     const liveResetAt =
-                      projRouterAutomatic && proj.pauseInfo.resetAt && proj.pauseInfo.resetAt > quotaNowMs
+                      projRouterAutomatic && proj.pauseInfo?.resetAt && proj.pauseInfo.resetAt > quotaNowMs
                         ? proj.pauseInfo.resetAt
                         : liveBlocker === 'weekly_quota_exhausted'
-                        ? canonicalAcct?.quota.weeklyResetAt ?? liveQuota?.weekly.resetAt ?? proj.pauseInfo.resetAt
+                        ? canonicalAcct?.quota.weeklyResetAt ?? liveQuota?.weekly.resetAt ?? proj.pauseInfo?.resetAt ?? null
                         : liveBlocker === 'session_quota_exhausted'
-                        ? canonicalAcct?.quota.sessionResetAt ?? liveQuota?.fiveHour.resetAt ?? proj.pauseInfo.resetAt
+                        ? canonicalAcct?.quota.sessionResetAt ?? liveQuota?.fiveHour.resetAt ?? proj.pauseInfo?.resetAt ?? null
                         : liveBlocker === 'cooldown_active'
-                        ? canonicalAcct?.restrictions.cooldownUntilMs ?? proj.pauseInfo.resetAt
-                        : proj.pauseInfo.resetAt ?? null;
+                        ? canonicalAcct?.restrictions.cooldownUntilMs ?? proj.pauseInfo?.resetAt ?? null
+                        : proj.pauseInfo?.resetAt ?? null;
+                    const isAccountMissingOrDeleted =
+                      isAssignedAcctRemoved ||
+                      proj.pauseInfo?.reason === 'account_removed' ||
+                      proj.pauseInfo?.reason === 'provider_reassignment_required' ||
+                      proj.providerRecoveryReason === 'account_deleted' ||
+                      proj.providerRecoveryReason === 'missing_reference';
                     const isCapReached = liveBlocker === 'monthly_spending_cap_reached';
-                    const isCreditLow = liveBlocker === 'insufficient_prepaid_credits';
+                    const isCreditLow =
+                      liveBlocker === 'insufficient_prepaid_credits' ||
+                      liveBlocker === 'insufficient_wallet_for_overage';
                     const hasEnoughTokensForNextTurn =
-                      (isDemoEdition() && canonicalAcct?.credit.isPaygApi) ||
-                      !proj.pauseInfo.requiredTokens ||
+                      Boolean(canonicalAcct?.credit.isPaygApi) ||
+                      !proj.pauseInfo?.requiredTokens ||
                       live5hRemaining >= proj.pauseInfo.requiredTokens;
-                    const isEligibleNow = Boolean(canonicalAcct?.eligible && hasEnoughTokensForNextTurn);
+                    const isEligibleNow =
+                      !isAccountMissingOrDeleted &&
+                      !isAssignedAcctInactive &&
+                      Boolean(canonicalAcct?.eligible && hasEnoughTokensForNextTurn);
                     const routerCheckedMultiple =
-                      projRouterAutomatic && (proj.pauseInfo.routerCheckedAccountsCount ?? 0) > 1;
+                      projRouterAutomatic && (proj.pauseInfo?.routerCheckedAccountsCount ?? 0) > 1;
                     const suggestedCap = isCapReached && canonicalAcct
                       ? Math.max(500, Math.ceil((canonicalAcct.restrictions.spentThisPeriodUsd + 150) / 100) * 100)
                       : 500;
+                    const origSnap = proj.originalProviderSnapshot;
+                    const origLabel = origSnap
+                      ? `${origSnap.providerName} — ${origSnap.accountDisplayName}${origSnap.modelName ? ` (${origSnap.modelName})` : ''}`
+                      : `${provName} — ${getAccountDisplayName(proj.accountId, state.aiCore.accounts)}`;
 
-                    const pauseTitle = isEligibleNow
-                      ? isVi
-                        ? 'Tài khoản đã sẵn sàng trở lại — Bấm Làm mới để tiếp tục'
-                        : 'Assigned Account Ready Again — Click Refresh to Resume'
+                    const pauseTitle = isAccountMissingOrDeleted
+                      ? proj.pauseInfo?.reason === 'account_removed' ||
+                        proj.providerRecoveryReason === 'account_deleted'
+                        ? recoveryCopy.bannerTitleAccountRemoved
+                        : recoveryCopy.bannerTitleProviderRequired
+                      : isEligibleNow
+                      ? recoveryCopy.statusReadyToResume
                       : routerCheckedMultiple
                       ? isVi
-                        ? `Tất cả ${proj.pauseInfo.routerCheckedAccountsCount} tài khoản khả dụng trong Router đang tạm hết tài nguyên`
-                        : `All ${proj.pauseInfo.routerCheckedAccountsCount} Eligible Router Accounts Currently Unavailable`
+                        ? `Tất cả ${proj.pauseInfo?.routerCheckedAccountsCount} tài khoản khả dụng trong Router đang tạm hết tài nguyên`
+                        : `All ${proj.pauseInfo?.routerCheckedAccountsCount} Eligible Router Accounts Currently Unavailable`
                       : isCapReached
                       ? isVi
                         ? 'Đã chạm Giới hạn Chi tiêu Tháng (Monthly Spending Cap)'
                         : 'Monthly Spending Cap Reached — Prepaid Credits Locked'
                       : isCreditLow
-                      ? isVi
-                        ? 'Số dư API Prepaid Credit không đủ'
-                        : 'Insufficient API Prepaid Credit Balance'
-                      : proj.pauseInfo.reason === 'subscription_inactive'
-                      ? isVi
-                        ? 'Gói đăng ký tháng đã hết hạn — Dự án tạm dừng'
-                        : 'Monthly subscription expired — Project paused'
-                      : proj.pauseInfo.reason === 'context_window_exceeded'
+                      ? recoveryCopy.statusBudgetExhausted
+                      : proj.pauseInfo?.reason === 'subscription_inactive' || isAssignedAcctInactive
+                      ? recoveryCopy.statusSubscriptionExpired
+                      : proj.pauseInfo?.reason === 'context_window_exceeded'
                       ? isVi
                         ? 'Vượt cửa sổ Ngữ cảnh Model — Dự án tạm dừng'
                         : 'Model Context Window Exceeded — Project paused'
-                      : proj.pauseInfo.reason === 'rate_limited'
-                      ? isVi
-                        ? 'Chạm giới hạn Tốc độ tạm thời (Rate Limit) — Đang chờ'
-                        : 'Temporary Rate Limit Reached — Waiting'
-                      : proj.pauseInfo.reason === 'model_unavailable' || proj.pauseInfo.reason === 'model_incompatible'
-                      ? isVi
-                        ? 'Model không khả dụng trên Tài khoản hiện tại'
-                        : 'Selected Model Unavailable on Account'
-                      : proj.pauseInfo.reason === 'account_unavailable' || proj.pauseInfo.reason === 'account_inactive'
-                      ? isVi
-                        ? 'Tài khoản AI hiện không khả dụng'
-                        : 'AI Account Unavailable'
-                      : proj.pauseInfo.reason === 'monthly_quota_exhausted'
-                      ? isVi
-                        ? 'Tạm dừng — Đã dùng hết Hạn mức Tuần / Tháng'
-                        : 'Paused — Weekly / Monthly Quota Exhausted'
-                      : isVi
-                      ? 'Tạm dừng — Không đủ hạn mức cho yêu cầu tiếp theo'
-                      : 'Project paused — Insufficient quota for next request';
+                      : proj.pauseInfo?.reason === 'rate_limited'
+                      ? recoveryCopy.statusRateLimited
+                      : proj.pauseInfo?.reason === 'model_unavailable' || proj.pauseInfo?.reason === 'model_incompatible'
+                      ? recoveryCopy.statusModelUnavailable
+                      : proj.pauseInfo?.reason === 'account_unavailable' || proj.pauseInfo?.reason === 'account_inactive'
+                      ? recoveryCopy.statusProviderUnavailable
+                      : proj.pauseInfo?.reason === 'monthly_quota_exhausted'
+                      ? recoveryCopy.statusQuotaExhausted
+                      : proj.interruptedTask
+                      ? recoveryCopy.statusInterruptedTask
+                      : recoveryCopy.bannerTitleProviderRequired;
 
-                    const pauseMessage = routerCheckedMultiple
+                    const pauseMessage = isAccountMissingOrDeleted
+                      ? proj.pauseInfo?.reason === 'account_removed' ||
+                        proj.providerRecoveryReason === 'account_deleted'
+                        ? recoveryCopy.bannerDescAccountRemoved
+                        : recoveryCopy.bannerDescProviderRequired
+                      : routerCheckedMultiple && proj.pauseInfo
                       ? isVi
                         ? `Router đã kiểm tra ${proj.pauseInfo.routerCheckedAccountsCount} tài khoản và chưa có tài khoản nào đủ hạn mức/credit cho lượt tiếp theo. Dự án sẽ tự động tiếp tục ngay khi tài khoản đầu tiên hồi phục.`
                         : sanitizeErrorForPlayer(proj.pauseInfo.message, state.locale).fullMessage
@@ -1106,15 +1256,19 @@ export function StudioProjectsPanel({
                       ? isVi
                         ? canonicalAcct.summaryVi
                         : canonicalAcct.summaryEn
-                      : sanitizeErrorForPlayer(proj.pauseInfo.message, state.locale).fullMessage;
+                      : proj.pauseInfo
+                      ? sanitizeErrorForPlayer(proj.pauseInfo.message, state.locale).fullMessage
+                      : recoveryCopy.bannerDescInterrupted;
 
-                    const pauseHint = routerCheckedMultiple && proj.pauseInfo.routerAccountSummaries?.length
+                    const pauseHint = isAccountMissingOrDeleted
+                      ? recoveryCopy.bannerPreservedNote
+                      : routerCheckedMultiple && proj.pauseInfo?.routerAccountSummaries?.length
                       ? proj.pauseInfo.routerAccountSummaries.join(' • ')
                       : canonicalAcct
                       ? isVi
                         ? canonicalAcct.actionHintVi
                         : canonicalAcct.actionHintEn
-                      : null;
+                      : recoveryCopy.bannerPreservedNote;
 
                     return (
                     <div
@@ -1172,14 +1326,21 @@ export function StudioProjectsPanel({
                       )}
                       <div style={{ fontSize: 12, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: 6 }}>
                         <div>
+                          <strong>{recoveryCopy.originalConfigLabel}:</strong> {origLabel}
+                        </div>
+                        <div>
+                          <strong>{recoveryCopy.progressPreservedLabel}:</strong>{' '}
+                          <span className="mono">{Math.round(proj.progressPct)}%</span> ({formatCompactTokens(proj.totalTokensUsed, state.locale)} • {formatUsdCost(proj.totalCostUsd, state.locale)})
+                        </div>
+                        <div>
                           <strong>{isVi ? 'Nhà cung cấp:' : 'Provider:'}</strong> {provName}
                         </div>
                         <div>
                           <strong>{isVi ? 'Tài khoản:' : 'Account:'}</strong>{' '}
-                          {getAccountDisplayName(proj.pauseInfo.accountId, state.aiCore.accounts)}
+                          {getAccountDisplayName(proj.pauseInfo?.accountId ?? proj.accountId, state.aiCore.accounts)}
                         </div>
                         <div>
-                          <strong>Model:</strong> <span className="mono">{getModelDisplayName(proj.pauseInfo.modelId, state.aiCore.models)}</span>
+                          <strong>Model:</strong> <span className="mono">{getModelDisplayName(proj.pauseInfo?.modelId ?? proj.mainModelId, state.aiCore.models)}</span>
                         </div>
                         <div>
                           <strong>{isVi ? 'Hạn mức 5g (Live):' : '5h Quota (Live):'}</strong>{' '}
@@ -1226,28 +1387,30 @@ export function StudioProjectsPanel({
                             </div>
                           </>
                         )}
+                        {!isAccountMissingOrDeleted && (
+                          <div>
+                            <strong>{isVi ? 'Reset tiếp theo:' : 'Next reset:'}</strong>{' '}
+                            <span className="mono">
+                              {liveResetAt && liveResetAt > quotaNowMs
+                                ? (() => {
+                                    const pd = formatResetDiagnostics(
+                                      liveResetAt,
+                                      quotaNowMs,
+                                      state.locale
+                                    );
+                                    return `${pd.nextResetLabel} (${isVi ? 'Còn' : 'in'} ${pd.countdownLabel})`;
+                                  })()
+                                : '--'}
+                            </span>
+                          </div>
+                        )}
                         <div>
-                          <strong>{isVi ? 'Reset tiếp theo:' : 'Next reset:'}</strong>{' '}
-                          <span className="mono">
-                            {liveResetAt && liveResetAt > quotaNowMs
-                              ? (() => {
-                                  const pd = formatResetDiagnostics(
-                                    liveResetAt,
-                                    quotaNowMs,
-                                    state.locale
-                                  );
-                                  return `${pd.nextResetLabel} (${isVi ? 'Còn' : 'in'} ${pd.countdownLabel})`;
-                                })()
-                              : '--'}
-                          </span>
-                        </div>
-                        <div>
-                          <strong>Checkpoint:</strong> {proj.pauseInfo.checkpointTaskName}
+                          <strong>Checkpoint:</strong> {proj.pauseInfo?.checkpointTaskName ?? proj.interruptedTask?.taskName ?? proj.state}
                         </div>
                       </div>
 
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                        {onRefreshAiAccountStatus && proj.accountId && (
+                        {onRefreshAiAccountStatus && proj.accountId && !isAccountMissingOrDeleted && (
                           <button
                             type="button"
                             className={`btn btn-sm ${isEligibleNow ? 'btn-primary' : 'btn-outline'}`}
@@ -1304,7 +1467,8 @@ export function StudioProjectsPanel({
 
                         <button
                           type="button"
-                          className="btn btn-outline btn-sm"
+                          data-testid={`change-ai-provider-btn-${proj.id}`}
+                          className={`btn btn-sm ${isAccountMissingOrDeleted ? 'btn-primary' : 'btn-outline'}`}
                           onClick={() => {
                             if (isSwitchOpen) {
                               setSwitchOpenForProjId(null);
@@ -1317,10 +1481,16 @@ export function StudioProjectsPanel({
                           }}
                         >
                           <RefreshCw size={12} />
-                          {isVi ? 'Đổi Tài khoản Thủ công' : 'Switch Account Manually'}
+                          {recoveryCopy.changeProviderAction}
                         </button>
 
-                        {onWaitForQuotaReset && !proj.pauseInfo.waitingForReset && !isCapReached && !isCreditLow && (
+                        {onWaitForQuotaReset &&
+                          proj.pauseInfo &&
+                          !proj.pauseInfo.waitingForReset &&
+                          !isCapReached &&
+                          !isCreditLow &&
+                          !isAccountMissingOrDeleted &&
+                          !isAssignedAcctInactive && (
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
@@ -1331,7 +1501,7 @@ export function StudioProjectsPanel({
                           </button>
                         )}
 
-                        {proj.pauseInfo.waitingForReset && (
+                        {proj.pauseInfo?.waitingForReset && (
                           <span className="pill pill-teal" style={{ fontSize: 11.5 }}>
                             <Clock size={12} />{' '}
                             {isVi
@@ -1339,7 +1509,59 @@ export function StudioProjectsPanel({
                               : 'Waiting for quota reset — auto-resume armed'}
                           </span>
                         )}
+
+                        {onCancelProject && (
+                          <button
+                            type="button"
+                            data-testid={`cancel-project-btn-${proj.id}`}
+                            className="btn btn-ghost btn-sm"
+                            style={{ marginLeft: 'auto', color: 'var(--status-danger-text)' }}
+                            onClick={() => setCancelConfirmProjId(proj.id)}
+                          >
+                            {recoveryCopy.cancelProjectAction}
+                          </button>
+                        )}
                       </div>
+
+                      {cancelConfirmProjId === proj.id && onCancelProject && (
+                        <div
+                          className="inset-panel"
+                          style={{
+                            border: '1px solid var(--status-danger-border)',
+                            background: 'var(--status-danger-bg)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 10,
+                            flexWrap: 'wrap',
+                            fontSize: 12,
+                          }}
+                        >
+                          <div>
+                            <strong>{recoveryCopy.cancelProjectConfirmTitle}</strong>{' '}
+                            <span>{recoveryCopy.cancelProjectConfirmBody}</span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => setCancelConfirmProjId(null)}
+                            >
+                              {recoveryCopy.cancelLabel}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => {
+                                onCancelProject(proj.id);
+                                setCancelConfirmProjId(null);
+                              }}
+                            >
+                              {recoveryCopy.cancelProjectConfirmYes}
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {isSwitchOpen && (
                         <div
@@ -1355,23 +1577,19 @@ export function StudioProjectsPanel({
                         >
                           {switchCandidates.length === 0 ? (
                             <div style={{ fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                              <span>
-                                {isVi
-                                  ? 'Chưa có tài khoản thay thế. Hãy mua thêm tài khoản ở Cửa hàng Nhà cung cấp.'
-                                  : 'No alternative account owned yet. Purchase one in the Provider Store.'}
-                              </span>
+                              <span>{recoveryCopy.noCompatibleAccountNote}</span>
                               <button
                                 type="button"
                                 className="btn btn-outline btn-sm"
                                 onClick={onOpenAiWindow}
                               >
-                                {isVi ? 'Mở Cửa hàng Nhà cung cấp' : 'Open Provider Store'}
+                                {recoveryCopy.openProviderStoreAction}
                               </button>
                             </div>
                           ) : (
                             <>
                               <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
-                                <strong>{isVi ? 'Chọn Tài khoản đích (cùng hoặc khác Nhà cung cấp):' : 'Select Target Account:'}</strong>
+                                <strong>{recoveryCopy.selectTargetAccountLabel}</strong>
                                 <select
                                   value={chosenSwitchAcct?.id ?? ''}
                                   onChange={(e) => {
@@ -1384,9 +1602,8 @@ export function StudioProjectsPanel({
                                     const q = getAccountQuotaStatus(state.aiCore, cand.id, quotaNowMs);
                                     const pName = PROVIDER_REGISTRY[cand.providerId]?.name ?? cand.providerId;
                                     const isCandPayg =
-                                      isDemoEdition() &&
-                                      (cand.budget.billingModel === 'pay_as_you_go_api' ||
-                                        typeof cand.budget.prepaidCreditBalanceUsd === 'number');
+                                      cand.budget.billingModel === 'pay_as_you_go_api' ||
+                                      typeof cand.budget.prepaidCreditBalanceUsd === 'number';
                                     return (
                                       <option key={cand.id} value={cand.id}>
                                         {isCandPayg
@@ -1398,12 +1615,16 @@ export function StudioProjectsPanel({
                                 </select>
                               </label>
 
+                              {chosenSwitchBlockReason && (
+                                <div style={{ fontSize: 11.5, color: 'var(--status-danger-text)', fontWeight: 700 }}>
+                                  {chosenSwitchBlockReason}
+                                </div>
+                              )}
+
                               {chosenSwitchAcct && !supportsCurrentModel && (
                                 <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12 }}>
                                   <span style={{ color: 'var(--amber-dark)', fontWeight: 700 }}>
-                                    {isVi
-                                      ? `Tài khoản đích (${getProviderDisplayName(chosenSwitchAcct.providerId)}) không hỗ trợ ${getModelDisplayName(proj.mainModelId, state.aiCore.models)}. Vui lòng chọn model tương thích:`
-                                      : `Target account does not support ${getModelDisplayName(proj.mainModelId, state.aiCore.models)}. Choose a compatible model:`}
+                                    {recoveryCopy.selectModelLabel} ({getProviderDisplayName(chosenSwitchAcct.providerId)})
                                   </span>
                                   <select
                                     value={resolvedSwitchModel}
@@ -1425,17 +1646,19 @@ export function StudioProjectsPanel({
                                   className="btn btn-ghost btn-sm"
                                   onClick={() => setSwitchOpenForProjId(null)}
                                 >
-                                  {isVi ? 'Hủy' : 'Cancel'}
+                                  {recoveryCopy.cancelLabel}
                                 </button>
                                 <button
                                   type="button"
+                                  data-testid={`confirm-reassign-btn-${proj.id}`}
                                   className="btn-dev-primary btn-sm"
                                   disabled={
                                     !chosenSwitchAcct ||
+                                    Boolean(chosenSwitchBlockReason) ||
                                     (!supportsCurrentModel && !resolvedSwitchModel)
                                   }
                                   onClick={() => {
-                                    if (!chosenSwitchAcct) return;
+                                    if (!chosenSwitchAcct || chosenSwitchBlockReason) return;
                                     onSwitchProjectAccount?.(
                                       proj.id,
                                       chosenSwitchAcct.id,
@@ -1444,13 +1667,9 @@ export function StudioProjectsPanel({
                                     setSwitchOpenForProjId(null);
                                   }}
                                 >
-                                  {supportsCurrentModel
-                                    ? isVi
-                                      ? `Chuyển sang ${chosenSwitchAcct?.displayName} & Tiếp tục (Giữ ${getModelDisplayName(proj.mainModelId, state.aiCore.models)})`
-                                      : `Switch & Resume (${getModelDisplayName(proj.mainModelId, state.aiCore.models)})`
-                                    : isVi
-                                    ? `Chuyển & Tiếp tục với ${getModelDisplayName(resolvedSwitchModel, state.aiCore.models)}`
-                                    : `Switch & Resume with ${getModelDisplayName(resolvedSwitchModel, state.aiCore.models)}`}
+                                  {proj.interruptedTask
+                                    ? recoveryCopy.retryInterruptedAction
+                                    : recoveryCopy.confirmReassignAction}
                                 </button>
                               </div>
                             </>
@@ -1491,19 +1710,53 @@ export function StudioProjectsPanel({
                           </div>
                         )}
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
-                        {locGate.options.map((opt, idx) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            className={`btn btn-sm ${
-                              idx === 0 ? 'btn-dev-primary' : 'btn-outline'
-                            }`}
-                            onClick={() => onSubmitHumanGate(proj.id, opt.id)}
-                            title={opt.impactSummary}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                        {locGate.options.map((opt, idx) => {
+                          const gateComp = isDemoEdition()
+                            ? evaluateGateOptionCompetency(
+                                proj.activeGate!.gateType,
+                                opt.id,
+                                state.academy,
+                                state.skills
+                              )
+                            : null;
+                          const isLocked = Boolean(gateComp && !gateComp.unlocked && gateComp.missing.length > 0);
+                          const firstMiss = gateComp?.missing[0];
+                          const compCopy = getCompetencyUiCopy(state.locale);
+                          return (
+                            <div
+                              key={opt.id}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}
+                            >
+                              <button
+                                type="button"
+                                className={`btn btn-sm ${
+                                  idx === 0 && !isLocked ? 'btn-dev-primary' : 'btn-outline'
+                                }`}
+                                disabled={isLocked}
+                                onClick={() => onSubmitHumanGate(proj.id, opt.id)}
+                                title={
+                                  isLocked && firstMiss
+                                    ? `${compCopy.requiresLesson}: ${isVi ? firstMiss.lessonTitleVi : firstMiss.lessonTitleEn}`
+                                    : opt.impactSummary
+                                }
+                                style={isLocked ? { opacity: 0.65 } : undefined}
+                              >
+                                {isLocked ? '🔒 ' : ''}
+                                {opt.label}
+                              </button>
+                              {isLocked && firstMiss && onOpenAcademyConcept && (
+                                <button
+                                  type="button"
+                                  className="btn btn-xs btn-secondary"
+                                  onClick={() => onOpenAcademyConcept(firstMiss.conceptId)}
+                                  title={isVi ? firstMiss.lessonTitleVi : firstMiss.lessonTitleEn}
+                                >
+                                  {compCopy.learnInAcademy}: {isVi ? firstMiss.lessonTitleVi : firstMiss.lessonTitleEn}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                     );
@@ -2655,8 +2908,7 @@ export function StudioProjectsPanel({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', color: 'var(--text-secondary)' }}>
                 <Clock size={13} color="var(--status-success-text)" />
                 <span>
-                  {isDemoEdition() &&
-                  selectedAccount &&
+                  {selectedAccount &&
                   (selectedAccount.budget.billingModel === 'pay_as_you_go_api' ||
                     typeof selectedAccount.budget.prepaidCreditBalanceUsd === 'number') ? (
                     <>
@@ -2694,16 +2946,6 @@ export function StudioProjectsPanel({
                   {formatCompactTokens(preflight.highReworkTokens ?? preflight.estimatedTokensMax, state.locale)}
                 </span>
               </div>
-              {(() => {
-                const localizedRisks = isVi
-                  ? preflight.riskFactorsVi ?? preflight.riskFactors
-                  : preflight.riskFactorsEn ?? preflight.riskFactors;
-                return localizedRisks && localizedRisks.length > 0 ? (
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                    {localizedRisks.join(' • ')}
-                  </div>
-                ) : null;
-              })()}
               {!preflight.ok && (
                 <div style={{ color: 'var(--status-warning-text)', fontWeight: 700, marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
                   {(preflight.issues.length > 0
@@ -2717,33 +2959,103 @@ export function StudioProjectsPanel({
                   ))}
                 </div>
               )}
+              {(() => {
+                const setupComp = isDemoEdition()
+                  ? evaluateProjectSetupCompetencies(
+                      {
+                        scope: setupConfig.scope,
+                        priority: setupConfig.priority,
+                        qualityTarget: setupConfig.qualityTarget,
+                        monetizationModel: setupConfig.monetizationModel,
+                        autonomyMode: setupConfig.autonomyMode,
+                      },
+                      state.academy,
+                      state.skills
+                    )
+                  : null;
+                if (!setupComp || setupComp.ok || setupComp.missing.length === 0) return null;
+                const compCopy = getCompetencyUiCopy(state.locale);
+                const firstMiss = setupComp.missing[0];
+                return (
+                  <div
+                    data-testid="setup-competency-blocker"
+                    style={{
+                      marginTop: 6,
+                      padding: '8px 10px',
+                      borderRadius: 9,
+                      background: 'var(--status-warning-bg)',
+                      border: '1px solid var(--status-warning-border)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, color: 'var(--status-warning-text)' }}>
+                      <strong>🔒 {compCopy.requiresLesson}:</strong>{' '}
+                      {setupComp.missing
+                        .map((m) => (isVi ? m.lessonTitleVi : m.lessonTitleEn))
+                        .join(' • ')}
+                    </div>
+                    {onOpenAcademyConcept && (
+                      <button
+                        type="button"
+                        className="btn btn-xs btn-secondary"
+                        onClick={() => onOpenAcademyConcept(firstMiss.conceptId)}
+                      >
+                        {compCopy.learnInAcademy}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
-            <button
-              type="button"
-              data-testid="launch-studio-project-btn"
-              className="btn-dev-primary btn-md"
-              disabled={!preflight.ok || demoLaunchBlocked}
-              onClick={() => {
-                if (demoLaunchBlocked) return;
-                onLaunchProject(setupConfig);
-              }}
-            >
-              <Rocket size={15} />
-              {demoCompleted
-                ? isVi
-                  ? 'Demo đã hoàn thành (2/2)'
-                  : 'Demo Completed (2/2)'
-                : demoBusy
-                ? isVi
-                  ? 'Đang có 1 dự án chạy'
-                  : '1 Active Project Running'
-                : demoCategoryBlocked
-                ? DEMO_UNAVAILABLE_LABEL
-                : isVi
-                ? 'Bắt đầu Dự án AI'
-                : 'Launch AI Project'}
-            </button>
+            {(() => {
+              const setupCompBlocked =
+                isDemoEdition() &&
+                !evaluateProjectSetupCompetencies(
+                  {
+                    scope: setupConfig.scope,
+                    priority: setupConfig.priority,
+                    qualityTarget: setupConfig.qualityTarget,
+                    monetizationModel: setupConfig.monetizationModel,
+                    autonomyMode: setupConfig.autonomyMode,
+                  },
+                  state.academy,
+                  state.skills
+                ).ok;
+              return (
+                <button
+                  type="button"
+                  data-testid="launch-studio-project-btn"
+                  className="btn-dev-primary btn-md"
+                  disabled={!preflight.ok || demoLaunchBlocked || setupCompBlocked}
+                  onClick={() => {
+                    if (demoLaunchBlocked || setupCompBlocked) return;
+                    onLaunchProject(setupConfig);
+                  }}
+                >
+                  <Rocket size={15} />
+                  {demoCompleted
+                    ? isVi
+                      ? 'Demo đã hoàn thành (2/2)'
+                      : 'Demo Completed (2/2)'
+                    : demoBusy
+                    ? isVi
+                      ? 'Đang có 1 dự án chạy'
+                      : '1 Active Project Running'
+                    : demoCategoryBlocked
+                    ? DEMO_UNAVAILABLE_LABEL
+                    : setupCompBlocked
+                    ? getCompetencyUiCopy(state.locale).requiresLesson
+                    : isVi
+                    ? 'Bắt đầu Dự án AI'
+                    : 'Launch AI Project'}
+                </button>
+              );
+            })()}
           </div>
         </div>
       </div>

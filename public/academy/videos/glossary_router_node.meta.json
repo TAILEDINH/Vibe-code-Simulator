@@ -2,139 +2,188 @@
   "videoId": "vid_glossary_router_node",
   "lessonId": "glossary_router_node",
   "slug": "glossary_router_node",
-  "contentVersion": 2,
+  "contentVersion": 3,
   "aspectRatio": "16:9",
   "resolution": "1280x720",
   "fps": 24,
-  "durationSec": 27.0,
+  "durationSec": 42.17,
   "narrationLang": "en",
+  "narrationVoice": "en-US-ChristopherNeural",
   "subtitleLanguages": [
     "en",
     "vi"
   ],
   "chapters": [
     {
-      "id": "s1_central_switch",
+      "id": "scene_1_s1_central_switch_seg_1",
       "sceneNumber": 1,
-      "titleEn": "1. One Policy Gateway Across All Accounts",
-      "titleVi": "1. Cổng điều phối trung tâm cho mọi tài khoản",
+      "titleEn": "1. Central AI Traffic Switchboard",
+      "titleVi": "1. Tổng đài điều hướng lưu lượng AI trung tâm",
       "startSec": 0.0,
-      "endSec": 9.0,
-      "learningPurposeEn": "Inspects model, quota & latency live",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "endSec": 7.125,
+      "learningPurposeEn": "Introduces the AI Router as a single entry gateway to multiple models.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "ROUTER",
         "GATEWAY"
       ]
     },
     {
-      "id": "s2_smart_failover",
+      "id": "scene_2_s1_central_switch_seg_2",
       "sceneNumber": 2,
-      "titleEn": "2. Automatic Failover Around Saturated Nodes",
-      "titleVi": "2. Tự động chuyển hướng khỏi tài khoản quá tải",
-      "startSec": 9.0,
-      "endSec": 18.0,
-      "learningPurposeEn": "Detects 429 limits & exhausted pools",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "titleEn": "2. Dynamic Task-to-Model Classification",
+      "titleVi": "2. Phân loại tác vụ sang đúng tầng Model",
+      "startSec": 7.125,
+      "endSec": 14.792,
+      "learningPurposeEn": "Routes cheap drafts to fast models and hard architecture to frontier models.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "FAILOVER",
-        "RATE_LIMIT"
+        "CLASSIFY",
+        "TIERING"
       ]
     },
     {
-      "id": "s3_zero_downtime",
+      "id": "scene_3_s2_smart_failover_seg_1",
       "sceneNumber": 3,
-      "titleEn": "3. Continuous Multi-Project Throughput",
-      "titleVi": "3. Vận hành đa dự án liên tục không gián đoạn",
-      "startSec": 18.0,
-      "endSec": 27.0,
-      "learningPurposeEn": "Eliminates manual babysitting",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "titleEn": "3. Automatic Outage & Rate-Limit Failover",
+      "titleVi": "3. Tự động chuyển mạch khi gặp lỗi hoặc quá tải",
+      "startSec": 14.792,
+      "endSec": 21.917,
+      "learningPurposeEn": "Reroutes requests instantly around 429 or 503 provider failures.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
-        "THROUGHPUT",
-        "RELIABILITY"
+        "FAILOVER",
+        "UPTIME"
+      ]
+    },
+    {
+      "id": "scene_4_s2_smart_failover_seg_2",
+      "sceneNumber": 4,
+      "titleEn": "4. Latency & Cost Optimization Telemetry",
+      "titleVi": "4. Tối ưu độ trễ và chi phí theo thời gian thực",
+      "startSec": 21.917,
+      "endSec": 28.5,
+      "learningPurposeEn": "Tracks cost per request and p95 latency savings from smart routing.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "COST",
+        "LATENCY"
+      ]
+    },
+    {
+      "id": "scene_5_s3_zero_downtime_seg_1",
+      "sceneNumber": 5,
+      "titleEn": "5. Unified Policy & Fallback Controls",
+      "titleVi": "5. Quy tắc định tuyến & Chính sách dự phòng tập trung",
+      "startSec": 28.5,
+      "endSec": 35.625,
+      "learningPurposeEn": "Shows declarative routing rules without hardcoding model IDs in apps.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "POLICY",
+        "ABSTRACTION"
+      ]
+    },
+    {
+      "id": "scene_6_s3_zero_downtime_seg_2",
+      "sceneNumber": 6,
+      "titleEn": "6. Resilient Multi-Model Architecture",
+      "titleVi": "6. Kiến trúc đa Model bền vững cho Studio",
+      "startSec": 35.625,
+      "endSec": 42.167,
+      "learningPurposeEn": "Summarizes how routing keeps quality high and budgets predictable.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "RESILIENCE",
+        "SCALE"
       ]
     }
   ],
   "segments": [
     {
       "id": "s1_central_switch_seg_1",
-      "sceneId": "s1_central_switch",
-      "startSec": 0.2,
-      "endSec": 4.4,
+      "sceneId": "scene_1_s1_central_switch_seg_1",
+      "startSec": 0.25,
+      "endSec": 6.466,
       "placement": "bottom",
       "en": {
         "text": "An AI Routing Hub sits between your studio workflows and every connected provider account.",
         "words": [
           {
             "text": "An",
-            "startSec": 0.2,
-            "endSec": 0.308
+            "startSec": 0.35,
+            "endSec": 0.575
           },
           {
             "text": "AI",
-            "startSec": 0.318,
-            "endSec": 0.427
+            "startSec": 0.588,
+            "endSec": 1.062
           },
           {
             "text": "Routing",
-            "startSec": 0.437,
-            "endSec": 0.816
+            "startSec": 1.075,
+            "endSec": 1.45,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "Hub",
-            "startSec": 0.826,
-            "endSec": 0.989
+            "startSec": 1.462,
+            "endSec": 1.737
           },
           {
             "text": "sits",
-            "startSec": 0.999,
-            "endSec": 1.216
+            "startSec": 1.75,
+            "endSec": 2.087
           },
           {
             "text": "between",
-            "startSec": 1.226,
-            "endSec": 1.605
+            "startSec": 2.1,
+            "endSec": 2.425
           },
           {
             "text": "your",
-            "startSec": 1.615,
-            "endSec": 1.832
+            "startSec": 2.438,
+            "endSec": 2.562
           },
           {
             "text": "studio",
-            "startSec": 1.842,
-            "endSec": 2.167
+            "startSec": 2.575,
+            "endSec": 3.025
           },
           {
             "text": "workflows",
-            "startSec": 2.177,
-            "endSec": 2.665
+            "startSec": 3.038,
+            "endSec": 3.675
           },
           {
             "text": "and",
-            "startSec": 2.675,
-            "endSec": 2.838
+            "startSec": 3.688,
+            "endSec": 3.862
           },
           {
             "text": "every",
-            "startSec": 2.848,
-            "endSec": 3.119
+            "startSec": 3.875,
+            "endSec": 4.138
           },
           {
             "text": "connected",
-            "startSec": 3.129,
-            "endSec": 3.617
+            "startSec": 4.15,
+            "endSec": 4.613
           },
           {
             "text": "provider",
-            "startSec": 3.627,
-            "endSec": 4.061
+            "startSec": 4.625,
+            "endSec": 5.075,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "account.",
-            "startSec": 4.071,
-            "endSec": 4.4
+            "startSec": 5.088,
+            "endSec": 5.588,
+            "isKeyword": true,
+            "highlight": "teal"
           }
         ]
       },
@@ -143,170 +192,176 @@
         "words": [
           {
             "text": "AI",
-            "startSec": 0.2,
-            "endSec": 0.331
+            "startSec": 0.25,
+            "endSec": 0.446
           },
           {
             "text": "Router",
-            "startSec": 0.341,
-            "endSec": 0.733
+            "startSec": 0.454,
+            "endSec": 1.042
           },
           {
             "text": "nằm",
-            "startSec": 0.743,
-            "endSec": 0.939
+            "startSec": 1.05,
+            "endSec": 1.344
           },
           {
             "text": "giữa",
-            "startSec": 0.949,
-            "endSec": 1.211
+            "startSec": 1.352,
+            "endSec": 1.744
           },
           {
             "text": "quy",
-            "startSec": 1.221,
-            "endSec": 1.417
+            "startSec": 1.752,
+            "endSec": 2.047
           },
           {
             "text": "trình",
-            "startSec": 1.427,
-            "endSec": 1.754
+            "startSec": 2.055,
+            "endSec": 2.545
           },
           {
             "text": "studio",
-            "startSec": 1.764,
-            "endSec": 2.157
+            "startSec": 2.553,
+            "endSec": 3.141
           },
           {
             "text": "và",
-            "startSec": 2.167,
-            "endSec": 2.297
+            "startSec": 3.149,
+            "endSec": 3.345
           },
           {
             "text": "toàn",
-            "startSec": 2.307,
-            "endSec": 2.569
+            "startSec": 3.353,
+            "endSec": 3.745
           },
           {
             "text": "bộ",
-            "startSec": 2.579,
-            "endSec": 2.71
+            "startSec": 3.753,
+            "endSec": 3.949
           },
           {
             "text": "tài",
-            "startSec": 2.72,
-            "endSec": 2.916
+            "startSec": 3.957,
+            "endSec": 4.251
           },
           {
             "text": "khoản",
-            "startSec": 2.926,
-            "endSec": 3.253
+            "startSec": 4.259,
+            "endSec": 4.749
           },
           {
             "text": "nhà",
-            "startSec": 3.263,
-            "endSec": 3.459
+            "startSec": 4.757,
+            "endSec": 5.052
           },
           {
             "text": "cung",
-            "startSec": 3.469,
-            "endSec": 3.731
+            "startSec": 5.06,
+            "endSec": 5.452
           },
           {
             "text": "cấp",
-            "startSec": 3.741,
-            "endSec": 3.937
+            "startSec": 5.46,
+            "endSec": 5.754
           },
           {
             "text": "AI",
-            "startSec": 3.947,
-            "endSec": 4.078
+            "startSec": 5.762,
+            "endSec": 5.958
           },
           {
             "text": "của",
-            "startSec": 4.088,
-            "endSec": 4.284
+            "startSec": 5.966,
+            "endSec": 6.26
           },
           {
             "text": "bạn.",
-            "startSec": 4.294,
-            "endSec": 4.4
+            "startSec": 6.268,
+            "endSec": 6.466
           }
         ]
       }
     },
     {
       "id": "s1_central_switch_seg_2",
-      "sceneId": "s1_central_switch",
-      "startSec": 4.6,
-      "endSec": 8.7,
+      "sceneId": "scene_2_s1_central_switch_seg_2",
+      "startSec": 7.375,
+      "endSec": 14.143,
       "placement": "bottom",
       "en": {
         "text": "Before dispatching a prompt, it verifies quota health, concurrency slots, and credit limits.",
         "words": [
           {
             "text": "Before",
-            "startSec": 4.6,
-            "endSec": 4.913
+            "startSec": 7.475,
+            "endSec": 7.862
           },
           {
             "text": "dispatching",
-            "startSec": 4.923,
-            "endSec": 5.498
+            "startSec": 7.875,
+            "endSec": 8.463
           },
           {
             "text": "a",
-            "startSec": 5.508,
-            "endSec": 5.612
+            "startSec": 8.475,
+            "endSec": 8.537
           },
           {
             "text": "prompt,",
-            "startSec": 5.622,
-            "endSec": 5.935
+            "startSec": 8.55,
+            "endSec": 9.025
           },
           {
             "text": "it",
-            "startSec": 5.945,
-            "endSec": 6.05
+            "startSec": 9.25,
+            "endSec": 9.35
           },
           {
             "text": "verifies",
-            "startSec": 6.06,
-            "endSec": 6.477
+            "startSec": 9.363,
+            "endSec": 9.988
           },
           {
             "text": "quota",
-            "startSec": 6.487,
-            "endSec": 6.748
+            "startSec": 10.0,
+            "endSec": 10.312,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "health,",
-            "startSec": 6.758,
-            "endSec": 7.072
+            "startSec": 10.325,
+            "endSec": 10.712
           },
           {
             "text": "concurrency",
-            "startSec": 7.082,
-            "endSec": 7.656
+            "startSec": 10.912,
+            "endSec": 11.525,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "slots,",
-            "startSec": 7.666,
-            "endSec": 7.927
+            "startSec": 11.537,
+            "endSec": 12.025
           },
           {
             "text": "and",
-            "startSec": 7.937,
-            "endSec": 8.094
+            "startSec": 12.213,
+            "endSec": 12.375
           },
           {
             "text": "credit",
-            "startSec": 8.104,
-            "endSec": 8.417
+            "startSec": 12.387,
+            "endSec": 12.75,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "limits.",
-            "startSec": 8.427,
-            "endSec": 8.7
+            "startSec": 12.762,
+            "endSec": 13.262
           }
         ]
       },
@@ -315,185 +370,189 @@
         "words": [
           {
             "text": "Trước",
-            "startSec": 4.6,
-            "endSec": 4.914
+            "startSec": 7.375,
+            "endSec": 7.901
           },
           {
             "text": "mỗi",
-            "startSec": 4.924,
-            "endSec": 5.112
+            "startSec": 7.909,
+            "endSec": 8.224
           },
           {
             "text": "lệnh",
-            "startSec": 5.122,
-            "endSec": 5.374
+            "startSec": 8.232,
+            "endSec": 8.652
           },
           {
             "text": "gọi,",
-            "startSec": 5.384,
-            "endSec": 5.572
+            "startSec": 8.66,
+            "endSec": 8.976
           },
           {
             "text": "trạm",
-            "startSec": 5.582,
-            "endSec": 5.833
+            "startSec": 8.984,
+            "endSec": 9.404
           },
           {
             "text": "kiểm",
-            "startSec": 5.843,
-            "endSec": 6.095
+            "startSec": 9.412,
+            "endSec": 9.833
           },
           {
             "text": "tra",
-            "startSec": 6.105,
-            "endSec": 6.293
+            "startSec": 9.841,
+            "endSec": 10.156
           },
           {
             "text": "sức",
-            "startSec": 6.303,
-            "endSec": 6.492
+            "startSec": 10.164,
+            "endSec": 10.48
           },
           {
             "text": "khỏe",
-            "startSec": 6.502,
-            "endSec": 6.753
+            "startSec": 10.488,
+            "endSec": 10.908
           },
           {
             "text": "quota,",
-            "startSec": 6.763,
-            "endSec": 7.077
+            "startSec": 10.916,
+            "endSec": 11.442
           },
           {
             "text": "khe",
-            "startSec": 7.087,
-            "endSec": 7.275
+            "startSec": 11.45,
+            "endSec": 11.765
           },
           {
             "text": "đồng",
-            "startSec": 7.285,
-            "endSec": 7.537
+            "startSec": 11.773,
+            "endSec": 12.194
           },
           {
             "text": "thời",
-            "startSec": 7.547,
-            "endSec": 7.798
+            "startSec": 12.202,
+            "endSec": 12.622
           },
           {
             "text": "và",
-            "startSec": 7.808,
-            "endSec": 7.933
+            "startSec": 12.63,
+            "endSec": 12.84
           },
           {
             "text": "hạn",
-            "startSec": 7.943,
-            "endSec": 8.132
+            "startSec": 12.848,
+            "endSec": 13.164
           },
           {
             "text": "mức",
-            "startSec": 8.142,
-            "endSec": 8.33
+            "startSec": 13.172,
+            "endSec": 13.487
           },
           {
             "text": "tín",
-            "startSec": 8.34,
-            "endSec": 8.529
+            "startSec": 13.495,
+            "endSec": 13.81
           },
           {
             "text": "dụng.",
-            "startSec": 8.539,
-            "endSec": 8.7
+            "startSec": 13.818,
+            "endSec": 14.143
           }
         ]
       }
     },
     {
       "id": "s2_smart_failover_seg_1",
-      "sceneId": "s2_smart_failover",
-      "startSec": 9.2,
-      "endSec": 13.5,
+      "sceneId": "scene_3_s2_smart_failover_seg_1",
+      "startSec": 15.042,
+      "endSec": 21.282,
       "placement": "bottom",
       "en": {
         "text": "When one account hits a rate limit or runs dry, an authorized router diverts calls cleanly.",
         "words": [
           {
             "text": "When",
-            "startSec": 9.2,
-            "endSec": 9.425
+            "startSec": 15.142,
+            "endSec": 15.367
           },
           {
             "text": "one",
-            "startSec": 9.435,
-            "endSec": 9.604
+            "startSec": 15.38,
+            "endSec": 15.555
           },
           {
             "text": "account",
-            "startSec": 9.614,
-            "endSec": 10.008
+            "startSec": 15.567,
+            "endSec": 15.917,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "hits",
-            "startSec": 10.018,
-            "endSec": 10.243
+            "startSec": 15.929,
+            "endSec": 16.13
           },
           {
             "text": "a",
-            "startSec": 10.253,
-            "endSec": 10.365
+            "startSec": 16.142,
+            "endSec": 16.204
           },
           {
             "text": "rate",
-            "startSec": 10.375,
-            "endSec": 10.6
+            "startSec": 16.217,
+            "endSec": 16.517
           },
           {
             "text": "limit",
-            "startSec": 10.61,
-            "endSec": 10.892
+            "startSec": 16.529,
+            "endSec": 16.854
           },
           {
             "text": "or",
-            "startSec": 10.902,
-            "endSec": 11.014
+            "startSec": 16.867,
+            "endSec": 17.03
           },
           {
             "text": "runs",
-            "startSec": 11.024,
-            "endSec": 11.249
+            "startSec": 17.042,
+            "endSec": 17.317
           },
           {
             "text": "dry,",
-            "startSec": 11.259,
-            "endSec": 11.428
+            "startSec": 17.329,
+            "endSec": 17.68
           },
           {
             "text": "an",
-            "startSec": 11.438,
-            "endSec": 11.551
+            "startSec": 17.954,
+            "endSec": 18.055
           },
           {
             "text": "authorized",
-            "startSec": 11.561,
-            "endSec": 12.123
+            "startSec": 18.067,
+            "endSec": 18.68
           },
           {
             "text": "router",
-            "startSec": 12.133,
-            "endSec": 12.471
+            "startSec": 18.692,
+            "endSec": 18.992,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "diverts",
-            "startSec": 12.481,
-            "endSec": 12.875
+            "startSec": 19.005,
+            "endSec": 19.492
           },
           {
             "text": "calls",
-            "startSec": 12.885,
-            "endSec": 13.166
+            "startSec": 19.505,
+            "endSec": 19.842
           },
           {
             "text": "cleanly.",
-            "startSec": 13.176,
-            "endSec": 13.5
+            "startSec": 19.855,
+            "endSec": 20.417
           }
         ]
       },
@@ -502,190 +561,196 @@
         "words": [
           {
             "text": "Khi",
-            "startSec": 9.2,
-            "endSec": 9.383
+            "startSec": 15.042,
+            "endSec": 15.312
           },
           {
             "text": "một",
-            "startSec": 9.393,
-            "endSec": 9.577
+            "startSec": 15.32,
+            "endSec": 15.589
           },
           {
             "text": "tài",
-            "startSec": 9.587,
-            "endSec": 9.77
+            "startSec": 15.597,
+            "endSec": 15.867
           },
           {
             "text": "khoản",
-            "startSec": 9.78,
-            "endSec": 10.086
+            "startSec": 15.875,
+            "endSec": 16.324
           },
           {
             "text": "chạm",
-            "startSec": 10.096,
-            "endSec": 10.341
+            "startSec": 16.332,
+            "endSec": 16.691
           },
           {
             "text": "trần",
-            "startSec": 10.351,
-            "endSec": 10.596
+            "startSec": 16.699,
+            "endSec": 17.059
           },
           {
             "text": "tốc",
-            "startSec": 10.606,
-            "endSec": 10.789
+            "startSec": 17.067,
+            "endSec": 17.336
           },
           {
             "text": "độ",
-            "startSec": 10.799,
-            "endSec": 10.921
+            "startSec": 17.344,
+            "endSec": 17.524
           },
           {
             "text": "hay",
-            "startSec": 10.931,
-            "endSec": 11.115
+            "startSec": 17.532,
+            "endSec": 17.802
           },
           {
             "text": "cạn",
-            "startSec": 11.125,
-            "endSec": 11.308
+            "startSec": 17.81,
+            "endSec": 18.079
           },
           {
             "text": "quota,",
-            "startSec": 11.318,
-            "endSec": 11.624
+            "startSec": 18.087,
+            "endSec": 18.536
           },
           {
             "text": "router",
-            "startSec": 11.634,
-            "endSec": 12.001
+            "startSec": 18.544,
+            "endSec": 19.084
           },
           {
             "text": "được",
-            "startSec": 12.011,
-            "endSec": 12.256
+            "startSec": 19.092,
+            "endSec": 19.451
           },
           {
             "text": "cấp",
-            "startSec": 12.266,
-            "endSec": 12.449
+            "startSec": 19.459,
+            "endSec": 19.729
           },
           {
             "text": "quyền",
-            "startSec": 12.459,
-            "endSec": 12.765
+            "startSec": 19.737,
+            "endSec": 20.186
           },
           {
             "text": "sẽ",
-            "startSec": 12.775,
-            "endSec": 12.897
+            "startSec": 20.194,
+            "endSec": 20.374
           },
           {
             "text": "chuyển",
-            "startSec": 12.907,
-            "endSec": 13.274
+            "startSec": 20.382,
+            "endSec": 20.921
           },
           {
             "text": "nhánh.",
-            "startSec": 13.284,
-            "endSec": 13.5
+            "startSec": 20.929,
+            "endSec": 21.282
           }
         ]
       }
     },
     {
       "id": "s2_smart_failover_seg_2",
-      "sceneId": "s2_smart_failover",
-      "startSec": 13.7,
-      "endSec": 17.7,
+      "sceneId": "scene_4_s2_smart_failover_seg_2",
+      "startSec": 22.167,
+      "endSec": 27.831,
       "placement": "bottom",
       "en": {
         "text": "If you pin a project to a specific account, the router honors your lock instead of guessing.",
         "words": [
           {
             "text": "If",
-            "startSec": 13.7,
-            "endSec": 13.803
+            "startSec": 22.267,
+            "endSec": 22.43
           },
           {
             "text": "you",
-            "startSec": 13.813,
-            "endSec": 13.968
+            "startSec": 22.442,
+            "endSec": 22.567
           },
           {
             "text": "pin",
-            "startSec": 13.978,
-            "endSec": 14.133
+            "startSec": 22.58,
+            "endSec": 22.792
           },
           {
             "text": "a",
-            "startSec": 14.143,
-            "endSec": 14.246
+            "startSec": 22.805,
+            "endSec": 22.867
           },
           {
             "text": "project",
-            "startSec": 14.256,
-            "endSec": 14.617
+            "startSec": 22.88,
+            "endSec": 23.342
           },
           {
             "text": "to",
-            "startSec": 14.627,
-            "endSec": 14.73
+            "startSec": 23.355,
+            "endSec": 23.442
           },
           {
             "text": "a",
-            "startSec": 14.74,
-            "endSec": 14.843
+            "startSec": 23.455,
+            "endSec": 23.53
           },
           {
             "text": "specific",
-            "startSec": 14.853,
-            "endSec": 15.266
+            "startSec": 23.542,
+            "endSec": 24.042
           },
           {
             "text": "account,",
-            "startSec": 15.276,
-            "endSec": 15.637
+            "startSec": 24.055,
+            "endSec": 24.48,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "the",
-            "startSec": 15.647,
-            "endSec": 15.802
+            "startSec": 24.717,
+            "endSec": 24.817
           },
           {
             "text": "router",
-            "startSec": 15.812,
-            "endSec": 16.121
+            "startSec": 24.83,
+            "endSec": 25.18,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "honors",
-            "startSec": 16.131,
-            "endSec": 16.441
+            "startSec": 25.192,
+            "endSec": 25.529
           },
           {
             "text": "your",
-            "startSec": 16.451,
-            "endSec": 16.657
+            "startSec": 25.542,
+            "endSec": 25.68
           },
           {
             "text": "lock",
-            "startSec": 16.667,
-            "endSec": 16.873
+            "startSec": 25.692,
+            "endSec": 25.992,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "instead",
-            "startSec": 16.883,
-            "endSec": 17.244
+            "startSec": 26.005,
+            "endSec": 26.329
           },
           {
             "text": "of",
-            "startSec": 17.254,
-            "endSec": 17.357
+            "startSec": 26.342,
+            "endSec": 26.43
           },
           {
             "text": "guessing.",
-            "startSec": 17.367,
-            "endSec": 17.7
+            "startSec": 26.442,
+            "endSec": 26.954
           }
         ]
       },
@@ -694,185 +759,189 @@
         "words": [
           {
             "text": "Nếu",
-            "startSec": 13.7,
-            "endSec": 13.868
+            "startSec": 22.167,
+            "endSec": 22.408
           },
           {
             "text": "bạn",
-            "startSec": 13.878,
-            "endSec": 14.046
+            "startSec": 22.416,
+            "endSec": 22.657
           },
           {
             "text": "khóa",
-            "startSec": 14.056,
-            "endSec": 14.28
+            "startSec": 22.665,
+            "endSec": 22.986
           },
           {
             "text": "dự",
-            "startSec": 14.29,
-            "endSec": 14.402
+            "startSec": 22.994,
+            "endSec": 23.155
           },
           {
             "text": "án",
-            "startSec": 14.412,
-            "endSec": 14.524
+            "startSec": 23.163,
+            "endSec": 23.324
           },
           {
             "text": "vào",
-            "startSec": 14.534,
-            "endSec": 14.702
+            "startSec": 23.332,
+            "endSec": 23.573
           },
           {
             "text": "một",
-            "startSec": 14.712,
-            "endSec": 14.88
+            "startSec": 23.581,
+            "endSec": 23.822
           },
           {
             "text": "tài",
-            "startSec": 14.89,
-            "endSec": 15.058
+            "startSec": 23.83,
+            "endSec": 24.071
           },
           {
             "text": "khoản",
-            "startSec": 15.068,
-            "endSec": 15.348
+            "startSec": 24.079,
+            "endSec": 24.481
           },
           {
             "text": "cụ",
-            "startSec": 15.358,
-            "endSec": 15.47
+            "startSec": 24.489,
+            "endSec": 24.649
           },
           {
             "text": "thể,",
-            "startSec": 15.48,
-            "endSec": 15.648
+            "startSec": 24.657,
+            "endSec": 24.898
           },
           {
             "text": "router",
-            "startSec": 15.658,
-            "endSec": 15.994
+            "startSec": 24.906,
+            "endSec": 25.388
           },
           {
             "text": "tôn",
-            "startSec": 16.004,
-            "endSec": 16.172
+            "startSec": 25.396,
+            "endSec": 25.637
           },
           {
             "text": "trọng",
-            "startSec": 16.182,
-            "endSec": 16.462
+            "startSec": 25.645,
+            "endSec": 26.047
           },
           {
             "text": "lựa",
-            "startSec": 16.472,
-            "endSec": 16.64
+            "startSec": 26.055,
+            "endSec": 26.296
           },
           {
             "text": "chọn",
-            "startSec": 16.65,
-            "endSec": 16.874
+            "startSec": 26.304,
+            "endSec": 26.626
           },
           {
             "text": "đó",
-            "startSec": 16.884,
-            "endSec": 16.996
+            "startSec": 26.634,
+            "endSec": 26.794
           },
           {
             "text": "và",
-            "startSec": 17.006,
-            "endSec": 17.118
+            "startSec": 26.802,
+            "endSec": 26.963
           },
           {
             "text": "không",
-            "startSec": 17.128,
-            "endSec": 17.408
+            "startSec": 26.971,
+            "endSec": 27.373
           },
           {
             "text": "tự",
-            "startSec": 17.418,
-            "endSec": 17.53
+            "startSec": 27.381,
+            "endSec": 27.541
           },
           {
             "text": "ý",
-            "startSec": 17.54,
-            "endSec": 17.652
+            "startSec": 27.549,
+            "endSec": 27.71
           },
           {
             "text": "đổi.",
-            "startSec": 17.662,
-            "endSec": 17.7
+            "startSec": 27.718,
+            "endSec": 27.831
           }
         ]
       }
     },
     {
       "id": "s3_zero_downtime_seg_1",
-      "sceneId": "s3_zero_downtime",
-      "startSec": 18.2,
-      "endSec": 22.5,
+      "sceneId": "scene_5_s3_zero_downtime_seg_1",
+      "startSec": 28.75,
+      "endSec": 34.966,
       "placement": "bottom",
       "en": {
         "text": "With clear routing policies and backup capacity, parallel projects keep shipping smoothly.",
         "words": [
           {
             "text": "With",
-            "startSec": 18.2,
-            "endSec": 18.419
+            "startSec": 28.85,
+            "endSec": 29.075
           },
           {
             "text": "clear",
-            "startSec": 18.429,
-            "endSec": 18.703
+            "startSec": 29.087,
+            "endSec": 29.425
           },
           {
             "text": "routing",
-            "startSec": 18.713,
-            "endSec": 19.097
+            "startSec": 29.438,
+            "endSec": 29.762,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "policies",
-            "startSec": 19.107,
-            "endSec": 19.545
+            "startSec": 29.775,
+            "endSec": 30.375
           },
           {
             "text": "and",
-            "startSec": 19.555,
-            "endSec": 19.72
+            "startSec": 30.387,
+            "endSec": 30.512
           },
           {
             "text": "backup",
-            "startSec": 19.73,
-            "endSec": 20.059
+            "startSec": 30.525,
+            "endSec": 30.962
           },
           {
             "text": "capacity,",
-            "startSec": 20.069,
-            "endSec": 20.507
+            "startSec": 30.975,
+            "endSec": 31.613
           },
           {
             "text": "parallel",
-            "startSec": 20.517,
-            "endSec": 20.955
+            "startSec": 31.875,
+            "endSec": 32.288,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "projects",
-            "startSec": 20.965,
-            "endSec": 21.404
+            "startSec": 32.3,
+            "endSec": 32.837
           },
           {
             "text": "keep",
-            "startSec": 21.414,
-            "endSec": 21.633
+            "startSec": 32.85,
+            "endSec": 33.075
           },
           {
             "text": "shipping",
-            "startSec": 21.643,
-            "endSec": 22.082
+            "startSec": 33.087,
+            "endSec": 33.487
           },
           {
             "text": "smoothly.",
-            "startSec": 22.092,
-            "endSec": 22.5
+            "startSec": 33.5,
+            "endSec": 34.1
           }
         ]
       },
@@ -881,180 +950,182 @@
         "words": [
           {
             "text": "Với",
-            "startSec": 18.2,
-            "endSec": 18.398
+            "startSec": 28.75,
+            "endSec": 29.04
           },
           {
             "text": "chính",
-            "startSec": 18.408,
-            "endSec": 18.738
+            "startSec": 29.047,
+            "endSec": 29.53
           },
           {
             "text": "sách",
-            "startSec": 18.748,
-            "endSec": 19.011
+            "startSec": 29.538,
+            "endSec": 29.924
           },
           {
             "text": "định",
-            "startSec": 19.021,
-            "endSec": 19.285
+            "startSec": 29.932,
+            "endSec": 30.318
           },
           {
             "text": "tuyến",
-            "startSec": 19.295,
-            "endSec": 19.625
+            "startSec": 30.326,
+            "endSec": 30.808
           },
           {
             "text": "rõ",
-            "startSec": 19.635,
-            "endSec": 19.767
+            "startSec": 30.816,
+            "endSec": 31.009
           },
           {
             "text": "ràng",
-            "startSec": 19.777,
-            "endSec": 20.04
+            "startSec": 31.017,
+            "endSec": 31.403
           },
           {
             "text": "và",
-            "startSec": 20.05,
-            "endSec": 20.182
+            "startSec": 31.411,
+            "endSec": 31.604
           },
           {
             "text": "tài",
-            "startSec": 20.192,
-            "endSec": 20.39
+            "startSec": 31.612,
+            "endSec": 31.902
           },
           {
             "text": "khoản",
-            "startSec": 20.4,
-            "endSec": 20.73
+            "startSec": 31.91,
+            "endSec": 32.392
           },
           {
             "text": "dự",
-            "startSec": 20.74,
-            "endSec": 20.872
+            "startSec": 32.401,
+            "endSec": 32.593
           },
           {
             "text": "phòng,",
-            "startSec": 20.882,
-            "endSec": 21.211
+            "startSec": 32.602,
+            "endSec": 33.084
           },
           {
             "text": "nhiều",
-            "startSec": 21.221,
-            "endSec": 21.551
+            "startSec": 33.092,
+            "endSec": 33.575
           },
           {
             "text": "dự",
-            "startSec": 21.561,
-            "endSec": 21.693
+            "startSec": 33.583,
+            "endSec": 33.776
           },
           {
             "text": "án",
-            "startSec": 21.703,
-            "endSec": 21.835
+            "startSec": 33.784,
+            "endSec": 33.977
           },
           {
             "text": "vẫn",
-            "startSec": 21.845,
-            "endSec": 22.043
+            "startSec": 33.985,
+            "endSec": 34.274
           },
           {
             "text": "chạy",
-            "startSec": 22.053,
-            "endSec": 22.316
+            "startSec": 34.282,
+            "endSec": 34.668
           },
           {
             "text": "êm",
-            "startSec": 22.326,
-            "endSec": 22.458
+            "startSec": 34.676,
+            "endSec": 34.869
           },
           {
             "text": "ái.",
-            "startSec": 22.468,
-            "endSec": 22.5
+            "startSec": 34.877,
+            "endSec": 34.966
           }
         ]
       }
     },
     {
       "id": "s3_zero_downtime_seg_2",
-      "sceneId": "s3_zero_downtime",
-      "startSec": 22.7,
-      "endSec": 26.6,
+      "sceneId": "scene_6_s3_zero_downtime_seg_2",
+      "startSec": 35.875,
+      "endSec": 41.515,
       "placement": "bottom",
       "en": {
         "text": "Think of the Router as air-traffic control keeping every AI call fast and accountable.",
         "words": [
           {
             "text": "Think",
-            "startSec": 22.7,
-            "endSec": 22.965
+            "startSec": 35.975,
+            "endSec": 36.238
           },
           {
             "text": "of",
-            "startSec": 22.975,
-            "endSec": 23.081
+            "startSec": 36.25,
+            "endSec": 36.337
           },
           {
             "text": "the",
-            "startSec": 23.091,
-            "endSec": 23.251
+            "startSec": 36.35,
+            "endSec": 36.438
           },
           {
             "text": "Router",
-            "startSec": 23.261,
-            "endSec": 23.579
+            "startSec": 36.45,
+            "endSec": 36.838,
+            "isKeyword": true,
+            "highlight": "blue"
           },
           {
             "text": "as",
-            "startSec": 23.589,
-            "endSec": 23.695
+            "startSec": 36.85,
+            "endSec": 37.0
           },
           {
             "text": "air-traffic",
-            "startSec": 23.705,
-            "endSec": 24.289
+            "startSec": 37.013,
+            "endSec": 38.0
           },
           {
             "text": "control",
-            "startSec": 24.299,
-            "endSec": 24.67
+            "startSec": 38.013,
+            "endSec": 38.438
           },
           {
             "text": "keeping",
-            "startSec": 24.68,
-            "endSec": 25.051
+            "startSec": 38.45,
+            "endSec": 38.725
           },
           {
             "text": "every",
-            "startSec": 25.061,
-            "endSec": 25.327
+            "startSec": 38.737,
+            "endSec": 39.2
           },
           {
             "text": "AI",
-            "startSec": 25.337,
-            "endSec": 25.443
+            "startSec": 39.212,
+            "endSec": 39.475
           },
           {
             "text": "call",
-            "startSec": 25.453,
-            "endSec": 25.665
+            "startSec": 39.487,
+            "endSec": 39.938
           },
           {
             "text": "fast",
-            "startSec": 25.675,
-            "endSec": 25.887
+            "startSec": 39.95,
+            "endSec": 40.013
           },
           {
             "text": "and",
-            "startSec": 25.897,
-            "endSec": 26.056
+            "startSec": 40.025,
+            "endSec": 40.65
           },
           {
             "text": "accountable.",
-            "startSec": 26.066,
-            "endSec": 26.6
+            "startSec": 40.65,
+            "endSec": 41.515
           }
         ]
       },
@@ -1063,93 +1134,93 @@
         "words": [
           {
             "text": "Hãy",
-            "startSec": 22.7,
-            "endSec": 22.882
+            "startSec": 35.875,
+            "endSec": 36.142
           },
           {
             "text": "coi",
-            "startSec": 22.892,
-            "endSec": 23.074
+            "startSec": 36.15,
+            "endSec": 36.416
           },
           {
             "text": "Router",
-            "startSec": 23.084,
-            "endSec": 23.448
+            "startSec": 36.424,
+            "endSec": 36.958
           },
           {
             "text": "là",
-            "startSec": 23.458,
-            "endSec": 23.579
+            "startSec": 36.966,
+            "endSec": 37.143
           },
           {
             "text": "đài",
-            "startSec": 23.589,
-            "endSec": 23.771
+            "startSec": 37.151,
+            "endSec": 37.418
           },
           {
             "text": "kiểm",
-            "startSec": 23.781,
-            "endSec": 24.023
+            "startSec": 37.426,
+            "endSec": 37.782
           },
           {
             "text": "soát",
-            "startSec": 24.033,
-            "endSec": 24.276
+            "startSec": 37.79,
+            "endSec": 38.145
           },
           {
             "text": "không",
-            "startSec": 24.286,
-            "endSec": 24.589
+            "startSec": 38.153,
+            "endSec": 38.598
           },
           {
             "text": "lưu",
-            "startSec": 24.599,
-            "endSec": 24.781
+            "startSec": 38.606,
+            "endSec": 38.872
           },
           {
             "text": "giữ",
-            "startSec": 24.791,
-            "endSec": 24.973
+            "startSec": 38.88,
+            "endSec": 39.147
           },
           {
             "text": "mọi",
-            "startSec": 24.983,
-            "endSec": 25.165
+            "startSec": 39.155,
+            "endSec": 39.422
           },
           {
             "text": "lượt",
-            "startSec": 25.175,
-            "endSec": 25.417
+            "startSec": 39.43,
+            "endSec": 39.785
           },
           {
             "text": "gọi",
-            "startSec": 25.427,
-            "endSec": 25.609
+            "startSec": 39.793,
+            "endSec": 40.06
           },
           {
             "text": "AI",
-            "startSec": 25.619,
-            "endSec": 25.74
+            "startSec": 40.068,
+            "endSec": 40.246
           },
           {
             "text": "nhanh",
-            "startSec": 25.75,
-            "endSec": 26.054
+            "startSec": 40.254,
+            "endSec": 40.698
           },
           {
             "text": "và",
-            "startSec": 26.064,
-            "endSec": 26.185
+            "startSec": 40.706,
+            "endSec": 40.884
           },
           {
             "text": "minh",
-            "startSec": 26.195,
-            "endSec": 26.437
+            "startSec": 40.892,
+            "endSec": 41.247
           },
           {
             "text": "bạch.",
-            "startSec": 26.447,
-            "endSec": 26.6
+            "startSec": 41.255,
+            "endSec": 41.515
           }
         ]
       }

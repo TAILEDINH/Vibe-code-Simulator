@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
 import React, { useMemo, useState } from 'react';
 import {
   AiFactoryHierarchyState,
@@ -17,7 +19,7 @@ export interface AiFactoryHierarchyViewProps {
   studioProjects: StudioProject[];
   productOperations?: ProductOperationsState;
   activeStudioOffice: VirtualOfficeState;
-  locale: 'en' | 'vi';
+  locale: Locale;
   ownedAccountsCount: number;
   dailyNetEst: number;
   money: number;
@@ -61,7 +63,7 @@ export const AiFactoryHierarchyView: React.FC<AiFactoryHierarchyViewProps> = ({
   onToggleCompanyChat,
   productStudioCanvas,
 }) => {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [newIndName, setNewIndName] = useState('');
   const [renameDraft, setRenameDraft] = useState('');
   const [renamingInd, setRenamingInd] = useState(false);

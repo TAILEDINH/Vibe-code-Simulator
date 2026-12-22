@@ -585,22 +585,21 @@ describe('Demo API PAYG Quota, GameClock Synchronization & Sleep Fix', () => {
       expect(reloadedAcct.budget.spentThisPeriodUsd).toBeCloseTo(expectedSpent, 6);
     });
 
-    it('11. Full Game isolation: Full Game still enforces session/weekly pools cleanly', () => {
+    it('11. Full Game isolation: Full Game subscription enforces session/weekly pools while API PAYG uses provider billing', () => {
       setDemoEditionOverrideForTests(false);
       let state = withMultiAccountCapacity(createInitialState('en'));
       state = { ...state, money: 1000 };
-      const paygKey = findDemoPaygPlanKey();
-      const bought = buyProviderSubscriptionAction(state, paygKey);
-      expect(bought.error).toBeUndefined();
-      const apiAcct = Object.values(bought.state.aiCore.accounts).find(
-        (a) => a.budget.billingModel === 'pay_as_you_go_api'
+      const subBought = buyProviderSubscriptionAction(state, 'openai_starter');
+      expect(subBought.error).toBeUndefined();
+      const subAcct = Object.values(subBought.state.aiCore.accounts).find(
+        (a) => a.budget.billingModel === 'fixed_subscription'
       )!;
-      const zeroedCore = {
-        ...bought.state.aiCore,
+      const zeroedSubCore = {
+        ...subBought.state.aiCore,
         sessionPools: {
-          ...bought.state.aiCore.sessionPools,
-          [apiAcct.sessionPoolId]: {
-            ...bought.state.aiCore.sessionPools[apiAcct.sessionPoolId]!,
+          ...subBought.state.aiCore.sessionPools,
+          [subAcct.sessionPoolId]: {
+            ...subBought.state.aiCore.sessionPools[subAcct.sessionPoolId]!,
             remainingTokens: 0,
             quotaRemaining: 0,
             status: 'exhausted' as const,
@@ -611,13 +610,13 @@ describe('Demo API PAYG Quota, GameClock Synchronization & Sleep Fix', () => {
         payload: { systemPrompt: 'P', userPrompt: 'U' },
         desiredOutputTokens: 500,
       }).usage;
-      const model = zeroedCore.models[apiAcct.allowedModelIds[0]!]!;
+      const model = zeroedSubCore.models[subAcct.allowedModelIds[0]!]!;
       const cost = calculateRequestCost(usageEst, model.pricing);
-      const rejection = validatePreflight(
-        zeroedCore,
+      const subRejection = validatePreflight(
+        zeroedSubCore,
         {
-          requestId: 'req_full_game_isolation',
-          accountId: apiAcct.id,
+          requestId: 'req_full_game_isolation_sub',
+          accountId: subAcct.id,
           modelId: model.id,
           requestType: 'project_planning',
           payload: { systemPrompt: 'P', userPrompt: 'U' },
@@ -625,10 +624,48 @@ describe('Demo API PAYG Quota, GameClock Synchronization & Sleep Fix', () => {
         },
         usageEst,
         cost,
-        bought.state.gameClock.simEpochMs,
-        'req_full_game_isolation'
+        subBought.state.gameClock.simEpochMs,
+        'req_full_game_isolation_sub'
       );
-      expect(rejection).toBe('session_quota_exhausted');
+      expect(subRejection).toBe('session_quota_exhausted');
+
+      // Meanwhile, Full Game API PAYG accounts also strictly separate API billing from fake 5h subscription pools
+      const paygKey = findDemoPaygPlanKey();
+      const paygBought = buyProviderSubscriptionAction(subBought.state, paygKey);
+      expect(paygBought.error).toBeUndefined();
+      const apiAcct = Object.values(paygBought.state.aiCore.accounts).find(
+        (a) => a.budget.billingModel === 'pay_as_you_go_api'
+      )!;
+      const zeroedApiCore = {
+        ...paygBought.state.aiCore,
+        sessionPools: {
+          ...paygBought.state.aiCore.sessionPools,
+          [apiAcct.sessionPoolId]: {
+            ...paygBought.state.aiCore.sessionPools[apiAcct.sessionPoolId]!,
+            remainingTokens: 0,
+            quotaRemaining: 0,
+            status: 'exhausted' as const,
+          },
+        },
+      };
+      const apiModel = zeroedApiCore.models[apiAcct.allowedModelIds[0]!]!;
+      const apiCost = calculateRequestCost(usageEst, apiModel.pricing);
+      const apiRejection = validatePreflight(
+        zeroedApiCore,
+        {
+          requestId: 'req_full_game_isolation_api',
+          accountId: apiAcct.id,
+          modelId: apiModel.id,
+          requestType: 'project_planning',
+          payload: { systemPrompt: 'P', userPrompt: 'U' },
+          desiredOutputTokens: 500,
+        },
+        usageEst,
+        apiCost,
+        paygBought.state.gameClock.simEpochMs,
+        'req_full_game_isolation_api'
+      );
+      expect(apiRejection).toBeNull();
     });
   });
 

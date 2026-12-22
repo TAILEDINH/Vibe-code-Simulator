@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import {
   AiCoreState,
   TaskCategory,
@@ -1358,7 +1359,7 @@ export function dispatchReadyOperationalTasks(params: {
         resourceCategory: 'system',
         budgetCategory: 'none',
         entityId: task.taskId,
-        entityLabel: locale === 'vi' ? task.titleVi : task.titleEn,
+        entityLabel: isVietnameseLocale(locale) ? task.titleVi : task.titleEn,
         retryable: true,
         suggestedAction: 'open_products',
         severity: 'info',
@@ -1372,18 +1373,18 @@ export function dispatchReadyOperationalTasks(params: {
       notifications.push({
         tone: 'info',
         title:
-          locale === 'vi'
+          isVietnameseLocale(locale)
             ? `Cần duyệt vận hành: ${product.title}`
             : `Ops Approval Needed: ${product.title}`,
         detail:
-          locale === 'vi'
+          isVietnameseLocale(locale)
             ? `${task.titleVi} đang chờ bạn phê duyệt trước khi thực thi.`
             : `${task.titleEn} requires your confirmation before running.`,
       });
       continue;
     }
 
-    const taskLabel = locale === 'vi' ? task.titleVi : task.titleEn;
+    const taskLabel = isVietnameseLocale(locale) ? task.titleVi : task.titleEn;
 
     // Enforce separated budget limits (Marketing vs Operating vs Company Cash Reserve)
     const budgetEval = evaluateOperationsBudgetValidation(
@@ -1672,11 +1673,11 @@ export function dispatchReadyOperationalTasks(params: {
       notifications.push({
         tone: 'info',
         title:
-          locale === 'vi'
+          isVietnameseLocale(locale)
             ? `Router đã chuyển tài khoản: ${product.title}`
             : `Router Switched Account: ${product.title}`,
         detail:
-          locale === 'vi'
+          isVietnameseLocale(locale)
             ? `Chuyển sang ${routedAcct.displayName} vì ${fromName} ${why}.`
             : `Switched to ${routedAcct.displayName} because ${fromName} ${why}.`,
       });
@@ -1816,7 +1817,7 @@ export function completeOperationalTask(params: {
   opsTaskId: string;
   simEpochMs: number;
   quotaNowMs: number;
-  locale: 'vi' | 'en';
+  locale: Locale;
   financialLedger?: FinancialLedgerState;
   dayKey?: string;
 }): {
@@ -2101,8 +2102,8 @@ export function completeOperationalTask(params: {
         ? [
             {
               tone: 'info' as const,
-              title: locale === 'vi' ? `Báo cáo Vận hành: ${nextProd.title}` : `Ops Report Ready: ${nextProd.title}`,
-              detail: locale === 'vi' ? outputSummaryVi : outputSummaryEn,
+              title: isVietnameseLocale(locale) ? `Báo cáo Vận hành: ${nextProd.title}` : `Ops Report Ready: ${nextProd.title}`,
+              detail: isVietnameseLocale(locale) ? outputSummaryVi : outputSummaryEn,
             },
           ]
         : []),

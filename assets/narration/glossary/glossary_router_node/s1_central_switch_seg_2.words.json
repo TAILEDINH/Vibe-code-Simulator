@@ -1,0 +1,74 @@
+{
+  "segmentId": "s1_central_switch_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "d723f70d6be0bc8c",
+  "text": "Before dispatching a prompt, it verifies quota health, concurrency slots, and credit limits.",
+  "durationSec": 6.768,
+  "words": [
+    {
+      "text": "Before",
+      "offset_s": 0.1,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "dispatching",
+      "offset_s": 0.5,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "a",
+      "offset_s": 1.1,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "prompt",
+      "offset_s": 1.175,
+      "dur_s": 0.475
+    },
+    {
+      "text": "it",
+      "offset_s": 1.875,
+      "dur_s": 0.1
+    },
+    {
+      "text": "verifies",
+      "offset_s": 1.9875,
+      "dur_s": 0.625
+    },
+    {
+      "text": "quota",
+      "offset_s": 2.625,
+      "dur_s": 0.3125
+    },
+    {
+      "text": "health",
+      "offset_s": 2.95,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "concurrency",
+      "offset_s": 3.5375,
+      "dur_s": 0.6125
+    },
+    {
+      "text": "slots",
+      "offset_s": 4.1625,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "and",
+      "offset_s": 4.8375,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "credit",
+      "offset_s": 5.0125,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "limits",
+      "offset_s": 5.3875,
+      "dur_s": 0.5
+    }
+  ]
+}

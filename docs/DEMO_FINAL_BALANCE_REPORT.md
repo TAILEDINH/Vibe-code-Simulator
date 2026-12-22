@@ -38,7 +38,7 @@ With `DemoTimingTracker`, every simulated minute and wall-clock second reconcile
 
 ## B. Before / After Balance (Full Game → Previous Demo Audit → Final Optimized Demo)
 
-All Demo overrides live in [src/core/demo/demoBalance.ts](file:///d:/Vibe%20code%20Simulator/src/core/demo/demoBalance.ts) and are gated behind `isDemoEdition()`. **Full Game (`VITE_APP_EDITION=full`) values remain 100% unchanged.**
+All Demo overrides live in [src/core/demo/demoBalance.ts](src/core/demo/demoBalance.ts) and are gated behind `isDemoEdition()`. **Full Game (`VITE_APP_EDITION=full`) values remain 100% unchanged.**
 
 | Parameter | Full Game (Unchanged) | Previous Demo Audit | Final Optimized Demo | Actual Problem & Reason for Change | Expected Gameplay Impact & Validating Test |
 |---|---|---|---|---|---|
@@ -54,7 +54,7 @@ All Demo overrides live in [src/core/demo/demoBalance.ts](file:///d:/Vibe%20code
 
 ## C. Scenario Results (All 5 Combinations × 3 Speed Profiles)
 
-All figures below are **deterministic simulation estimates** from [demoBalanceSimulator.ts](file:///d:/Vibe%20code%20Simulator/src/core/demo/demoBalanceSimulator.ts) with `reconciliationDeltaSec = 0.00`.
+All figures below are **deterministic simulation estimates** from [demoBalanceSimulator.ts](src/core/demo/demoBalanceSimulator.ts) with `reconciliationDeltaSec = 0.00`.
 
 ### 1. Primary Target: Default `1x` Speed (`1.0 sim-min / real-sec`)
 

@@ -47,6 +47,14 @@ export interface GuidedObjective {
     | 'step11Cta';
   targetWindow: WindowId;
   targetDevView?: DevView;
+  demoOverrideId?:
+    | 'demo_complete'
+    | 'active_product_1'
+    | 'active_product_2'
+    | 'first_product'
+    | 'academy_lesson'
+    | 'second_product';
+  demoOverrideTitleParam?: string;
   overrideTitleEn?: string;
   overrideTitleVi?: string;
   overrideDetailEn?: string;
@@ -76,6 +84,7 @@ function getDemoObjective(state: GameState): GuidedObjective {
       detailKey: 'step11Detail',
       ctaKey: 'step11Cta',
       targetWindow: 'products',
+      demoOverrideId: 'demo_complete',
       overrideTitleEn: 'Demo Complete — 2/2 Products Launched',
       overrideTitleVi: 'Hoàn thành Demo — Đã phát hành 2/2 Sản phẩm',
       overrideDetailEn:
@@ -121,6 +130,8 @@ function getDemoObjective(state: GameState): GuidedObjective {
       ctaKey: 'step6Cta',
       targetWindow: 'development',
       targetDevView: 'project',
+      demoOverrideId: isSecond ? 'active_product_2' : 'active_product_1',
+      demoOverrideTitleParam: activeStudioProj.title,
       overrideTitleEn: isSecond
         ? `Build & launch Product #2: ${activeStudioProj.title}`
         : `Develop Product #1: ${activeStudioProj.title}`,
@@ -186,6 +197,7 @@ function getDemoObjective(state: GameState): GuidedObjective {
       ctaKey: 'step3Cta',
       targetWindow: 'development',
       targetDevView: 'ideas',
+      demoOverrideId: 'first_product',
       overrideTitleEn: 'Create & launch your first Website or Mobile App',
       overrideTitleVi: 'Tạo & phát hành Website hoặc App Di động đầu tiên',
       overrideDetailEn:
@@ -225,6 +237,7 @@ function getDemoObjective(state: GameState): GuidedObjective {
       detailKey: 'step10Detail',
       ctaKey: 'step10Cta',
       targetWindow: 'academy',
+      demoOverrideId: 'academy_lesson',
       overrideDetailEn:
         'Complete a curated Academy lesson to sharpen your Design, Technical, Product, Business, or AI skills before Product #2.',
       overrideDetailVi:
@@ -241,6 +254,7 @@ function getDemoObjective(state: GameState): GuidedObjective {
     ctaKey: 'step11Cta',
     targetWindow: 'development',
     targetDevView: 'ideas',
+    demoOverrideId: 'second_product',
     overrideTitleEn: 'Build & launch your second Website or Mobile App',
     overrideTitleVi: 'Xây dựng & phát hành Website hoặc App Di động thứ hai',
     overrideDetailEn:

@@ -733,8 +733,8 @@ describe('Priority 2 — Paying Customers, MRR, Daily Recognized Revenue & Cash 
     expect(trace.cohortsBreakdown[0].billingIntervalLabel).toBe('annual');
   });
 
-  it('preserves fixed 1 USD = 26,000 VND currency conversion and human-readable category labels', () => {
-    expect(formatCurrency(1, 'vi')).toContain('26.000');
+  it('preserves authoritative 17 Dec 2026 1 USD = 25,707 VND currency conversion and human-readable category labels', () => {
+    expect(formatCurrency(1, 'vi')).toContain('25.707');
     expect(formatCurrency(12, 'en')).toBe('$12');
     expect(formatFinancialCategoryLabel('marketing_ads', 'en')).toBe('Marketing & Ads');
     expect(formatFinancialCategoryLabel('ai_prepaid_credit', 'vi')).toBe(

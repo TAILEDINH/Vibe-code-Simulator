@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { formatCompactTokens } from '../../i18n/format';
 import { Locale } from '../../i18n/types';
 import { GameIcon } from './GameIcon';
@@ -39,20 +40,20 @@ export function QuotaReservoir({
   const stateTag =
     remainingTokens <= 0
       ? {
-          text: locale === 'vi' ? 'Hết hạn mức' : 'Depleted',
+          text: isVietnameseLocale(locale) ? 'Hết hạn mức' : 'Depleted',
           color: 'var(--danger)',
           bg: 'var(--danger-soft)',
           bar: 'var(--danger)',
         }
       : pct <= 22
       ? {
-          text: locale === 'vi' ? 'Sắp cạn' : 'Low',
+          text: isVietnameseLocale(locale) ? 'Sắp cạn' : 'Low',
           color: 'var(--amber-dark)',
           bg: 'var(--amber-soft)',
           bar: 'var(--amber)',
         }
       : {
-          text: locale === 'vi' ? 'Sẵn sàng' : 'Healthy',
+          text: isVietnameseLocale(locale) ? 'Sẵn sàng' : 'Healthy',
           color: 'var(--teal-dark)',
           bg: 'var(--teal-soft)',
           bar: windowKind === 'five_hour' ? 'var(--teal)' : 'var(--sage-dark)',
@@ -167,7 +168,7 @@ export function QuotaReservoir({
           </span>
           {reservedTokens > 0 && (
             <span className="mono" style={{ fontSize: 10, color: 'var(--amber-dark)' }}>
-              {locale === 'vi' ? 'Giữ:' : 'Res:'} {formatCompactTokens(reservedTokens, locale)}
+              {isVietnameseLocale(locale) ? 'Giữ:' : 'Res:'} {formatCompactTokens(reservedTokens, locale)}
             </span>
           )}
         </span>

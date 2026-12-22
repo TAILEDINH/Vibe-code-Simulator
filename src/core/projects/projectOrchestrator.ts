@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import {
   getEffectiveProjectComplexity,
   isDemoCategoryAllowed,
@@ -16,10 +18,13 @@ import {
   formatRoutingRejectionReason,
   getAccountCanonicalStatus,
   getAccountQuotaStatus,
+  getDailyRateWindowBounds,
   getModelDisplayName,
+  getPlanDisplayName,
   getProviderDisplayName,
   getSelectableModelsForSubscription,
   isRouterAutomatic,
+  isUsageBasedApiAccount,
   reconcileAllPools,
   refreshAndReconcileAccountState,
   reserveRouteForStream,
@@ -55,6 +60,12 @@ import {
   resolveComplexityTier,
 } from './tokenEconomy';
 import type { StructuredValidationIssue } from '../errors';
+import {
+  type PlayerAcademyState,
+  type ProjectQualityBreakdown,
+  evaluateGateOptionCompetency,
+  evaluateGroundedProjectQuality,
+} from '../academy';
 
 export type ProjectAutonomyMode = 'manual' | 'balanced' | 'autonomous';
 
@@ -123,9 +134,9 @@ export interface HumanGateContext {
 
 export function getLocalizedHumanGate(
   gate: HumanGateContext,
-  locale: 'en' | 'vi'
+  locale: Locale
 ): HumanGateContext {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   return {
     ...gate,
     title: isVi ? gate.titleVi ?? gate.title : gate.titleEn ?? gate.title,
@@ -207,6 +218,8 @@ export interface ProjectSetupConfig {
   teamRoles: ProjectAgentRole[];
   skills?: Record<SkillId, SkillState>;
   academy?: AcademyEfficiencyInput;
+  academyState?: PlayerAcademyState;
+  previousQualityScore?: number;
   targetProductId?: string | null;
   upgradeMeta?: Partial<ProjectUpgradeMeta> & {
     parentProductId: string;
@@ -231,6 +244,35 @@ export interface ProjectUpgradeMeta {
   workflowStages: StudioProjectState[];
 }
 
+export interface ProviderAssignmentSnapshot {
+  providerId: string;
+  providerName: string;
+  accountId: string;
+  accountDisplayName: string;
+  subscriptionInstanceId: string;
+  planId?: string;
+  planName?: string;
+  modelId: string;
+  modelName?: string;
+  assignedAtSimMs: number;
+  status: 'active' | 'migrated' | 'detached_deleted' | 'unavailable';
+}
+
+export interface InterruptedProjectTask {
+  stage: StudioProjectState;
+  taskName: string;
+  agentRole: ProjectAgentRole;
+  durationSimMinutes: number;
+  remainingTurns?: number;
+  subtaskRemainingTurns?: Record<string, number>;
+  isRevision?: boolean;
+  fixDefects?: boolean;
+  isRefactor?: boolean;
+  isRetest?: boolean;
+  interruptedAtSimMs: number;
+  reason: string;
+}
+
 export interface ProjectPauseInfo {
   reason:
     | 'quota_exhausted'
@@ -239,6 +281,8 @@ export interface ProjectPauseInfo {
     | 'context_window_exceeded'
     | 'model_unavailable'
     | 'account_unavailable'
+    | 'account_removed'
+    | 'provider_reassignment_required'
     | 'rate_limited'
     | 'subscription_inactive'
     | 'account_inactive'
@@ -675,12 +719,41 @@ export function classifyAiRejectionForPause(params: {
     return {
       reason: 'rate_limited',
       waitingReason: 'quota_reset',
-      message: `Paused: Temporary per-minute rate limit reached. Auto-resumes in ~1 minute.`,
+      message: `Paused: Temporary per-minute rate limit reached. Auto-resumes as capacity refills.`,
       quotaWindowType: 'five_hour',
       quotaUsed: snap?.quotaUsed ?? 0,
       quotaTotal: snap?.quotaTotal ?? 0,
       availableTokens: availableTok,
       resetAt: quotaNowMs + 65_000,
+      autoResumeOnReset: true,
+    };
+  }
+
+  if (errCode === 'provider_overloaded') {
+    return {
+      reason: 'rate_limited',
+      waitingReason: 'quota_reset',
+      message: `Paused: Shared-capacity provider is temporarily overloaded. Auto-resumes automatically once capacity clears.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: quotaNowMs + 120_000,
+      autoResumeOnReset: true,
+    };
+  }
+
+  if (errCode === 'rpd_limit_exceeded') {
+    const dailyBounds = getDailyRateWindowBounds(quotaNowMs, 0);
+    return {
+      reason: 'rate_limited',
+      waitingReason: 'quota_reset',
+      message: `Paused: Daily request limit (RPD) reached. Auto-resumes at next daily RPD reset, or switch account / upgrade tier.`,
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: dailyBounds.nextResetSimMs,
       autoResumeOnReset: true,
     };
   }
@@ -727,6 +800,23 @@ export function classifyAiRejectionForPause(params: {
     };
   }
 
+  if (errCode === 'account_removed' || errCode === 'provider_reassignment_required') {
+    return {
+      reason: errCode,
+      waitingReason: 'manual_account_selection',
+      message:
+        errCode === 'account_removed'
+          ? 'Paused: Assigned AI account or package was deleted. Choose another active account to resume safely.'
+          : 'Paused: AI provider reassignment required. Select an active account and compatible model to continue.',
+      quotaWindowType: 'five_hour',
+      quotaUsed: snap?.quotaUsed ?? 0,
+      quotaTotal: snap?.quotaTotal ?? 0,
+      availableTokens: availableTok,
+      resetAt: null,
+      autoResumeOnReset: false,
+    };
+  }
+
   if (errCode === 'account_inactive' || errCode === 'account_not_found') {
     return {
       reason: 'account_unavailable',
@@ -741,13 +831,19 @@ export function classifyAiRejectionForPause(params: {
     };
   }
 
-  if (errCode === 'budget_limit_exceeded' || errCode === 'insufficient_prepaid_credits') {
+  if (
+    errCode === 'budget_limit_exceeded' ||
+    errCode === 'insufficient_prepaid_credits' ||
+    errCode === 'insufficient_wallet_for_overage'
+  ) {
     return {
       reason: 'budget_exhausted',
       waitingReason: 'manual_account_selection',
       message:
-        errCode === 'insufficient_prepaid_credits'
-          ? 'Paused: Pay-As-You-Go API credit balance is too low. Top up credits or switch account.'
+        errCode === 'insufficient_wallet_for_overage'
+          ? 'Paused: Purchased AI credits are exhausted and your designated wallet cannot cover additional overage usage.'
+          : errCode === 'insufficient_prepaid_credits'
+          ? 'Paused: Purchased AI credits are exhausted and AI credit overages are OFF. Top up credits, enable overages, or switch account.'
           : 'Paused: Account monthly spending cap reached. Raise the spending cap or switch account.',
       quotaWindowType: 'weekly',
       quotaUsed: snap?.quotaUsed ?? 0,
@@ -906,6 +1002,27 @@ export interface StudioProject {
   progressPct: number;
   activeGate: HumanGateContext | null;
   pauseInfo: ProjectPauseInfo | null;
+  /** Immutable snapshot of the original provider/account/plan/model assignment for history & recovery. */
+  originalProviderSnapshot?: ProviderAssignmentSnapshot | null;
+  /** Audit trail of previous provider assignments when switching providers. */
+  providerHistory?: ProviderAssignmentSnapshot[];
+  /** Explicit recovery classification when an account/provider/model becomes unavailable. */
+  providerRecoveryReason?:
+    | 'account_deleted'
+    | 'account_unavailable'
+    | 'subscription_expired'
+    | 'model_unavailable'
+    | 'missing_reference'
+    | 'quota_exhausted'
+    | 'budget_exhausted'
+    | 'rate_limited'
+    | null;
+  /** Preserved task checkpoint if an in-flight AI task was interrupted by provider loss. */
+  interruptedTask?: InterruptedProjectTask | null;
+  /** Sim-clock timestamp of the most recent automatic resume attempt (loop protection). */
+  lastAutoResumeAttemptAtSimMs?: number | null;
+  /** Count of consecutive auto-resume attempts that immediately bounced back to pause without committing tokens. */
+  consecutiveImmediatePauses?: number;
   revisionCount: number;
   openDefects: number;
   knownLimitations: number;
@@ -922,6 +1039,10 @@ export interface StudioProject {
   upgradeMeta?: ProjectUpgradeMeta;
   learningHintsTriggered?: string[];
   qualityScore: number;
+  qualityBreakdown?: ProjectQualityBreakdown;
+  appliedDecisions?: string[];
+  appliedCompetencies?: string[];
+  previousQualityScore?: number;
   deliverableSummary?: string;
   estimatedRewardMoney: number;
   revenueEarned: number;
@@ -1076,9 +1197,88 @@ function appendProjectWorkspaceRecords(
   };
 }
 
+const STAGE_PROGRESS_BAND: Record<StudioProjectState, [number, number]> = {
+  draft: [4, 12],
+  planning: [4, 12],
+  requirements_review: [4, 12],
+  research: [12, 22],
+  design: [22, 34],
+  design_approval: [22, 34],
+  architecture: [34, 46],
+  architecture_review: [34, 46],
+  implementation: [46, 76],
+  milestone_review: [88, 94],
+  qa: [76, 86],
+  qa_review: [88, 94],
+  revising: [82, 88],
+  packaging: [88, 94],
+  final_review: [94, 96],
+  completed: [100, 100],
+  waiting_for_resources: [46, 76],
+  paused: [46, 76],
+  failed: [76, 86],
+  cancelled: [100, 100],
+};
+
+/**
+ * Single authoritative calculation of a project's live completion percentage (0..100)
+ * from its current stage and live GameClock-driven `ScheduledActivity.progress` values.
+ * Used identically by stored `StudioProject.progressPct` (via `syncLiveProjectWorkspaceActivity`)
+ * and all UI views (`ProjectDevWorkspace`, `ProjectActivityCenter`, 2.5D studio HUD, chat)
+ * so stored progress and displayed progress NEVER drift out of sync.
+ */
+export function computeAuthoritativeProjectProgressPct(
+  project: StudioProject,
+  liveTasks: ScheduledActivity[]
+): number {
+  if (project.state === 'completed') return 100;
+  const effectiveState: StudioProjectState =
+    project.state === 'waiting_for_resources' && project.pauseInfo
+      ? project.pauseInfo.checkpointStage
+      : project.state;
+
+  const upgradeStages = project.upgradeMeta?.workflowStages;
+  if (upgradeStages && upgradeStages.length > 0) {
+    const activeStages: StudioProjectState[] = [...upgradeStages, 'final_review'];
+    const pos = Math.max(0, activeStages.indexOf(effectiveState));
+    const avgTaskProg =
+      liveTasks.length > 0
+        ? liveTasks.reduce((s, t) => s + Math.max(0, Math.min(1, t.progress)), 0) /
+          liveTasks.length
+        : 0;
+    const raw = Math.round(((pos + avgTaskProg * 0.85) / activeStages.length) * 95);
+    return Math.max(2, Math.min(96, Math.max(raw, Math.min(95, Math.round(project.progressPct)))));
+  }
+
+  const [floor, ceil] = STAGE_PROGRESS_BAND[effectiveState] ?? [4, 12];
+  const avgTaskProg =
+    liveTasks.length > 0
+      ? liveTasks.reduce((s, t) => s + Math.max(0, Math.min(1, t.progress)), 0) /
+        liveTasks.length
+      : project.activeGate
+      ? 0.9
+      : 0;
+
+  let milestonePct = floor + (ceil - floor) * avgTaskProg;
+  if (effectiveState === 'implementation' && project.subTasksTotal > 0) {
+    const wave = project.implWave ?? 1;
+    const waves = project.implWavesTotal ?? 1;
+    const subRatio =
+      ((wave - 1) * project.subTasksTotal + project.subTasksDone + avgTaskProg) /
+      Math.max(1, waves * project.subTasksTotal);
+    milestonePct = floor + (ceil - floor) * Math.min(1, subRatio);
+  }
+  if (project.activeGate && project.activeGate.gateType !== 'final_review') {
+    milestonePct = Math.min(milestonePct, ceil - 1);
+  }
+  return Math.max(2, Math.min(96, Math.round(milestonePct)));
+}
+
 /**
  * Emits authentic execution-linked workspace events, file edits, and terminal checks
- * as scheduled tasks progress on the authoritative GameClock. Strictly isolated per projectId.
+ * as scheduled tasks progress on the authoritative GameClock, and keeps stored
+ * `project.progressPct` continuously synchronized with live task progress.
+ * Strictly isolated per projectId.
  */
 export function syncLiveProjectWorkspaceActivity(
   projects: StudioProject[],
@@ -1116,6 +1316,9 @@ export function syncLiveProjectWorkspaceActivity(
 
     const activeActs = actsByProject.get(proj.id);
     if (!activeActs || activeActs.length === 0) return proj;
+
+    const liveProgressPct = computeAuthoritativeProjectProgressPct(proj, activeActs);
+    const progressChanged = liveProgressPct !== proj.progressPct;
 
     const newEvents: AgentActivityEvent[] = [];
     const newFiles: ProjectWorkspaceFile[] = [];
@@ -1218,11 +1421,22 @@ export function syncLiveProjectWorkspaceActivity(
       }
     }
 
-    if (newEvents.length === 0 && newFiles.length === 0 && newTerminals.length === 0) {
+    if (
+      !progressChanged &&
+      newEvents.length === 0 &&
+      newFiles.length === 0 &&
+      newTerminals.length === 0
+    ) {
       return proj;
     }
     changedAny = true;
-    return appendProjectWorkspaceRecords(proj, {
+    const withProgress: StudioProject = progressChanged
+      ? { ...proj, progressPct: liveProgressPct }
+      : proj;
+    if (newEvents.length === 0 && newFiles.length === 0 && newTerminals.length === 0) {
+      return withProgress;
+    }
+    return appendProjectWorkspaceRecords(withProgress, {
       events: newEvents,
       files: newFiles,
       terminals: newTerminals,
@@ -1560,13 +1774,12 @@ export function evaluateProjectPreflight(
     );
 
     const acct = core.accounts[sub.accountId];
-    const isDemoPaygAcct =
-      isDemoEdition() &&
+    const isPaygAcct =
       acct !== undefined &&
       (acct.budget.billingModel === 'pay_as_you_go_api' ||
         typeof acct.budget.prepaidCreditBalanceUsd === 'number');
 
-    if (!isDemoPaygAcct && diag.weeklyPool && diag.weeklyPool.remainingTokens < minRequiredForNextRequest) {
+    if (!isPaygAcct && diag.weeklyPool && diag.weeklyPool.remainingTokens < minRequiredForNextRequest) {
       const availTok = Math.max(0, Math.round(diag.weeklyPool.remainingTokens));
       recordIssue({
         code: 'weekly_quota_insufficient',
@@ -1586,7 +1799,7 @@ export function evaluateProjectPreflight(
         severity: 'error',
       });
     }
-    if (!isDemoPaygAcct && diag.sessionPool && diag.sessionPool.remainingTokens < minRequiredForNextRequest) {
+    if (!isPaygAcct && diag.sessionPool && diag.sessionPool.remainingTokens < minRequiredForNextRequest) {
       const availTok = Math.max(0, Math.round(diag.sessionPool.remainingTokens));
       recordIssue({
         code: 'session_quota_insufficient',
@@ -1967,6 +2180,40 @@ function resolveStageTurnsForProject(
     : defaultTurns;
 }
 
+function recomputeGroundedDemoQuality(
+  project: StudioProject,
+  academyState?: PlayerAcademyState,
+  skills?: Record<SkillId, SkillState>,
+  modelCapabilityScore = 82
+): StudioProject {
+  if (!isDemoEdition()) return project;
+  const criticalDefects = (project.defects ?? []).filter(
+    (d) => !d.resolved && d.severity === 'critical'
+  ).length;
+  const breakdown = evaluateGroundedProjectQuality({
+    academy: academyState,
+    skills,
+    scope: project.scope,
+    priority: project.priority,
+    modelCapabilityScore,
+    openDefects: project.openDefects,
+    criticalDefects,
+    knownLimitations: project.knownLimitations,
+    contextFocusMode: project.contextFocusMode,
+    appliedDecisions: project.appliedDecisions ?? [],
+    pmfScore: project.productStrategy?.lastPmfEvaluation?.score,
+    isUpgrade: Boolean(project.upgradeMeta || project.targetProductId),
+    upgradeCategories: project.upgradeMeta?.improvementCategories,
+    previousQualityScore: project.previousQualityScore,
+  });
+  return {
+    ...project,
+    qualityScore: breakdown.overallScore,
+    qualityBreakdown: breakdown,
+    appliedCompetencies: breakdown.appliedCompetencies,
+  };
+}
+
 export function createAndStartStudioProject(params: {
   projects: StudioProject[];
   aiCore: AiCoreState;
@@ -2112,6 +2359,22 @@ export function createAndStartStudioProject(params: {
     progressPct: 4,
     activeGate: null,
     pauseInfo: null,
+    originalProviderSnapshot: createProviderAssignmentSnapshot(
+      params.aiCore,
+      {
+        providerId: params.setup.providerId,
+        accountId: resolvedAccountId,
+        subscriptionInstanceId: params.setup.subscriptionInstanceId,
+        mainModelId: params.setup.mainModelId,
+      },
+      params.clock.simEpochMs,
+      'active'
+    ),
+    providerHistory: [],
+    providerRecoveryReason: null,
+    interruptedTask: null,
+    lastAutoResumeAttemptAtSimMs: null,
+    consecutiveImmediatePauses: 0,
     revisionCount: 0,
     openDefects: 0,
     knownLimitations: 0,
@@ -2128,6 +2391,8 @@ export function createAndStartStudioProject(params: {
     upgradeMeta: resolvedUpgradeMeta,
     learningHintsTriggered: [],
     qualityScore: 72,
+    appliedDecisions: [],
+    previousQualityScore: params.setup.previousQualityScore,
     estimatedRewardMoney,
     revenueEarned: 0,
     netProfit: 0,
@@ -2147,6 +2412,14 @@ export function createAndStartStudioProject(params: {
     settledToEconomy: false,
   };
 
+  const initModelCap = params.aiCore.models[params.setup.mainModelId]?.capabilities?.coding ?? 82;
+  const groundedProject = recomputeGroundedDemoQuality(
+    project,
+    params.setup.academyState,
+    params.setup.skills,
+    initModelCap
+  );
+
   const planTaskTitle = resolvedUpgradeMeta
     ? `Inspect Existing Codebase & Scope ${resolvedUpgradeMeta.targetVersionNumber}: ${resolvedUpgradeMeta.improvementDescription.slice(0, 48)}`
     : 'Product Discovery & Requirements Analysis';
@@ -2160,15 +2433,15 @@ export function createAndStartStudioProject(params: {
   );
   const scheduled = scheduleProjectStage(
     params.clock,
-    project,
+    groundedProject,
     'planning',
     planTaskTitle,
     'planner',
     planMins
   );
   const startedAct = scheduled.clock.scheduledActivities[scheduled.clock.scheduledActivities.length - 1];
-  const initArt = getWorkspaceArtifactForStage(project, 'planning', 'planner');
-  const hydratedProject = appendProjectWorkspaceRecords(project, {
+  const initArt = getWorkspaceArtifactForStage(groundedProject, 'planning', 'planner');
+  const hydratedProject = appendProjectWorkspaceRecords(groundedProject, {
     events: [
       {
         id: `ev_${startedAct?.id ?? `init_${projectId}`}_start`,
@@ -2209,10 +2482,10 @@ export function createAndStartStudioProject(params: {
 export function makeGateForType(
   project: StudioProject,
   gateType: HumanGateType,
-  locale: 'en' | 'vi' = 'en'
+  locale: Locale = 'en'
 ): HumanGateContext {
   const idea = STUDIO_IDEA_CATALOG.find((i) => i.id === project.ideaId);
-  const pick = (enStr: string, viStr: string) => (locale === 'vi' ? viStr : enStr);
+  const pick = (enStr: string, viStr: string) => (isVietnameseLocale(locale) ? viStr : enStr);
 
   if (gateType === 'requirements_review') {
     const titleEn = 'Requirements & Scope Approval';
@@ -2321,11 +2594,23 @@ export function makeGateForType(
           labelEn: 'Request Another Design Pass',
           labelVi: 'Yêu cầu Designer tinh chỉnh thêm',
           impactSummary: pick(
-            '+4 quality score, uses 1 additional design AI turn',
-            '+4 điểm chất lượng, tiêu tốn thêm 1 lượt AI thiết kế'
+            'Refines UX flow & visual polish using UI/UX Foundations',
+            'Tinh chỉnh luồng UX & giao diện với kiến thức Nền tảng UI/UX'
           ),
-          impactSummaryEn: '+4 quality score, uses 1 additional design AI turn',
-          impactSummaryVi: '+4 điểm chất lượng, tiêu tốn thêm 1 lượt AI thiết kế',
+          impactSummaryEn: 'Refines UX flow & visual polish using UI/UX Foundations',
+          impactSummaryVi: 'Tinh chỉnh luồng UX & giao diện với kiến thức Nền tảng UI/UX',
+        },
+        {
+          id: 'polish_hierarchy',
+          label: pick('Apply Visual Hierarchy & Contrast Polish', 'Tinh chỉnh Phân cấp Thị giác & Tương phản'),
+          labelEn: 'Apply Visual Hierarchy & Contrast Polish',
+          labelVi: 'Tinh chỉnh Phân cấp Thị giác & Tương phản',
+          impactSummary: pick(
+            'Applies Visual Hierarchy mastery for clear scanability & 5★ UX navigation',
+            'Áp dụng Phân cấp Thị giác giúp bố cục rõ ràng và nâng chuẩn điều hướng 5★'
+          ),
+          impactSummaryEn: 'Applies Visual Hierarchy mastery for clear scanability & 5★ UX navigation',
+          impactSummaryVi: 'Áp dụng Phân cấp Thị giác giúp bố cục rõ ràng và nâng chuẩn điều hướng 5★',
         },
       ],
     };
@@ -2480,6 +2765,18 @@ export function makeGateForType(
           ),
           impactSummaryEn: 'Advance to final product acceptance gate',
           impactSummaryVi: 'Chuyển sang cổng nghiệm thu bàn giao cuối',
+        },
+        {
+          id: 'deep_qa_audit',
+          label: pick('Run Deep QA Regression Audit', 'Chạy Kiểm thử Hồi quy Sâu (Deep QA)'),
+          labelEn: 'Run Deep QA Regression Audit',
+          labelVi: 'Chạy Kiểm thử Hồi quy Sâu (Deep QA)',
+          impactSummary: pick(
+            'Eliminates edge-case regressions using Technical Foundations + Web DOM mastery',
+            'Loại bỏ lỗi hồi quy ẩn với kiến thức Lập trình + Cấu trúc Web DOM'
+          ),
+          impactSummaryEn: 'Eliminates edge-case regressions using Technical Foundations + Web DOM mastery',
+          impactSummaryVi: 'Loại bỏ lỗi hồi quy ẩn với kiến thức Lập trình + Cấu trúc Web DOM',
         },
       ],
     };
@@ -3195,6 +3492,7 @@ export function processCompletedProjectActivity(params: {
   quotaNowMs: number;
   skills?: Record<SkillId, SkillState>;
   academy?: AcademyEfficiencyInput;
+  academyState?: PlayerAcademyState;
 }): {
   handled: boolean;
   nextProjects: StudioProject[];
@@ -3306,6 +3604,14 @@ export function processCompletedProjectActivity(params: {
     totalCostUsd:
       Math.round((project.totalCostUsd + exec.newlyCommittedCostUsd) * 1_000_000) /
       1_000_000,
+    ...(exec.accepted
+      ? {
+          consecutiveImmediatePauses: 0,
+          lastAutoResumeAttemptAtSimMs: null,
+          providerRecoveryReason: null,
+          interruptedTask: null,
+        }
+      : {}),
     timeline: [exec.entry, ...project.timeline].slice(0, 120),
   };
 
@@ -3369,10 +3675,29 @@ export function processCompletedProjectActivity(params: {
           )
         : undefined;
 
+    // Loop-protection circuit breaker: if the project was just auto-resumed within 10 sim minutes
+    // and immediately paused again without committing any new tokens, halt repeated auto-resume loops.
+    const bouncedAfterAutoResume =
+      typeof project.lastAutoResumeAttemptAtSimMs === 'number' &&
+      params.clock.simEpochMs - project.lastAutoResumeAttemptAtSimMs <= 10 * 60_000 &&
+      exec.newlyCommittedTokens === 0;
+    const nextBounceCount = bouncedAfterAutoResume
+      ? (project.consecutiveImmediatePauses ?? 0) + 1
+      : 0;
+    const trippedLoopGuard = nextBounceCount >= 2;
+    const effectiveWaitingReason: ProjectWaitingReason = trippedLoopGuard
+      ? 'manual_account_selection'
+      : waitingReason;
+    const effectiveWaitingForReset = trippedLoopGuard
+      ? false
+      : classified.autoResumeOnReset && Boolean(earliestPoolReset);
+
     const pauseInfo: ProjectPauseInfo = {
       reason: classified.reason,
       errorCode: errCode,
-      message: pauseMessage,
+      message: trippedLoopGuard
+        ? `${pauseMessage} Automatic resume paused to prevent repeated retries — please switch provider or replenish resources.`
+        : pauseMessage,
       providerId: project.providerId,
       accountId: project.accountId,
       subscriptionInstanceId: project.subscriptionInstanceId,
@@ -3397,9 +3722,43 @@ export function processCompletedProjectActivity(params: {
       checkpointFixDefects: isFixPass || undefined,
       checkpointIsRefactor: Boolean(params.activity.payload.isRefactor) || undefined,
       checkpointIsRetest: isRetestPass || undefined,
-      waitingForReset: classified.autoResumeOnReset || Boolean(earliestPoolReset),
+      waitingForReset: effectiveWaitingForReset,
       routerCheckedAccountsCount: routerManaged ? exec.checkedAccountsCount : undefined,
       routerAccountSummaries: routerManaged ? exec.candidateSummaries : undefined,
+    };
+
+    const interruptedTask: InterruptedProjectTask = {
+      stage,
+      taskName,
+      agentRole,
+      durationSimMinutes: Math.max(20, params.activity.durationSimMinutes || 35),
+      remainingTurns: exec.remainingTurns,
+      subtaskRemainingTurns: subtaskRem,
+      isRevision: isDesignRevision || undefined,
+      fixDefects: isFixPass || undefined,
+      isRefactor: Boolean(params.activity.payload.isRefactor) || undefined,
+      isRetest: isRetestPass || undefined,
+      interruptedAtSimMs: params.clock.simEpochMs,
+      reason: classified.reason,
+    };
+
+    updatedBase = {
+      ...updatedBase,
+      interruptedTask,
+      consecutiveImmediatePauses: nextBounceCount,
+      waitingReason: effectiveWaitingReason,
+      providerRecoveryReason:
+        classified.reason === 'subscription_inactive'
+          ? 'subscription_expired'
+          : classified.reason === 'model_unavailable' || classified.reason === 'model_incompatible'
+          ? 'model_unavailable'
+          : classified.reason === 'budget_exhausted'
+          ? 'budget_exhausted'
+          : classified.reason === 'rate_limited'
+          ? 'rate_limited'
+          : classified.reason === 'account_unavailable' || classified.reason === 'account_inactive'
+          ? 'account_unavailable'
+          : 'quota_exhausted',
     };
 
     const pausedWithActivity = appendProjectWorkspaceRecords(updatedBase, {
@@ -3529,15 +3888,16 @@ export function processCompletedProjectActivity(params: {
     subKey
   );
   let nextClock = params.clock;
-  let nextProj: StudioProject = appendProjectWorkspaceRecords(
-    {
-      ...updatedBase,
-      wastedInefficiencyTokens:
-        (updatedBase.wastedInefficiencyTokens ?? 0) + (exec.inefficiencyTokens ?? 0),
-      contextState: nextContext,
-      learningHintsTriggered: Array.from(nextHints),
-      qualityScore: Math.min(99, updatedBase.qualityScore + qualityGain),
-    },
+  let nextProj: StudioProject = recomputeGroundedDemoQuality(
+    appendProjectWorkspaceRecords(
+      {
+        ...updatedBase,
+        wastedInefficiencyTokens:
+          (updatedBase.wastedInefficiencyTokens ?? 0) + (exec.inefficiencyTokens ?? 0),
+        contextState: nextContext,
+        learningHintsTriggered: Array.from(nextHints),
+        qualityScore: Math.min(99, updatedBase.qualityScore + qualityGain),
+      },
     {
       events: [
         {
@@ -3585,6 +3945,10 @@ export function processCompletedProjectActivity(params: {
             ]
           : [],
     }
+    ),
+    params.academyState,
+    params.skills,
+    capScore
   );
 
   if (nextProj.upgradeMeta && (stage === 'planning' || stage === 'research' || stage === 'design' || stage === 'architecture')) {
@@ -3846,14 +4210,15 @@ export function processCompletedProjectActivity(params: {
       const hasCritical = unresolved.some((d) => d.severity === 'critical');
       if (unresolved.length > 0) nextHints.add('bug_regression');
 
-      nextProj = appendProjectWorkspaceRecords(
-        {
-          ...nextProj,
-          defects,
-          openDefects: unresolved.length,
-          qaStatus: hasCritical ? 'failed' : 'passed',
-          learningHintsTriggered: Array.from(nextHints),
-        },
+      nextProj = recomputeGroundedDemoQuality(
+        appendProjectWorkspaceRecords(
+          {
+            ...nextProj,
+            defects,
+            openDefects: unresolved.length,
+            qaStatus: hasCritical ? 'failed' : 'passed',
+            learningHintsTriggered: Array.from(nextHints),
+          },
         {
           events: [
             {
@@ -3900,6 +4265,10 @@ export function processCompletedProjectActivity(params: {
             },
           ],
         }
+        ),
+        params.academyState,
+        params.skills,
+        capScore
       );
 
       if (hasCritical) {
@@ -3984,12 +4353,21 @@ export function submitHumanGateDecisionOnProject(params: {
   clock: GameClockState;
   projectId: string;
   decisionId: string;
+  academyState?: PlayerAcademyState;
+  skills?: Record<SkillId, SkillState>;
+  modelCapabilityScore?: number;
 }): {
   ok: boolean;
   nextProjects: StudioProject[];
   nextClock: GameClockState;
   completedProject?: StudioProject;
   error?: string;
+  missingCompetency?: {
+    lessonId: string;
+    conceptId: string;
+    titleEn: string;
+    titleVi: string;
+  };
 } {
   const idx = params.projects.findIndex((p) => p.id === params.projectId);
   if (idx === -1) {
@@ -4011,9 +4389,43 @@ export function submitHumanGateDecisionOnProject(params: {
     };
   }
 
-  let nextProj: StudioProject = { ...proj, activeGate: null };
-  let nextClock = params.clock;
   const gateType = proj.activeGate.gateType;
+  if (isDemoEdition() && params.academyState) {
+    const gateEval = evaluateGateOptionCompetency(
+      gateType,
+      params.decisionId,
+      params.academyState,
+      params.skills
+    );
+    if (!gateEval.unlocked) {
+      const firstMiss = gateEval.missing[0];
+      return {
+        ok: false,
+        nextProjects: params.projects,
+        nextClock: params.clock,
+        error: 'academy_prerequisite_incomplete',
+        missingCompetency: firstMiss
+          ? {
+              lessonId: firstMiss.lessonId,
+              conceptId: firstMiss.conceptId,
+              titleEn: firstMiss.lessonTitleEn,
+              titleVi: firstMiss.lessonTitleVi,
+            }
+          : undefined,
+      };
+    }
+  }
+
+  const decisionTag = params.decisionId.startsWith('design_')
+    ? 'design_selected'
+    : params.decisionId;
+  let nextProj: StudioProject = {
+    ...proj,
+    activeGate: null,
+    appliedDecisions: Array.from(new Set([...(proj.appliedDecisions ?? []), decisionTag])),
+  };
+  let nextClock = params.clock;
+  const modelCap = params.modelCapabilityScore ?? 82;
   const required = getRequiredGatesForSetup({
     autonomyMode: proj.autonomyMode,
     scope: proj.scope,
@@ -4055,21 +4467,29 @@ export function submitHumanGateDecisionOnProject(params: {
         visualDirection: chosenDir.label,
         qualityScore: Math.min(99, nextProj.qualityScore + chosenDir.qualityDelta),
       };
-    } else if (params.decisionId === 'revise_design') {
-      nextProj = {
-        ...nextProj,
-        revisionCount: nextProj.revisionCount + 1,
-        qualityScore: Math.min(99, nextProj.qualityScore + 4),
-        state: 'design',
-        progressPct: 38,
-      };
+    } else if (params.decisionId === 'revise_design' || params.decisionId === 'polish_hierarchy') {
+      const isHierarchyPolish = params.decisionId === 'polish_hierarchy';
+      nextProj = recomputeGroundedDemoQuality(
+        {
+          ...nextProj,
+          revisionCount: nextProj.revisionCount + 1,
+          qualityScore: Math.min(99, nextProj.qualityScore + (isHierarchyPolish ? 6 : 4)),
+          state: 'design',
+          progressPct: 38,
+        },
+        params.academyState,
+        params.skills,
+        modelCap
+      );
       const sched = scheduleProjectStage(
         nextClock,
         nextProj,
         'design',
-        'UI/UX Designer: Substantial Visual Redesign & Flow Revision',
+        isHierarchyPolish
+          ? 'UI/UX Designer: Visual Hierarchy, Typography & Contrast Polish'
+          : 'UI/UX Designer: Substantial Visual Redesign & Flow Revision',
         'designer',
-        25,
+        isHierarchyPolish ? 18 : 25,
         { isRevision: true }
       );
       nextClock = sched.clock;
@@ -4134,12 +4554,18 @@ export function submitHumanGateDecisionOnProject(params: {
       nextProj = { ...nextProj, state: 'qa', progressPct: 78 };
     }
   } else if (gateType === 'qa_review') {
-    if (params.decisionId === 'request_fixes') {
+    if (
+      params.decisionId === 'request_fixes' ||
+      (params.decisionId === 'deep_qa_audit' && nextProj.openDefects > 0)
+    ) {
+      const isDeepAudit = params.decisionId === 'deep_qa_audit';
       const sched = scheduleProjectStage(
         nextClock,
         nextProj,
         'revising',
-        'Coder: Patch QA Defects & Prepare Re-verification',
+        isDeepAudit
+          ? 'Coder & QA: Deep Regression Audit & Edge-Case Hardening'
+          : 'Coder: Patch QA Defects & Prepare Re-verification',
         'coder',
         25,
         { fixDefects: true }
@@ -4151,7 +4577,7 @@ export function submitHumanGateDecisionOnProject(params: {
           ...nextProj,
           state: 'revising',
           revisionCount: nextProj.revisionCount + 1,
-          qualityScore: Math.min(99, nextProj.qualityScore + 7),
+          qualityScore: Math.min(99, nextProj.qualityScore + (isDeepAudit ? 9 : 7)),
           progressPct: 84,
         },
         {
@@ -4167,7 +4593,9 @@ export function submitHumanGateDecisionOnProject(params: {
               eventType: 'fixing',
               timestamp: params.clock.simEpochMs,
               status: 'in_progress',
-              summary: `Coder started fixing ${nextProj.openDefects} QA issue(s) in ${fixArt.path}`,
+              summary: isDeepAudit
+                ? `Deep QA Audit resolving ${nextProj.openDefects} defect(s) & edge cases in ${fixArt.path}`
+                : `Coder started fixing ${nextProj.openDefects} QA issue(s) in ${fixArt.path}`,
               artifactPath: fixArt.path,
             },
           ],
@@ -4178,7 +4606,9 @@ export function submitHumanGateDecisionOnProject(params: {
               taskId: `fix_rev_${nextProj.revisionCount + 1}`,
               executionId: `fix_${params.clock.simEpochMs}`,
               timestamp: params.clock.simEpochMs,
-              command: `patch-defects --target ${fixArt.path}`,
+              command: isDeepAudit
+                ? `deep-qa-audit --fix --target ${fixArt.path}`
+                : `patch-defects --target ${fixArt.path}`,
               lines: [
                 `> Fixing ${nextProj.openDefects} QA defect(s) in ${fixArt.path}...`,
               ],
@@ -4252,6 +4682,12 @@ export function submitHumanGateDecisionOnProject(params: {
           error: 'qa_failed_blocking_delivery',
         };
       }
+      nextProj = recomputeGroundedDemoQuality(
+        nextProj,
+        params.academyState,
+        params.skills,
+        modelCap
+      );
       const qualityMult =
         nextProj.qualityScore >= 90
           ? 1.18
@@ -4322,6 +4758,12 @@ export function submitHumanGateDecisionOnProject(params: {
     }
   }
 
+  nextProj = recomputeGroundedDemoQuality(
+    nextProj,
+    params.academyState,
+    params.skills,
+    modelCap
+  );
   return {
     ok: true,
     nextClock,
@@ -4330,10 +4772,424 @@ export function submitHumanGateDecisionOnProject(params: {
 }
 
 /**
+ * Creates an immutable historical snapshot of a project's AI provider assignment
+ * so display metadata remains intact even if the account or plan is later deleted.
+ */
+export function createProviderAssignmentSnapshot(
+  core: AiCoreState,
+  ref: {
+    providerId: string;
+    accountId: string;
+    subscriptionInstanceId: string;
+    mainModelId: string;
+  },
+  assignedAtSimMs: number,
+  status: ProviderAssignmentSnapshot['status']
+): ProviderAssignmentSnapshot {
+  const acct = core.accounts[ref.accountId];
+  const sub = ref.subscriptionInstanceId
+    ? core.subscriptions?.[ref.subscriptionInstanceId]
+    : undefined;
+  const provId = acct?.providerId ?? ref.providerId;
+  const planId = sub?.planId ?? acct?.planKey ?? acct?.planId;
+  const model = core.models[ref.mainModelId];
+  return {
+    providerId: provId,
+    providerName: getProviderDisplayName(provId),
+    accountId: ref.accountId,
+    accountDisplayName: acct?.displayName ?? ref.accountId,
+    subscriptionInstanceId: ref.subscriptionInstanceId,
+    planId,
+    planName: planId ? getPlanDisplayName(planId) : undefined,
+    modelId: ref.mainModelId,
+    modelName: model?.officialName ?? getModelDisplayName(ref.mainModelId, core.models),
+    assignedAtSimMs,
+    status,
+  };
+}
+
+/**
+ * Resolves a safe recoverable stage/role checkpoint for any active/paused project
+ * whose `pauseInfo` is absent (for example after legacy `pause_and_delete` or save migration).
+ */
+export function buildFallbackPauseInfoForProject(
+  project: StudioProject,
+  core: AiCoreState,
+  simEpochMs: number,
+  reason: ProjectPauseInfo['reason'],
+  message: string
+): ProjectPauseInfo {
+  const validWorkStages: StudioProjectState[] = [
+    'planning',
+    'research',
+    'design',
+    'architecture',
+    'implementation',
+    'qa',
+    'packaging',
+    'revising',
+  ];
+  const interrupted = project.interruptedTask;
+  const rawStage = interrupted?.stage ?? project.pauseInfo?.checkpointStage ?? project.state;
+  const stage: StudioProjectState = validWorkStages.includes(rawStage)
+    ? rawStage
+    : project.subTasksDone > 0 || (project.implWave ?? 1) > 1
+    ? 'implementation'
+    : 'planning';
+  const roleByStage: Record<string, ProjectAgentRole> = {
+    planning: 'planner',
+    research: 'researcher',
+    design: 'designer',
+    architecture: 'architect',
+    implementation: 'coder',
+    qa: 'qa',
+    packaging: 'reviewer',
+    revising: 'coder',
+  };
+  const taskNameByStage: Record<string, string> = {
+    planning: 'Product Discovery & Requirements Analysis',
+    research: 'User & Technical Research',
+    design: 'UI/UX Design & System Tokens',
+    architecture: 'System Architecture Blueprint',
+    implementation: `Implementation Wave ${project.implWave ?? 1}`,
+    qa: 'QA Verification & Defect Audit',
+    packaging: 'Release Packaging & Verification',
+    revising: 'Targeted Revision Pass',
+  };
+  const quotaView = getAccountQuotaStatus(core, project.accountId, simEpochMs);
+  return {
+    reason,
+    errorCode: reason,
+    message,
+    providerId: project.providerId,
+    accountId: project.accountId,
+    subscriptionInstanceId: project.subscriptionInstanceId,
+    modelId: project.mainModelId,
+    quotaUsed: quotaView?.fiveHour.quotaUsed ?? 0,
+    quotaTotal: quotaView?.fiveHour.quotaTotal ?? 0,
+    quotaRemaining: quotaView?.fiveHour.quotaRemaining ?? 0,
+    requiredTokens: project.pauseInfo?.requiredTokens ?? 0,
+    availableTokens: quotaView?.fiveHour.quotaRemaining ?? 0,
+    resetAt: null,
+    quotaWindowType: 'five_hour',
+    pausedAtSimMs: project.pauseInfo?.pausedAtSimMs ?? interrupted?.interruptedAtSimMs ?? simEpochMs,
+    checkpointStage: stage,
+    checkpointTaskName: interrupted?.taskName ?? project.pauseInfo?.checkpointTaskName ?? taskNameByStage[stage] ?? 'Resume Project Work',
+    checkpointAgentRole: interrupted?.agentRole ?? project.pauseInfo?.checkpointAgentRole ?? roleByStage[stage] ?? 'coder',
+    checkpointDurationSimMinutes: interrupted?.durationSimMinutes ?? project.pauseInfo?.checkpointDurationSimMinutes ?? 35,
+    checkpointRemainingTurns: interrupted?.remainingTurns ?? project.pauseInfo?.checkpointRemainingTurns,
+    checkpointSubtaskRemainingTurns: interrupted?.subtaskRemainingTurns ?? project.pauseInfo?.checkpointSubtaskRemainingTurns,
+    checkpointIsRevision: interrupted?.isRevision ?? project.pauseInfo?.checkpointIsRevision,
+    checkpointFixDefects: interrupted?.fixDefects ?? project.pauseInfo?.checkpointFixDefects,
+    checkpointIsRefactor: interrupted?.isRefactor ?? project.pauseInfo?.checkpointIsRefactor,
+    checkpointIsRetest: interrupted?.isRetest ?? project.pauseInfo?.checkpointIsRetest,
+    waitingForReset: false,
+  };
+}
+
+export const LEGACY_PROVIDER_ID_MAP: Readonly<Record<string, string>> = {
+  sunlit_simulated: 'openai',
+};
+
+/**
+ * Deterministic, idempotent save-migration & validation pass for project provider references.
+ * - Remaps known legacy provider IDs (e.g. `sunlit_simulated` -> `openai`) when the account matches.
+ * - Backfills `originalProviderSnapshot` for historical identification without exposing raw IDs.
+ * - Migrates stranded `state: 'paused'` + `manual_account_selection` projects into recoverable
+ *   `waiting_for_resources` with an authoritative `pauseInfo` so Change AI Provider is always reachable.
+ * - NEVER silently replaces missing/deleted/unknown provider references with arbitrary defaults.
+ * - NEVER forces `waitingForReset: true` on non-resettable pause reasons.
+ */
+export function migrateAndValidateProjectProviderReferences(
+  projects: StudioProject[],
+  core: AiCoreState,
+  simEpochMs: number
+): { nextProjects: StudioProject[]; migratedCount: number; recoveryRequiredIds: string[] } {
+  let migratedCount = 0;
+  const recoveryRequiredIds: string[] = [];
+  const retiredModels = new Set<string>(RETIRED_LEGACY_MODEL_IDS);
+
+  const nextProjects: StudioProject[] = projects.map((rawProj): StudioProject => {
+    const originalSnapshot =
+      rawProj.originalProviderSnapshot ??
+      createProviderAssignmentSnapshot(
+        core,
+        rawProj,
+        rawProj.createdAtSimMs,
+        core.accounts[rawProj.accountId]?.removedAt ? 'detached_deleted' : 'active'
+      );
+
+    // Preserve terminal history records without altering their state
+    if (
+      rawProj.state === 'completed' ||
+      rawProj.state === 'cancelled' ||
+      rawProj.state === 'failed'
+    ) {
+      if (!rawProj.originalProviderSnapshot) {
+        migratedCount += 1;
+        return { ...rawProj, originalProviderSnapshot: originalSnapshot };
+      }
+      return rawProj;
+    }
+
+    let proj: StudioProject = {
+      ...rawProj,
+      originalProviderSnapshot: originalSnapshot,
+    };
+
+    // 1. Deterministic legacy provider ID mapping
+    const mappedProviderId = LEGACY_PROVIDER_ID_MAP[proj.providerId];
+    if (mappedProviderId) {
+      const acct = core.accounts[proj.accountId];
+      if (!acct || acct.providerId === mappedProviderId) {
+        proj = {
+          ...proj,
+          providerId: mappedProviderId,
+          subscriptionInstanceId:
+            acct?.subscriptionInstanceId ?? proj.subscriptionInstanceId,
+        };
+        migratedCount += 1;
+      }
+    }
+
+    const acct = core.accounts[proj.accountId];
+    const sub = acct?.subscriptionInstanceId
+      ? core.subscriptions?.[acct.subscriptionInstanceId]
+      : proj.subscriptionInstanceId
+      ? core.subscriptions?.[proj.subscriptionInstanceId]
+      : undefined;
+
+    // 2. Repair drifted subscriptionInstanceId when the account itself is valid
+    if (
+      acct &&
+      !acct.removedAt &&
+      acct.subscriptionInstanceId &&
+      proj.subscriptionInstanceId !== acct.subscriptionInstanceId
+    ) {
+      proj = {
+        ...proj,
+        providerId: acct.providerId,
+        subscriptionInstanceId: acct.subscriptionInstanceId,
+      };
+      migratedCount += 1;
+    }
+
+    // 3. Respect active human-in-the-loop gate if project is paused on approval
+    if (proj.activeGate !== null) {
+      return proj;
+    }
+
+    // 4. Detect missing / deleted / removed account
+    if (!acct || Boolean(acct.removedAt)) {
+      const isDeleted = Boolean(acct?.removedAt);
+      const reason: ProjectPauseInfo['reason'] = isDeleted
+        ? 'account_removed'
+        : 'provider_reassignment_required';
+      const pauseInfo =
+        proj.pauseInfo &&
+        (proj.pauseInfo.reason === 'account_removed' ||
+          proj.pauseInfo.reason === 'provider_reassignment_required')
+          ? { ...proj.pauseInfo, waitingForReset: false }
+          : buildFallbackPauseInfoForProject(
+              proj,
+              core,
+              simEpochMs,
+              reason,
+              isDeleted
+                ? 'Assigned AI account or package was deleted. Choose another active account to continue.'
+                : 'Original AI provider reference could not be resolved. Please reassign an active provider account.'
+            );
+      recoveryRequiredIds.push(proj.id);
+      if (
+        proj.state !== 'waiting_for_resources' ||
+        proj.waitingReason !== 'manual_account_selection' ||
+        proj.pauseInfo?.reason !== pauseInfo.reason ||
+        proj.pauseInfo?.waitingForReset !== false
+      ) {
+        migratedCount += 1;
+      }
+      return {
+        ...proj,
+        state: 'waiting_for_resources',
+        waitingReason: 'manual_account_selection',
+        providerRecoveryReason: isDeleted ? 'account_deleted' : 'missing_reference',
+        pauseInfo,
+        originalProviderSnapshot: {
+          ...originalSnapshot,
+          status: isDeleted ? 'detached_deleted' : 'unavailable',
+        },
+      };
+    }
+
+    // 5. Detect inactive/expired subscription or deactivated account
+    if (!acct.subscriptionActive || acct.status !== 'active' || !sub || sub.status !== 'active') {
+      const pauseInfo = buildFallbackPauseInfoForProject(
+        proj,
+        core,
+        simEpochMs,
+        'subscription_inactive',
+        'Assigned AI subscription is expired or inactive. Renew it or switch to another active account.'
+      );
+      recoveryRequiredIds.push(proj.id);
+      if (
+        proj.state !== 'waiting_for_resources' ||
+        proj.waitingReason !== 'manual_account_selection' ||
+        proj.pauseInfo?.waitingForReset !== false
+      ) {
+        migratedCount += 1;
+      }
+      return {
+        ...proj,
+        state: 'waiting_for_resources',
+        waitingReason: 'manual_account_selection',
+        providerRecoveryReason: 'subscription_expired',
+        pauseInfo,
+      };
+    }
+
+    // 6. Detect retired / unavailable model on an otherwise active account
+    const allowedModels = getSelectableModelsForSubscription(core, sub.id);
+    const modelStillValid =
+      !retiredModels.has(proj.mainModelId) &&
+      allowedModels.some((m) => m.id === proj.mainModelId);
+    if (!modelStillValid && proj.state !== 'completed') {
+      const pauseInfo = buildFallbackPauseInfoForProject(
+        proj,
+        core,
+        simEpochMs,
+        'model_unavailable',
+        'The previously selected model is no longer available on this account. Choose a compatible model or switch account.'
+      );
+      recoveryRequiredIds.push(proj.id);
+      migratedCount += 1;
+      return {
+        ...proj,
+        state: 'waiting_for_resources',
+        waitingReason: 'manual_account_selection',
+        providerRecoveryReason: 'model_unavailable',
+        pauseInfo,
+      };
+    }
+
+    // 7. Migrate stranded `state: 'paused'` + `manual_account_selection` projects cleanly
+    if (proj.state === 'paused' && (proj.waitingReason === 'manual_account_selection' || proj.pauseInfo)) {
+      const pauseInfo = proj.pauseInfo
+        ? {
+            ...proj.pauseInfo,
+            waitingForReset:
+              isPauseReasonAutoResettable(proj.pauseInfo.reason) &&
+              proj.waitingReason !== 'manual_account_selection' &&
+              Boolean(proj.pauseInfo.waitingForReset),
+          }
+        : buildFallbackPauseInfoForProject(
+            proj,
+            core,
+            simEpochMs,
+            'provider_reassignment_required',
+            'Project paused awaiting provider confirmation. Reassign an active account to continue.'
+          );
+      recoveryRequiredIds.push(proj.id);
+      migratedCount += 1;
+      return {
+        ...proj,
+        state: 'waiting_for_resources',
+        waitingReason: proj.waitingReason ?? 'manual_account_selection',
+        providerRecoveryReason: proj.providerRecoveryReason ?? 'account_unavailable',
+        pauseInfo,
+      };
+    }
+
+    // 8. Ensure non-resettable pause reasons never keep `waitingForReset: true` (prevents resume loops)
+    if (proj.pauseInfo) {
+      const canAutoReset =
+        isPauseReasonAutoResettable(proj.pauseInfo.reason) &&
+        proj.waitingReason !== 'manual_account_selection' &&
+        (proj.consecutiveImmediatePauses ?? 0) < 2;
+      if (!canAutoReset && proj.pauseInfo.waitingForReset) {
+        migratedCount += 1;
+        return {
+          ...proj,
+          pauseInfo: {
+            ...proj.pauseInfo,
+            waitingForReset: false,
+          },
+        };
+      }
+    }
+
+    return proj;
+  });
+
+  return { nextProjects, migratedCount, recoveryRequiredIds };
+}
+
+/**
+ * Safely cancels a project while preserving its completed timeline, token totals,
+ * and cost history inside the project and ledger.
+ */
+export function cancelStudioProject(
+  projects: StudioProject[],
+  clock: GameClockState,
+  projectId: string,
+  reason = 'Cancelled by player'
+): { ok: boolean; nextProjects: StudioProject[]; nextClock: GameClockState; cancelledProject?: StudioProject } {
+  const idx = projects.findIndex((p) => p.id === projectId);
+  if (idx === -1) {
+    return { ok: false, nextProjects: projects, nextClock: clock };
+  }
+  const proj = projects[idx];
+  if (proj.state === 'completed' || proj.state === 'cancelled') {
+    return { ok: false, nextProjects: projects, nextClock: clock };
+  }
+  const nextActivities = clock.scheduledActivities.map((a) =>
+    a.payload?.studioProjectId === projectId && a.status === 'in_progress'
+      ? { ...a, status: 'cancelled' as const }
+      : a
+  );
+  const cancelled: StudioProject = appendProjectWorkspaceRecords(
+    {
+      ...proj,
+      state: 'cancelled',
+      waitingReason: null,
+      activeGate: null,
+      pauseInfo: null,
+      interruptedTask: null,
+      providerRecoveryReason: null,
+      deliverableSummary: reason,
+    },
+    {
+      events: [
+        {
+          id: `ev_cancelled_${proj.id}_${clock.simEpochMs}`,
+          projectId: proj.id,
+          taskId: 'cancelled',
+          agentId: 'player',
+          agentRole: 'reviewer',
+          executionId: `cancel_${clock.simEpochMs}`,
+          stage: 'cancelled',
+          eventType: 'paused',
+          timestamp: clock.simEpochMs,
+          status: 'waiting',
+          summary: reason,
+        },
+      ],
+    }
+  );
+  return {
+    ok: true,
+    cancelledProject: cancelled,
+    nextClock: { ...clock, scheduledActivities: nextActivities },
+    nextProjects: projects.map((p, i) => (i === idx ? cancelled : p)),
+  };
+}
+
+/**
  * OPTION A: Manually switch a project's executing AI account (same Provider or another Provider).
  * - Preserves completed progress & historical usage records.
  * - Keeps existing model if compatible; otherwise requires explicit `newModelId` selection.
- * - Immediately schedules the paused checkpoint task when resuming from `waiting_for_resources`.
+ * - Works for `waiting_for_resources`, `paused`, `manual_account_selection`, and deleted-account recovery
+ *   even if `pauseInfo` was absent.
+ * - Immediately schedules the paused/interrupted checkpoint task without duplicating billing.
  */
 export function switchProjectAccount(params: {
   projects: StudioProject[];
@@ -4343,6 +5199,7 @@ export function switchProjectAccount(params: {
   targetAccountId: string;
   newModelId?: string;
   quotaNowMs: number;
+  walletBalanceUsd?: number;
 }): {
   ok: boolean;
   nextProjects: StudioProject[];
@@ -4394,12 +5251,9 @@ export function switchProjectAccount(params: {
       error: 'account_unavailable',
     };
   }
-  const isTargetPayg =
-    targetAcct.budget.billingModel === 'pay_as_you_go_api' ||
-    typeof targetAcct.budget.prepaidCreditBalanceUsd === 'number';
-  const bypassTargetSubQuota = isDemoEdition() && isTargetPayg;
+  const isTargetPayg = isUsageBasedApiAccount(targetAcct);
 
-  if (!bypassTargetSubQuota && targetQuota.weekly.quotaRemaining <= 0) {
+  if (!isTargetPayg && targetQuota.weekly.quotaRemaining <= 0) {
     return {
       ok: false,
       nextProjects: params.projects,
@@ -4407,7 +5261,7 @@ export function switchProjectAccount(params: {
       error: 'monthly_quota_exhausted',
     };
   }
-  if (!bypassTargetSubQuota && targetQuota.fiveHour.quotaRemaining <= 0) {
+  if (!isTargetPayg && targetQuota.fiveHour.quotaRemaining <= 0) {
     return {
       ok: false,
       nextProjects: params.projects,
@@ -4419,16 +5273,59 @@ export function switchProjectAccount(params: {
     isTargetPayg &&
     (targetAcct.budget.prepaidCreditBalanceUsd ?? 0) <= 0
   ) {
-    return {
-      ok: false,
-      nextProjects: params.projects,
-      nextClock: params.clock,
-      error: 'insufficient_prepaid_credits',
-    };
+    if (!targetAcct.budget.creditOveragesEnabled) {
+      return {
+        ok: false,
+        nextProjects: params.projects,
+        nextClock: params.clock,
+        error: 'insufficient_prepaid_credits',
+      };
+    }
+    if (
+      typeof params.walletBalanceUsd === 'number' &&
+      params.walletBalanceUsd <= 0
+    ) {
+      return {
+        ok: false,
+        nextProjects: params.projects,
+        nextClock: params.clock,
+        error: 'insufficient_wallet_for_overage',
+      };
+    }
   }
   if (
     targetAcct.budget.monthlyBudgetUsd !== null &&
     targetAcct.budget.spentThisPeriodUsd >= targetAcct.budget.monthlyBudgetUsd
+  ) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'budget_limit_exceeded',
+    };
+  }
+  if (
+    targetAcct.providerOverloadUntilSimMs &&
+    params.quotaNowMs < targetAcct.providerOverloadUntilSimMs
+  ) {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'provider_overloaded',
+    };
+  }
+  const targetCanonical = getAccountCanonicalStatus(core, targetAcct.id, params.quotaNowMs);
+  if (targetCanonical.blockingReason === 'rpd_limit_exceeded') {
+    return {
+      ok: false,
+      nextProjects: params.projects,
+      nextClock: params.clock,
+      error: 'rpd_limit_exceeded',
+    };
+  }
+  if (
+    targetCanonical.blockingReason === 'monthly_spending_cap_reached'
   ) {
     return {
       ok: false,
@@ -4473,22 +5370,99 @@ export function switchProjectAccount(params: {
     resolvedModelId = params.newModelId;
   }
 
+  const prevSnapshot = createProviderAssignmentSnapshot(
+    core,
+    proj,
+    params.quotaNowMs,
+    core.accounts[proj.accountId]?.removedAt ? 'detached_deleted' : 'migrated'
+  );
+  const nextHistory = [
+    ...(proj.providerHistory ?? []),
+    ...(proj.accountId !== targetAcct.id || proj.mainModelId !== resolvedModelId
+      ? [prevSnapshot]
+      : []),
+  ].slice(-20);
+
+  const originalSnapshot =
+    proj.originalProviderSnapshot ??
+    createProviderAssignmentSnapshot(
+      core,
+      proj,
+      proj.createdAtSimMs,
+      core.accounts[proj.accountId]?.removedAt ? 'detached_deleted' : 'active'
+    );
+
+  const needsResume =
+    proj.state === 'waiting_for_resources' ||
+    proj.state === 'paused' ||
+    proj.waitingReason === 'manual_account_selection' ||
+    Boolean(proj.pauseInfo) ||
+    Boolean(proj.interruptedTask);
+
+  const checkpointPauseInfo =
+    proj.pauseInfo ??
+    (needsResume
+      ? buildFallbackPauseInfoForProject(
+          proj,
+          core,
+          params.clock.simEpochMs,
+          'provider_reassignment_required',
+          'Resuming project on newly assigned AI provider.'
+        )
+      : null);
+
   let updatedProj: StudioProject = {
     ...proj,
     providerId: targetAcct.providerId,
     accountId: targetAcct.id,
     subscriptionInstanceId: targetSub.id,
     mainModelId: resolvedModelId,
+    originalProviderSnapshot: originalSnapshot,
+    providerHistory: nextHistory,
+    providerRecoveryReason: null,
+    interruptedTask: null,
+    lastAutoResumeAttemptAtSimMs: null,
+    consecutiveImmediatePauses: 0,
     waitingReason: null,
     pauseInfo: null,
   };
   let nextClock = params.clock;
 
-  if (proj.state === 'waiting_for_resources' && proj.pauseInfo) {
-    const resumed = scheduleCheckpointTask(updatedProj, nextClock, proj.pauseInfo);
+  // Cancel any leftover in-flight activities for this project on the old account before rescheduling
+  nextClock = {
+    ...nextClock,
+    scheduledActivities: nextClock.scheduledActivities.map((a) =>
+      a.payload?.studioProjectId === proj.id &&
+      a.status === 'in_progress' &&
+      String(a.payload?.accountId ?? proj.accountId) !== targetAcct.id
+        ? { ...a, status: 'cancelled' as const }
+        : a
+    ),
+  };
+
+  if (needsResume && checkpointPauseInfo && !proj.activeGate) {
+    const resumed = scheduleCheckpointTask(updatedProj, nextClock, checkpointPauseInfo);
     updatedProj = resumed.project;
     nextClock = resumed.clock;
   }
+
+  updatedProj = appendProjectWorkspaceRecords(updatedProj, {
+    events: [
+      {
+        id: `ev_switch_provider_${proj.id}_${params.clock.simEpochMs}`,
+        projectId: proj.id,
+        taskId: `switch_provider_${params.clock.simEpochMs}`,
+        agentId: 'player',
+        agentRole: 'reviewer',
+        executionId: `switch_${params.clock.simEpochMs}`,
+        stage: updatedProj.state,
+        eventType: 'started',
+        timestamp: params.clock.simEpochMs,
+        status: 'in_progress',
+        summary: `Reassigned project from ${prevSnapshot.accountDisplayName} to ${targetAcct.displayName} (${getModelDisplayName(resolvedModelId, core.models)}). Completed progress and billing history preserved.`,
+      },
+    ],
+  });
 
   return {
     ok: true,
@@ -4537,6 +5511,8 @@ function mapCanonicalBlockerToRejectionCode(blocker: AccountBlockingReason): str
   switch (blocker) {
     case 'insufficient_prepaid_credits':
       return 'insufficient_prepaid_credits';
+    case 'insufficient_wallet_for_overage':
+      return 'insufficient_wallet_for_overage';
     case 'monthly_spending_cap_reached':
       return 'budget_limit_exceeded';
     case 'session_quota_exhausted':
@@ -4552,6 +5528,16 @@ function mapCanonicalBlockerToRejectionCode(blocker: AccountBlockingReason): str
       return 'account_not_found';
     case 'concurrency_limit_reached':
       return 'concurrency_limit_reached';
+    case 'rpm_limit_exceeded':
+      return 'rpm_limit_exceeded';
+    case 'tpm_limit_exceeded':
+      return 'tpm_limit_exceeded';
+    case 'rpd_limit_exceeded':
+      return 'rpd_limit_exceeded';
+    case 'provider_overloaded':
+      return 'provider_overloaded';
+    case 'model_unavailable':
+      return 'model_unavailable';
     case 'cooldown_active':
       return 'rpm_limit_exceeded';
     default:
@@ -4572,6 +5558,18 @@ function isPauseReasonAccountRecoverable(reason: ProjectPauseInfo['reason']): bo
     reason === 'budget_exhausted'
   );
 }
+
+function isPauseReasonAutoResettable(reason: ProjectPauseInfo['reason']): boolean {
+  return (
+    reason === 'quota_exhausted' ||
+    reason === 'monthly_quota_exhausted' ||
+    reason === 'insufficient_remaining_quota' ||
+    reason === 'rate_limited' ||
+    reason === 'concurrency_limit'
+  );
+}
+
+const MIN_AUTO_RESUME_COOLDOWN_SIM_MS = 5 * 60_000;
 
 /**
  * Authoritative reconciliation & recovery for paused projects on one or all accounts.
@@ -4857,7 +5855,9 @@ export function reconcileAndRecoverPausedProjects(params: {
             resetAt: earliestResetAt,
             quotaWindowType: classified.quotaWindowType,
             waitingForReset:
-              pauseInfo.waitingForReset || classified.autoResumeOnReset || Boolean(earliestResetAt),
+              isPauseReasonAutoResettable(classified.reason) &&
+              (pauseInfo.waitingForReset || classified.autoResumeOnReset || Boolean(earliestResetAt)) &&
+              (proj.consecutiveImmediatePauses ?? 0) < 2,
             routerCheckedAccountsCount: checkedCount,
             routerAccountSummaries: summaries,
           },
@@ -4908,11 +5908,18 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
   const candidates = params.projects
     .filter((proj) => {
       if (proj.state !== 'waiting_for_resources' || !proj.pauseInfo) return false;
-      // Never auto-resume projects blocked on explicit Human Approval or player/model decisions
+      // Never auto-resume projects blocked on explicit Human Approval, player/model decisions,
+      // deleted accounts, or repeated immediate-pause bounces (prevents infinite toast/retry loops).
       if (
         proj.waitingReason === 'human_approval' ||
         proj.waitingReason === 'player_decision' ||
-        proj.waitingReason === 'failed_prerequisite'
+        proj.waitingReason === 'failed_prerequisite' ||
+        proj.pauseInfo.reason === 'account_removed' ||
+        proj.pauseInfo.reason === 'provider_reassignment_required' ||
+        proj.pauseInfo.reason === 'model_unavailable' ||
+        proj.pauseInfo.reason === 'model_incompatible' ||
+        proj.pauseInfo.reason === 'context_window_exceeded' ||
+        (proj.consecutiveImmediatePauses ?? 0) >= 2
       ) {
         return false;
       }
@@ -4925,19 +5932,19 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
       }
 
       if (proj.waitingReason === 'manual_account_selection') {
-        // Allow automatic recovery ONLY if the originally assigned account itself became
-        // healthy again (e.g., billing cycle reset spending cap or prepaid credits refilled)
-        if (!isPauseReasonAccountRecoverable(proj.pauseInfo.reason)) {
-          return false;
-        }
-        const canonical = getAccountCanonicalStatus(
-          nextAiCore,
-          proj.accountId,
-          params.quotaNowMs,
-          Math.max(1, proj.pauseInfo.requiredTokens ?? 1)
-        );
-        return canonical.eligible;
+        // Never auto-resume projects waiting for explicit player provider/account reassignment!
+        return false;
       }
+
+      if (!isPauseReasonAutoResettable(proj.pauseInfo.reason)) {
+        return false;
+      }
+
+      const passedKnownReset =
+        Boolean(proj.pauseInfo.resetAt) &&
+        params.quotaNowMs >= proj.pauseInfo.resetAt! &&
+        proj.pauseInfo.resetAt! > proj.pauseInfo.pausedAtSimMs;
+
       if (
         proj.pauseInfo.resetAt &&
         proj.waitingReason !== 'concurrency_availability' &&
@@ -4945,6 +5952,20 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
       ) {
         return false;
       }
+
+      // Guard against rapid resume→pause toast storms when resetAt is absent or already elapsed
+      const lastAttemptRef = Math.max(
+        proj.lastAutoResumeAttemptAtSimMs ?? 0,
+        proj.pauseInfo.pausedAtSimMs ?? 0
+      );
+      if (
+        !passedKnownReset &&
+        lastAttemptRef > 0 &&
+        params.quotaNowMs - lastAttemptRef < MIN_AUTO_RESUME_COOLDOWN_SIM_MS
+      ) {
+        return false;
+      }
+
       return (
         proj.pauseInfo.waitingForReset ||
         proj.waitingReason === 'quota_reset' ||
@@ -5096,10 +6117,22 @@ export function resumeWaitingProjectsOnQuotaReset(params: {
       });
     }
 
-    const resumed = scheduleCheckpointTask(resumedProjDraft, nextClock, proj.pauseInfo);
+    const resumed = scheduleCheckpointTask(
+      {
+        ...resumedProjDraft,
+        lastAutoResumeAttemptAtSimMs: params.clock.simEpochMs,
+      },
+      nextClock,
+      proj.pauseInfo
+    );
     nextClock = resumed.clock;
     resumedProjectIds.push(proj.id);
-    resumedMap.set(proj.id, { ...resumed.project, waitingReason: null, pauseInfo: null });
+    resumedMap.set(proj.id, {
+      ...resumed.project,
+      lastAutoResumeAttemptAtSimMs: params.clock.simEpochMs,
+      waitingReason: null,
+      pauseInfo: null,
+    });
   }
 
   const nextProjects = params.projects.map((p) => resumedMap.get(p.id) ?? p);
@@ -5169,11 +6202,13 @@ export function progressActiveProjectTokenStreams(params: {
   clock: GameClockState;
   quotaNowMs: number;
   skills?: Record<SkillId, SkillState>;
+  walletBalanceUsd?: number;
 }): {
   nextProjects: StudioProject[];
   nextAiCore: AiCoreState;
   nextClock: GameClockState;
   paygCostDeltaUsd: number;
+  overageCostDeltaUsd: number;
   routerSwitchEvents: RouterSwitchEvent[];
 } {
   let nextCore = reconcileAllPools(params.aiCore, params.quotaNowMs);
@@ -5182,6 +6217,8 @@ export function progressActiveProjectTokenStreams(params: {
   const pausedIds = new Set<string>();
   const routerSwitchEvents: RouterSwitchEvent[] = [];
   let paygCostDeltaUsd = 0;
+  let overageCostDeltaUsd = 0;
+  let remainingWalletUsd = params.walletBalanceUsd;
 
   for (const act of params.clock.scheduledActivities) {
     if (
@@ -5323,14 +6360,13 @@ export function progressActiveProjectTokenStreams(params: {
             break;
           }
           const targetAcctForErr = nextCore.accounts[proj.accountId];
-          const isDemoPaygErr =
-            isDemoEdition() &&
+          const isPaygErr =
             targetAcctForErr !== undefined &&
             (targetAcctForErr.budget.billingModel === 'pay_as_you_go_api' ||
               typeof targetAcctForErr.budget.prepaidCreditBalanceUsd === 'number');
           const errCode =
             res.rejectionReason ??
-            (isDemoPaygErr ? 'insufficient_prepaid_credits' : 'session_quota_exhausted');
+            (isPaygErr ? 'insufficient_prepaid_credits' : 'session_quota_exhausted');
           const ab = abortActiveStream(
             nextCore,
             act.id,
@@ -5493,11 +6529,57 @@ export function progressActiveProjectTokenStreams(params: {
       }
 
       const turnFrac = Math.max(0.04, Math.min(1, desiredTurnPos - startIdx));
-      const adv = advanceStreamTurnConsumption(nextCore, act.id, turnFrac, params.quotaNowMs);
+      const adv = advanceStreamTurnConsumption(
+        nextCore,
+        act.id,
+        turnFrac,
+        params.quotaNowMs,
+        remainingWalletUsd
+      );
       nextCore = adv.core;
+      if (adv.blockedReason) {
+        const blockPause = buildFallbackPauseInfoForProject(
+          proj,
+          nextCore,
+          params.clock.simEpochMs,
+          'budget_exhausted',
+          adv.blockedReason === 'insufficient_wallet_for_overage'
+            ? 'Paused: Purchased AI credits are exhausted and your designated wallet cannot cover additional overage usage.'
+            : 'Paused: Purchased AI credits are exhausted and AI credit overages are OFF.'
+        );
+        proj = {
+          ...proj,
+          state: 'waiting_for_resources',
+          waitingReason: 'manual_account_selection',
+          providerRecoveryReason: 'budget_exhausted',
+          pauseInfo: {
+            ...blockPause,
+            errorCode: adv.blockedReason,
+            waitingForReset: false,
+          },
+        };
+        projectsMap.set(projId, proj);
+        pausedIds.add(projId);
+        nextClock = {
+          ...nextClock,
+          scheduledActivities: nextClock.scheduledActivities.map((a) =>
+            a.id === act.id ? { ...a, status: 'cancelled' as const } : a
+          ),
+        };
+        break;
+      }
       if (adv.deltaTokens > 0 || adv.deltaCostUsd > 0) {
         if (currentStream?.billingModel === 'pay_as_you_go_api') {
           paygCostDeltaUsd += adv.deltaCostUsd;
+          if (adv.overageCostDeltaUsd > 0) {
+            overageCostDeltaUsd += adv.overageCostDeltaUsd;
+            if (typeof remainingWalletUsd === 'number') {
+              remainingWalletUsd = Math.max(
+                0,
+                Math.round((remainingWalletUsd - adv.overageCostDeltaUsd) * 1_000_000) / 1_000_000
+              );
+            }
+          }
         }
         const activeReqId = currentStream?.requestId ?? adv.stream?.requestId;
         const prevReqs: string[] = proj.requestIds;
@@ -5516,11 +6598,25 @@ export function progressActiveProjectTokenStreams(params: {
       }
 
       if (desiredTurnPos >= startIdx + 1 && startIdx + 1 <= turnsTotal) {
-        const fin = finishStreamTurn(nextCore, act.id, params.quotaNowMs);
+        const fin = finishStreamTurn(
+          nextCore,
+          act.id,
+          params.quotaNowMs,
+          remainingWalletUsd
+        );
         nextCore = fin.core;
         if (fin.deltaTokens > 0 || fin.deltaCostUsd > 0) {
           if (currentStream?.billingModel === 'pay_as_you_go_api') {
             paygCostDeltaUsd += fin.deltaCostUsd;
+            if (fin.overageCostDeltaUsd > 0) {
+              overageCostDeltaUsd += fin.overageCostDeltaUsd;
+              if (typeof remainingWalletUsd === 'number') {
+                remainingWalletUsd = Math.max(
+                  0,
+                  Math.round((remainingWalletUsd - fin.overageCostDeltaUsd) * 1_000_000) / 1_000_000
+                );
+              }
+            }
           }
           proj = {
             ...proj,
@@ -5544,6 +6640,7 @@ export function progressActiveProjectTokenStreams(params: {
     nextAiCore: nextCore,
     nextClock,
     paygCostDeltaUsd: Math.round(paygCostDeltaUsd * 1_000_000) / 1_000_000,
+    overageCostDeltaUsd: Math.round(overageCostDeltaUsd * 1_000_000) / 1_000_000,
     routerSwitchEvents,
   };
 }

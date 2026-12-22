@@ -1,6 +1,5 @@
-import { useEffect } from 'react';
 import { HelpCircle, X } from 'lucide-react';
-import type { GuideTopicId } from '../core/guide/types';
+import { getGuideUi, type GuideTopicId } from '../core/guide';
 import { getDict } from '../i18n';
 import { Locale } from '../i18n/types';
 
@@ -29,18 +28,9 @@ export function GameWindowModal({
   onClose,
   children,
 }: GameWindowModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
   if (!open) return null;
   const d = getDict(locale);
-  const isVi = locale === 'vi';
+  const guideUi = getGuideUi(locale);
 
   return (
     <div
@@ -100,10 +90,11 @@ export function GameWindowModal({
                 data-testid={`window-guide-btn-${guideTopicId}`}
                 className="btn btn-outline btn-sm"
                 onClick={() => onOpenGuide(guideTopicId)}
-                title={isVi ? 'Mở Hướng dẫn chi tiết cho mục này' : 'Open contextual Guide for this panel'}
+                title={guideUi.windowGuideTooltip}
+                aria-label={guideUi.windowGuideBtn}
+                style={{ padding: '6px 8px' }}
               >
                 <HelpCircle size={14} color="var(--status-info)" />
-                <span>{isVi ? 'Hướng dẫn' : 'Guide'}</span>
               </button>
             )}
             <button

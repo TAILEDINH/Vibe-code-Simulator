@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import type {
   FinancialAccountingClass,
   FinancialLedgerState,
@@ -441,7 +442,7 @@ export function formatFinancialCategoryLabel(
   category: FinancialTransactionCategory,
   locale: Locale
 ): string {
-  const vi = locale === 'vi';
+  const vi = isVietnameseLocale(locale);
   switch (category) {
     case 'product_revenue':
       return vi ? 'Doanh thu sản phẩm' : 'Product Revenue';
@@ -484,7 +485,7 @@ export function formatTransactionSourceLabel(
   source: FinancialTransactionSource | undefined,
   locale: Locale
 ): string {
-  const vi = locale === 'vi';
+  const vi = isVietnameseLocale(locale);
   if (source === 'agent_auto') return vi ? 'Agent tự động' : 'Automated Agent';
   if (source === 'manual') return vi ? 'Thủ công' : 'Manual';
   return vi ? 'Hệ thống' : 'System';

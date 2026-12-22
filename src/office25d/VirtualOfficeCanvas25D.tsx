@@ -1,5 +1,13 @@
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager } from '../core/audio/audioManager';
+import {
+  advanceWorldAnimTime,
+  drawWorldDayNightOverlay,
+  stepBotAlongPath,
+  worldTimeBus,
+} from '../core/clock';
 import {
   VirtualOfficeEmployee,
   VirtualOfficeWorkforce,
@@ -53,10 +61,13 @@ import {
 import {
   SmoothCameraTarget,
   accumulateWheelZoom,
+  applyPointerCenteredZoom,
   computeIsoOrigin,
   computePlacementAnchorForCursor,
   stepSmoothCamera,
 } from './isoCamera';
+import { getAppSettings } from '../core/settings/appSettings';
+import { shortcutManager } from '../core/shortcuts';
 import {
   UrbanDebugOverlayMode,
   drawGrid32x32DebugOverlay,
@@ -83,7 +94,7 @@ export interface VirtualOfficeCanvas25DProps {
   office: VirtualOfficeState;
   workforce: VirtualOfficeWorkforce;
   money: number;
-  language: 'en' | 'vi';
+  language: Locale;
   modalOpen: boolean;
   debugOverlay?: boolean;
   gridDebugOverlay?: boolean;
@@ -204,7 +215,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
   onRedo,
   onCancelTool,
 }) => {
-  const isVi = language === 'vi';
+  const isVi = isVietnameseLocale(language);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const zoomLabelRef = useRef<HTMLButtonElement | null>(null);
@@ -262,7 +273,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     confirmSell: boolean;
   } | null>(null);
   const [relocatingObjectId, setRelocatingObjectId] = useState<string | null>(null);
-  const [zoomToCursor, setZoomToCursor] = useState<boolean>(true);
+  const zoomToCursor = true;
   const zoomToCursorRef = useRef<boolean>(true);
   useEffect(() => {
     zoomToCursorRef.current = zoomToCursor;
@@ -291,15 +302,16 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
   }, []);
 
   useEffect(() => {
-    const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
+    return shortcutManager.registerEscapeLayer('virtual_office_context', 500, () => {
+      if (contextMenu !== null || relocatingObjectId !== null || dragRoomStartRef.current !== null) {
         setContextMenu(null);
         setRelocatingObjectId(null);
+        dragRoomStartRef.current = null;
+        return true;
       }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+      return false;
+    });
+  }, [contextMenu, relocatingObjectId]);
 
   const dragPanRef = useRef<{
     active: boolean;
@@ -455,33 +467,77 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     }
   }, [workforce.employees, office]);
 
-  // Keyboard shortcuts for Build Mode
+  // Centralized World Navigation, Camera & Build Mode shortcuts
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (modalOpen) return;
+    const panBy = (dx: number, dy: number) => {
+      const sens = getAppSettings().cameraSensitivity || 1;
+      const step = Math.round(84 * sens);
+      const t = cameraTargetRef.current;
+      const maxPan = 1400 * Math.max(1, t.zoom);
+      cameraTargetRef.current = {
+        ...t,
+        panX: Math.max(-maxPan, Math.min(maxPan, t.panX + dx * step)),
+        panY: Math.max(-maxPan, Math.min(maxPan, t.panY + dy * step)),
+        anchorGX: null,
+        anchorGY: null,
+      };
+      return true;
+    };
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) onRedo();
-        else onUndo();
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
+    const zoomByFactor = (factor: number) => {
+      const vp = viewportRef.current;
+      if (vp.width < 10 || vp.height < 10) return false;
+      cameraTargetRef.current = applyPointerCenteredZoom({
+        widthPx: vp.width,
+        heightPx: vp.height,
+        centerGX: 16,
+        centerGY: 15.5,
+        yBiasPx: 16,
+        pointerX: vp.width * 0.5,
+        pointerY: vp.height * 0.5,
+        currentCam: cameraRef.current,
+        targetZoom: cameraTargetRef.current.zoom * factor,
+        minZoom: 0.24,
+        maxZoom: 2.2,
+        zoomToCursor: false,
+      });
+      return true;
+    };
+
+    const resetCam = () => {
+      cameraTargetRef.current = {
+        panX: 0,
+        panY: 0,
+        zoom: 0.62,
+        anchorGX: null,
+        anchorGY: null,
+        pointerX: 0,
+        pointerY: 0,
+        zoomVelocity: 0,
+      };
+      return true;
+    };
+
+    const unsubs = [
+      shortcutManager.registerHandler('camera.pan_up', () => panBy(0, 1)),
+      shortcutManager.registerHandler('camera.pan_down', () => panBy(0, -1)),
+      shortcutManager.registerHandler('camera.pan_left', () => panBy(1, 0)),
+      shortcutManager.registerHandler('camera.pan_right', () => panBy(-1, 0)),
+      shortcutManager.registerHandler('camera.zoom_in', () => zoomByFactor(1.15)),
+      shortcutManager.registerHandler('camera.zoom_out', () => zoomByFactor(1 / 1.15)),
+      shortcutManager.registerHandler('camera.reset', () => resetCam()),
+      shortcutManager.registerHandler('build.undo', () => {
+        if (modalOpen) return false;
+        onUndo();
+        return true;
+      }),
+      shortcutManager.registerHandler('build.redo', () => {
+        if (modalOpen) return false;
         onRedo();
-        return;
-      }
-      if (e.key === 'r' || e.key === 'R') {
+        return true;
+      }),
+      shortcutManager.registerHandler('build.rotate', () => {
+        if (modalOpen) return false;
         if (toolState.selectedObjectId) {
           const obj = office.placedObjects.find(
             (o) => o.instanceId === toolState.selectedObjectId
@@ -489,19 +545,16 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
           if (obj) {
             const nextRot = ((obj.rotationDeg + 90) % 360) as 0 | 90 | 180 | 270;
             onMoveObject(obj.instanceId, { rotationDeg: nextRot });
-            return;
+            return true;
           }
         }
         onRotatePreview();
-        return;
-      }
-      if (e.key === 'Escape') {
-        dragRoomStartRef.current = null;
-        onCancelTool();
-      }
+        return true;
+      }),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     modalOpen,
     onUndo,
@@ -583,22 +636,30 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
     };
   }, [computeOrigin]);
 
-  // Main RequestAnimationFrame loop (pauses cleanly when hidden or modal open)
+  // Main RequestAnimationFrame loop (pauses cleanly when hidden or modal open unless world acceleration is active)
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
     let lastAudioSyncMs = 0;
+    let worldAnimTimeSec = 0;
 
     const drawFrame = (now: number) => {
       rafId = requestAnimationFrame(drawFrame);
-      if (document.hidden || modalOpen) {
+      const liveWorld = worldTimeBus.sampleFrame(now);
+      const isAccelerating = liveWorld.worldTime.isAccelerating;
+      if (document.hidden || (modalOpen && !isAccelerating)) {
         lastTs = now;
         return;
       }
 
       const dtSec = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
-      const tSec = now / 1000;
+      worldAnimTimeSec = advanceWorldAnimTime(
+        worldAnimTimeSec,
+        dtSec,
+        liveWorld.worldTime.worldAnimScale
+      );
+      const tSec = worldAnimTimeSec;
 
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -651,7 +712,7 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         gridDebugOverlay: curGridDebug,
         urbanDebugMode: curUrbanDebug,
       } = latestPropsRef.current;
-      const curIsVi = curLang === 'vi';
+      const curIsVi = isVietnameseLocale(curLang);
 
       const { originX, originY } = computeOrigin(w, h, curCam);
       const zoom = curCam.zoom;
@@ -692,24 +753,17 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
       const curEdge = hoverEdgeRef.current;
       const curDragStart = dragRoomStartRef.current;
 
-      // Advance bot positions along A* paths
-      const botSpeed = 2.6; // tiles per second
+      // Advance bot positions along A* paths using global world time & waypoint-safe substeps
+      const botSpeed = 2.6; // tiles per second at 1x normal speed
       const botAnims = botAnimsRef.current;
       for (const anim of botAnims.values()) {
-        if (anim.pathIdx < anim.path.length) {
-          const wp = anim.path[anim.pathIdx];
-          const dx = wp.x - anim.gx;
-          const dy = wp.y - anim.gy;
-          const dist = Math.hypot(dx, dy);
-          if (dist <= botSpeed * dtSec) {
-            anim.gx = wp.x;
-            anim.gy = wp.y;
-            anim.pathIdx += 1;
-          } else {
-            anim.gx += (dx / dist) * botSpeed * dtSec;
-            anim.gy += (dy / dist) * botSpeed * dtSec;
-          }
-        }
+        stepBotAlongPath(
+          anim,
+          botSpeed,
+          dtSec,
+          liveWorld.worldTime.worldMotionScale,
+          liveWorld.worldTime.substepConfig.botMaxStepTiles
+        );
       }
 
       // LAYER 1–5: Offscreen-Cached Floor-25 Daylight Sky, City Towers & 32x32 Floorplate
@@ -1190,6 +1244,28 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
         originX,
         originY,
         zoom,
+      });
+
+      // LAYER 12B: Continuous 24-Hour Day/Night Atmospheric Lighting synchronized with GameClock
+      // Rendered BEFORE Build Studio ghost previews so placement indicators remain crisp at night.
+      const studioCenterPt = gridToScreen(
+        gridW * 0.5,
+        gridH * 0.5,
+        originX,
+        originY,
+        zoom
+      );
+      drawWorldDayNightOverlay({
+        ctx,
+        viewportW: w,
+        viewportH: h,
+        atmosphere: liveWorld.atmosphere,
+        interiorFocus: {
+          sx: studioCenterPt.sx,
+          sy: studioCenterPt.sy,
+          radiusPx: Math.max(gridW, gridH) * 16 * zoom,
+        },
+        worldAnimTimeSec: tSec,
       });
 
       // 4d. Optional QA Spatial Validation Overlay (only drawn when debugOverlay === true)
@@ -1969,107 +2045,6 @@ export const VirtualOfficeCanvas25D: React.FC<VirtualOfficeCanvas25DProps> = ({
           dragPanRef.current.active = false;
         }}
       />
-
-      {/* Camera Zoom & Reset HUD */}
-      <div className="office25d-zoom-hud" style={{ left: toolState.buildMode ? 396 : 16 }}>
-        <button
-          type="button"
-          onClick={() => {
-            const vp = viewportRef.current;
-            cameraTargetRef.current = accumulateWheelZoom({
-              widthPx: vp.width,
-              heightPx: vp.height,
-              centerGX: 16,
-              centerGY: 15.5,
-              yBiasPx: 16,
-              pointerX: vp.width * 0.5,
-              pointerY: vp.height * 0.5,
-              currentCam: cameraRef.current,
-              target: cameraTargetRef.current,
-              deltaY: 140,
-              deltaMode: 0,
-              minZoom: 0.24,
-              maxZoom: 2.2,
-              zoomToCursor: false,
-            });
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Thu nhỏ' : 'Zoom Out'}
-        >
-          -
-        </button>
-        <button
-          ref={zoomLabelRef}
-          type="button"
-          onClick={() => {
-            cameraTargetRef.current = {
-              panX: 0,
-              panY: 0,
-              zoom: 0.62,
-              anchorGX: null,
-              anchorGY: null,
-              pointerX: 0,
-              pointerY: 0,
-              zoomVelocity: 0,
-              zoomToCursor: zoomToCursorRef.current,
-            };
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Đặt lại góc nhìn' : 'Reset Camera'}
-        >
-          {Math.round(cameraRef.current.zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const vp = viewportRef.current;
-            cameraTargetRef.current = accumulateWheelZoom({
-              widthPx: vp.width,
-              heightPx: vp.height,
-              centerGX: 16,
-              centerGY: 15.5,
-              yBiasPx: 16,
-              pointerX: vp.width * 0.5,
-              pointerY: vp.height * 0.5,
-              currentCam: cameraRef.current,
-              target: cameraTargetRef.current,
-              deltaY: -140,
-              deltaMode: 0,
-              minZoom: 0.24,
-              maxZoom: 2.2,
-              zoomToCursor: false,
-            });
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Phóng to' : 'Zoom In'}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          onClick={() => setZoomToCursor((v) => !v)}
-          className="office-action-btn"
-          style={{
-            padding: '2px 6px',
-            opacity: zoomToCursor ? 1 : 0.65,
-            borderColor: zoomToCursor ? 'var(--teal-dark)' : undefined,
-          }}
-          title={
-            isVi
-              ? zoomToCursor
-                ? 'Thu phóng theo con trỏ (Bật)'
-                : 'Thu phóng vào tâm (Theo con trỏ: Tắt)'
-              : zoomToCursor
-              ? 'Zoom to Cursor (Enabled)'
-              : 'Center Zoom (Zoom to Cursor: Off)'
-          }
-        >
-          {zoomToCursor ? '🎯' : '⌖'}
-        </button>
-      </div>
 
       {/* Relocation Banner (Phase 5.2) */}
       {relocatingObject && (

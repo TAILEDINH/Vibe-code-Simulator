@@ -8,7 +8,8 @@ export type FounderAnimMode =
   | 'sitting'
   | 'working'
   | 'interacting'
-  | 'celebrating';
+  | 'celebrating'
+  | 'sleeping';
 
 export interface FounderDrawParams {
   variant: 'founder_casual' | 'founder_suit';
@@ -115,6 +116,7 @@ export function drawRedesignedFounder(
   const isWorking = mode === 'working';
   const isInteracting = mode === 'interacting';
   const isCelebrating = mode === 'celebrating';
+  const isSleeping = mode === 'sleeping';
   const isSeatedPose = seated || mode === 'sitting' || (isWorking && seated);
 
   // Palette per progression tier (casual startup jacket vs tailored founder blazer)
@@ -132,6 +134,109 @@ export function drawRedesignedFounder(
   const hairHighlight = '#5c3e30';
   const shoeMain = '#f5efe3';
   const shoeAccent = '#e8684e'; // Signature coral heel accent
+
+  if (isSleeping) {
+    // Cozy sleeping founder tucked on the apartment bed with rhythmic breathing & animated Zzz bubbles
+    const sleepBreath = Math.sin(tSec * 2.1) * 0.9 * s;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = lw;
+
+    // Soft pillow under head (NE headboard side of isometric bed)
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(cx + 6.5 * s, cy - 13.5 * s, 6.2 * s, 3.6 * s, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tucked blanket / duvet over resting torso (aligned along isometric bed axis)
+    ctx.fillStyle = '#3b82f6';
+    ctx.beginPath();
+    ctx.ellipse(
+      cx - 3.2 * s,
+      cy - 7.8 * s + sleepBreath * 0.45,
+      11.8 * s,
+      6.4 * s + sleepBreath * 0.25,
+      -0.42,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.stroke();
+
+    // Folded light duvet cuff near shoulders
+    ctx.fillStyle = '#dbeafe';
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + 1.8 * s,
+      cy - 10.2 * s + sleepBreath * 0.35,
+      6.8 * s,
+      3.1 * s,
+      -0.42,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.stroke();
+
+    // Resting head on pillow
+    const headX = cx + 6.2 * s;
+    const headY = cy - 14.4 * s + sleepBreath * 0.2;
+    ctx.fillStyle = skinMain;
+    ctx.beginPath();
+    ctx.arc(headX, headY, 5.1 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tousled dark espresso hair cap
+    ctx.fillStyle = hairMain;
+    ctx.beginPath();
+    ctx.arc(headX + 0.6 * s, headY - 1.2 * s, 5.15 * s, Math.PI * 0.95, Math.PI * 2.15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Hair highlight tuft
+    ctx.fillStyle = hairHighlight;
+    ctx.beginPath();
+    ctx.ellipse(headX + 1.6 * s, headY - 3.4 * s, 2.2 * s, 1.05 * s, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Peaceful closed sleeping eyes
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = Math.max(0.8, 1.05 * s);
+    ctx.beginPath();
+    ctx.arc(headX - 1.6 * s, headY + 0.4 * s, 1.15 * s, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(headX + 1.1 * s, headY + 1.1 * s, 1.15 * s, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Rising animated 'Zzz' sleep indicators driven strictly by simulation-scaled tSec
+    const zCount = 3;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < zCount; i++) {
+      const cycle = ((tSec * 0.65) + i / zCount) % 1;
+      const zx = headX + (5 + cycle * 9 + Math.sin(cycle * Math.PI * 2) * 2.2) * s;
+      const zy = headY - (7 + cycle * 22) * s;
+      const alpha = Math.sin(cycle * Math.PI) * 0.92;
+      const fontSize = Math.max(8, Math.round((8.5 + cycle * 4.5) * s));
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.font = `800 ${fontSize}px system-ui, -apple-system, sans-serif`;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillText('Z', zx + 0.8, zy + 0.8);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillText('Z', zx, zy);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    return;
+  }
 
   const phase = walkPhase !== undefined ? walkPhase : tSec * 7.8;
   const stride = isWalking ? Math.sin(phase) : 0;

@@ -1,0 +1,74 @@
+{
+  "segmentId": "s3_protect_retention_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "3ea69206ea3b348c",
+  "text": "Strong evaluation suites turn shipping from a gamble into a repeatable engineering habit.",
+  "durationSec": 5.88,
+  "words": [
+    {
+      "text": "Strong",
+      "offset_s": 0.1,
+      "dur_s": 0.5
+    },
+    {
+      "text": "evaluation",
+      "offset_s": 0.6125,
+      "dur_s": 0.7375
+    },
+    {
+      "text": "suites",
+      "offset_s": 1.3625,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "turn",
+      "offset_s": 1.7625,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "shipping",
+      "offset_s": 2.0375,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "from",
+      "offset_s": 2.4625,
+      "dur_s": 0.15
+    },
+    {
+      "text": "a",
+      "offset_s": 2.625,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "gamble",
+      "offset_s": 2.7,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "into",
+      "offset_s": 3.1,
+      "dur_s": 0.25
+    },
+    {
+      "text": "a",
+      "offset_s": 3.3625,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "repeatable",
+      "offset_s": 3.4375,
+      "dur_s": 0.575
+    },
+    {
+      "text": "engineering",
+      "offset_s": 4.025,
+      "dur_s": 0.525
+    },
+    {
+      "text": "habit",
+      "offset_s": 4.5625,
+      "dur_s": 0.45
+    }
+  ]
+}

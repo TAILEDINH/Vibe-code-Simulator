@@ -7,6 +7,7 @@ import {
   getDemoLaunchesCompleted,
   getDemoLaunchesRemaining,
   isDemoCategoryAllowed,
+  resolveRuntimeAppEdition,
   setDemoEditionOverrideForTests,
 } from '../index';
 import { getCurrentObjective } from '../../../engine/objectives';
@@ -24,9 +25,12 @@ import {
   completeAcademyLessonWithResultAction,
   createInitialState,
   launchStudioProjectAction,
+  saveAcademyLessonStepAction,
+  selectSubscriptionModelAction,
   setAiRouterEnabledAction,
   startProductVersionProjectAction,
   submitProjectHumanGateAction,
+  switchProjectAccountAction,
   tickGameSimulation,
   unlockAiRouterAction,
   upgradeWorldStageAction,
@@ -389,9 +393,53 @@ describe('Vibe Code Simulator — Demo Edition vs Full Game Isolation', () => {
       state = res.state;
     }
 
-    // Locked Academy lesson fails
+    // Locked Academy lesson fails on both completion and draft progress save
     expect(
       completeAcademyLessonWithResultAction(state, 'lesson_prompt_eng', t0).error
     ).toContain(DEMO_UNAVAILABLE_LABEL);
+    const beforeDraft = state.academy;
+    const afterDraft = saveAcademyLessonStepAction(state, 'lesson_prompt_eng', 2);
+    expect(afterDraft.academy).toBe(beforeDraft);
+
+    // Selecting an unavailable model on an allowed subscription is blocked
+    const subRes = buyProviderSubscriptionAction(state, 'openai_starter', undefined, t0);
+    expect(subRes.error).toBeUndefined();
+    const subId = Object.keys(subRes.state.aiCore.subscriptions ?? {})[0]!;
+    const badModelRes = selectSubscriptionModelAction(
+      subRes.state,
+      subId,
+      'deepseek/deepseek-v4-pro'
+    );
+    expect(badModelRes.error).toContain(DEMO_UNAVAILABLE_LABEL);
+
+    // Switching to an unavailable provider account injected via edited save is blocked
+    setDemoEditionOverrideForTests(false);
+    const fullWithLockedProv = buyProviderSubscriptionAction(
+      subRes.state,
+      'deepseek_pro',
+      undefined,
+      t0
+    ).state;
+    const lockedAcct = Object.values(fullWithLockedProv.aiCore.accounts).find(
+      (a) => a.providerId === 'deepseek'
+    )!;
+    setDemoEditionOverrideForTests(true);
+    const badSwitch = switchProjectAccountAction(
+      fullWithLockedProv,
+      'proj_any',
+      lockedAcct.id,
+      undefined,
+      t0
+    );
+    expect(badSwitch.error).toContain(DEMO_UNAVAILABLE_LABEL);
+  });
+
+  it('defaults runtime edition to full whenever VITE_APP_EDITION is unset', () => {
+    expect(resolveRuntimeAppEdition({}, false)).toBe('full');
+    expect(resolveRuntimeAppEdition({ VITE_APP_EDITION: undefined }, false)).toBe('full');
+    expect(resolveRuntimeAppEdition({ VITE_APP_EDITION: 'demo' }, false)).toBe('demo');
+    expect(resolveRuntimeAppEdition({ VITE_APP_EDITION: 'demo' }, true)).toBe('demo');
+    expect(resolveRuntimeAppEdition({ VITE_APP_EDITION: 'full' }, false)).toBe('full');
+    expect(resolveRuntimeAppEdition({}, true)).toBe('full');
   });
 });

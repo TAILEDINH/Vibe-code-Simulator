@@ -1,4 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownUp,
   Check,
@@ -48,6 +50,7 @@ import {
 import { ActiveBuildTool, OfficeBuilderToolState } from '../office25d/spriteTypes';
 import { formatCurrency } from '../i18n/format';
 import { audioManager } from '../core/audio/audioManager';
+import { shortcutManager } from '../core/shortcuts';
 import { BuildItemThumbnail } from './build/BuildItemThumbnail';
 import {
   BUILD_NAV_CATEGORIES,
@@ -63,7 +66,7 @@ export interface OfficeBuildToolbarProps {
   office: VirtualOfficeState;
   workforce: VirtualOfficeWorkforce;
   money: number;
-  language: 'en' | 'vi';
+  language: Locale;
   toolState: OfficeBuilderToolState;
   statusMessage?: string | null;
   onSelectCategory: (cat: BuildToolCategory) => void;
@@ -102,7 +105,7 @@ export const OfficeBuildToolbar: React.FC<OfficeBuildToolbarProps> = ({
   debugOverlay = false,
   onToggleDebugOverlay,
 }) => {
-  const isVi = language === 'vi';
+  const isVi = isVietnameseLocale(language);
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [navCategory, setNavCategory] = useState<BuildNavCategoryId>('furniture');
   const [search, setSearch] = useState('');
@@ -110,6 +113,25 @@ export const OfficeBuildToolbar: React.FC<OfficeBuildToolbarProps> = ({
   const [deptFilter, setDeptFilter] = useState<VirtualDepartmentId | 'all'>('all');
   const [sortMode, setSortMode] = useState<BuildCatalogSortMode>('default');
   const [recentIds, setRecentIds] = useState<string[]>([]);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return shortcutManager.registerHandler('search.focus', () => {
+      if (!drawerOpen) {
+        setDrawerOpen(true);
+        window.setTimeout(() => {
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+        }, 0);
+        return true;
+      }
+      const el = searchInputRef.current;
+      if (!el) return false;
+      el.focus();
+      el.select();
+      return true;
+    });
+  }, [drawerOpen]);
 
   const activeTool: ActiveBuildTool = toolState.activeTool;
 
@@ -468,13 +490,22 @@ export const OfficeBuildToolbar: React.FC<OfficeBuildToolbarProps> = ({
 
             {/* Search & Sims/Anno Dual Filter Bar (always available for fast browsing) */}
             <div className="build-catalog-controls">
-              <div className="build-search-box">
+              <div className="build-search-box" data-shortcut-search-scope="true">
                 <Search size={13} color="#94A3B8" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={search}
+                  data-shortcut-search-input="true"
                   data-testid="build-catalog-search"
                   onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && search.length > 0) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setSearch('');
+                    }
+                  }}
                   placeholder={
                     isVi ? 'Tìm bàn, ghế, PC, server...' : 'Search desks, chairs, tech...'
                   }

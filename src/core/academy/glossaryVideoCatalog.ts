@@ -152,7 +152,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'provider_vs_model',
       'glossary_provider_vs_model',
-      27.0,
+      39.21,
       'Provider vs. Model: Cloud Account Layer vs. Specialized Engines',
       'Provider vs. Model: Tài khoản Đám mây vs. Từng Lõi Xử lý'
     ),
@@ -178,7 +178,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'accounts_quota',
       'glossary_accounts_quota',
-      27.0,
+      43.04,
       'Accounts, Quotas & API Credits: Pools, Balances & Monthly Caps',
       'Tài khoản, Hồ Quota 5h/Tuần & Tín dụng API Trả theo Lượng'
     ),
@@ -282,7 +282,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'orchestration',
       'glossary_orchestration',
-      27.0,
+      39.96,
       'Agent Orchestration: Parallel Specialist Pods & Convergence',
       'Điều phối Quy trình Đa Agent (Orchestration)'
     ),
@@ -308,7 +308,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'router_node',
       'glossary_router_node',
-      27.0,
+      40.29,
       'AI Routing Hub: Policy Gateway, Health Checks & Controlled Failover',
       'Trạm Định tuyến AI (AI Router): Điều phối & Chuyển hướng An toàn'
     ),
@@ -360,7 +360,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'hitl_gate',
       'glossary_hitl_gate',
-      27.0,
+      40.38,
       'Human Approval Gates (HITL): Founder Governance & Launch Clearance',
       'Chốt Kiểm duyệt Con người (HITL): Phê duyệt Chiến lược & Ngân sách'
     ),
@@ -386,7 +386,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'qa_station',
       'glossary_qa_station',
-      27.0,
+      43.83,
       'QA & Evaluation Bench: Automated Checks, Root-Cause Patches & Trust',
       'Trạm Kiểm thử & Đánh giá (QA/Eval): Bắt Bug Trước Khi Phát hành'
     ),
@@ -412,7 +412,7 @@ export const GLOSSARY_VIDEO_CATALOG: Record<ConceptKey, GlossaryVideoEntry> = {
     videoAsset: makeGlossaryAsset(
       'agi_frontier',
       'glossary_agi_frontier',
-      27.0,
+      42.13,
       'AGI Frontier Research: Narrow Agent Swarms vs. General Intelligence',
       'Nghiên cứu Biên giới AGI: Agent Hẹp vs. Trí tuệ Tổng quát'
     ),

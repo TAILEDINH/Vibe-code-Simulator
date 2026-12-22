@@ -1,8 +1,9 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { useState } from 'react';
 import { Locale } from '../../i18n/types';
 
 export function UiHierarchyComparisonSvg({ locale }: { locale: Locale }) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <svg
@@ -272,7 +273,7 @@ const UI_STYLE_SPECIMENS: UiStyleSpecimen[] = [
 ];
 
 export function UiStyleGallery({ locale }: { locale: Locale }) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [selectedId, setSelectedId] = useState<string>(UI_STYLE_SPECIMENS[0].id);
   const selected =
     UI_STYLE_SPECIMENS.find((s) => s.id === selectedId) ?? UI_STYLE_SPECIMENS[0];

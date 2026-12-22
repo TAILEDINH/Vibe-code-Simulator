@@ -1,5 +1,7 @@
 import { isDemoEdition } from '../core/demo';
 import { simClockToCalendarView } from '../core/clock';
+import { getUi, isVietnameseLocale, tp } from '../i18n';
+import type { Locale } from '../i18n/types';
 
 function getSlotStorageKey(key: string): string {
   return isDemoEdition() ? `demo_${key}` : key;
@@ -376,7 +378,9 @@ export function ensureLegacySaveMigrated(now = Date.now()): SaveSlotIndex {
         : now;
     const meta = extractSlotMetadataFromState(hydrated, {
       id: AUTOSAVE_SLOT_ID,
-      name: hydrated.locale === 'vi' ? 'Tự động lưu (Tiến trình hiện có)' : 'Autosave (Existing Progress)',
+      name: isVietnameseLocale(hydrated.locale)
+        ? 'Tự động lưu (Tiến trình hiện có)'
+        : `${getUi(hydrated.locale).common.autosavePrefix} (${getUi(hydrated.locale).saveManager.defaultSaveName})`,
       kind: 'autosave',
       createdAt: savedAt,
       savedAt,
@@ -871,15 +875,15 @@ export function commitImportedSave(
   });
 }
 
-export function formatPlaytime(seconds: number, locale: 'vi' | 'en'): string {
+export function formatPlaytime(seconds: number, locale: Locale): string {
   const s = Math.max(0, Math.floor(seconds));
   const hrs = Math.floor(s / 3600);
   const mins = Math.floor((s % 3600) / 60);
   if (hrs > 0) {
-    return locale === 'vi' ? `${hrs}g ${mins}p` : `${hrs}h ${mins}m`;
+    return isVietnameseLocale(locale) ? `${hrs}g ${mins}p` : `${hrs}h ${mins}m`;
   }
   if (mins > 0) {
-    return locale === 'vi' ? `${mins} phút` : `${mins} min`;
+    return tp(locale, 'minutes', mins);
   }
-  return locale === 'vi' ? '< 1 phút' : '< 1 min';
+  return isVietnameseLocale(locale) ? '< 1 phút' : '< 1 min';
 }

@@ -7,6 +7,7 @@ import {
   resolveDisplayCurrency,
 } from './currency';
 import { getLocaleMetadata, isVietnameseLocale, normalizeLocale } from './locales';
+import { formatLocalizedMagnitude } from './magnitudes';
 import type { CurrencyCode, Locale, SupportedLocale } from './types';
 
 /**
@@ -35,8 +36,31 @@ export interface FormatCurrencyOptions {
   currency?: CurrencyCode;
   decimals?: number;
   compact?: boolean;
+  /** Always render full uncompacted digits (useful for tooltips & exact audit views). */
+  exact?: boolean;
   showCode?: boolean;
   preserveCents?: boolean;
+}
+
+export interface FormatCompactNumberOptions {
+  minimumFractionDigits?: number;
+  maximumFractionDigits?: number;
+  style?: 'short' | 'long';
+}
+
+/**
+ * Formats a number using the active display language's researched magnitude vocabulary
+ * (e.g. Vietnamese `Nghìn / Triệu / Tỷ / Nghìn tỷ`, English `K / M / B / T`, Chinese `万 / 亿 / 万亿`,
+ * Japanese `万 / 億 / 兆`, Korean `만 / 억 / 조`, German long-scale `Tsd. / Mio. / Mrd. / Bio.`, etc.).
+ * Values below the smallest tier retain normal locale-aware formatting.
+ * Presentation-only: never modifies the input value.
+ */
+export function formatCompactNumber(
+  value: number,
+  locale: Locale,
+  options?: FormatCompactNumberOptions
+): string {
+  return formatLocalizedMagnitude(value, locale, options);
 }
 
 /**
@@ -61,8 +85,67 @@ function formatCurrencyPartsIntl(
   maxFractionDigits: number,
   compact: boolean
 ): string {
+  const useCompact = compact && Math.abs(amount) >= 1_000;
+
+  if (useCompact) {
+    const compactNum = formatCompactNumber(Math.abs(amount), intlTag as Locale);
+    const isNeg = amount < 0 && compactNum !== '0';
+    const sign = isNeg ? '-' : '';
+
+    if (currency === 'VND' && intlTag === 'vi-VN') {
+      return `${sign}${compactNum} ₫`;
+    }
+    if (currency === 'USD' && intlTag === 'en-US') {
+      return `${sign}$${compactNum}`;
+    }
+
+    try {
+      const templateFmt = new Intl.NumberFormat(intlTag, {
+        style: 'currency',
+        currency,
+        currencyDisplay: 'symbol',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      });
+      const parts = templateFmt.formatToParts(isNeg ? -1 : 1);
+      const disambig = AMBIGUOUS_DOLLAR_PREFIX[currency];
+      let replacedInteger = false;
+      const rendered = parts
+        .map((part) => {
+          if (part.type === 'currency') {
+            if (disambig && (part.value === '$' || part.value === 'US$')) {
+              return disambig;
+            }
+            if (currency === 'CNY' && part.value === '¥' && intlTag !== 'zh-CN') {
+              return 'CN¥';
+            }
+            if (currency === 'JPY' && part.value === '¥' && intlTag !== 'ja-JP') {
+              return 'JP¥';
+            }
+            return part.value;
+          }
+          if (part.type === 'integer') {
+            if (!replacedInteger) {
+              replacedInteger = true;
+              return compactNum;
+            }
+            return '';
+          }
+          if (part.type === 'group' || part.type === 'decimal' || part.type === 'fraction') {
+            return '';
+          }
+          return part.value;
+        })
+        .join('');
+      return rendered.replace(/\u00a0/g, ' ');
+    } catch {
+      const def = getCurrencyDefinition(currency);
+      return `${sign}${def.disambiguatedSymbol}${compactNum}`;
+    }
+  }
+
   // Preserve classic Vietnamese formatting ("1.200.000 ₫") cleanly for vi-VN + VND
-  if (currency === 'VND' && intlTag === 'vi-VN' && !compact) {
+  if (currency === 'VND' && intlTag === 'vi-VN') {
     const rounded = Math.round(amount);
     const sign = rounded < 0 ? '-' : '';
     const num = new Intl.NumberFormat('vi-VN', {
@@ -73,7 +156,7 @@ function formatCurrencyPartsIntl(
   }
 
   // Preserve clean US Dollar formatting ("$120" / "-$235") for en-US + USD
-  if (currency === 'USD' && intlTag === 'en-US' && !compact) {
+  if (currency === 'USD' && intlTag === 'en-US') {
     const rounded =
       maxFractionDigits > 0
         ? Math.round(amount * Math.pow(10, maxFractionDigits)) /
@@ -92,9 +175,9 @@ function formatCurrencyPartsIntl(
       style: 'currency',
       currency,
       currencyDisplay: 'symbol',
-      notation: compact ? 'compact' : 'standard',
-      minimumFractionDigits: compact ? 0 : minFractionDigits,
-      maximumFractionDigits: compact ? (Math.abs(amount) >= 100 ? 1 : 2) : maxFractionDigits,
+      notation: 'standard',
+      minimumFractionDigits: minFractionDigits,
+      maximumFractionDigits: maxFractionDigits,
     });
     const parts = fmt.formatToParts(amount);
     const disambig = AMBIGUOUS_DOLLAR_PREFIX[currency];
@@ -167,19 +250,38 @@ export function formatCurrency(
       ? 0
       : converted;
 
+  const shouldCompact =
+    options?.exact === true
+      ? false
+      : typeof options?.compact === 'boolean'
+      ? options.compact
+      : Math.abs(normalizedAmount) >= 1_000;
+
   const formatted = formatCurrencyPartsIntl(
     normalizedAmount,
     intlTag,
     currency,
     minFrac,
     maxFrac,
-    Boolean(options?.compact)
+    shouldCompact
   );
 
   if (options?.showCode && !formatted.includes(currency)) {
     return `${formatted} ${currency}`;
   }
   return formatted;
+}
+
+/**
+ * Formats an internal USD base amount with full exact digits (no K/M/B/T compaction).
+ * Ideal for hover tooltips (`title`) and detailed ledger audit cells.
+ */
+export function formatExactCurrency(
+  unitsUsd: number,
+  locale: Locale,
+  options?: Omit<FormatCurrencyOptions, 'compact' | 'exact'>
+): string {
+  return formatCurrency(unitsUsd, locale, { ...options, compact: false, exact: true });
 }
 
 export function formatSignedCurrency(
@@ -430,18 +532,7 @@ export function formatPercent(
 
 export function formatCompactTokens(tokens: number, locale: Locale): string {
   const safe = Math.max(0, Math.round(Number.isFinite(tokens) ? tokens : 0));
-  const intlTag = getLocaleMetadata(locale).intlTag;
-  if (safe >= 1_000_000) {
-    const val = safe / 1_000_000;
-    const dec = safe % 1_000_000 === 0 ? 0 : 1;
-    return `${formatNumber(val, locale, { minimumFractionDigits: dec, maximumFractionDigits: dec })}M`;
-  }
-  if (safe >= 1_000) {
-    const val = safe / 1_000;
-    const dec = safe >= 10_000 || safe % 1_000 === 0 ? 0 : 1;
-    return `${formatNumber(val, locale, { minimumFractionDigits: dec, maximumFractionDigits: dec })}k`;
-  }
-  return new Intl.NumberFormat(intlTag).format(safe);
+  return formatCompactNumber(safe, locale);
 }
 
 const UNKNOWN_COST_LABEL: Record<SupportedLocale, string> = {

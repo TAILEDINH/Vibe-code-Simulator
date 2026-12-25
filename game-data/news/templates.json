@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "templates": [
+    {
+      "id": "news_ai_forge_next_release",
+      "category": "ai_tech",
+      "severity": "major",
+      "headlineEn": "AetherMind Labs Unveils Forge 5 Coding Engine",
+      "headlineVi": "AetherMind Labs Ra Mắt Động Cơ Lập Trình Forge 5",
+      "summaryEn": "Faster code synthesis and lower token cost shift software competition upward.",
+      "summaryVi": "Tốc độ lập trình nhanh hơn và chi phí token thấp hơn nâng chuẩn cạnh tranh phần mềm.",
+      "sourceName": "Circuit Ledger",
+      "triggerType": "scheduled",
+      "scheduledDay": 14,
+      "affectedIndustryIds": ["ai_productivity_tools", "business_automation", "website_dev_services"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "marksReportsStale": true,
+      "effects": [
+        {
+          "targetType": "ai_model_release",
+          "mode": "permanent",
+          "deltaValue": 1,
+          "targetIds": ["aethermind_forge_5"],
+          "payload": {
+            "modelId": "aethermind_forge_5",
+            "providerId": "openai"
+          }
+        },
+        {
+          "targetType": "quality_expectation",
+          "mode": "permanent",
+          "deltaValue": 3,
+          "targetIds": ["ai_productivity_tools", "business_automation"]
+        }
+      ]
+    },
+    {
+      "id": "news_chain_competitors_adopt_forge",
+      "category": "market_competition",
+      "severity": "moderate",
+      "headlineEn": "Software Rivals Rapidly Adopt Next-Gen Coding Models",
+      "headlineVi": "Đối Thủ Phần Mềm Nhanh Chóng Áp Dụng Mô Hình Mới",
+      "summaryEn": "Competitors cut turnaround times and strengthen product quality baselines.",
+      "summaryVi": "Các đối thủ rút ngắn thời gian ra tính năng và nâng chất lượng sản phẩm.",
+      "sourceName": "Market Pulse Daily",
+      "triggerType": "chained",
+      "prerequisiteEventId": "news_ai_forge_next_release",
+      "delayAfterPrerequisiteDays": 7,
+      "affectedIndustryIds": ["ai_productivity_tools", "business_automation", "project_management"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "marksReportsStale": true,
+      "effects": [
+        {
+          "targetType": "competitor_strength",
+          "mode": "permanent",
+          "deltaValue": 4,
+          "targetIds": ["comp_synthflow", "comp_taskloom"]
+        }
+      ]
+    },
+    {
+      "id": "news_provider_price_cut",
+      "category": "provider_industry",
+      "severity": "moderate",
+      "headlineEn": "Compute Providers Slash API Token Prices by 12%",
+      "headlineVi": "Các Nhà Cung Cấp AI Giảm 12% Giá Token API",
+      "summaryEn": "New cluster efficiency reduces ongoing AI operating expenses across all studios.",
+      "summaryVi": "Hiệu suất cụm máy chủ mới giúp giảm chi phí vận hành AI cho toàn ngành.",
+      "sourceName": "Silicon Dispatch",
+      "triggerType": "scheduled",
+      "scheduledDay": 30,
+      "affectedIndustryIds": ["ai_productivity_tools"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "ai_price_multiplier",
+          "mode": "permanent",
+          "deltaValue": -0.12
+        }
+      ]
+    },
+    {
+      "id": "news_property_digitization_reg",
+      "category": "regulation",
+      "severity": "major",
+      "headlineEn": "Digital Lease Compliance Mandate Announced",
+      "headlineVi": "Ban Hành Quy Định Số Hóa Hợp Đồng Thuê Nhà",
+      "summaryEn": "Landlords face new digital record rules, lifting property software demand and compliance standards.",
+      "summaryVi": "Chủ nhà phải số hóa hồ sơ thuê, thúc đẩy nhu cầu và chuẩn tuân thủ phần mềm bất động sản.",
+      "sourceName": "Civic Gazette",
+      "triggerType": "scheduled",
+      "scheduledDay": 22,
+      "affectedIndustryIds": ["property_management", "rental_management"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "marksReportsStale": true,
+      "effects": [
+        {
+          "targetType": "market_demand",
+          "mode": "temporary",
+          "durationDays": 60,
+          "deltaValue": 0.22,
+          "targetIds": ["property_management", "rental_management"]
+        },
+        {
+          "targetType": "market_capacity",
+          "mode": "permanent",
+          "deltaValue": 0.08,
+          "targetIds": ["property_management", "rental_management"]
+        },
+        {
+          "targetType": "regulatory_floor",
+          "mode": "permanent",
+          "deltaValue": 8,
+          "targetIds": ["property_management", "rental_management"]
+        }
+      ]
+    },
+    {
+      "id": "news_central_bank_hike",
+      "category": "banking",
+      "severity": "major",
+      "headlineEn": "Central Reserve Raises Benchmark Rate by 1.0%",
+      "headlineVi": "Ngân Hàng Trung Ương Tăng Lãi Suất Cơ Bản 1,0%",
+      "summaryEn": "Floating-rate business loans reprice higher at next reset; fixed contracts stay locked.",
+      "summaryVi": "Khoản vay lãi suất thả nổi sẽ điều chỉnh tăng ở kỳ tiếp theo; lãi cố định giữ nguyên.",
+      "sourceName": "Capital Wire",
+      "triggerType": "scheduled",
+      "scheduledDay": 45,
+      "affectedIndustryIds": [],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "bank_base_rate_bps",
+          "mode": "temporary",
+          "durationDays": 90,
+          "deltaValue": 100
+        }
+      ]
+    },
+    {
+      "id": "news_central_bank_cut",
+      "category": "banking",
+      "severity": "moderate",
+      "headlineEn": "Central Reserve Eases Credit Conditions (-0.75%)",
+      "headlineVi": "Ngân Hàng Trung Ương Nới Lỏng Tín Dụng (-0,75%)",
+      "summaryEn": "Lower borrowing costs and expanded liquidity support small business financing.",
+      "summaryVi": "Chi phí vay giảm và thanh khoản tăng hỗ trợ doanh nghiệp nhỏ huy động vốn.",
+      "sourceName": "Capital Wire",
+      "triggerType": "scheduled",
+      "scheduledDay": 95,
+      "affectedIndustryIds": [],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "bank_base_rate_bps",
+          "mode": "permanent",
+          "deltaValue": -75
+        },
+        {
+          "targetType": "bank_liquidity_mult",
+          "mode": "permanent",
+          "deltaValue": 0.1
+        }
+      ]
+    },
+    {
+      "id": "news_security_vuln_wave",
+      "category": "security",
+      "severity": "major",
+      "headlineEn": "Major Cloud Credential Breach Shakes SMB Software",
+      "headlineVi": "Sự Cố Lộ Khóa Đám Mây Gây Rúng Động Ngành Phần Mềm",
+      "summaryEn": "Security buyers accelerate spending while quality and compliance standards tighten.",
+      "summaryVi": "Doanh nghiệp tăng mạnh chi tiêu bảo mật và siết chặt yêu cầu an toàn phần mềm.",
+      "sourceName": "ZeroTrust Daily",
+      "triggerType": "scheduled",
+      "scheduledDay": 60,
+      "affectedIndustryIds": ["cybersecurity_software", "crm_systems", "accounting_software"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "marksReportsStale": true,
+      "effects": [
+        {
+          "targetType": "market_demand",
+          "mode": "temporary",
+          "durationDays": 45,
+          "deltaValue": 0.25,
+          "targetIds": ["cybersecurity_software"]
+        },
+        {
+          "targetType": "quality_expectation",
+          "mode": "permanent",
+          "deltaValue": 5,
+          "targetIds": ["crm_systems", "accounting_software", "cybersecurity_software"]
+        }
+      ]
+    },
+    {
+      "id": "news_real_estate_boom",
+      "category": "real_estate",
+      "severity": "moderate",
+      "headlineEn": "New Urban Housing Districts Lift Rental Supply",
+      "headlineVi": "Các Khu Đô Thị Mới Tăng Mạnh Nguồn Cung Nhà Cho Thuê",
+      "summaryEn": "More independent landlords seek digital billing and tenant tools.",
+      "summaryVi": "Nhiều chủ nhà mới tìm kiếm công cụ quản lý hóa đơn và hợp đồng số.",
+      "sourceName": "Metro Property Review",
+      "triggerType": "random",
+      "minDay": 15,
+      "maxDay": 120,
+      "probabilityPerDay": 0.04,
+      "affectedIndustryIds": ["property_management", "rental_management"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "market_demand",
+          "mode": "decaying",
+          "durationDays": 30,
+          "deltaValue": 0.14,
+          "targetIds": ["property_management", "rental_management"]
+        }
+      ]
+    },
+    {
+      "id": "news_mild_recession",
+      "category": "economy",
+      "severity": "major",
+      "headlineEn": "Regional Slowdown Cools Discretionary Software Budgets",
+      "headlineVi": "Suy Giảm Kinh Tế Khu Vực Làm Chậm Ngân Sách Phần Mềm",
+      "summaryEn": "Buyers scrutinize pricing and delay non-essential subscriptions for two months.",
+      "summaryVi": "Khách hàng thận trọng hơn về giá và trì hoãn các gói thuê bao không thiết yếu.",
+      "sourceName": "Economic Horizon",
+      "triggerType": "random",
+      "minDay": 40,
+      "maxDay": 160,
+      "probabilityPerDay": 0.025,
+      "affectedIndustryIds": ["mobile_productivity", "website_dev_services", "ecommerce_platforms"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "marksReportsStale": true,
+      "effects": [
+        {
+          "targetType": "market_demand",
+          "mode": "temporary",
+          "durationDays": 60,
+          "deltaValue": -0.18,
+          "targetIds": ["mobile_productivity", "website_dev_services", "ecommerce_platforms"]
+        },
+        {
+          "targetType": "bank_liquidity_mult",
+          "mode": "temporary",
+          "durationDays": 60,
+          "deltaValue": -0.08
+        }
+      ]
+    },
+    {
+      "id": "news_customer_workflow_trend",
+      "category": "customer_trends",
+      "severity": "minor",
+      "headlineEn": "SMBs Shift Toward All-In-One Automated Workflows",
+      "headlineVi": "Doanh Nghiệp Nhỏ Ưu Tiên Quy Trình Tự Động Tích Hợp",
+      "summaryEn": "Demand rises for automation and integrated project tools.",
+      "summaryVi": "Nhu cầu tăng đối với công cụ tự động hóa và quản lý dự án tích hợp.",
+      "sourceName": "Founder Brief",
+      "triggerType": "random",
+      "minDay": 10,
+      "maxDay": 90,
+      "probabilityPerDay": 0.045,
+      "affectedIndustryIds": ["business_automation", "project_management"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "market_demand",
+          "mode": "temporary",
+          "durationDays": 40,
+          "deltaValue": 0.12,
+          "targetIds": ["business_automation", "project_management"]
+        }
+      ]
+    },
+    {
+      "id": "news_new_smb_entrants",
+      "category": "business",
+      "severity": "minor",
+      "headlineEn": "Wave of Independent Merchants Enters Online Retail",
+      "headlineVi": "Làn Sóng Hộ Kinh Doanh Mới Gia Nhập Bán Lẻ Trực Tuyến",
+      "summaryEn": "New business registrations slightly expand merchant software pools.",
+      "summaryVi": "Đăng ký kinh doanh mới giúp mở rộng nhẹ tập khách hàng thương mại điện tử.",
+      "sourceName": "Commerce Chronicle",
+      "triggerType": "random",
+      "minDay": 20,
+      "maxDay": 150,
+      "probabilityPerDay": 0.035,
+      "affectedIndustryIds": ["ecommerce_platforms", "website_dev_services"],
+      "affectedRegionIds": [],
+      "affectedSegmentIds": [],
+      "effects": [
+        {
+          "targetType": "market_capacity",
+          "mode": "permanent",
+          "deltaValue": 0.05,
+          "targetIds": ["ecommerce_platforms", "website_dev_services"]
+        }
+      ]
+    }
+  ]
+}

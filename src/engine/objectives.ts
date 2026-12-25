@@ -1,3 +1,4 @@
+import { validateResearchReportIntegrity } from '../core/economy/researchValidator';
 import { getActiveSubscriptions } from '../core/ai';
 import {
   DEMO_ALLOWED_LESSON_IDS,
@@ -294,8 +295,18 @@ export function getCurrentObjective(state: GameState): GuidedObjective {
     };
   }
 
-  const anyResearched = state.ideas.some((i) => i.researchLevel >= 1);
-  if (!anyResearched && !state.activeProject && state.completedProjects.length === 0) {
+  const hasCompletedMarketResearch =
+    Boolean(state.economy?.objective3CompletedAtSimMs) ||
+    (state.economy?.researchReports ?? []).some(
+      (r) => validateResearchReportIntegrity(r, state.difficulty ?? 'normal').valid
+    ) ||
+    state.ideas.some((i) => i.researchLevel >= 1);
+  if (
+    !hasCompletedMarketResearch &&
+    !state.activeProject &&
+    state.studioProjects.length === 0 &&
+    state.completedProjects.length === 0
+  ) {
     return {
       stepIndex: 3,
       totalSteps,
@@ -303,7 +314,15 @@ export function getCurrentObjective(state: GameState): GuidedObjective {
       detailKey: 'step3Detail',
       ctaKey: 'step3Cta',
       targetWindow: 'development',
-      targetDevView: 'ideas',
+      targetDevView: 'studio_ideas',
+      overrideTitleEn: 'Research Your Market',
+      overrideTitleVi: 'Nghiên cứu thị trường mục tiêu',
+      overrideDetailEn:
+        'Select an Industry, Region, and Customer Segment, then finish a Market Research report before building.',
+      overrideDetailVi:
+        'Chọn Ngành, Khu vực và Phân khúc khách hàng, sau đó hoàn thành báo cáo Nghiên cứu thị trường.',
+      overrideCtaEn: 'Open Market Research',
+      overrideCtaVi: 'Mở Nghiên cứu thị trường',
     };
   }
 

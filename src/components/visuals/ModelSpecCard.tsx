@@ -1,6 +1,6 @@
 import { Eye, Wrench } from 'lucide-react';
 import { MODEL_DEVELOPERS } from '../../core/ai/modelCatalog';
-import { CoreModelSpec } from '../../core/ai/types';
+import { CoreModelSpec, ModelCatalogLifecycleState } from '../../core/ai/types';
 import { formatCompactTokens } from '../../i18n/format';
 import { Locale } from '../../i18n/types';
 import { DEMO_UNAVAILABLE_LABEL } from '../../core/demo';
@@ -13,6 +13,8 @@ interface ModelSpecCardProps {
   onSelect?: () => void;
   compact?: boolean;
   demoLocked?: boolean;
+  lifecycleState?: ModelCatalogLifecycleState;
+  successorName?: string | null;
 }
 
 function getCoreAccent(family: string): string {
@@ -36,7 +38,11 @@ export function ModelSpecCard({
   onSelect,
   compact = false,
   demoLocked = false,
+  lifecycleState,
+  successorName,
 }: ModelSpecCardProps) {
+  const effectiveLifecycle: ModelCatalogLifecycleState =
+    lifecycleState ?? model.catalogLifecycle ?? (model.lifecycleStatus === 'deprecated' ? 'deprecated' : 'active');
   const accent = getCoreAccent(model.family);
   const devProvider = model.developerId ?? model.originId;
   const interactive = Boolean(onSelect) && !demoLocked;
@@ -106,6 +112,38 @@ export function ModelSpecCard({
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {effectiveLifecycle === 'deprecated' && (
+            <span
+              className="pill mono"
+              data-testid={`model-lifecycle-badge-${model.id}`}
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                padding: '1px 5px',
+                background: 'rgba(245,158,11,0.14)',
+                borderColor: 'rgba(245,158,11,0.38)',
+                color: '#f59e0b',
+              }}
+            >
+              Legacy
+            </span>
+          )}
+          {effectiveLifecycle === 'archived' && (
+            <span
+              className="pill mono"
+              data-testid={`model-lifecycle-badge-${model.id}`}
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                padding: '1px 5px',
+                background: 'rgba(148,163,184,0.16)',
+                borderColor: 'rgba(148,163,184,0.35)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Archived
+            </span>
+          )}
           {demoLocked && (
             <span className="pill pill-amber mono" style={{ fontSize: 9, fontWeight: 800, padding: '1px 5px' }}>
               {DEMO_UNAVAILABLE_LABEL}
@@ -114,6 +152,11 @@ export function ModelSpecCard({
           <ProviderEmblem providerId={devProvider} size={24} title={MODEL_DEVELOPERS[devProvider]?.name} />
         </div>
       </div>
+      {successorName && effectiveLifecycle !== 'active' && (
+        <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+          → Successor: <strong style={{ color: 'var(--text-secondary)' }}>{successorName}</strong>
+        </div>
+      )}
 
       {/* Stat Bars */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>

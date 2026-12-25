@@ -53,6 +53,7 @@ export {
 };
 
 export * from './currency';
+export * from './magnitudes';
 export { getSimplifiedUi, SIMPLIFIED_UI_BY_LOCALE, type SimplifiedUiCopy } from './simplifiedUiCopy';
 export type {
   CurrencyCode,

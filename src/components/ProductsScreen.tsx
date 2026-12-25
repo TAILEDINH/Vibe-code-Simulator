@@ -12,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   Star,
+  Target,
   Trash2,
   TrendingUp,
   Users,
@@ -26,8 +27,10 @@ import {
 import { getDict } from '../i18n';
 import { getCompetencyUiCopy } from '../i18n/competencyCopy';
 import {
+  formatCompactNumber,
   formatCompactTokens,
   formatCurrency,
+  formatExactCurrency,
   formatHoursShort,
   formatSignedCurrency,
   formatUsdCost,
@@ -63,6 +66,9 @@ import {
   resolveBackFromProductOverview,
 } from '../core/navigation/productDeepLink';
 import { BusinessReportModal } from './BusinessReportModal';
+import { buildProductMarketShareSnapshot } from '../core/economy/marketShareEngine';
+import { PortfolioMarketSharePanel } from './PortfolioMarketSharePanel';
+import { ProductMarketPositionPanel } from './ProductMarketPositionPanel';
 import { ProductOperationsPanel } from './ProductOperationsPanel';
 import { QualityReportView } from './QualityReportView';
 import { UpgradeProductModal } from './UpgradeProductModal';
@@ -140,7 +146,7 @@ interface ProductsScreenProps {
 }
 
 type DetailTab = 'marketing' | 'updates' | 'feedback';
-type StudioTab = 'marketing' | 'operations' | 'reviews' | 'versions' | 'specs';
+type StudioTab = 'marketing' | 'market' | 'operations' | 'reviews' | 'versions';
 
 export function ProductsScreen({
   state,
@@ -175,6 +181,8 @@ export function ProductsScreen({
   const [detailTab, setDetailTab] = useState<DetailTab>('marketing');
   const [studioTab, setStudioTab] = useState<StudioTab>('marketing');
   const [confirmRetire, setConfirmRetire] = useState(false);
+  const [secondaryMenuOpen, setSecondaryMenuOpen] = useState(false);
+  const [confirmArchiveStudio, setConfirmArchiveStudio] = useState(false);
   const [selectedStudioProdId, setSelectedStudioProdId] = useState<string | null>(() =>
     productRoute?.productKind === 'studio_registry' ? productRoute.productId : null
   );
@@ -338,6 +346,8 @@ export function ProductsScreen({
           skills={state.skills}
           reputation={state.reputation}
           locale={state.locale}
+          currentDay={state.calendar.totalDaysElapsed}
+          simEpochMs={state.gameClock.simEpochMs}
           onClose={handleCloseBusinessReport}
           onApplyStrategy={(pid, patch) => onApplyBusinessStrategy?.(pid, patch)}
           backLabel={
@@ -408,13 +418,12 @@ export function ProductsScreen({
                 <span className="pill pill-teal mono">{selectedStudioProduct.version}</span>
               </h2>
               <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                {selectedStudioProduct.productType} • {selectedStudioProduct.visualDirection} •{' '}
-                {selectedStudioProduct.currentStatus.toUpperCase()}
+                {selectedStudioProduct.productType} • {selectedStudioProduct.currentStatus.toUpperCase()}
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', position: 'relative' }}>
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -424,386 +433,278 @@ export function ProductsScreen({
               <TrendingUp size={13} />
               {isVi ? 'Báo cáo Kinh doanh' : 'Business Report'}
             </button>
-            {selectedStudioProduct.currentStatus !== 'archived' && (
-              <button
-                type="button"
-                className={`btn btn-sm ${opsTeamForProd ? 'btn-secondary' : 'btn-outline'}`}
-                onClick={() => setStudioTab('operations')}
-              >
-                <Bot size={13} />
-                {opsTeamForProd
-                  ? isVi
-                    ? `Trung tâm Vận hành (${opsTeamForProd.status === 'active' ? 'HĐ' : 'Tạm dừng'})`
-                    : `AI Operations (${opsTeamForProd.status})`
-                  : isVi
-                  ? 'Thiết lập Vận hành AI'
-                  : 'Set Up AI Operations'}
-              </button>
-            )}
             {selectedStudioProduct.currentStatus !== 'archived' && onStartProductVersion && (() => {
               const upgradeLockedByDemo =
                 isDemoEdition() && Boolean(state.demoState?.demoCompleted);
               return (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                disabled={upgradeLockedByDemo}
-                title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
-                onClick={() => {
-                  if (upgradeLockedByDemo) return;
-                  openUpgradeModal(selectedStudioProduct);
-                }}
-              >
-                <RefreshCw size={13} />
-                {upgradeLockedByDemo
-                  ? DEMO_UNAVAILABLE_LABEL
-                  : isVi
-                  ? 'Nâng cấp Phiên bản'
-                  : 'Upgrade Version'}
-              </button>
+                <button
+                  type="button"
+                  data-testid="product-upgrade-version-btn"
+                  className="btn btn-secondary btn-sm"
+                  disabled={upgradeLockedByDemo}
+                  title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                  onClick={() => {
+                    if (upgradeLockedByDemo) return;
+                    openUpgradeModal(selectedStudioProduct);
+                  }}
+                >
+                  <RefreshCw size={13} />
+                  {upgradeLockedByDemo
+                    ? DEMO_UNAVAILABLE_LABEL
+                    : isVi
+                    ? 'Nâng cấp Phiên bản'
+                    : 'Upgrade Version'}
+                </button>
               );
             })()}
             {selectedStudioProduct.currentStatus !== 'archived' && onArchiveStudioProduct && (
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => onArchiveStudioProduct(selectedStudioProduct.productId)}
-              >
-                <Trash2 size={13} />
-                {isVi ? 'Lưu trữ' : 'Archive'}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Strictly Separate Internal AI Quality Assessment vs Public User Rating */}
-        <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 10 }}>
-          <div className="card">
-            <div className="stat-chip-label">
-              {isVi ? 'Đánh giá Kỹ thuật AI' : 'AI Quality Assessment'}
-            </div>
-            <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: 'var(--teal-dark)' }}>
-              {aiQuality}/100
-            </div>
-            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-              {isVi ? 'Kiểm định nội bộ & mã nguồn' : 'Internal technical/QA score'}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="stat-chip-label">
-              {isVi ? 'Đánh giá Người dùng' : 'Public User Rating'}
-            </div>
-            {revSummary.rawAverageRating !== null ? (
-              <>
-                <div className="mono" style={{ fontSize: 20, fontWeight: 800, color: 'var(--amber-dark)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                  <Star size={16} fill="var(--amber-dark)" />
-                  {revSummary.rawAverageRating.toFixed(1)}/5.0
-                </div>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-                  {revSummary.totalReviewCount} {isVi ? 'đánh giá' : 'reviews'}
-                  {revSummary.isLowSample
-                    ? isVi ? ' • Mẫu nhỏ' : ' • Small sample'
-                    : ''}
-                </div>
-              </>
-            ) : (
-              <>
-                <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink-secondary)', marginTop: 4 }}>
-                  {isVi ? 'Chưa đủ đánh giá' : 'Not enough reviews yet'}
-                </div>
-                <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-                  {isVi ? 'Cần người dùng trải nghiệm qua Marketing' : 'Acquire users to gather feedback'}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="stat-chip-label">{isVi ? 'Người dùng Hoạt động' : 'Active Users'}</div>
-            <div className="mono" style={{ fontSize: 20, fontWeight: 800 }}>
-              {selectedStudioProduct.businessMetrics?.activeUsers ?? 0}
-            </div>
-            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-              {selectedStudioProduct.businessMetrics?.payingCustomers ?? 0}{' '}
-              {isVi ? 'khách trả phí' : 'paying'}
-            </div>
-          </div>
-
-          <div className="card">
-            <div className="stat-chip-label">{isVi ? 'Tổng Token & Chi phí' : 'Tokens & Est. Cost'}</div>
-            <div className="mono" style={{ fontSize: 17, fontWeight: 800 }}>
-              {formatCompactTokens(selectedStudioProduct.totalTokenUsage, state.locale)}
-            </div>
-            <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
-              {formatUsdCost(selectedStudioProduct.totalEstimatedCost, state.locale)}
-            </div>
-          </div>
-        </div>
-
-        {/* Post-Release Founder Quality Assessment, Improvement Priorities & Before/After Comparison */}
-        {(() => {
-          const compCopy = getCompetencyUiCopy(state.locale);
-          const coaching = buildPostReleaseProductCoaching({
-            productId: selectedStudioProduct.productId,
-            qualityScore: aiQuality,
-            knownIssuesCount: selectedStudioProduct.knownIssues.length,
-            publicUserRating: revSummary.rawAverageRating,
-            monetizationModel: selectedStudioProduct.businessMetrics?.monetizationModel,
-            qualityBreakdown: selectedStudioProduct.qualityBreakdown,
-            academy: state.academy,
-            skills: state.skills,
-            locale: state.locale,
-          });
-          const diagnosis = diagnoseProductIteration({
-            product: selectedStudioProduct,
-            academy: state.academy,
-            skills: state.skills,
-          });
-          const versionComparison =
-            selectedStudioProduct.versions.length >= 2
-              ? buildVersionReleaseComparison(
-                  selectedStudioProduct,
-                  state.academy,
-                  state.skills
-                )
-              : null;
-          const qb = selectedStudioProduct.qualityBreakdown;
-          const upgradeLockedByDemo =
-            isDemoEdition() && Boolean(state.demoState?.demoCompleted);
-          const formatSignedNum = (v: number, decimals = 0, suffix = '') => {
-            const fixed = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
-            return `${v > 0 ? '+' : ''}${fixed}${suffix}`;
-          };
-          return (
-            <>
-              <div
-                className="card"
-                data-testid="product-coaching-card"
-                style={{
-                  padding: '12px 14px',
-                  background: 'var(--bg-tint)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: 12.5 }}>{compCopy.coachingTitle}</strong>
-                  <span className="pill pill-amber mono" style={{ fontSize: 11 }}>
-                    {compCopy.qualityPotential}: {coaching.estimatedStarBand}
-                  </span>
-                </div>
-                {qb && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dimProduct}: {qb.productClarity}
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dimDesign}: {qb.designUx}
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dimTechnical}: {qb.technicalStability}
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dimQa}: {qb.testingReliability}
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dimAi}: {qb.aiExecution}
-                    </span>
-                  </div>
-                )}
-
-                {/* Actionable Improvement Priorities */}
-                {diagnosis.priorities.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {compCopy.improvementPriorities}
-                    </div>
-                    {diagnosis.priorities.slice(0, 4).map((opt) => (
-                      <div
-                        key={opt.category}
-                        className="inset-panel"
-                        data-testid={`improvement-priority-${opt.category}`}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                          padding: '8px 11px',
-                        }}
+              <div style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  data-testid="product-secondary-actions-btn"
+                  aria-expanded={secondaryMenuOpen}
+                  aria-label={isVi ? 'Hành động khác' : 'More actions'}
+                  onClick={() => {
+                    setSecondaryMenuOpen((v) => !v);
+                    setConfirmArchiveStudio(false);
+                  }}
+                >
+                  ⋯
+                </button>
+                {secondaryMenuOpen && (
+                  <div
+                    className="inset-panel"
+                    data-testid="product-secondary-actions-menu"
+                    style={{
+                      position: 'absolute',
+                      right: 0,
+                      top: 'calc(100% + 4px)',
+                      minWidth: 185,
+                      zIndex: 40,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      padding: 8,
+                      boxShadow: '0 8px 24px rgba(0,0,0,0.28)',
+                    }}
+                  >
+                    {!confirmArchiveStudio ? (
+                      <button
+                        type="button"
+                        data-testid="product-archive-menu-item"
+                        className="btn btn-outline btn-xs"
+                        style={{ color: 'var(--status-danger-text)', borderColor: 'var(--status-danger-border)' }}
+                        onClick={() => setConfirmArchiveStudio(true)}
                       >
-                        <div style={{ fontSize: 11.5, flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                          <strong>{isVi ? opt.titleVi : opt.titleEn}</strong>
-                          <span
-                            className={`pill mono ${
-                              opt.status === 'critical'
-                                ? 'pill-amber'
-                                : opt.status === 'good'
-                                ? 'pill-teal'
-                                : ''
-                            }`}
-                            style={{ fontSize: 10 }}
-                          >
-                            {opt.currentScoreLabel}
-                          </span>
-                          <span
-                            className={`pill ${opt.unlocked ? 'pill-teal' : 'pill-amber'}`}
-                            style={{ fontSize: 9.8 }}
-                          >
-                            {opt.unlocked ? compCopy.unlockedReady : compCopy.lockedLesson}
-                          </span>
+                        <Trash2 size={12} />
+                        <span>{isVi ? 'Lưu trữ sản phẩm' : 'Archive Product'}</span>
+                      </button>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--status-danger-text)', fontWeight: 700 }}>
+                          {isVi ? 'Xác nhận lưu trữ sản phẩm?' : 'Confirm archiving this product?'}
                         </div>
-                        <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
-                          {!opt.unlocked && opt.requiredConceptId && (onOpenAcademyConcept || onGoToAcademy) && (
-                            <button
-                              type="button"
-                              className="btn btn-xs btn-secondary"
-                              onClick={() => {
-                                if (onOpenAcademyConcept && opt.requiredConceptId) {
-                                  onOpenAcademyConcept(
-                                    opt.requiredConceptId,
-                                    selectedStudioProduct.productId
-                                  );
-                                } else {
-                                  onGoToAcademy?.();
-                                }
-                              }}
-                            >
-                              {compCopy.learnInAcademy}
-                            </button>
-                          )}
-                          {opt.unlocked &&
-                            onStartProductVersion &&
-                            selectedStudioProduct.currentStatus !== 'archived' && (
-                              <button
-                                type="button"
-                                className="btn btn-xs btn-primary"
-                                disabled={upgradeLockedByDemo}
-                                title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
-                                onClick={() => {
-                                  if (upgradeLockedByDemo) return;
-                                  openUpgradeModal(
-                                    selectedStudioProduct,
-                                    [opt.category],
-                                    isVi ? opt.suggestedDescriptionVi : opt.suggestedDescriptionEn
-                                  );
-                                }}
-                              >
-                                <RefreshCw size={10} />
-                                {upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : compCopy.improveNow}
-                              </button>
-                            )}
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            data-testid="product-archive-confirm-btn"
+                            className="btn btn-xs"
+                            style={{ background: '#b91c1c', color: '#fff', borderColor: '#b91c1c' }}
+                            onClick={() => {
+                              setConfirmArchiveStudio(false);
+                              setSecondaryMenuOpen(false);
+                              onArchiveStudioProduct(selectedStudioProduct.productId);
+                            }}
+                          >
+                            {isVi ? 'Lưu trữ' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-xs"
+                            onClick={() => {
+                              setConfirmArchiveStudio(false);
+                              setSecondaryMenuOpen(false);
+                            }}
+                          >
+                            {isVi ? 'Hủy' : 'Cancel'}
+                          </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-
-                {coaching.recommendations.length === 0 && (
-                  <div style={{ fontSize: 11.2, color: 'var(--teal-dark)', fontWeight: 700 }}>
-                    {compCopy.allCompetenciesMastered}
+                    )}
                   </div>
                 )}
               </div>
+            )}
+          </div>
+        </div>
 
-              {/* Compact Before vs After Release Comparison (shown once >= 2 versions exist) */}
-              {versionComparison && (
-                <div
-                  className="card"
-                  data-testid="version-comparison-card"
-                  style={{
-                    padding: '10px 13px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 7,
-                    borderLeft: '3px solid var(--teal)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: 12.2 }}>
-                      {compCopy.beforeAfterTitle}:{' '}
-                      <span className="mono">
-                        {versionComparison.previousVersion} → {versionComparison.currentVersion}
-                      </span>
-                    </strong>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.devCostLabel}: {formatUsdCost(versionComparison.developmentCostUsd, state.locale)} •{' '}
-                      {formatCompactTokens(versionComparison.tokensUsed, state.locale)} tok
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    <span className={`pill mono ${versionComparison.overallQuality.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
-                      {compCopy.qualityLabel}: {versionComparison.overallQuality.before}→{versionComparison.overallQuality.after} ({formatSignedNum(versionComparison.overallQuality.delta)})
-                    </span>
-                    {versionComparison.customerRating.after !== null && (
-                      <span className={`pill mono ${(versionComparison.customerRating.delta ?? 0) > 0 ? 'pill-teal' : 'pill-amber'}`} style={{ fontSize: 10.5 }}>
-                        {compCopy.ratingLabel}:{' '}
-                        {versionComparison.customerRating.before !== null
-                          ? `${versionComparison.customerRating.before.toFixed(1)}→`
-                          : ''}
-                        {versionComparison.customerRating.after.toFixed(1)}★
-                        {versionComparison.customerRating.delta !== null
-                          ? ` (${formatSignedNum(versionComparison.customerRating.delta, 1)})`
-                          : ''}
-                      </span>
-                    )}
-                    <span className={`pill mono ${versionComparison.retentionPct.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
-                      {compCopy.retentionLabel}: {versionComparison.retentionPct.before}%→{versionComparison.retentionPct.after}% ({formatSignedNum(versionComparison.retentionPct.delta, 0, '%')})
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.activeUsersLabel}: {versionComparison.activeUsers.before}→{versionComparison.activeUsers.after}
-                    </span>
-                    <span className="pill mono" style={{ fontSize: 10.5 }}>
-                      {compCopy.dailyRevLabel}: {formatCurrency(versionComparison.dailyRevenueUsd.before, state.locale)}→{formatCurrency(versionComparison.dailyRevenueUsd.after, state.locale)}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 11, color: 'var(--text-secondary)' }}>
-                    {(isVi ? versionComparison.improvedItemsVi : versionComparison.improvedItemsEn).length > 0 && (
-                      <span>
-                        <strong style={{ color: 'var(--teal-dark)' }}>{compCopy.whatImproved}:</strong>{' '}
-                        {(isVi ? versionComparison.improvedItemsVi : versionComparison.improvedItemsEn).join(', ')}
-                      </span>
-                    )}
-                    {(isVi ? versionComparison.unchangedItemsVi : versionComparison.unchangedItemsEn).length > 0 && (
-                      <span>
-                        <strong>{compCopy.stillNeedsWork}:</strong>{' '}
-                        {(isVi ? versionComparison.unchangedItemsVi : versionComparison.unchangedItemsEn).join(', ')}
-                      </span>
-                    )}
-                    {(isVi ? versionComparison.nextPriorityVi : versionComparison.nextPriorityEn) && (
-                      <span>
-                        <strong style={{ color: 'var(--amber-dark)' }}>{compCopy.nextPriority}:</strong>{' '}
-                        {isVi ? versionComparison.nextPriorityVi : versionComparison.nextPriorityEn}
-                      </span>
-                    )}
-                  </div>
+        {/* Compact 4-Card Executive Overview Strip */}
+        {(() => {
+          const bmExec = selectedStudioProduct.businessMetrics;
+          const mktSnap = buildProductMarketShareSnapshot({
+            state,
+            product: selectedStudioProduct,
+            period: 'monthly',
+          });
+          const cashToday = bmExec?.cashCollectedTodayUsd ?? bmExec?.dailyRevenue ?? 0;
+          const mrrNow = bmExec?.mrrUsd ?? 0;
+          return (
+            <div className="grid-4" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: 10 }}>
+              <div className="card" style={{ minWidth: 0 }}>
+                <div className="stat-chip-label">
+                  {isVi ? 'Tiền thu hôm nay & MRR' : 'Daily Cash & MRR'}
                 </div>
-              )}
-            </>
+                <div className="mono" style={{ fontSize: 18, fontWeight: 800, color: 'var(--status-success-text)' }}>
+                  +{formatCurrency(cashToday, state.locale)}/d
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+                  {isVi ? 'MRR' : 'MRR'}: {formatCurrency(mrrNow, state.locale)}
+                  {bmExec ? ` • Net ${formatSignedCurrency(bmExec.dailyNetProfit, state.locale)}` : ''}
+                </div>
+              </div>
+
+              <div className="card" style={{ minWidth: 0 }}>
+                <div className="stat-chip-label">{isVi ? 'Người dùng & Khách trả phí' : 'Active & Paying Users'}</div>
+                <div
+                  className="mono"
+                  style={{ fontSize: 18, fontWeight: 800 }}
+                  title={(bmExec?.activeUsers ?? 0).toLocaleString()}
+                >
+                  {formatCompactNumber(bmExec?.activeUsers ?? 0, state.locale)}
+                </div>
+                <div
+                  style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}
+                  title={(bmExec?.payingCustomers ?? 0).toLocaleString()}
+                >
+                  {formatCompactNumber(bmExec?.payingCustomers ?? 0, state.locale)}{' '}
+                  {isVi ? 'khách trả phí' : 'paying'}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="card"
+                onClick={() => setStudioTab('market')}
+                style={{
+                  minWidth: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <div className="stat-chip-label">
+                  {isVi ? 'Thị phần & Thứ hạng' : 'Market Share & Rank'}
+                </div>
+                <div className="mono" style={{ fontSize: 18, fontWeight: 800, color: 'var(--status-info-text)' }}>
+                  {mktSnap.status === 'ready' ? `${mktSnap.revenueSharePct.toFixed(2)}%` : '—'}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+                  {mktSnap.status === 'ready'
+                    ? isVi
+                      ? `Hạng #${mktSnap.playerRank}/${mktSnap.totalRankedParticipants} • Xem chi tiết →`
+                      : `Rank #${mktSnap.playerRank}/${mktSnap.totalRankedParticipants} • View →`
+                    : isVi
+                    ? 'Xem thị trường →'
+                    : 'View market →'}
+                </div>
+              </button>
+
+              <div className="card" style={{ minWidth: 0 }}>
+                <div className="stat-chip-label">
+                  {isVi ? 'Sức khỏe & Đánh giá' : 'Product Health'}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  {revSummary.rawAverageRating !== null ? (
+                    <span className="mono" style={{ fontSize: 18, fontWeight: 800, color: 'var(--amber-dark)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <Star size={14} fill="var(--amber-dark)" />
+                      {revSummary.rawAverageRating.toFixed(1)}
+                    </span>
+                  ) : (
+                    <span style={{ fontSize: 13, fontWeight: 800, color: 'var(--ink-secondary)' }}>
+                      {isVi ? 'Chưa có ĐG' : 'No reviews'}
+                    </span>
+                  )}
+                  <span className="pill pill-teal mono" style={{ fontSize: 10 }}>
+                    QA {aiQuality}/100
+                  </span>
+                </div>
+                <div style={{ fontSize: 10.5, color: selectedStudioProduct.knownIssues.length > 0 ? 'var(--amber-dark)' : 'var(--ink-muted)' }}>
+                  {revSummary.totalReviewCount} {isVi ? 'đánh giá' : 'reviews'}
+                  {selectedStudioProduct.knownIssues.length > 0
+                    ? ` • ${selectedStudioProduct.knownIssues.length} ${isVi ? 'lỗi' : 'bugs'}`
+                    : ''}
+                </div>
+              </div>
+            </div>
           );
         })()}
 
-        {/* Sub-Navigation Tabs inside Product Detail */}
+        {opsPendingCount > 0 && (
+          <div
+            className="inset-panel"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+              padding: '7px 12px',
+              borderLeft: '3px solid var(--status-warning)',
+              fontSize: 11.5,
+            }}
+          >
+            <span>
+              <strong>{opsPendingCount}</strong>{' '}
+              {isVi
+                ? 'đề xuất Vận hành AI đang chờ duyệt.'
+                : 'AI Operations task(s) waiting for approval.'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-xs btn-secondary"
+              onClick={() => setStudioTab('operations')}
+            >
+              {isVi ? 'Mở Vận hành AI →' : 'Open AI Ops →'}
+            </button>
+          </div>
+        )}
+
+        {/* Sub-Navigation Tabs inside Product Detail (immediately visible above the fold) */}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button
             type="button"
+            data-testid="product-tab-marketing"
             className={`btn btn-sm ${studioTab === 'marketing' ? 'btn-secondary' : 'btn-outline'}`}
             onClick={() => setStudioTab('marketing')}
           >
             <Megaphone size={13} />
-            {isVi ? `Marketing & Kinh doanh (${runningForProd.length})` : `Business & Marketing (${runningForProd.length})`}
+            {isVi ? `Kinh doanh & Marketing (${runningForProd.length})` : `Business & Marketing (${runningForProd.length})`}
           </button>
           <button
             type="button"
+            data-testid="product-tab-market"
+            className={`btn btn-sm ${studioTab === 'market' ? 'btn-secondary' : 'btn-outline'}`}
+            onClick={() => setStudioTab('market')}
+          >
+            <Target size={13} />
+            {isVi ? 'Thị trường & Cạnh tranh' : 'Market & Competition'}
+          </button>
+          <button
+            type="button"
+            data-testid="product-tab-operations"
             className={`btn btn-sm ${studioTab === 'operations' ? 'btn-secondary' : 'btn-outline'}`}
             onClick={() => setStudioTab('operations')}
           >
             <Bot size={13} />
-            {isVi ? 'Vận hành AI' : 'AI Operations'}
+            {opsTeamForProd
+              ? isVi
+                ? `Vận hành AI (${opsTeamForProd.status === 'active' ? 'HĐ' : 'Tạm dừng'})`
+                : `AI Operations (${opsTeamForProd.status})`
+              : isVi
+              ? 'Vận hành AI (Thiết lập)'
+              : 'AI Operations (Setup)'}
             {opsPendingCount > 0 && (
               <span className="pill pill-amber mono" style={{ padding: '0 5px', fontSize: 10 }}>
                 {opsPendingCount}
@@ -812,33 +713,31 @@ export function ProductsScreen({
           </button>
           <button
             type="button"
+            data-testid="product-tab-reviews"
             className={`btn btn-sm ${studioTab === 'reviews' ? 'btn-secondary' : 'btn-outline'}`}
             onClick={() => setStudioTab('reviews')}
           >
             <MessageSquare size={13} />
             {isVi
-              ? `Đánh giá Khách hàng (${revSummary.totalReviewCount})`
-              : `User Reviews (${revSummary.totalReviewCount})`}
+              ? `Đánh giá & Chất lượng (${revSummary.totalReviewCount})`
+              : `Reviews & Quality (${revSummary.totalReviewCount})`}
           </button>
           <button
             type="button"
+            data-testid="product-tab-versions"
             className={`btn btn-sm ${studioTab === 'versions' ? 'btn-secondary' : 'btn-outline'}`}
             onClick={() => setStudioTab('versions')}
           >
             <History size={13} />
             {isVi
-              ? `Phiên bản & Khôi phục (${selectedStudioProduct.versions.length})`
-              : `Versions & Rollback (${selectedStudioProduct.versions.length})`}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${studioTab === 'specs' ? 'btn-secondary' : 'btn-outline'}`}
-            onClick={() => setStudioTab('specs')}
-          >
-            <Cpu size={13} />
-            {isVi ? 'Kỹ thuật & Token' : 'Specs & Usage'}
+              ? `Phiên bản & Kỹ thuật (${selectedStudioProduct.versions.length})`
+              : `Versions & Specs (${selectedStudioProduct.versions.length})`}
           </button>
         </div>
+
+        {studioTab === 'market' && (
+          <ProductMarketPositionPanel state={state} product={selectedStudioProduct} />
+        )}
 
         {studioTab === 'marketing' && (() => {
           const bm = selectedStudioProduct.businessMetrics;
@@ -967,13 +866,7 @@ export function ProductsScreen({
                     return (
                       <div className="inset-panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>{isVi ? 'Nhận diện / Truy cập / Hoạt động:' : 'Awareness / Visitors / Active:'}</span>
-                          <strong className="mono">
-                            {bm.awarenessScore.toFixed(1)}% • {bm.dailyVisitors} • {bm.activeUsers}
-                          </strong>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>{isVi ? 'Khách trả phí / Gói đang hoạt động:' : 'Paying Customers / Active Subs:'}</span>
+                          <span>{isVi ? 'Khách trả phí / Gói HĐ:' : 'Paying / Active Subs:'}</span>
                           <strong className="mono" style={{ color: 'var(--status-success-fg)' }}>
                             {revTrace.uniquePayingCustomers}
                             {revTrace.hasRecurring
@@ -988,9 +881,9 @@ export function ProductsScreen({
                         </div>
                         {revTrace.hasRecurring && (
                           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span>{isVi ? 'MRR / Ghi nhận mỗi ngày (MRR ÷ 30):' : 'MRR / Recognized Daily (MRR ÷ 30):'}</span>
+                            <span>{isVi ? 'MRR (Định kỳ tháng):' : 'MRR (Monthly Recurring):'}</span>
                             <strong className="mono" style={{ color: 'var(--status-info-fg)' }}>
-                              {formatCurrency(revTrace.mrrUsd, state.locale)} / {formatCurrency(revTrace.dailyRecognizedRevenueUsd, state.locale)}
+                              {formatCurrency(revTrace.mrrUsd, state.locale)}
                             </strong>
                           </div>
                         )}
@@ -1000,75 +893,20 @@ export function ProductsScreen({
                             +{formatCurrency(revTrace.cashCollectedTodayUsd, state.locale)}
                           </strong>
                         </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span>{isVi ? 'Hosting + Infra/DB + Bảo trì:' : 'Hosting + Infra + Maint:'}</span>
-                          <strong className="mono negative">
-                            -{formatCurrency(opCost, state.locale)}
-                          </strong>
-                        </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: 5, fontWeight: 800 }}>
                           <span>{isVi ? 'Lãi/Lỗ tiền mặt hôm nay:' : 'Daily Net Cash Flow:'}</span>
                           <span className={`mono ${bm.dailyNetProfit >= 0 ? 'positive' : 'negative'}`}>
                             {formatSignedCurrency(bm.dailyNetProfit, state.locale)}
                           </span>
                         </div>
-                        {revTrace.hasRecurring && (
-                          <div
-                            style={{
-                              marginTop: 2,
-                              paddingTop: 6,
-                              borderTop: '1px dashed var(--border-subtle)',
-                              fontSize: 11,
-                              color: 'var(--text-secondary)',
-                              display: 'flex',
-                              flexDirection: 'column',
-                              gap: 3,
-                            }}
-                          >
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                              {isVi ? 'Giải trình tính doanh thu:' : 'Revenue Formula Breakdown:'}
-                            </div>
-                            {revTrace.cohortsBreakdown.length > 0 ? (
-                              revTrace.cohortsBreakdown.map((line, idx) => (
-                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                  <span>
-                                    {line.subscriberCount} {isVi ? 'gói' : 'subs'} ×{' '}
-                                    {formatCurrency(line.monthlyNormalizedPriceUsd, state.locale)}/{isVi ? 'tháng' : 'mo'}
-                                    {line.billingIntervalLabel === 'annual'
-                                      ? isVi
-                                        ? ` (gói năm ${formatCurrency(line.unitPriceUsd, state.locale)} ÷ 12)`
-                                        : ` (annual ${formatCurrency(line.unitPriceUsd, state.locale)} ÷ 12)`
-                                      : ''}
-                                  </span>
-                                  <span className="mono">{formatCurrency(line.mrrContributionUsd, state.locale)} MRR</span>
-                                </div>
-                              ))
-                            ) : (
-                              <div>
-                                {isVi
-                                  ? 'Chưa có nhóm thuê bao hoạt động.'
-                                  : 'No active subscription cohorts yet.'}
-                              </div>
-                            )}
-                            <div style={{ color: 'var(--text-muted)' }}>
-                              {isVi
-                                ? `Tiền mặt hôm nay = Mới (${formatCurrency(revTrace.newSubscriptionPaymentsTodayUsd, state.locale)}) + Gia hạn (${formatCurrency(revTrace.renewalPaymentsTodayUsd, state.locale)})${revTrace.adRevenueTodayUsd > 0 ? ` + QC (${formatCurrency(revTrace.adRevenueTodayUsd, state.locale)})` : ''}${revTrace.oneTimeRevenueTodayUsd > 0 ? ` + Mua lẻ (${formatCurrency(revTrace.oneTimeRevenueTodayUsd, state.locale)})` : ''}${revTrace.refundsTodayUsd > 0 ? ` − Hoàn tiền (${formatCurrency(revTrace.refundsTodayUsd, state.locale)})` : ''}`
-                                : `Cash Today = New (${formatCurrency(revTrace.newSubscriptionPaymentsTodayUsd, state.locale)}) + Renewals (${formatCurrency(revTrace.renewalPaymentsTodayUsd, state.locale)})${revTrace.adRevenueTodayUsd > 0 ? ` + Ads (${formatCurrency(revTrace.adRevenueTodayUsd, state.locale)})` : ''}${revTrace.oneTimeRevenueTodayUsd > 0 ? ` + One-Time (${formatCurrency(revTrace.oneTimeRevenueTodayUsd, state.locale)})` : ''}${revTrace.refundsTodayUsd > 0 ? ` − Refunds (${formatCurrency(revTrace.refundsTodayUsd, state.locale)})` : ''}`}
-                            </div>
-                          </div>
-                        )}
+                        <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                          {isVi
+                            ? `Chi phí vận hành: -${formatCurrency(opCost, state.locale)}/ngày • Xem truy vết & biểu đồ đầy đủ tại Báo cáo Kinh doanh.`
+                            : `Operating cost: -${formatCurrency(opCost, state.locale)}/day • Full formula trace & charts in Business Report.`}
+                        </div>
                       </div>
                     );
                   })()}
-
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setBusinessReportOpen(true)}
-                  >
-                    <TrendingUp size={13} />
-                    {isVi ? 'Mở Báo cáo Kinh doanh & Mô phỏng Chiến lược →' : 'Open Full Business Report & Simulator →'}
-                  </button>
                 </div>
 
                 {/* Phase 10: Split Marketing — Workflow Triggers vs Campaign Management */}
@@ -1593,6 +1431,159 @@ export function ProductsScreen({
                 </div>
               )}
             </div>
+
+            {/* Quality Assessment & Upgrade Roadmap (moved out of always-expanded header area) */}
+            {(() => {
+              const compCopy = getCompetencyUiCopy(state.locale);
+              const coaching = buildPostReleaseProductCoaching({
+                productId: selectedStudioProduct.productId,
+                qualityScore: aiQuality,
+                knownIssuesCount: selectedStudioProduct.knownIssues.length,
+                publicUserRating: revSummary.rawAverageRating,
+                monetizationModel: selectedStudioProduct.businessMetrics?.monetizationModel,
+                qualityBreakdown: selectedStudioProduct.qualityBreakdown,
+                academy: state.academy,
+                skills: state.skills,
+                locale: state.locale,
+              });
+              const diagnosis = diagnoseProductIteration({
+                product: selectedStudioProduct,
+                academy: state.academy,
+                skills: state.skills,
+              });
+              const qb = selectedStudioProduct.qualityBreakdown;
+              const upgradeLockedByDemo =
+                isDemoEdition() && Boolean(state.demoState?.demoCompleted);
+              return (
+                <div
+                  className="card"
+                  data-testid="product-coaching-card"
+                  style={{
+                    padding: '12px 14px',
+                    background: 'var(--bg-tint)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 12.5 }}>{compCopy.coachingTitle}</strong>
+                    <span className="pill pill-amber mono" style={{ fontSize: 11 }}>
+                      {compCopy.qualityPotential}: {coaching.estimatedStarBand}
+                    </span>
+                  </div>
+                  {qb && (
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.dimProduct}: {qb.productClarity}
+                      </span>
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.dimDesign}: {qb.designUx}
+                      </span>
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.dimTechnical}: {qb.technicalStability}
+                      </span>
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.dimQa}: {qb.testingReliability}
+                      </span>
+                      <span className="pill mono" style={{ fontSize: 10.5 }}>
+                        {compCopy.dimAi}: {qb.aiExecution}
+                      </span>
+                    </div>
+                  )}
+                  {diagnosis.priorities.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>
+                        {compCopy.improvementPriorities}
+                      </div>
+                      {diagnosis.priorities.slice(0, 4).map((opt) => (
+                        <div
+                          key={opt.category}
+                          className="inset-panel"
+                          data-testid={`improvement-priority-${opt.category}`}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 10,
+                            flexWrap: 'wrap',
+                            padding: '8px 11px',
+                          }}
+                        >
+                          <div style={{ fontSize: 11.5, flex: 1, minWidth: 200, display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                            <strong>{isVi ? opt.titleVi : opt.titleEn}</strong>
+                            <span
+                              className={`pill mono ${
+                                opt.status === 'critical'
+                                  ? 'pill-amber'
+                                  : opt.status === 'good'
+                                  ? 'pill-teal'
+                                  : ''
+                              }`}
+                              style={{ fontSize: 10 }}
+                            >
+                              {opt.currentScoreLabel}
+                            </span>
+                            <span
+                              className={`pill ${opt.unlocked ? 'pill-teal' : 'pill-amber'}`}
+                              style={{ fontSize: 9.8 }}
+                            >
+                              {opt.unlocked ? compCopy.unlockedReady : compCopy.lockedLesson}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                            {!opt.unlocked && opt.requiredConceptId && (onOpenAcademyConcept || onGoToAcademy) && (
+                              <button
+                                type="button"
+                                className="btn btn-xs btn-secondary"
+                                onClick={() => {
+                                  if (onOpenAcademyConcept && opt.requiredConceptId) {
+                                    onOpenAcademyConcept(
+                                      opt.requiredConceptId,
+                                      selectedStudioProduct.productId
+                                    );
+                                  } else {
+                                    onGoToAcademy?.();
+                                  }
+                                }}
+                              >
+                                {compCopy.learnInAcademy}
+                              </button>
+                            )}
+                            {opt.unlocked &&
+                              onStartProductVersion &&
+                              selectedStudioProduct.currentStatus !== 'archived' && (
+                                <button
+                                  type="button"
+                                  className="btn btn-xs btn-primary"
+                                  disabled={upgradeLockedByDemo}
+                                  title={upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : undefined}
+                                  onClick={() => {
+                                    if (upgradeLockedByDemo) return;
+                                    openUpgradeModal(
+                                      selectedStudioProduct,
+                                      [opt.category],
+                                      isVi ? opt.suggestedDescriptionVi : opt.suggestedDescriptionEn
+                                    );
+                                  }}
+                                >
+                                  <RefreshCw size={10} />
+                                  {upgradeLockedByDemo ? DEMO_UNAVAILABLE_LABEL : compCopy.improveNow}
+                                </button>
+                              )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {coaching.recommendations.length === 0 && (
+                    <div style={{ fontSize: 11.2, color: 'var(--teal-dark)', fontWeight: 700 }}>
+                      {compCopy.allCompetenciesMastered}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 
@@ -1602,7 +1593,73 @@ export function ProductsScreen({
             revSummary.byVersion.map((bv) => [bv.versionNumber, bv])
           );
           const chronological = selectedStudioProduct.versions;
+          const versionComparison =
+            chronological.length >= 2
+              ? buildVersionReleaseComparison(
+                  selectedStudioProduct,
+                  state.academy,
+                  state.skills
+                )
+              : null;
+          const formatSignedNum = (v: number, decimals = 0, suffix = '') => {
+            const fixed = decimals > 0 ? v.toFixed(decimals) : String(Math.round(v));
+            return `${v > 0 ? '+' : ''}${fixed}${suffix}`;
+          };
           return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {versionComparison && (
+              <div
+                className="card"
+                data-testid="version-comparison-card"
+                style={{
+                  padding: '10px 13px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 7,
+                  borderLeft: '3px solid var(--teal)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 12.2 }}>
+                    {compCopy.beforeAfterTitle}:{' '}
+                    <span className="mono">
+                      {versionComparison.previousVersion} → {versionComparison.currentVersion}
+                    </span>
+                  </strong>
+                  <span className="pill mono" style={{ fontSize: 10.5 }}>
+                    {compCopy.devCostLabel}: {formatUsdCost(versionComparison.developmentCostUsd, state.locale)} •{' '}
+                    {formatCompactTokens(versionComparison.tokensUsed, state.locale)} tok
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <span className={`pill mono ${versionComparison.overallQuality.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
+                    {compCopy.qualityLabel}: {versionComparison.overallQuality.before}→{versionComparison.overallQuality.after} ({formatSignedNum(versionComparison.overallQuality.delta)})
+                  </span>
+                  {versionComparison.customerRating.after !== null && (
+                    <span className={`pill mono ${(versionComparison.customerRating.delta ?? 0) > 0 ? 'pill-teal' : 'pill-amber'}`} style={{ fontSize: 10.5 }}>
+                      {compCopy.ratingLabel}:{' '}
+                      {versionComparison.customerRating.before !== null
+                        ? `${versionComparison.customerRating.before.toFixed(1)}→`
+                        : ''}
+                      {versionComparison.customerRating.after.toFixed(1)}★
+                      {versionComparison.customerRating.delta !== null
+                        ? ` (${formatSignedNum(versionComparison.customerRating.delta, 1)})`
+                        : ''}
+                    </span>
+                  )}
+                  <span className={`pill mono ${versionComparison.retentionPct.delta > 0 ? 'pill-teal' : ''}`} style={{ fontSize: 10.5 }}>
+                    {compCopy.retentionLabel}: {versionComparison.retentionPct.before}%→{versionComparison.retentionPct.after}% ({formatSignedNum(versionComparison.retentionPct.delta, 0, '%')})
+                  </span>
+                  <span className="pill mono" style={{ fontSize: 10.5 }}>
+                    {compCopy.activeUsersLabel}: {versionComparison.activeUsers.before}→{versionComparison.activeUsers.after}
+                  </span>
+                  <span className="pill mono" style={{ fontSize: 10.5 }}>
+                    {compCopy.dailyRevLabel}: {formatCurrency(versionComparison.dailyRevenueUsd.before, state.locale)}→{formatCurrency(versionComparison.dailyRevenueUsd.after, state.locale)}
+                  </span>
+                </div>
+              </div>
+            )}
+
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
@@ -1692,16 +1749,16 @@ export function ProductsScreen({
               );
             })}
           </div>
-          );
-        })()}
 
-        {studioTab === 'specs' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {/* Combined Technical Specs, QA Summary & Token Usage */}
             <div className="grid-2">
               <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
                   {isVi ? 'Tính năng & Kiến trúc Công nghệ' : 'Implemented Features & Tech Stack'}
                 </h3>
+                <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }}>
+                  {selectedStudioProduct.visualDirection} • {formatCompactTokens(selectedStudioProduct.totalTokenUsage, state.locale)} tok • {formatUsdCost(selectedStudioProduct.totalEstimatedCost, state.locale)}
+                </div>
                 <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-secondary)' }}>
                   {selectedStudioProduct.description}
                 </p>
@@ -1734,6 +1791,7 @@ export function ProductsScreen({
 
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800 }}>
+                <Cpu size={14} style={{ marginRight: 5 }} />
                 {isVi ? 'Phân tích Token theo Giai đoạn & Model' : 'Stage & Model Usage Breakdown'}
               </h3>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -1752,7 +1810,8 @@ export function ProductsScreen({
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </div>
     );
   }
@@ -2128,23 +2187,39 @@ export function ProductsScreen({
             {state.publishedProducts.length} {d.products.liveUnit}
           </div>
         </div>
-        <div className="card">
+        <div className="card" style={{ minWidth: 0 }}>
           <div className="stat-chip-label">{d.products.usersUnit}</div>
-          <div className="mono" style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}>
-            {totalActiveUsers} {d.products.activeLabel}
+          <div
+            className="mono"
+            style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}
+            title={totalActiveUsers.toLocaleString()}
+          >
+            {formatCompactNumber(totalActiveUsers, state.locale)} {d.products.activeLabel}
           </div>
         </div>
-        <div className="card">
+        <div className="card" style={{ minWidth: 0 }}>
           <div className="stat-chip-label">{d.products.estDailyNet}</div>
           <div
             className={`mono ${dailyNet >= 0 ? 'positive' : 'negative'}`}
             style={{ fontSize: 18, fontWeight: 800, marginTop: 4 }}
+            title={`${dailyNet > 0 ? '+' : ''}${formatExactCurrency(dailyNet, state.locale)}${d.hud.perDay}`}
           >
             {formatSignedCurrency(dailyNet, state.locale)}
             {d.hud.perDay}
           </div>
         </div>
       </div>
+
+      {/* Portfolio Market Share by Compatible Scope */}
+      {studioProducts.length > 0 && (
+        <PortfolioMarketSharePanel
+          state={state}
+          onSelectStudioProduct={(pid) => {
+            onClearProductRoute?.();
+            setSelectedStudioProdId(pid);
+          }}
+        />
+      )}
 
       {/* Canonical Delivered Studio Products Registry */}
       {studioProducts.length > 0 && (
@@ -2214,8 +2289,12 @@ export function ProductsScreen({
                         <span className="pill mono" style={{ fontSize: 10.5 }}>
                           {sp.businessMetrics.monetizationModel}
                         </span>
-                        <span className="pill pill-teal mono" style={{ fontSize: 10.5 }}>
-                          {sp.businessMetrics.activeUsers} {isVi ? 'users' : 'users'} • {cardTrace.uniquePayingCustomers} {isVi ? 'trả phí' : 'paying'}
+                        <span
+                          className="pill pill-teal mono"
+                          style={{ fontSize: 10.5 }}
+                          title={`${sp.businessMetrics.activeUsers.toLocaleString()} users • ${cardTrace.uniquePayingCustomers.toLocaleString()} paying`}
+                        >
+                          {formatCompactNumber(sp.businessMetrics.activeUsers, state.locale)} {isVi ? 'users' : 'users'} • {formatCompactNumber(cardTrace.uniquePayingCustomers, state.locale)} {isVi ? 'trả phí' : 'paying'}
                         </span>
                         {cardTrace.hasRecurring ? (
                           <>
@@ -2327,7 +2406,9 @@ export function ProductsScreen({
                 <div className="inset-panel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
                   <span>
                     <Users size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                    <strong className="mono">{product.activeUsers}</strong> {d.products.activeLabel} •{' '}
+                    <strong className="mono" title={product.activeUsers.toLocaleString()}>
+                      {formatCompactNumber(product.activeUsers, state.locale)}
+                    </strong> {d.products.activeLabel} •{' '}
                     <strong className="mono">{Math.round(product.retentionRate * 100)}%</strong>
                   </span>
                   <strong className={`mono ${netDay >= 0 ? 'positive' : 'negative'}`}>

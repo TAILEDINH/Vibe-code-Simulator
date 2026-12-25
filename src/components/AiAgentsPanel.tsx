@@ -160,6 +160,9 @@ interface AiAgentsPanelProps {
       autoRechargeAmountUsd?: number;
     }
   ) => void;
+  onArchiveModel?: (modelId: string) => void;
+  onRestoreModel?: (modelId: string) => void;
+  onKeepDeprecatedModel?: (modelId: string) => void;
 }
 
 export function AiAgentsPanel({
@@ -187,6 +190,9 @@ export function AiAgentsPanel({
   onTopUpApiCredits,
   onRefreshAiAccountStatus,
   onUpdateApiBillingSettings,
+  onArchiveModel,
+  onRestoreModel,
+  onKeepDeprecatedModel,
 }: AiAgentsPanelProps) {
   const [activeTab, setActiveTab] = useState<AiPanelTab>('accounts');
   const [providerFilter, setProviderFilter] = useState<string>('all');
@@ -202,6 +208,8 @@ export function AiAgentsPanel({
   const [catalogSearch, setCatalogSearch] = useState('');
   const catalogSearchRef = useRef<HTMLInputElement | null>(null);
   const [devFilter, setDevFilter] = useState('all');
+  const [catalogView, setCatalogView] = useState<'available' | 'legacy'>('available');
+  const [lifecycleSubFilter, setLifecycleSubFilter] = useState<'available' | 'active' | 'deprecated'>('available');
 
   useEffect(() => {
     const unsubs = [
@@ -331,13 +339,29 @@ export function AiAgentsPanel({
     );
   }, [state.aiCore.models]);
   const allModelsCount = catalogVisibleModels.length;
+  const getModelLc = (id: string) => {
+    const rec = state.aiCore.modelLifecycle?.[id]?.state;
+    if (rec === 'active' || rec === 'deprecated' || rec === 'archived') return rec;
+    const m = state.aiCore.models[id];
+    return m?.catalogLifecycle ?? (m?.lifecycleStatus === 'deprecated' ? 'deprecated' : 'active');
+  };
+  const availableModelsCount = catalogVisibleModels.filter((m) => getModelLc(m.id) !== 'archived').length;
+  const activeModelsCount = catalogVisibleModels.filter((m) => getModelLc(m.id) === 'active').length;
+  const deprecatedModelsCount = catalogVisibleModels.filter((m) => getModelLc(m.id) === 'deprecated').length;
+  const archivedModelsCount = catalogVisibleModels.filter((m) => getModelLc(m.id) === 'archived').length;
+  const pendingRetirements = (state.aiCore.retirementNotifications ?? []).filter(
+    (n) => n.status === 'pending' && getModelLc(n.oldModelId) !== 'archived'
+  );
   const filteredModels = useMemo(() => {
+    const effectiveLifecycleFilter =
+      catalogView === 'legacy' ? 'archived' : lifecycleSubFilter;
     const base = listCatalogModels(state.aiCore.models, {
       search: catalogSearch,
       developerId: devFilter,
-      onlyAvailable: onlyAvailableModels,
+      onlyAvailable: catalogView === 'legacy' ? false : onlyAvailableModels,
       requiresVision: onlyVisionModels,
       taskCategory: taskSort === 'none' ? undefined : taskSort,
+      lifecycleFilter: effectiveLifecycleFilter,
     });
     if (!isDemoEdition()) return base;
     return base.filter((m) => {
@@ -346,7 +370,17 @@ export function AiAgentsPanel({
       if (onlyAvailableModels && !isDemoModelAllowed(m.id, provId)) return false;
       return true;
     });
-  }, [state.aiCore.models, catalogSearch, devFilter, onlyAvailableModels, onlyVisionModels, taskSort]);
+  }, [
+    state.aiCore.models,
+    state.aiCore.modelLifecycle,
+    catalogSearch,
+    devFilter,
+    onlyAvailableModels,
+    onlyVisionModels,
+    taskSort,
+    catalogView,
+    lifecycleSubFilter,
+  ]);
   const comparedModels = useMemo(
     () =>
       compareModels(state.aiCore.models, compareIds).filter(
@@ -2148,6 +2182,110 @@ export function AiAgentsPanel({
               </span>
             </div>
 
+            {/* Model Lifecycle Switch: Available Models vs Legacy Models Archive */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  data-testid="catalog-view-available"
+                  className={`btn btn-xs ${catalogView === 'available' ? 'btn-dev-primary' : 'btn-outline'}`}
+                  onClick={() => setCatalogView('available')}
+                >
+                  {isVi ? `Mô hình Khả dụng (${availableModelsCount})` : `Available Models (${availableModelsCount})`}
+                </button>
+                <button
+                  type="button"
+                  data-testid="catalog-view-legacy"
+                  className={`btn btn-xs ${catalogView === 'legacy' ? 'btn-dev-primary' : 'btn-outline'}`}
+                  onClick={() => setCatalogView('legacy')}
+                >
+                  {isVi ? `Kho Lưu trữ Legacy (${archivedModelsCount})` : `Legacy Models (${archivedModelsCount})`}
+                </button>
+              </div>
+
+              {catalogView === 'available' && (
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-testid="lifecycle-filter-available"
+                    className={`btn btn-xs ${lifecycleSubFilter === 'available' ? 'btn-secondary' : 'btn-outline'}`}
+                    onClick={() => setLifecycleSubFilter('available')}
+                  >
+                    {isVi ? `Tất cả (${availableModelsCount})` : `All Available (${availableModelsCount})`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="lifecycle-filter-active"
+                    className={`btn btn-xs ${lifecycleSubFilter === 'active' ? 'btn-secondary' : 'btn-outline'}`}
+                    onClick={() => setLifecycleSubFilter('active')}
+                  >
+                    {isVi ? `Active (${activeModelsCount})` : `Active (${activeModelsCount})`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="lifecycle-filter-deprecated"
+                    className={`btn btn-xs ${lifecycleSubFilter === 'deprecated' ? 'btn-secondary' : 'btn-outline'}`}
+                    onClick={() => setLifecycleSubFilter('deprecated')}
+                  >
+                    {isVi ? `Deprecated (${deprecatedModelsCount})` : `Deprecated (${deprecatedModelsCount})`}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Subtle Retirement Recommendations Strip */}
+            {catalogView === 'available' && pendingRetirements.length > 0 && (
+              <div
+                className="inset-panel"
+                data-testid="model-retirement-recommendations"
+                style={{ display: 'flex', flexDirection: 'column', gap: 6, borderLeft: '3px solid #f59e0b' }}
+              >
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#f59e0b' }}>
+                  {isVi
+                    ? `Đề xuất chuyển thế hệ (${pendingRetirements.length}) — Không tự động ẩn`
+                    : `Model Retirement Recommendations (${pendingRetirements.length})`}
+                </div>
+                {pendingRetirements.slice(0, 3).map((n) => {
+                  const oldM = state.aiCore.models[n.oldModelId];
+                  const newM = state.aiCore.models[n.successorModelId];
+                  if (!oldM || !newM) return null;
+                  return (
+                    <div
+                      key={n.id}
+                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 11 }}
+                    >
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        <strong>{newM.officialName}</strong>{' '}
+                        {isVi ? n.comparison.reasonVi : n.comparison.reasonEn}
+                      </span>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        {onArchiveModel && (
+                          <button
+                            type="button"
+                            data-testid={`retire-archive-${n.oldModelId}`}
+                            className="btn btn-xs btn-outline"
+                            onClick={() => onArchiveModel(n.oldModelId)}
+                          >
+                            {isVi ? 'Lưu trữ bản cũ' : 'Archive Old Model'}
+                          </button>
+                        )}
+                        {onKeepDeprecatedModel && (
+                          <button
+                            type="button"
+                            data-testid={`retire-keep-${n.oldModelId}`}
+                            className="btn btn-xs btn-outline"
+                            onClick={() => onKeepDeprecatedModel(n.oldModelId)}
+                          >
+                            {isVi ? 'Giữ lại' : 'Keep Available'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <label
                 data-shortcut-search-scope="true"
@@ -2252,14 +2390,14 @@ export function AiAgentsPanel({
                   <tbody>
                     {comparedModels.map((m) => (
                       <tr key={m.id} style={{ borderBottom: '1px solid var(--border-soft)' }}>
-                        <td style={{ padding: '4px 6px' }}><strong>{m.officialName}</strong></td>
+                        <td style={{ padding: '4px 6px' }}><strong>{m.officialName || m.displaySlug || m.id}</strong></td>
                         <td className="mono" style={{ padding: '4px 6px' }}>
                           {MODEL_DEVELOPERS[m.developerId ?? m.originId]?.name ?? 'AI Lab'} /{' '}
                           {SERVING_PLATFORMS[m.servingPlatformId]?.name ?? 'Direct API'}
                         </td>
                         <td className="mono" style={{ padding: '4px 6px' }}>{formatCompactTokens(m.contextWindow, state.locale)} / {formatCompactTokens(m.maxOutputTokens, state.locale)}</td>
                         <td className="mono" style={{ padding: '4px 6px' }}>
-                          {m.pricing.pricingStatus === 'unknown'
+                          {!m.pricing || m.pricing.pricingStatus === 'unknown'
                             ? 'Unknown'
                             : `${formatUsdCost(m.pricing.standardInputPerMillion, state.locale)} / ${m.pricing.cachedInputPerMillion != null ? formatUsdCost(m.pricing.cachedInputPerMillion, state.locale) : '-'} / ${formatUsdCost(m.pricing.outputPerMillion, state.locale)}`}
                         </td>
@@ -2277,24 +2415,81 @@ export function AiAgentsPanel({
             )}
 
             <div className="grid-2" style={{ maxHeight: 440, overflowY: 'auto' }}>
-              {filteredModels.map((m) => {
-                const isSelectedCompare = compareIds.includes(m.id);
-                const modelDemoLocked =
-                  isDemoEdition() &&
-                  !isDemoModelAllowed(m.id, m.developerId ?? m.originId);
-                return (
-                  <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                    <ModelSpecCard
-                      model={m}
-                      locale={state.locale}
-                      selected={isSelectedCompare && !modelDemoLocked}
-                      demoLocked={modelDemoLocked}
-                      onSelect={() => toggleCompareModel(m.id)}
-                      compact
-                    />
-                  </div>
-                );
-              })}
+              {filteredModels.length === 0 ? (
+                <div className="inset-panel" style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--text-muted)' }}>
+                  {catalogView === 'legacy'
+                    ? isVi
+                      ? 'Chưa có mô hình nào trong Kho lưu trữ Legacy.'
+                      : 'No models are currently archived in Legacy Models.'
+                    : isVi
+                    ? 'Không tìm thấy mô hình phù hợp bộ lọc.'
+                    : 'No models match the active filters.'}
+                </div>
+              ) : (
+                filteredModels.map((m) => {
+                  const isSelectedCompare = compareIds.includes(m.id);
+                  const modelDemoLocked =
+                    isDemoEdition() &&
+                    !isDemoModelAllowed(m.id, m.developerId ?? m.originId);
+                  const lcState = getModelLc(m.id);
+                  const lcRec = state.aiCore.modelLifecycle?.[m.id];
+                  const succId = lcRec?.recommendedSuccessorId ?? m.recommendedSuccessorId;
+                  const succName = succId ? state.aiCore.models[succId]?.officialName ?? succId : null;
+                  return (
+                    <div key={m.id} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                      <ModelSpecCard
+                        model={m}
+                        locale={state.locale}
+                        selected={isSelectedCompare && !modelDemoLocked}
+                        demoLocked={modelDemoLocked}
+                        lifecycleState={lcState}
+                        successorName={succName}
+                        onSelect={() => toggleCompareModel(m.id)}
+                        compact
+                      />
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--text-muted)', padding: '0 4px' }}>
+                        <span className="mono">
+                          v{m.version}
+                          {m.releaseDay ? ` · Rel D${m.releaseDay}` : ''}
+                          {catalogView === 'legacy' && (lcRec?.archivedAtDay ?? m.archivedAtDay)
+                            ? ` · Arch D${lcRec?.archivedAtDay ?? m.archivedAtDay}`
+                            : ''}
+                        </span>
+                        {catalogView === 'legacy' ? (
+                          onRestoreModel && (
+                            <button
+                              type="button"
+                              data-testid={`restore-model-${m.id}`}
+                              className="btn btn-xs btn-dev-primary"
+                              onClick={() => onRestoreModel(m.id)}
+                            >
+                              {isVi ? 'Khôi phục' : 'Restore'}
+                            </button>
+                          )
+                        ) : (
+                          onArchiveModel && !modelDemoLocked && (
+                            <button
+                              type="button"
+                              data-testid={`archive-model-${m.id}`}
+                              className="btn btn-xs btn-outline"
+                              onClick={() => onArchiveModel(m.id)}
+                            >
+                              {isVi ? 'Lưu trữ' : 'Archive'}
+                            </button>
+                          )
+                        )}
+                      </div>
+                      {catalogView === 'legacy' && (lcRec?.archivalReasonEn || m.archivalReasonEn) && (
+                        <div style={{ fontSize: 10, color: 'var(--text-muted)', padding: '0 4px' }}>
+                          {isVi
+                            ? lcRec?.archivalReasonVi ?? m.archivalReasonVi
+                            : lcRec?.archivalReasonEn ?? m.archivalReasonEn}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </>

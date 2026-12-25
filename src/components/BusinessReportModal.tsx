@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   BarChart3,
   Calculator,
-  CalendarClock,
   CheckCircle2,
   Compass,
   Package,
@@ -15,7 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { Locale } from '../i18n/types';
-import { formatCurrency, formatSignedCurrency } from '../i18n/format';
+import { formatCurrency, formatExactCurrency, formatSignedCurrency } from '../i18n/format';
 import { SkillId, SkillState } from '../types/game';
 import {
   CORE_FEATURE_BY_ID,
@@ -28,6 +27,11 @@ import {
   getActiveMonetizationModels,
 } from '../core/products';
 import { BusinessStrategySimulatorPanel } from './BusinessStrategySimulatorPanel';
+import {
+  CashInflowCompositionChart,
+  ConversionAndCostChart,
+  RollingRenewalRevenueChart,
+} from './BusinessReportCharts';
 
 export type ReportPeriod = 'daily' | 'monthly' | 'yearly';
 
@@ -43,6 +47,8 @@ interface BusinessReportModalProps {
   onBack?: () => void;
   secondaryNavLabel?: string;
   onSecondaryNav?: () => void;
+  currentDay?: number;
+  simEpochMs?: number;
 }
 
 export function BusinessReportModal({
@@ -57,6 +63,8 @@ export function BusinessReportModal({
   onBack,
   secondaryNavLabel,
   onSecondaryNav,
+  currentDay,
+  simEpochMs,
 }: BusinessReportModalProps) {
   const isVi = isVietnameseLocale(locale);
   const [period, setPeriod] = useState<ReportPeriod>('daily');
@@ -382,7 +390,11 @@ export function BusinessReportModal({
                   <div style={{ fontSize: 11, color: 'var(--status-success-text)', fontWeight: 800 }}>
                     {isVi ? 'TIỀN THỰC THU (CASH COLLECTED)' : 'CASH COLLECTED (ACTUAL)'}
                   </div>
-                  <div className="mono" style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-success-text)', marginTop: 4 }}>
+                  <div
+                    className="mono"
+                    title={`+${formatExactCurrency(summary.totalCash, locale)}`}
+                    style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-success-text)', marginTop: 4 }}
+                  >
                     +{formatCurrency(summary.totalCash, locale)}
                   </div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -403,7 +415,11 @@ export function BusinessReportModal({
                   <div style={{ fontSize: 11, color: 'var(--status-info-text)', fontWeight: 800 }}>
                     {isVi ? 'MRR (DOANH THU ĐỊNH KỲ THÁNG)' : 'MRR (MONTHLY RECURRING)'}
                   </div>
-                  <div className="mono" style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-info-text)', marginTop: 4 }}>
+                  <div
+                    className="mono"
+                    title={formatExactCurrency(revenueTrace.mrrUsd, locale)}
+                    style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-info-text)', marginTop: 4 }}
+                  >
                     {formatCurrency(revenueTrace.mrrUsd, locale)}
                   </div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -424,7 +440,11 @@ export function BusinessReportModal({
                   <div style={{ fontSize: 11, color: 'var(--status-danger-text)', fontWeight: 800 }}>
                     {isVi ? 'TỔNG CHI PHÍ KỲ NÀY (−)' : 'PERIOD EXPENSES (−)'}
                   </div>
-                  <div className="mono" style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-danger-text)', marginTop: 4 }}>
+                  <div
+                    className="mono"
+                    title={`−${formatExactCurrency(summary.totalExpenses, locale)}`}
+                    style={{ fontSize: 20, fontWeight: 900, color: 'var(--status-danger-text)', marginTop: 4 }}
+                  >
                     −{formatCurrency(summary.totalExpenses, locale)}
                   </div>
                   <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 2 }}>
@@ -445,6 +465,7 @@ export function BusinessReportModal({
                   </div>
                   <div
                     className="mono"
+                    title={`${summary.netProfit > 0 ? '+' : ''}${formatExactCurrency(summary.netProfit, locale)}`}
                     style={{
                       fontSize: 20,
                       fontWeight: 900,
@@ -571,53 +592,13 @@ export function BusinessReportModal({
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        padding: 10,
-                        borderRadius: 10,
-                        background: 'var(--surface-secondary)',
-                        border: '1px solid var(--border-subtle)',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        fontSize: 12,
-                      }}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--status-success-text)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <CalendarClock size={12} />
-                        {isVi ? 'LỊCH GIA HẠN SẮP TỚI (TIỀN THU THEO KỲ)' : 'UPCOMING RENEWAL SCHEDULE (CASH DATES)'}
-                      </div>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                        {isVi
-                          ? 'Tiền thực thu hôm nay chỉ gồm khách đăng ký mới + gói đến ngày gia hạn + nguồn ngoài gói (Quảng cáo/Mua 1 lần/B2B). Không thu lặp mỗi ngày.'
-                          : 'Cash collected today only reflects new signups + renewals due today + non-recurring streams (Ads/One-Time/B2B).'}
-                      </div>
-                      {revenueTrace.upcomingRenewals.length === 0 ? (
-                        <div style={{ color: 'var(--text-muted)', fontSize: 11.5 }}>
-                          {isVi ? 'Chưa có lịch gia hạn sắp tới.' : 'No scheduled renewals yet.'}
-                        </div>
-                      ) : (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                          {revenueTrace.upcomingRenewals.map((r) => (
-                            <span
-                              key={r.renewalDay}
-                              className="mono"
-                              style={{
-                                padding: '3px 7px',
-                                borderRadius: 6,
-                                background: 'var(--surface-recessed)',
-                                border: '1px solid var(--border-subtle)',
-                                fontSize: 11,
-                                color: 'var(--text-primary)',
-                              }}
-                            >
-                              {isVi ? `Ngày ${r.renewalDay}` : `Day ${r.renewalDay}`}: {r.subscriberCount} •{' '}
-                              {formatCurrency(r.expectedCashUsd, locale)}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    <RollingRenewalRevenueChart
+                      metrics={bm}
+                      currentDay={Math.max(1, bm.daysLive ?? 1)}
+                      simEpochMs={simEpochMs ?? Date.UTC(2026, 5, 1) + (bm.daysLive ?? 0) * 86_400_000}
+                      locale={locale}
+                      isVi={isVi}
+                    />
                   </div>
                 ) : (
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
@@ -628,119 +609,20 @@ export function BusinessReportModal({
                 )}
               </div>
 
-              {/* Categorized Revenue & Expense Breakdown */}
+              {/* Compact Visual Cash Inflow Composition & Conversion/Actual Cost Charts */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 12 }}>
-                <div
-                  className="card"
-                  style={{
-                    padding: 14,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 7,
-                    background: 'var(--surface-panel)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: 'var(--status-success-text)' }}>
-                    {isVi ? 'Cơ cấu Dòng tiền Thu (Revenue Breakdown)' : 'Revenue Breakdown (Cash Basis)'}
-                  </h3>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Đăng ký gói mới (New Subscriptions):' : 'New Subscription Payments:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(summary.newSubCash, locale)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Gia hạn đến kỳ (Due Renewals):' : 'Subscription Renewals Due:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(summary.renewCash, locale)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Mua 1 lần / Gói mở rộng (One-Time):' : 'One-Time Purchases:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(summary.oneTimeCash, locale)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Doanh thu Quảng cáo (Advertising):' : 'Advertising Revenue:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(summary.adCash, locale)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Hợp đồng B2B / Dịch vụ:' : 'B2B / Enterprise Deals:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(summary.b2bCash, locale)}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--status-danger-text)' }}>
-                    <span>{isVi ? 'Hoàn tiền (Refunds):' : 'Refunds:'}</span>
-                    <strong className="mono">−{formatCurrency(summary.refunds, locale)}</strong>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)', paddingTop: 6 }}>
-                    {isVi ? 'Mô hình đang bật:' : 'Active Monetization Streams:'}{' '}
-                    <strong style={{ color: 'var(--text-primary)' }}>{summary.activeModels.join(' + ')}</strong>
-                  </div>
-                </div>
-
-                <div
-                  className="card"
-                  style={{
-                    padding: 14,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 7,
-                    background: 'var(--surface-panel)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: 'var(--status-info-text)' }}>
-                    {isVi ? 'Tỷ lệ Chuyển đổi & Chi phí Thực tế' : 'Explicit Conversion & Cost Breakdown'}
-                  </h3>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Active → Trả phí (Paying / Active):' : 'Active → Paying Ratio:'}
-                    </span>
-                    <strong className="mono" style={{ color: 'var(--status-success-text)' }}>
-                      {(summary.conv.activeToPaidRate * 100).toFixed(2)}% ({summary.conv.payingCustomers}/{summary.conv.activeUsers})
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Truy cập → Đăng ký (Visitor → Signup):' : 'Visitor → Signup:'}
-                    </span>
-                    <strong className="mono">{(summary.conv.visitorToSignupRate * 100).toFixed(2)}%</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Miễn phí → Trả phí (Free → Paid):' : 'Free → Paid:'}
-                    </span>
-                    <strong className="mono">{(summary.conv.freeToPaidRate * 100).toFixed(2)}%</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, borderTop: '1px solid var(--border-subtle)', paddingTop: 6 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Chi phí Hạ tầng & Vận hành:' : 'Hosting, Infra & Maintenance:'}
-                    </span>
-                    <strong className="mono" style={{ color: 'var(--status-danger-text)' }}>
-                      −{formatCurrency(summary.opCost, locale)}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Chi phí Marketing kỳ này:' : 'Period Marketing Spend:'}
-                    </span>
-                    <strong className="mono" style={{ color: 'var(--status-danger-text)' }}>
-                      −{formatCurrency(summary.mktCost, locale)}
-                    </strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                    <span style={{ color: 'var(--text-secondary)' }}>
-                      {isVi ? 'Chi phí AI phát triển lũy kế:' : 'Lifetime Dev AI Cost:'}
-                    </span>
-                    <strong className="mono">{formatCurrency(bm.developmentAiCost, locale)}</strong>
-                  </div>
-                </div>
+                <CashInflowCompositionChart
+                  metrics={bm}
+                  currentDay={Math.max(1, bm.daysLive ?? currentDay ?? 1)}
+                  locale={locale}
+                  isVi={isVi}
+                  activeModelsLabel={summary.activeModels.join(' + ')}
+                />
+                <ConversionAndCostChart
+                  metrics={bm}
+                  locale={locale}
+                  isVi={isVi}
+                />
               </div>
             </>
           ) : section === 'insights' ? (

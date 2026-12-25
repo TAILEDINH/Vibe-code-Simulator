@@ -115,7 +115,24 @@ export function installDesktopInteractionPolicy(): () => void {
     }
   };
 
+  // Attach the non-passive capture wheel listener ONLY while Ctrl/Meta is held.
+  // A permanent non-passive window wheel listener disables Chromium/WebView2
+  // compositor-thread smooth scrolling across every panel in the game.
+  let ctrlMetaWheelAttached = false;
+  const syncCtrlMetaWheelListener = (shouldAttach: boolean) => {
+    if (shouldAttach && !ctrlMetaWheelAttached) {
+      window.addEventListener('wheel', onWheel, { passive: false, capture: true });
+      ctrlMetaWheelAttached = true;
+    } else if (!shouldAttach && ctrlMetaWheelAttached) {
+      window.removeEventListener('wheel', onWheel, true);
+      ctrlMetaWheelAttached = false;
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Control' || event.key === 'Meta' || event.ctrlKey || event.metaKey) {
+      syncCtrlMetaWheelListener(true);
+    }
     const editable = isEditableElement(event.target);
     const isTauri = typeof window !== 'undefined' && Boolean(window.desktopInfo?.isTauri);
 
@@ -192,13 +209,24 @@ export function installDesktopInteractionPolicy(): () => void {
     }
   };
 
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (!event.ctrlKey && !event.metaKey) {
+      syncCtrlMetaWheelListener(false);
+    }
+  };
+
+  const onWindowBlur = () => {
+    syncCtrlMetaWheelListener(false);
+  };
+
   document.addEventListener('selectstart', onSelectStart, true);
   document.addEventListener('mousedown', onMouseDown, true);
   document.addEventListener('dragstart', onDragStart, true);
   document.addEventListener('contextmenu', onContextMenu, true);
   document.addEventListener('click', onDocumentClick, true);
-  window.addEventListener('wheel', onWheel, { passive: false, capture: true });
   window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('blur', onWindowBlur);
   window.addEventListener('dragover', onDragOverOrDrop);
   window.addEventListener('drop', onDragOverOrDrop);
   window.addEventListener('unhandledrejection', onUnhandledRejection);
@@ -210,8 +238,10 @@ export function installDesktopInteractionPolicy(): () => void {
     document.removeEventListener('dragstart', onDragStart, true);
     document.removeEventListener('contextmenu', onContextMenu, true);
     document.removeEventListener('click', onDocumentClick, true);
-    window.removeEventListener('wheel', onWheel, true);
+    syncCtrlMetaWheelListener(false);
     window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('blur', onWindowBlur);
     window.removeEventListener('dragover', onDragOverOrDrop);
     window.removeEventListener('drop', onDragOverOrDrop);
     window.removeEventListener('unhandledrejection', onUnhandledRejection);

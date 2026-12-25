@@ -1,4 +1,9 @@
 import {
+  archiveModelInCore,
+  keepDeprecatedModelInCore,
+  restoreModelInCore,
+} from '../core/ai/modelLifecycle';
+import {
   DEMO_MAX_CONCURRENT_PROJECTS,
   DEMO_MAX_LAUNCHED_PRODUCTS,
   DEMO_UNAVAILABLE_LABEL,
@@ -15,6 +20,35 @@ import {
   isDemoProviderAllowed,
   isDemoWorldStageAllowed,
 } from '../core/demo';
+import {
+  type BankTierId,
+  type DifficultyId,
+  type InterestRateType,
+  type LoanProductType,
+  type MarketResearchDepth,
+  buildCompletedMarketResearchReport,
+  calculateResearchCostAndDuration,
+  createInitialWorldEconomy,
+  ensureOrFindMarketCell,
+  evaluateHardModeGate,
+  evaluateLoanUnderwriting,
+  getEffectiveDifficultyStartingMoney,
+  investInMarketDevelopment,
+  makeMarketId,
+  meetsResearchDepthRequirement,
+  normalizeDifficulty,
+  normalizeWorldEconomyOnLoad,
+  originateLoan,
+  processDailyBankingTick,
+  processDailyNewsTick,
+  processDailyTaxTick,
+  recordMarketShareHistorySnapshot,
+  repayLoanPrincipal,
+  resolveDefaultMarketForCategory,
+  resolveTaxonomyMarketModifiers,
+  simulateDailyMarketTick,
+  validateResearchReportIntegrity,
+} from '../core/economy';
 import { BALANCE } from '../config/balance';
 import {
   ACADEMY_LESSONS,
@@ -247,6 +281,7 @@ import {
   evaluateWorldStageUnlock,
   getVirtualStageSpec,
   getWorldGameplayBonuses,
+  WORLD_STAGES,
   getWorldStageSpec,
 } from '../data/worldProgression';
 import { UPGRADES_BY_ID } from '../data/upgrades';
@@ -307,7 +342,7 @@ import {
   simulateProductDay,
 } from './formulas';
 
-export const GAME_VERSION = 14;
+export const GAME_VERSION = 15;
 
 export interface ActionResult {
   state: GameState;
@@ -442,10 +477,14 @@ function makeStarterSkills(): Record<SkillId, SkillState> {
 
 export function createInitialState(
   now = Date.now(),
-  locale: Locale = DEFAULT_LOCALE
+  locale: Locale = DEFAULT_LOCALE,
+  difficulty: DifficultyId = 'normal'
 ): GameState {
+  const normDifficulty = normalizeDifficulty(difficulty);
   const d = getDict(locale);
-  const startMoney = getEffectiveStartingMoney();
+  const startMoney = isDemoEdition()
+    ? getEffectiveStartingMoney()
+    : getEffectiveDifficultyStartingMoney(getEffectiveStartingMoney(), normDifficulty);
   const weeklyExp = getEffectiveWeeklyExpenses();
   const weeklyTotal =
     weeklyExp.rent + weeklyExp.food + weeklyExp.internet + weeklyExp.equipment;
@@ -460,6 +499,8 @@ export function createInitialState(
 
     return {
     version: GAME_VERSION,
+    difficulty: normDifficulty,
+    economy: createInitialWorldEconomy(normDifficulty),
     locale,
     studioName: d.app.studioName,
     money: startMoney,
@@ -1647,8 +1688,142 @@ function settleSingleDayRollover(
     );
   }
 
-  // Strictly deduplicated DailyFinancialSummary derived from the canonical ledger (includes ALL manual + automated spend!)
+  // Connected Dynamic Economy Tick (News -> Finite Markets -> Banking -> Taxation)
   const dayNumber = targetTotalDaysElapsed ?? state.calendar.totalDaysElapsed + 1;
+  const activeDiff = normalizeDifficulty(state.difficulty);
+  let nextEconomy = normalizeWorldEconomyOnLoad(
+    state.economy,
+    activeDiff,
+    Math.max(0, dayNumber - 1)
+  );
+  if (dayNumber > nextEconomy.lastProcessedDay) {
+    // 1. News & Economic Events (catch up day-by-day on multi-day Sleep/Fast-Forward jumps up to 10 years)
+    const startNewsDay = Math.max(nextEconomy.lastProcessedDay + 1, dayNumber - 3650);
+    const msPerDay = 86_400_000;
+    for (let simDay = startNewsDay; simDay <= dayNumber; simDay++) {
+      const daysAgo = dayNumber - simDay;
+      const newsRes = processDailyNewsTick({
+        economy: nextEconomy,
+        aiCore: opsAiCore,
+        currentDay: simDay,
+        simEpochMs: state.gameClock.simEpochMs - daysAgo * msPerDay,
+      });
+      nextEconomy = newsRes.nextEconomy;
+      if (newsRes.nextAiCore) opsAiCore = newsRes.nextAiCore;
+      for (const ev of newsRes.publishedEvents) {
+        dailyEvents.push({
+          titleEn: `[News] ${ev.headlineEn}`,
+          titleVi: `[Tin tức] ${ev.headlineVi}`,
+          tone: ev.severity === 'major' ? 'warning' : 'info',
+        });
+      }
+    }
+
+    // 2. Finite Market Pools & Competitor Allocation
+    const marketInputs = nextRegistry
+      .filter((p) => p.currentStatus !== 'archived' && p.businessMetrics)
+      .map((p) => {
+        const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+        const marketId = p.targetMarketId || defM.marketId;
+        if (!nextEconomy.markets[marketId]) {
+          const indId = p.targetIndustryId || defM.industryId;
+          const regId = p.targetRegionId || defM.regionId;
+          const segId = p.targetSegmentId || defM.segmentId;
+          const createdCell = ensureOrFindMarketCell(nextEconomy, indId, regId, segId);
+          nextEconomy = {
+            ...nextEconomy,
+            markets: {
+              ...nextEconomy.markets,
+              [marketId]: { ...createdCell, marketId },
+            },
+          };
+        }
+        return {
+          productId: p.productId,
+          marketId,
+          qualityScore: p.qualityScore,
+          pricingUsd: p.businessMetrics!.pricingUsd,
+          reputation: state.reputation,
+          awarenessScore: p.businessMetrics!.awarenessScore,
+          retentionRate: p.businessMetrics!.retentionRate,
+          marketingPressure: p.businessMetrics!.dailyMarketingSpent,
+        };
+      });
+    const mktRes = simulateDailyMarketTick({
+      economy: nextEconomy,
+      products: marketInputs,
+      difficulty: activeDiff,
+      currentDay: dayNumber,
+    });
+    nextEconomy = mktRes.nextEconomy;
+
+    // Enforce finite market pool ceiling on each non-archived product's activeUsers
+    nextRegistry = nextRegistry.map((p) => {
+      if (p.currentStatus === 'archived' || !p.businessMetrics) return p;
+      const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+      const marketId = p.targetMarketId || defM.marketId;
+      const cell = nextEconomy.markets[marketId];
+      if (!cell || p.businessMetrics.activeUsers <= cell.totalPotentialCustomers) return p;
+      return {
+        ...p,
+        businessMetrics: {
+          ...p.businessMetrics,
+          activeUsers: cell.totalPotentialCustomers,
+        },
+      };
+    });
+
+    // Record deduplicated Market Share History observation (first active day & every 30 days)
+    const hasUnrecordedMarket = nextRegistry.some((p) => {
+      if (p.currentStatus === 'archived' || !p.businessMetrics) return false;
+      const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+      const mId = p.targetMarketId || defM.marketId;
+      return !(nextEconomy.marketShareHistory ?? []).some((h) => h.marketId === mId);
+    });
+    if (hasUnrecordedMarket || (dayNumber > 0 && dayNumber % 30 === 0)) {
+      nextEconomy = recordMarketShareHistorySnapshot({
+        state: { ...state, productRegistry: nextRegistry, financialLedger: nextLedger },
+        economy: nextEconomy,
+        dayNumber,
+        dayKey: rolloverDayKey,
+      });
+    }
+
+    // 3. Banking (daily interest accrual, floating rate resets, monthly installments)
+    const bankRes = processDailyBankingTick({
+      banking: nextEconomy.banking,
+      moneyUsd: opsMoney,
+      ledger: nextLedger,
+      currentDay: dayNumber,
+      simEpochMs: state.gameClock.simEpochMs,
+      dayKey: rolloverDayKey,
+    });
+    opsMoney = bankRes.nextMoneyUsd;
+    nextLedger = bankRes.nextLedger ?? nextLedger;
+    nextEconomy = { ...nextEconomy, banking: bankRes.nextBanking };
+
+    // 4. Corporate Taxation (ledger accrual, automatic reserve sync, quarterly settlement)
+    const taxRes = processDailyTaxTick({
+      taxState: nextEconomy.tax,
+      moneyUsd: opsMoney,
+      ledger: nextLedger,
+      currentDay: dayNumber,
+      simEpochMs: state.gameClock.simEpochMs,
+      dayKey: rolloverDayKey,
+    });
+    opsMoney = taxRes.nextMoneyUsd;
+    nextLedger = taxRes.nextLedger ?? nextLedger;
+    nextEconomy = { ...nextEconomy, tax: taxRes.nextTaxState, lastProcessedDay: dayNumber };
+    if (taxRes.settledRecord) {
+      dailyEvents.push({
+        titleEn: `Quarterly Tax Settled: $${taxRes.settledRecord.totalTaxUsd.toLocaleString()} (Profit $${taxRes.settledRecord.taxableProfitUsd.toLocaleString()})`,
+        titleVi: `Quyết toán Thuế quý: $${taxRes.settledRecord.totalTaxUsd.toLocaleString()} (Lợi nhuận $${taxRes.settledRecord.taxableProfitUsd.toLocaleString()})`,
+        tone: 'info',
+      });
+    }
+  }
+
+  // Strictly deduplicated DailyFinancialSummary derived from the canonical ledger (includes ALL manual + automated spend!)
   const alreadyHasSummary = nextLedger.dailySummaries.some(
     (s) => s.dayKey === rolloverDayKey
   );
@@ -1701,6 +1876,7 @@ function settleSingleDayRollover(
     productOperations: nextProductOps,
     financialLedger: nextLedger,
     financialDistress: nextDistress,
+    economy: nextEconomy,
     pendingDailySummary: pendingSummary,
     totalPassiveEarned:
       roundUsd(state.totalPassiveEarned + Math.max(0, totalDailyGross)),
@@ -5130,6 +5306,136 @@ export function advanceGameTime(
         const marketed = completeMarketingActivity(cur, act, realNowMs);
         cur = marketed.nextState;
         if (marketed.toast) lastToast = marketed.toast;
+      } else if (act.type === 'research' && act.payload?.reportId) {
+        const econ = normalizeWorldEconomyOnLoad(
+          cur.economy,
+          normalizeDifficulty(cur.difficulty),
+          cur.calendar.totalDaysElapsed
+        );
+        const reportId = String(act.payload.reportId);
+        const existingRec = econ.researchReports.find((r) => r.id === reportId);
+        if (existingRec?.status === 'cancelled') {
+          continue;
+        }
+        const productCategoryId = String(
+          act.payload.productCategoryId ?? existingRec?.productCategoryId ?? 'website'
+        ) as import('../core/projects/ideaCatalog').StudioIdeaCategory;
+        const industryId = String(act.payload.industryId ?? 'website_dev_services');
+        const regionId = String(act.payload.regionId ?? 'local_area');
+        const segmentId = String(act.payload.segmentId ?? 'small_businesses');
+        const depth = (String(act.payload.depth ?? 'standard') as MarketResearchDepth);
+        const costUsd = Number(act.payload.costUsd ?? 0);
+        const activeDiff = normalizeDifficulty(cur.difficulty);
+        let report: import('../core/economy/types').MarketResearchReport;
+        let validation: { valid: boolean; reasons: string[] };
+        try {
+          report = buildCompletedMarketResearchReport({
+            id: reportId,
+            economy: econ,
+            productCategoryId,
+            industryId,
+            regionId,
+            segmentId,
+            depth,
+            difficulty: activeDiff,
+            startedAtSimMs: act.startedAtSimMs,
+            completedAtSimMs: act.completesAtSimMs,
+            costUsd,
+            durationSimMinutes: act.durationSimMinutes,
+            reputation: cur.reputation,
+            taxonomySelection: act.payload?.taxonomySelection as import('../core/economy/types').MarketTaxonomySelection | undefined,
+            gameComplexity: act.payload?.gameComplexity as import('../core/economy/types').GameComplexityAssessment | undefined,
+          });
+          validation = validateResearchReportIntegrity(report, activeDiff, undefined, {
+            requireDifficultyDepth: false,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          const failedRec: import('../core/economy/types').MarketResearchReport = {
+            ...(existingRec ?? {
+              id: reportId,
+              productCategoryId,
+              industryId,
+              regionId,
+              segmentId,
+              marketId: makeMarketId(industryId, regionId, segmentId),
+              depth,
+              startedAtSimMs: act.startedAtSimMs,
+              costUsd,
+              durationSimMinutes: act.durationSimMinutes,
+              tam: 0,
+              sam: 0,
+              estimatedSom: 0,
+              activeDemandIndex: 0,
+              growthTrend: 0,
+              competitorSummary: [],
+              pricingRangeUsd: { min: 0, median: 0, max: 0 },
+              requirementsEn: [],
+              requirementsVi: [],
+              barriersEn: [],
+              barriersVi: [],
+              risksEn: [],
+              risksVi: [],
+              confidencePct: 0,
+              economicEventVersion: econ.news.economicEventVersion,
+              stale: false,
+              estimatedPmfScore: 0,
+            }),
+            status: 'failed',
+            completedAtSimMs: act.completesAtSimMs,
+            failureReasonEn: `Report generation failed: ${msg}`,
+            failureReasonVi: `Tạo báo cáo thất bại: ${msg}`,
+          };
+          cur = {
+            ...cur,
+            economy: {
+              ...econ,
+              researchReports: [failedRec, ...econ.researchReports.filter((r) => r.id !== reportId)],
+            },
+          };
+          continue;
+        }
+        if (!validation.valid) {
+          report = {
+            ...report,
+            status: 'failed',
+            failureReasonEn: `Report validation failed: ${validation.reasons.join(', ')}`,
+            failureReasonVi: `Xác thực báo cáo thất bại: ${validation.reasons.join(', ')}`,
+          };
+        }
+        const nextReports = [
+          report,
+          ...econ.researchReports.filter((r) => r.id !== reportId),
+        ];
+        const meetsObj3 = validation.valid && meetsResearchDepthRequirement(report.depth, activeDiff);
+        cur = {
+          ...cur,
+          economy: {
+            ...econ,
+            researchReports: nextReports,
+            objective3CompletedAtSimMs:
+              econ.objective3CompletedAtSimMs ?? (meetsObj3 ? act.completesAtSimMs : null),
+          },
+          nextIdCounter: cur.nextIdCounter + 1,
+          activityLog: appendLog(
+            cur,
+            isVietnameseLocale(cur.locale)
+              ? `Hoàn thành báo cáo Nghiên cứu thị trường (${depth}) — Ước tính PMF: ${report.estimatedPmfScore}/100.`
+              : `Completed ${depth} Market Research report — Est. PMF: ${report.estimatedPmfScore}/100.`,
+            'success',
+            realNowMs
+          ),
+        };
+        lastToast = {
+          id: `toast_research_${reportId}`,
+          title: isVietnameseLocale(cur.locale)
+            ? 'Hoàn thành Nghiên cứu thị trường'
+            : 'Market Research Complete',
+          detail: isVietnameseLocale(cur.locale)
+            ? `TAM: ${report.tam.toLocaleString()} · PMF ước tính: ${report.estimatedPmfScore}/100`
+            : `TAM: ${report.tam.toLocaleString()} · Est. PMF: ${report.estimatedPmfScore}/100`,
+          tone: 'success',
+        };
       } else if (act.type === 'ops_task' && act.payload?.opsTaskId) {
         const opsDone = completeOperationalTask({
           opsState: cur.productOperations ?? createInitialProductOperationsState(),
@@ -10223,5 +10529,573 @@ export function setDemoEndingModalDismissedAction(
     },
   };
 }
+
+// ============================================================================
+// DYNAMIC ECONOMY, MARKET RESEARCH, TAXATION, BANKING & HARD-MODE ACADEMY ACTIONS
+// ============================================================================
+
+export function startMarketResearchAction(
+  state: GameState,
+  params: {
+    productCategoryId?: import('../core/projects/ideaCatalog').StudioIdeaCategory;
+    industryId: string;
+    regionId: string;
+    segmentId: string;
+    depth: MarketResearchDepth;
+    taxonomySelection?: import('../core/economy/types').MarketTaxonomySelection;
+    gameComplexity?: import('../core/economy/types').GameComplexityAssessment;
+  },
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; error?: string; reportId?: string } {
+  const diff = normalizeDifficulty(state.difficulty);
+  if (diff === 'hard' && params.depth === 'deep') {
+    const gate = evaluateHardModeGate(diff, state.academy, 'deep_research_interpretation');
+    if (!gate.allowed) {
+      return { state, ok: false, error: 'hard_academy_prerequisite_unmet' };
+    }
+  }
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    diff,
+    state.calendar.totalDaysElapsed
+  );
+  const categoryId = params.productCategoryId ?? 'website';
+  const quote = calculateResearchCostAndDuration({
+    industryId: params.industryId,
+    regionId: params.regionId,
+    segmentId: params.segmentId,
+    depth: params.depth,
+    difficulty: diff,
+    economy: econ,
+  });
+
+  const payRes = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'market_research',
+    amountUsd: quote.costUsd,
+    descriptionEn: `Market Research (${categoryId} · ${params.depth}): ${params.industryId} / ${params.regionId}`,
+    descriptionVi: `Nghiên cứu thị trường (${categoryId} · ${params.depth}): ${params.industryId} / ${params.regionId}`,
+    source: 'manual',
+    accountingClass: 'actual',
+  });
+  if (!payRes.ok) {
+    return { state, ok: false, error: payRes.error ?? 'insufficient_funds' };
+  }
+
+  const reportId = `res_${econ.nextReportSeq}_${categoryId}_${params.industryId}_${params.regionId}`;
+  const sched = scheduleActivity(state.gameClock, {
+    id: `act_research_${reportId}`,
+    type: 'research',
+    lane: 'background',
+    title: `Market Research (${categoryId} · ${params.depth})`,
+    durationSimMinutes: quote.durationSimMinutes,
+    payload: {
+      reportId,
+      productCategoryId: categoryId,
+      industryId: params.industryId,
+      regionId: params.regionId,
+      segmentId: params.segmentId,
+      depth: params.depth,
+      costUsd: quote.costUsd,
+      taxonomySelection: params.taxonomySelection,
+      gameComplexity: params.gameComplexity,
+    },
+  });
+  if (!sched.ok) {
+    return { state, ok: false, error: sched.reason };
+  }
+
+  const marketId = makeMarketId(params.industryId, params.regionId, params.segmentId);
+  const taxMods = resolveTaxonomyMarketModifiers(categoryId, params.taxonomySelection);
+  const pendingReport = {
+    id: reportId,
+    productCategoryId: categoryId,
+    industryId: params.industryId,
+    regionId: params.regionId,
+    segmentId: params.segmentId,
+    marketId,
+    depth: params.depth,
+    status: 'in_progress' as const,
+    startedAtSimMs: state.gameClock.simEpochMs,
+    completedAtSimMs: null,
+    costUsd: quote.costUsd,
+    durationSimMinutes: quote.durationSimMinutes,
+    tam: 0,
+    sam: 0,
+    estimatedSom: 0,
+    activeDemandIndex: 0,
+    growthTrend: 0,
+    competitorSummary: [],
+    pricingRangeUsd: { min: 0, median: 0, max: 0 },
+    requirementsEn: [],
+    requirementsVi: [],
+    barriersEn: [],
+    barriersVi: [],
+    risksEn: [],
+    risksVi: [],
+    confidencePct: quote.confidencePct,
+    economicEventVersion: econ.news.economicEventVersion,
+    stale: false,
+    estimatedPmfScore: 0,
+    taxonomySelection: params.taxonomySelection,
+    taxonomyScopedKey: taxMods.scopedKey,
+    taxonomyPathEn: taxMods.pathEn || undefined,
+    taxonomyPathVi: taxMods.pathVi || undefined,
+    gameComplexity: params.gameComplexity,
+  };
+
+  return {
+    ok: true,
+    reportId,
+    state: {
+      ...state,
+      money: payRes.nextMoneyUsd,
+      financialLedger: payRes.nextLedger,
+      gameClock: sched.clock,
+      economy: {
+        ...econ,
+        nextReportSeq: econ.nextReportSeq + 1,
+        researchReports: [pendingReport, ...econ.researchReports],
+      },
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Bắt đầu nghiên cứu thị trường (${categoryId} · ${params.depth}) — Chi phí $${quote.costUsd}.`
+          : `Started ${params.depth} Market Research (${categoryId}) — Cost $${quote.costUsd}.`,
+        'info',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function cancelMarketResearchAction(
+  state: GameState,
+  reportId: string,
+  realNowMs = Date.now()
+): GameState {
+  if (!state.economy) return state;
+  const target = state.economy.researchReports.find((r) => r.id === reportId);
+  if (!target || target.status !== 'in_progress') return state;
+  return {
+    ...state,
+    gameClock: {
+      ...state.gameClock,
+      scheduledActivities: state.gameClock.scheduledActivities.filter(
+        (a) => !(a.type === 'research' && String(a.payload?.reportId ?? '') === reportId)
+      ),
+    },
+    economy: {
+      ...state.economy,
+      researchReports: state.economy.researchReports.map((r) =>
+        r.id === reportId ? { ...r, status: 'cancelled' as const } : r
+      ),
+    },
+    activityLog: appendLog(
+      state,
+      isVietnameseLocale(state.locale)
+        ? 'Đã hủy nghiên cứu thị trường đang chạy.'
+        : 'Cancelled active Market Research operation.',
+      'warning',
+      realNowMs
+    ),
+  };
+}
+
+export function confirmResearchProductNameAction(
+  state: GameState,
+  reportId: string,
+  productName: string
+): { state: GameState; ok: boolean; error?: string } {
+  if (!state.economy) return { state, ok: false, error: 'no_economy' };
+  const clean = productName.trim();
+  if (!clean) return { state, ok: false, error: 'empty_product_name' };
+  const target = state.economy.researchReports.find((r) => r.id === reportId);
+  if (!target || target.status !== 'completed') {
+    return { state, ok: false, error: 'report_not_completed' };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      economy: {
+        ...state.economy,
+        researchReports: state.economy.researchReports.map((r) =>
+          r.id === reportId ? { ...r, confirmedProductName: clean } : r
+        ),
+      },
+    },
+  };
+}
+
+export function investInMarketDevelopmentAction(
+  state: GameState,
+  marketId: string,
+  budgetUsd: number,
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; error?: string; addedPotentialCustomers: number } {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  const payRes = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'market_development',
+    amountUsd: budgetUsd,
+    descriptionEn: `Market development investment (${marketId})`,
+    descriptionVi: `Đầu tư phát triển thị trường (${marketId})`,
+    source: 'manual',
+    accountingClass: 'actual',
+  });
+  if (!payRes.ok) {
+    return {
+      state,
+      ok: false,
+      error: payRes.error ?? 'insufficient_funds',
+      addedPotentialCustomers: 0,
+    };
+  }
+  const devRes = investInMarketDevelopment({
+    economy: econ,
+    marketId,
+    budgetUsd,
+    currentDay: state.calendar.totalDaysElapsed,
+  });
+  if (!devRes.ok) {
+    return {
+      state,
+      ok: false,
+      error: devRes.error,
+      addedPotentialCustomers: 0,
+    };
+  }
+  return {
+    ok: true,
+    addedPotentialCustomers: devRes.addedPotentialCustomers,
+    state: {
+      ...state,
+      money: payRes.nextMoneyUsd,
+      financialLedger: payRes.nextLedger,
+      economy: devRes.nextEconomy,
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Đầu tư phát triển thị trường (+${devRes.addedPotentialCustomers.toLocaleString()} khách tiềm năng).`
+          : `Invested in market development (+${devRes.addedPotentialCustomers.toLocaleString()} potential buyers).`,
+        'success',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function setAutoTaxReserveAction(state: GameState, enabled: boolean): GameState {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  return {
+    ...state,
+    economy: {
+      ...econ,
+      tax: {
+        ...econ.tax,
+        autoReserveEnabled: Boolean(enabled),
+      },
+    },
+  };
+}
+
+export function applyForBankLoanAction(
+  state: GameState,
+  params: {
+    bankId: BankTierId;
+    productType: LoanProductType;
+    principalUsd: number;
+    rateType: InterestRateType;
+    termMonths: number;
+    collateralAssetIds?: string[];
+  },
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; reasonEn: string; reasonVi: string; loanId?: string } {
+  const diff = normalizeDifficulty(state.difficulty);
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    diff,
+    state.calendar.totalDaysElapsed
+  );
+  const worldStageIndex = WORLD_STAGES.findIndex((s) => s.id === state.worldStage);
+  const monthlyRevenueUsd = (state.productRegistry ?? []).reduce(
+    (sum, p) => sum + (p.businessMetrics?.mrrUsd ?? (p.businessMetrics?.dailyRevenue ?? 0) * 30),
+    0
+  );
+  const decision = evaluateLoanUnderwriting({
+    banking: econ.banking,
+    bankId: params.bankId,
+    productType: params.productType,
+    requestedPrincipalUsd: params.principalUsd,
+    rateType: params.rateType,
+    difficulty: diff,
+    worldStageIndex: Math.max(0, worldStageIndex),
+    reputation: state.reputation,
+    moneyUsd: state.money,
+    monthlyRevenueUsd,
+    taxArrearsUsd: econ.tax.outstandingTaxPayableUsd,
+    collateralAssetIds: params.collateralAssetIds,
+    products: state.productRegistry,
+    currentDay: state.calendar.totalDaysElapsed,
+  });
+
+  if (!decision.approved) {
+    return {
+      state,
+      ok: false,
+      reasonEn: decision.reasonEn,
+      reasonVi: decision.reasonVi,
+    };
+  }
+
+  const orig = originateLoan({
+    banking: econ.banking,
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    bankId: params.bankId,
+    productType: params.productType,
+    principalUsd: params.principalUsd,
+    rateType: params.rateType,
+    termMonths: params.termMonths,
+    annualInterestRate: decision.offeredAnnualRate,
+    bankSpreadBps: decision.bankSpreadBps,
+    borrowerRiskPremiumBps: decision.borrowerRiskPremiumBps,
+    collateralAssetIds: params.collateralAssetIds,
+    products: state.productRegistry,
+    currentDay: state.calendar.totalDaysElapsed,
+    simEpochMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+  });
+
+  if (!orig.ok || !orig.loan) {
+    return {
+      state,
+      ok: false,
+      reasonEn: decision.reasonEn,
+      reasonVi: decision.reasonVi,
+    };
+  }
+
+  return {
+    ok: true,
+    loanId: orig.loan.id,
+    reasonEn: decision.reasonEn,
+    reasonVi: decision.reasonVi,
+    state: {
+      ...state,
+      money: orig.nextMoneyUsd,
+      financialLedger: orig.nextLedger,
+      economy: { ...econ, banking: orig.nextBanking },
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Giải ngân khoản vay $${params.principalUsd.toLocaleString()} (${params.rateType}).`
+          : `Loan disbursed: $${params.principalUsd.toLocaleString()} (${params.rateType}).`,
+        'success',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function repayBankLoanAction(
+  state: GameState,
+  loanId: string,
+  paymentAmountUsd: number
+): { state: GameState; ok: boolean; error?: string } {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  const res = repayLoanPrincipal({
+    banking: econ.banking,
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    loanId,
+    paymentAmountUsd,
+    currentDay: state.calendar.totalDaysElapsed,
+    simEpochMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+  });
+  if (!res.ok) {
+    return { state, ok: false, error: res.error };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: res.nextMoneyUsd,
+      financialLedger: res.nextLedger,
+      economy: { ...econ, banking: res.nextBanking },
+    },
+  };
+}
+
+export function recordAcademyVideoProgressAction(
+  state: GameState,
+  lessonId: string,
+  watchedPct: number,
+  completed: boolean
+): GameState {
+  const prev = state.academy.lessonProgress[lessonId];
+  const clamped = Math.max(0, Math.min(1, watchedPct));
+  const nextPct = Math.max(prev?.videoWatchedPct ?? 0, clamped);
+  const isNowDone = completed || nextPct >= 0.85 || prev?.videoCompletedAtSimMs != null;
+  return {
+    ...state,
+    academy: {
+      ...state.academy,
+      lessonProgress: {
+        ...state.academy.lessonProgress,
+        [lessonId]: {
+          lessonId,
+          viewedAtSimMs: prev?.viewedAtSimMs ?? state.gameClock.simEpochMs,
+          completedAtSimMs: prev?.completedAtSimMs ?? null,
+          bestScorePct: prev?.bestScorePct ?? 0,
+          videoWatchedPct: nextPct,
+          videoCompletedAtSimMs:
+            prev?.videoCompletedAtSimMs ?? (isNowDone ? state.gameClock.simEpochMs : null),
+        },
+      },
+    },
+  };
+}
+
+export function recordGlossaryVideoWatchedAction(
+  state: GameState,
+  conceptKey: string
+): GameState {
+  const prev = state.academy.watchedGlossaryVideoIds ?? [];
+  if (prev.includes(conceptKey)) return state;
+  return {
+    ...state,
+    academy: {
+      ...state.academy,
+      watchedGlossaryVideoIds: [...prev, conceptKey],
+    },
+  };
+}
+
+export function markNewsEventReadAction(state: GameState, eventId: string): GameState {
+  if (!state.economy) return state;
+  const prev = state.economy.news.readEventIds ?? [];
+  if (prev.includes(eventId)) return state;
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        readEventIds: [...prev, eventId],
+        lastViewedNewsCenterAtSimMs: state.gameClock.simEpochMs,
+      },
+    },
+  };
+}
+
+export function markAllNewsReadAction(state: GameState): GameState {
+  if (!state.economy) return state;
+  const allIds = state.economy.news.publishedEvents.map((e) => e.id);
+  const merged = Array.from(new Set([...(state.economy.news.readEventIds ?? []), ...allIds]));
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        readEventIds: merged,
+        lastViewedNewsCenterAtSimMs: state.gameClock.simEpochMs,
+      },
+    },
+  };
+}
+
+export function dismissNewsNotificationAction(state: GameState, eventId: string): GameState {
+  if (!state.economy) return state;
+  const prev = state.economy.news.dismissedNotificationIds ?? [];
+  if (prev.includes(eventId)) return state;
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        dismissedNotificationIds: [...prev, eventId],
+      },
+    },
+  };
+}
+
+export function dismissAllNewsNotificationsAction(state: GameState): GameState {
+  if (!state.economy) return state;
+  const allIds = state.economy.news.publishedEvents.map((e) => e.id);
+  const merged = Array.from(
+    new Set([...(state.economy.news.dismissedNotificationIds ?? []), ...allIds])
+  );
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        dismissedNotificationIds: merged,
+      },
+    },
+  };
+}
+
+export function archiveAiModelAction(
+  state: GameState,
+  modelId: string,
+  reasonEn?: string,
+  reasonVi?: string
+): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: archiveModelInCore(
+      state.aiCore,
+      modelId,
+      state.calendar?.totalDaysElapsed ?? 0,
+      reasonEn,
+      reasonVi
+    ),
+  };
+}
+
+export function restoreAiModelAction(state: GameState, modelId: string): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: restoreModelInCore(state.aiCore, modelId, state.calendar?.totalDaysElapsed ?? 0),
+  };
+}
+
+export function keepDeprecatedAiModelAction(state: GameState, modelId: string): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: keepDeprecatedModelInCore(state.aiCore, modelId),
+  };
+}
+
 
 

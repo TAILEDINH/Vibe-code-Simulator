@@ -94,6 +94,22 @@ export interface ProductRecord {
   qualityBreakdown?: ProjectQualityBreakdown;
   /** Public Customer Rating (1.0..5.0) computed strictly from UserReview cohort; null until reviewed. */
   publicUserRating: number | null;
+  researchReportId?: string | null;
+  targetMarketId?: string | null;
+  targetIndustryId?: string | null;
+  targetRegionId?: string | null;
+  targetSegmentId?: string | null;
+  targetSegmentIds?: string[];
+  segmentPerformance?: Record<
+    string,
+    {
+      marketId: string;
+      segmentId: string;
+      buyerUnit: import('../economy/marketUnits').BuyerUnitKind;
+      payingCustomers: number;
+      periodRevenueUsd: number;
+    }
+  >;
   totalReviewCount: number;
   activeUsers: number;
   experienceDimensions: ExperienceDimensions;
@@ -554,6 +570,11 @@ export function registerDeliveredProductFromProject(params: {
     technicalQualityScore: project.qualityScore,
     ...(project.qualityBreakdown ? { qualityBreakdown: project.qualityBreakdown } : {}),
     publicUserRating: null, // No simulated users or reviews yet on initial Day-0 delivery!
+    researchReportId: project.researchReportId ?? null,
+    targetMarketId: project.targetMarketId ?? null,
+    targetIndustryId: project.targetIndustryId ?? null,
+    targetRegionId: project.targetRegionId ?? null,
+    targetSegmentId: project.targetSegmentId ?? null,
     totalReviewCount: 0,
     activeUsers: 0,
     experienceDimensions: initialExp,

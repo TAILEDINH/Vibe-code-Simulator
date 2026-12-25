@@ -21,7 +21,10 @@ import { StudioCanvas } from './components/StudioCanvas';
 import { StudioInfraPanel } from './components/StudioInfraPanel';
 import { TimeStatusHud } from './components/TimeStatusHud';
 import { TopBar } from './components/TopBar';
+import { BreakingNewsBanner } from './components/BreakingNewsBanner';
+import { EconomyNewsModal } from './components/EconomyNewsModal';
 import { FinancialLedgerModal } from './components/FinancialLedgerModal';
+import { MarketBriefingWidget } from './components/MarketBriefingWidget';
 import { FinancialDistressModal } from './components/FinancialDistressModal';
 import { SleepConfirmModal } from './components/SleepConfirmModal';
 import { GuideCenterModal } from './components/GuideCenterModal';
@@ -70,6 +73,7 @@ import {
   abandonActiveProject,
   activateProductOperationsAction,
   applyBusinessStrategyAction,
+  applyForBankLoanAction,
   applyOfficeTemplateAction,
   approveOperationalTaskAction,
   assignProductToIndustryAction,
@@ -89,15 +93,19 @@ import {
   createIndustryDivisionAction,
   createInitialState,
   demolishFreeformRoomAction,
+  dismissAllNewsNotificationsAction,
   dismissDailySummaryAction,
   dismissFinancialDistressWarningAction,
   dismissLearningRecommendationAction,
+  dismissNewsNotificationAction,
   dismissAgentProposalAction,
   enrollCourse,
   expandBuildablePlotAction,
   advanceGameTime,
   launchClientContract,
   launchStudioProjectAction,
+  markAllNewsReadAction,
+  markNewsEventReadAction,
   mergeFreeformRoomsAction,
   moveOrRotateOfficeObjectAction,
   openCompanyChatAction,
@@ -117,6 +125,11 @@ import {
   removeProductWorkAreaAction,
   renameAiAccountAction,
   renameIndustryDivisionAction,
+  cancelMarketResearchAction,
+  confirmResearchProductNameAction,
+  repayBankLoanAction,
+  setAutoTaxReserveAction,
+  startMarketResearchAction,
   renewOrUpgradeSubscriptionAction,
   researchIdea,
   resizeFreeformRoomAction,
@@ -164,6 +177,9 @@ import {
   undoVirtualOfficeAction,
   unlockAiRouterAction,
   updateApiBillingSettingsAction,
+  archiveAiModelAction,
+  restoreAiModelAction,
+  keepDeprecatedAiModelAction,
   updateProductOperationsAction,
   upgradeVirtualStudioStageAction,
   upgradeWorldStageAction,
@@ -330,6 +346,8 @@ export default function App() {
   const [timeLapseSession, setTimeLapseSession] = useState<TimeLapseSession | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [economyNewsOpen, setEconomyNewsOpen] = useState(false);
+  const [focusedNewsEventId, setFocusedNewsEventId] = useState<string | null>(null);
   const [manualDistressOpen, setManualDistressOpen] = useState(false);
   const [sleepModalOpen, setSleepModalOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -1174,8 +1192,17 @@ export default function App() {
   }, [enterLoadedSave]);
 
   const handleStartNewGame = useCallback(
-    (opts: { studioName: string; slotName: string; startingSpeed: 0.5 | 1 | 2 }) => {
-      const fresh = createInitialState();
+    (opts: {
+      studioName: string;
+      slotName: string;
+      startingSpeed: 0.5 | 1 | 2;
+      difficulty?: 'easy' | 'normal' | 'hard';
+    }) => {
+      const fresh = createInitialState(
+        Date.now(),
+        appSettingsRef.current.locale,
+        opts.difficulty ?? 'normal'
+      );
       fresh.studioName = opts.studioName;
       fresh.locale = appSettingsRef.current.locale;
       fresh.soundEnabled = !appSettingsRef.current.muted;
@@ -2781,6 +2808,11 @@ export default function App() {
         onRequestReset={() => setResetOpen(true)}
         onOpenAiQuota={() => openWindow('ai_agents')}
         onOpenFinancialLedger={() => setLedgerOpen(true)}
+        onOpenEconomyNews={() => {
+          setFocusedNewsEventId(null);
+          setEconomyNewsOpen(true);
+        }}
+        newsOpen={economyNewsOpen}
         onOpenFinancialDistress={() => setManualDistressOpen(true)}
         onOpenGuide={(topicId) => handleOpenGuide(topicId)}
         onReopenDemoEnding={() =>
@@ -2882,12 +2914,47 @@ export default function App() {
         }}
       />
 
+      <BreakingNewsBanner
+        state={state}
+        suppressed={
+          activeWindow === 'academy' ||
+          timeLapseSession !== null ||
+          economyNewsOpen
+        }
+        onInspectEvent={(eventId) => {
+          setFocusedNewsEventId(eventId);
+          setEconomyNewsOpen(true);
+          setState((prev) => markNewsEventReadAction(prev, eventId));
+        }}
+        onDismissEvent={(eventId) => {
+          setState((prev) => dismissNewsNotificationAction(prev, eventId));
+        }}
+        onDismissAll={() => {
+          setState((prev) => dismissAllNewsNotificationsAction(prev));
+        }}
+      />
+
       {!(state.activeSpace === 'virtual' && effectiveHierarchy.activeView !== 'product_studio') && (
-        <ObjectiveTracker
-          state={state}
-          onNavigate={(win, subDev) => openWindow(win, subDev)}
-          onOpenGuide={(topicId) => handleOpenGuide(topicId)}
-        />
+        <div className="hud-right-stack">
+          <ObjectiveTracker
+            state={state}
+            onNavigate={(win, subDev) => openWindow(win, subDev)}
+            onOpenGuide={(topicId) => handleOpenGuide(topicId)}
+          />
+          <MarketBriefingWidget
+            state={state}
+            onOpenNewsEvent={(eventId) => {
+              setFocusedNewsEventId(eventId);
+              setEconomyNewsOpen(true);
+              if (eventId) {
+                setState((prev) => markNewsEventReadAction(prev, eventId));
+              }
+            }}
+            onDismissEvent={(eventId) => {
+              setState((prev) => dismissNewsNotificationAction(prev, eventId));
+            }}
+          />
+        </div>
       )}
 
       <BottomToolbar
@@ -3085,6 +3152,24 @@ export default function App() {
             onFastForward={handleFastForward}
             isTimeLapseActive={timeLapseSession !== null}
             onOpenMyProducts={() => openWindow('products')}
+            onStartMarketResearch={(params) => {
+              const res = startMarketResearchAction(state, params);
+              if (res.ok) {
+                setState(res.state);
+                audioManager.playUi('ui_confirm');
+              }
+            }}
+            onCancelMarketResearch={(reportId) => {
+              setState((prev) => cancelMarketResearchAction(prev, reportId));
+              audioManager.playUi('ui_cancel');
+            }}
+            onConfirmResearchProductName={(reportId, productName) => {
+              const res = confirmResearchProductNameAction(state, reportId, productName);
+              if (res.ok) {
+                setState(res.state);
+                audioManager.playUi('ui_confirm');
+              }
+            }}
             onOpenAcademyConcept={(conceptId) => {
               setAcademyConceptId(conceptId);
               setAcademyFilter('all');
@@ -3408,6 +3493,27 @@ export default function App() {
                 return updated;
               })
             }
+            onArchiveModel={(modelId) =>
+              setState((prev) => {
+                const updated = archiveAiModelAction(prev, modelId);
+                saveGameState(updated);
+                return updated;
+              })
+            }
+            onRestoreModel={(modelId) =>
+              setState((prev) => {
+                const updated = restoreAiModelAction(prev, modelId);
+                saveGameState(updated);
+                return updated;
+              })
+            }
+            onKeepDeprecatedModel={(modelId) =>
+              setState((prev) => {
+                const updated = keepDeprecatedAiModelAction(prev, modelId);
+                saveGameState(updated);
+                return updated;
+              })
+            }
           />
         )}
 
@@ -3481,9 +3587,42 @@ export default function App() {
         state={state}
         onClose={() => setLedgerOpen(false)}
         onOpenFinancialDistress={() => setManualDistressOpen(true)}
+        onToggleAutoTaxReserve={(enabled) => {
+          setState((prev) => setAutoTaxReserveAction(prev, enabled));
+        }}
+        onApplyBankLoan={(params) => {
+          const res = applyForBankLoanAction(state, params);
+          if (res.ok) {
+            setState(res.state);
+            audioManager.playUi('ui_confirm');
+          }
+        }}
+        onRepayBankLoan={(loanId, amountUsd) => {
+          const res = repayBankLoanAction(state, loanId, amountUsd);
+          if (res.ok) {
+            setState(res.state);
+            audioManager.playUi('ui_confirm');
+          }
+        }}
         onOpenGuide={() => {
           setLedgerOpen(false);
           handleOpenGuide('finance_ledger');
+        }}
+      />
+
+      <EconomyNewsModal
+        open={economyNewsOpen}
+        state={state}
+        initialEventId={focusedNewsEventId}
+        onClose={() => {
+          setEconomyNewsOpen(false);
+          setFocusedNewsEventId(null);
+        }}
+        onMarkRead={(eventId) => {
+          setState((prev) => markNewsEventReadAction(prev, eventId));
+        }}
+        onMarkAllRead={() => {
+          setState((prev) => markAllNewsReadAction(prev));
         }}
       />
 

@@ -228,6 +228,11 @@ export interface ProjectSetupConfig {
   };
   contextFocusMode?: 'focused' | 'auto' | 'bloated';
   productStrategy?: ProductStrategyConfig;
+  researchReportId?: string | null;
+  targetMarketId?: string | null;
+  targetIndustryId?: string | null;
+  targetRegionId?: string | null;
+  targetSegmentId?: string | null;
 }
 
 export interface ProjectUpgradeMeta {
@@ -532,7 +537,7 @@ function selectBestRouterAccountForProject(params: {
     if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
     if (ra !== undefined && rb === undefined) return -1;
     if (rb !== undefined && ra === undefined) return 1;
-    return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
+    return (a.priority ?? 99) - (b.priority ?? 99) || String(a.id ?? '').localeCompare(String(b.id ?? ''));
   });
 
   const audits: RoutingCandidateAudit[] = [];
@@ -658,7 +663,7 @@ function selectBestRouterAccountForProject(params: {
         if (b.remainingWeekly !== a.remainingWeekly) return b.remainingWeekly - a.remainingWeekly;
       }
       if (a.fallbackIndex !== b.fallbackIndex) return a.fallbackIndex - b.fallbackIndex;
-      return a.priority - b.priority || a.acctId.localeCompare(b.acctId);
+      return a.priority - b.priority || String(a.acctId ?? '').localeCompare(String(b.acctId ?? ''));
     });
   }
 
@@ -976,6 +981,11 @@ export interface StudioProject {
   mainProblem: string;
   coreFeatures: string[];
   productStrategy?: ProductStrategyConfig;
+  researchReportId?: string | null;
+  targetMarketId?: string | null;
+  targetIndustryId?: string | null;
+  targetRegionId?: string | null;
+  targetSegmentId?: string | null;
   featureSpecs?: FeatureSpecification[];
   visualDirection: string;
   priority: 'speed' | 'balanced' | 'quality';

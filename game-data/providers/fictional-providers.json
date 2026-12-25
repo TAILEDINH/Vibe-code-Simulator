@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "providers": [
+    {
+      "id": "openai",
+      "name": "AetherMind Labs",
+      "positioning": "frontier_reasoning_and_coding",
+      "reliability": 0.99,
+      "capacityScore": 95
+    },
+    {
+      "id": "anthropic",
+      "name": "Veridian Research",
+      "positioning": "agentic_engineering_and_safety",
+      "reliability": 0.99,
+      "capacityScore": 90
+    },
+    {
+      "id": "google",
+      "name": "Solstice AI",
+      "positioning": "long_context_multimodal",
+      "reliability": 0.985,
+      "capacityScore": 98
+    },
+    {
+      "id": "deepseek",
+      "name": "Kestrel Compute",
+      "positioning": "high_efficiency_open_weight",
+      "reliability": 0.97,
+      "capacityScore": 88
+    }
+  ]
+}

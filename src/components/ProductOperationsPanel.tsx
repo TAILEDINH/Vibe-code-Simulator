@@ -46,7 +46,7 @@ import {
 } from '../core/agents/productTeamArchitecture';
 import { resolvePlayerFacingError } from '../core/errors';
 import { DEMO_UNAVAILABLE_LABEL, isDemoEdition } from '../core/demo';
-import { formatCompactTokens, formatCurrency } from '../i18n/format';
+import { formatCompactNumber, formatCompactTokens, formatCurrency, formatExactCurrency } from '../i18n/format';
 import { GameState } from '../types/game';
 
 interface ProductOperationsPanelProps {
@@ -666,26 +666,44 @@ export function ProductOperationsPanel({
 
         {/* Metrics & Budget Overview */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
-          <div className="inset-panel">
+          <div className="inset-panel" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Chi Hôm nay / Ngày' : 'Daily Spend / Cap'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>
+            <div
+              className="mono"
+              style={{ fontWeight: 800 }}
+              title={`${formatExactCurrency(team.spentTodayUsd, state.locale)} / ${formatExactCurrency(team.dailyBudget, state.locale)}`}
+            >
               {formatCurrency(team.spentTodayUsd, state.locale)} / {formatCurrency(team.dailyBudget, state.locale)}
             </div>
           </div>
-          <div className="inset-panel">
+          <div className="inset-panel" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Ngân sách Vận hành (Tháng)' : 'Operating Spend / Monthly Cap'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>
+            <div
+              className="mono"
+              style={{ fontWeight: 800 }}
+              title={`${formatExactCurrency(team.spentThisMonthUsd, state.locale)} / ${formatExactCurrency(team.monthlyBudget, state.locale)}`}
+            >
               {formatCurrency(team.spentThisMonthUsd, state.locale)} / {formatCurrency(team.monthlyBudget, state.locale)}
             </div>
           </div>
-          <div className="inset-panel">
+          <div className="inset-panel" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Ngân sách Marketing (Tháng)' : 'Marketing Spend / Monthly Cap'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>
+            <div
+              className="mono"
+              style={{ fontWeight: 800 }}
+              title={`${formatExactCurrency(team.marketingSpentThisMonthUsd, state.locale)} / ${formatExactCurrency(team.spendingLimits.maxMarketingMonthlyUsd, state.locale)}`}
+            >
               {formatCurrency(team.marketingSpentThisMonthUsd, state.locale)} / {formatCurrency(team.spendingLimits.maxMarketingMonthlyUsd, state.locale)}
             </div>
             <div style={{ fontSize: 10, color: 'var(--ink-muted)' }}>
               {isVi ? 'Còn lại:' : 'Remaining:'}{' '}
-              <span className="mono">
+              <span
+                className="mono"
+                title={formatExactCurrency(
+                  Math.max(0, team.spendingLimits.maxMarketingMonthlyUsd - team.marketingSpentThisMonthUsd),
+                  state.locale
+                )}
+              >
                 {formatCurrency(
                   Math.max(0, team.spendingLimits.maxMarketingMonthlyUsd - team.marketingSpentThisMonthUsd),
                   state.locale
@@ -693,17 +711,21 @@ export function ProductOperationsPanel({
               </span>
             </div>
           </div>
-          <div className="inset-panel">
+          <div className="inset-panel" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Lưu lượng & Người dùng' : 'Users & Revenue/d'}</div>
-            <div className="mono" style={{ fontWeight: 800 }}>
-              {product.businessMetrics?.activeUsers ?? 0} {isVi ? 'ND' : 'u'} • {formatCurrency(product.businessMetrics?.dailyRevenue ?? 0, state.locale)}/d
+            <div
+              className="mono"
+              style={{ fontWeight: 800 }}
+              title={`${(product.businessMetrics?.activeUsers ?? 0).toLocaleString()} • ${formatExactCurrency(product.businessMetrics?.dailyRevenue ?? 0, state.locale)}/d`}
+            >
+              {formatCompactNumber(product.businessMetrics?.activeUsers ?? 0, state.locale)} {isVi ? 'ND' : 'u'} • {formatCurrency(product.businessMetrics?.dailyRevenue ?? 0, state.locale)}/d
             </div>
           </div>
-          <div className="inset-panel">
+          <div className="inset-panel" style={{ minWidth: 0 }}>
             <div style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>{isVi ? 'Đánh giá Người dùng' : 'User Rating'}</div>
             <div className="mono" style={{ fontWeight: 800 }}>
               {revSummary.rawAverageRating !== null
-                ? `${revSummary.rawAverageRating.toFixed(1)}/5 (${revSummary.totalReviewCount})`
+                ? `${revSummary.rawAverageRating.toFixed(1)}/5 (${formatCompactNumber(revSummary.totalReviewCount, state.locale)})`
                 : isVi ? 'Chưa có' : 'No reviews'}
             </div>
           </div>

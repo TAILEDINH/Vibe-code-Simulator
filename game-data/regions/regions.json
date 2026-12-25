@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "regions": [
+    {
+      "id": "local_area",
+      "tier": "local_area",
+      "nameEn": "Local Area",
+      "nameVi": "Khu vực Nội bộ",
+      "populationScale": 0.4,
+      "purchasingPowerMult": 0.8,
+      "researchCostMult": 0.7,
+      "regulatoryStrictness": 0.65,
+      "requiredWorldStageIndex": 0
+    },
+    {
+      "id": "town",
+      "tier": "town",
+      "nameEn": "Town",
+      "nameVi": "Thị trấn",
+      "populationScale": 0.7,
+      "purchasingPowerMult": 0.9,
+      "researchCostMult": 0.85,
+      "regulatoryStrictness": 0.75,
+      "requiredWorldStageIndex": 0
+    },
+    {
+      "id": "district",
+      "tier": "district",
+      "nameEn": "District",
+      "nameVi": "Quận / Huyện",
+      "populationScale": 1.0,
+      "purchasingPowerMult": 1.0,
+      "researchCostMult": 1.0,
+      "regulatoryStrictness": 0.85,
+      "requiredWorldStageIndex": 1
+    },
+    {
+      "id": "city",
+      "tier": "city",
+      "nameEn": "City",
+      "nameVi": "Thành phố",
+      "populationScale": 1.8,
+      "purchasingPowerMult": 1.15,
+      "researchCostMult": 1.25,
+      "regulatoryStrictness": 1.0,
+      "requiredWorldStageIndex": 2
+    },
+    {
+      "id": "province",
+      "tier": "province",
+      "nameEn": "Province",
+      "nameVi": "Tỉnh / Vùng",
+      "populationScale": 2.8,
+      "purchasingPowerMult": 1.22,
+      "researchCostMult": 1.5,
+      "regulatoryStrictness": 1.1,
+      "requiredWorldStageIndex": 3
+    },
+    {
+      "id": "national",
+      "tier": "national",
+      "nameEn": "National Market",
+      "nameVi": "Thị trường Quốc gia",
+      "populationScale": 4.5,
+      "purchasingPowerMult": 1.35,
+      "researchCostMult": 1.9,
+      "regulatoryStrictness": 1.25,
+      "requiredWorldStageIndex": 4
+    },
+    {
+      "id": "international",
+      "tier": "international",
+      "nameEn": "International Region",
+      "nameVi": "Khu vực Quốc tế",
+      "populationScale": 7.5,
+      "purchasingPowerMult": 1.55,
+      "researchCostMult": 2.4,
+      "regulatoryStrictness": 1.4,
+      "requiredWorldStageIndex": 5
+    }
+  ]
+}

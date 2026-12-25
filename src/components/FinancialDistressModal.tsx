@@ -12,7 +12,7 @@ import {
   MAX_FINANCIAL_DISTRESS_WARNING_DAYS,
 } from '../core/finance';
 import { interpolate } from '../i18n';
-import { formatCurrency } from '../i18n/format';
+import { formatCurrency, formatExactCurrency } from '../i18n/format';
 import { getFinancialDistressCopy } from '../i18n/financialDistressCopy';
 import type { GameState } from '../types/game';
 
@@ -195,6 +195,7 @@ export function FinancialDistressModal({
             <div
               data-testid="distress-balance-value"
               className="mono"
+              title={formatExactCurrency(state.money, state.locale)}
               style={{
                 fontSize: 19,
                 fontWeight: 900,

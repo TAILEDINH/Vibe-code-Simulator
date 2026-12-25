@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Menu,
   Moon,
+  Newspaper,
   Sparkles,
   Star,
   Sun,
@@ -24,7 +25,8 @@ import {
   isVietnameseLocale,
   normalizeLocale,
 } from '../i18n';
-import { formatCompactTokens, formatCurrency, formatNumber } from '../i18n/format';
+import { formatCompactTokens, formatCurrency, formatExactCurrency, formatNumber } from '../i18n/format';
+import { getUnreadNewsCount } from '../core/economy/newsVisibility';
 import {
   PROVIDER_REGISTRY,
   SUBSCRIPTION_PLAN_REGISTRY,
@@ -58,6 +60,8 @@ interface TopBarProps {
   onOpenFinancialDistress?: () => void;
   onOpenPauseMenu?: () => void;
   onOpenGuide?: (topicId?: GuideTopicId) => void;
+  onOpenEconomyNews?: () => void;
+  newsOpen?: boolean;
   onReopenDemoEnding?: () => void;
   uiTheme?: 'light' | 'dark';
   onToggleTheme?: () => void;
@@ -71,6 +75,8 @@ export const TopBar = memo(function TopBar({
   onOpenFinancialDistress,
   onOpenPauseMenu,
   onOpenGuide,
+  onOpenEconomyNews,
+  newsOpen = false,
   onReopenDemoEnding,
   uiTheme = 'light',
   onToggleTheme,
@@ -286,7 +292,7 @@ export const TopBar = memo(function TopBar({
                   isNegativeBalance ? ' resource-chip-danger' : ''
                 }`}
                 onClick={onOpenFinancialLedger}
-                title={withKey(tb.openLedgerTooltip, financeKeyHint)}
+                title={`${withKey(tb.openLedgerTooltip, financeKeyHint)} (${formatExactCurrency(state.money, activeLocale)})`}
               >
                 {isNegativeBalance ? (
                   <AlertTriangle size={13} color="var(--status-danger)" />
@@ -301,6 +307,7 @@ export const TopBar = memo(function TopBar({
                       className={`resource-value mono${
                         isNegativeBalance ? ' resource-value-negative' : ''
                       }`}
+                      title={formatExactCurrency(state.money, activeLocale)}
                     >
                       {formatCurrency(state.money, activeLocale)}
                     </div>
@@ -431,8 +438,30 @@ export const TopBar = memo(function TopBar({
         </div>
       </div>
 
-      {/* Zone 3: Clean Utility Controls (Guide · Theme · Menu) */}
+      {/* Zone 3: Clean Utility Controls (News · Guide · Theme · Menu) */}
       <div className="hud-mini-actions">
+        {!isDemoEdition() && onOpenEconomyNews && (() => {
+          const unreadCount = getUnreadNewsCount(state);
+          return (
+            <button
+              type="button"
+              data-testid="hud-news-btn"
+              aria-pressed={newsOpen}
+              className={`hud-news-btn${newsOpen ? ' is-active' : unreadCount > 0 ? ' has-unread' : ''}`}
+              onClick={onOpenEconomyNews}
+              title={isVi ? 'Trung tâm Tin tức & Thị trường' : 'News Center & Market Events'}
+            >
+              <Newspaper size={14} />
+              <span>{isVi ? 'Tin tức' : 'News'}</span>
+              {unreadCount > 0 && (
+                <span className="hud-news-badge mono" data-testid="hud-news-unread-badge">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          );
+        })()}
+
         {onOpenGuide && (
           <button
             type="button"

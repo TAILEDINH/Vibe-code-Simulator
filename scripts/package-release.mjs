@@ -37,8 +37,16 @@ if (!fs.existsSync(builtExe)) {
 }
 
 // Replace release/ with exactly ONE authoritative Full Game Windows x64 package
-if (fs.existsSync(releaseDir)) {
-  fs.rmSync(releaseDir, { recursive: true, force: true });
+try {
+  if (fs.existsSync(releaseDir)) {
+    fs.rmSync(releaseDir, { recursive: true, force: true });
+  }
+} catch (err) {
+  console.error(
+    `[release:win] FAILED to replace "${releaseDir}". Close any running "Vibe Code Simulator.exe" instance and re-run.`
+  );
+  console.error(err);
+  process.exit(1);
 }
 fs.mkdirSync(releaseDir, { recursive: true });
 

@@ -10,14 +10,16 @@ import {
   ChevronUp,
   Cpu,
   DollarSign,
+  Landmark,
   Package,
   Receipt,
+  Scale,
   TrendingDown,
   TrendingUp,
   Wallet,
   X,
 } from 'lucide-react';
-import { formatCurrency, formatSignedCurrency } from '../i18n/format';
+import { formatCurrency, formatExactCurrency, formatSignedCurrency } from '../i18n/format';
 import { getSimplifiedUi } from '../i18n/simplifiedUiCopy';
 import {
   buildIncomeExpenseSeries,
@@ -37,6 +39,9 @@ import {
   GameState,
 } from '../types/game';
 
+import { isDemoEdition } from '../core/demo';
+import type { BankTierId, InterestRateType, LoanProductType } from '../core/economy/types';
+import { BankingPanel, CorporateTaxPanel } from './TaxAndBankingPanels';
 import { interpolate } from '../i18n';
 import { getFinancialDistressCopy } from '../i18n/financialDistressCopy';
 
@@ -46,6 +51,16 @@ interface FinancialLedgerModalProps {
   onClose: () => void;
   onOpenGuide?: () => void;
   onOpenFinancialDistress?: () => void;
+  onToggleAutoTaxReserve?: (enabled: boolean) => void;
+  onApplyBankLoan?: (params: {
+    bankId: BankTierId;
+    productType: LoanProductType;
+    principalUsd: number;
+    rateType: InterestRateType;
+    termMonths: number;
+    collateralAssetIds?: string[];
+  }) => void;
+  onRepayBankLoan?: (loanId: string, amountUsd: number) => void;
 }
 
 type PeriodFilter = 'today' | 'month' | 'all';
@@ -492,8 +507,11 @@ export function FinancialLedgerModal({
   state,
   onClose,
   onOpenFinancialDistress,
+  onToggleAutoTaxReserve,
+  onApplyBankLoan,
+  onRepayBankLoan,
 }: FinancialLedgerModalProps) {
-  const [activeTab, setActiveTab] = useState<'overview' | 'ledger' | 'products'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'ledger' | 'products' | 'tax' | 'banking'>('overview');
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [chartGranularity, setChartGranularity] = useState<CashFlowGranularity>('daily');
   const [direction, setDirection] = useState<'all' | 'income' | 'expense' | 'memo'>('all');
@@ -656,7 +674,7 @@ export function FinancialLedgerModal({
         className="card"
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 'min(960px, 96vw)',
+          width: 'min(1180px, 96vw)',
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
@@ -819,6 +837,7 @@ export function FinancialLedgerModal({
             </div>
             <div
               className="mono"
+              title={formatExactCurrency(state.money, state.locale)}
               style={{
                 fontSize: 20,
                 fontWeight: 900,
@@ -854,6 +873,7 @@ export function FinancialLedgerModal({
             </div>
             <div
               className="mono"
+              title={`+${formatExactCurrency(periodReconciliation.totalCashInUsd, state.locale)}`}
               style={{
                 fontSize: 20,
                 fontWeight: 900,
@@ -889,6 +909,7 @@ export function FinancialLedgerModal({
             </div>
             <div
               className="mono"
+              title={`−${formatExactCurrency(periodReconciliation.totalCashOutUsd, state.locale)}`}
               style={{
                 fontSize: 20,
                 fontWeight: 900,
@@ -935,6 +956,7 @@ export function FinancialLedgerModal({
             </div>
             <div
               className="mono"
+              title={`${periodNet > 0 ? '+' : ''}${formatExactCurrency(periodNet, state.locale)}`}
               style={{
                 fontSize: 20,
                 fontWeight: 900,
@@ -990,6 +1012,28 @@ export function FinancialLedgerModal({
                 {copy.tabProducts} ({productRows.length})
               </span>
             </button>
+            {!isDemoEdition() && state.economy && (
+              <>
+                <button
+                  type="button"
+                  data-testid="finance-tab-tax"
+                  className={`btn btn-sm ${activeTab === 'tax' ? 'btn-dev-primary' : 'btn-outline'}`}
+                  onClick={() => setActiveTab('tax')}
+                >
+                  <Scale size={13} />
+                  <span>Tax</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="finance-tab-banking"
+                  className={`btn btn-sm ${activeTab === 'banking' ? 'btn-dev-primary' : 'btn-outline'}`}
+                  onClick={() => setActiveTab('banking')}
+                >
+                  <Landmark size={13} />
+                  <span>Banking</span>
+                </button>
+              </>
+            )}
           </div>
 
           {activeTab === 'ledger' && (
@@ -1066,7 +1110,15 @@ export function FinancialLedgerModal({
             paddingRight: 4,
           }}
         >
-          {activeTab === 'overview' ? (
+          {activeTab === 'tax' && state.economy && onToggleAutoTaxReserve ? (
+            <CorporateTaxPanel state={state} onToggleAutoReserve={onToggleAutoTaxReserve} />
+          ) : activeTab === 'banking' && state.economy && onApplyBankLoan && onRepayBankLoan ? (
+            <BankingPanel
+              state={state}
+              onApplyLoan={onApplyBankLoan}
+              onRepayLoan={onRepayBankLoan}
+            />
+          ) : activeTab === 'overview' ? (
             <>
               {/* Income vs Expenses Column Chart Card */}
               <div

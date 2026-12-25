@@ -445,7 +445,7 @@ function evaluateRoutingMatrix(
     if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
     if (ra !== undefined && rb === undefined) return -1;
     if (rb !== undefined && ra === undefined) return 1;
-    return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
+    return (a.priority ?? 99) - (b.priority ?? 99) || String(a.id ?? '').localeCompare(String(b.id ?? ''));
   });
 
   const evaluateAccountsAgainstModels = (modelsToEval: CoreModelSpec[]): CandidatePair[] => {
@@ -1213,7 +1213,7 @@ export function evaluateRouterDiagnostics(
     if (ra !== undefined && rb !== undefined && ra !== rb) return ra - rb;
     if (ra !== undefined && rb === undefined) return -1;
     if (rb !== undefined && ra === undefined) return 1;
-    return (a.priority ?? 99) - (b.priority ?? 99) || a.id.localeCompare(b.id);
+    return (a.priority ?? 99) - (b.priority ?? 99) || String(a.id ?? '').localeCompare(String(b.id ?? ''));
   });
 
   const lastAccepted = router.history.find((h) => h.accepted && h.selectedAccountId);

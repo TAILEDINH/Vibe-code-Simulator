@@ -1,3 +1,7 @@
+import {
+  normalizeDifficulty,
+  normalizeWorldEconomyOnLoad,
+} from '../core/economy';
 import { BALANCE } from '../config/balance';
 import {
   createInitialAcademyState,
@@ -739,10 +743,23 @@ export function parseAndApplyOffline(
       locale,
     });
 
+    const migratedDifficulty = normalizeDifficulty(parsed.difficulty);
+    const hydratedTotalDays =
+      typeof parsed.calendar?.totalDaysElapsed === 'number'
+        ? parsed.calendar.totalDaysElapsed
+        : 0;
+    const hydratedEconomy = normalizeWorldEconomyOnLoad(
+      parsed.economy,
+      migratedDifficulty,
+      hydratedTotalDays
+    );
+
     let hydrated: GameState = {
       ...base,
       ...parsed,
       version: GAME_VERSION,
+      difficulty: migratedDifficulty,
+      economy: hydratedEconomy,
       money: hydratedMoney,
       locale,
       studioName:

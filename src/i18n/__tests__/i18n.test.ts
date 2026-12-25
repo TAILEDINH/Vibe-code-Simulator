@@ -76,9 +76,10 @@ describe('Vietnamese Localization & Formatting', () => {
 
   it('formats Vietnamese currency (₫) using the 17 Dec 2026 SBV rate, DD/MM/YYYY dates, 24h clock, and hours properly', () => {
     expect(USD_TO_VND_RATE).toBe(25707);
-    expect(formatCurrency(120, 'vi')).toBe('3.084.840 ₫');
-    expect(formatCurrency(-235, 'vi')).toBe('-6.041.145 ₫');
-    expect(formatCurrency(120, 'vi-VN')).toBe('3.084.840 ₫');
+    expect(formatCurrency(120, 'vi', { exact: true })).toBe('3.084.840 ₫');
+    expect(formatCurrency(-235, 'vi', { exact: true })).toBe('-6.041.145 ₫');
+    expect(formatCurrency(120, 'vi-VN', { exact: true })).toBe('3.084.840 ₫');
+    expect(formatCurrency(120, 'vi-VN')).toBe('3,08 Triệu ₫');
     expect(formatGameDate(0, 'vi-VN')).toBe('01/06/2026');
     expect(formatGameDate(6, 'vi-VN')).toBe('07/06/2026');
     expect(formatWeekday(1, 'vi')).toBe('Thứ 2');

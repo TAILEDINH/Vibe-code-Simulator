@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { isDemoEdition } from '../core/demo';
+import type { DifficultyId } from '../core/economy/types';
 import {
   APP_DISPLAY_VERSION,
   type AppSettings,
@@ -38,6 +39,7 @@ interface MainMenuScreenProps {
     studioName: string;
     slotName: string;
     startingSpeed: 0.5 | 1 | 2;
+    difficulty: DifficultyId;
   }) => void;
   onLoadedSave: (result: SaveLoadResult) => void;
   onSettingsApplied: (next: AppSettings) => void;
@@ -121,6 +123,7 @@ export function MainMenuScreen({
   const [startSpeedDraft, setStartSpeedDraft] = useState<0.5 | 1 | 2>(
     settings.defaultSimSpeed
   );
+  const [difficultyDraft, setDifficultyDraft] = useState<DifficultyId>('normal');
 
   const anyModalOpen = newGameOpen || loadOpen || settingsOpen || creditsOpen || exitOpen;
   const hasContinue = Boolean(latestSave);
@@ -381,6 +384,25 @@ export function MainMenuScreen({
                   ))}
                 </div>
               </div>
+
+              {!isDemoEdition() && (
+                <div>
+                  <label className="menu-field-label">Difficulty</label>
+                  <div className="menu-segmented" data-testid="new-game-difficulty-select">
+                    {(['easy', 'normal', 'hard'] as const).map((diff) => (
+                      <button
+                        key={diff}
+                        type="button"
+                        data-testid={`difficulty-btn-${diff}`}
+                        className={difficultyDraft === diff ? 'active' : ''}
+                        onClick={() => setDifficultyDraft(diff)}
+                      >
+                        {diff === 'easy' ? 'Easy' : diff === 'normal' ? 'Normal' : 'Hard'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <footer className="menu-dialog-footer">
@@ -405,6 +427,7 @@ export function MainMenuScreen({
                     studioName: studioNameDraft.trim() || 'NovaForge AI Studio',
                     slotName: slotNameDraft.trim() || studioNameDraft.trim() || ui.saveManager.defaultSaveName,
                     startingSpeed: startSpeedDraft,
+                    difficulty: isDemoEdition() ? 'normal' : difficultyDraft,
                   });
                 }}
               >

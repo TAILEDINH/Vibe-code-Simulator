@@ -1,3 +1,4 @@
+import type { DifficultyId, WorldEconomyState } from '../core/economy/types';
 import type { PlayerAcademyState } from '../core/academy/types';
 import type { AgentFactoryState } from '../core/agents/delegationEngine';
 import type { AiCoreState } from '../core/ai/types';
@@ -566,6 +567,14 @@ export type FinancialTransactionCategory =
   | 'upgrade_purchase'
   | 'operational'
   | 'refund'
+  | 'market_research'
+  | 'market_development'
+  | 'corporate_tax'
+  | 'tax_reserve_transfer'
+  | 'loan_disbursement'
+  | 'loan_principal_repayment'
+  | 'loan_interest'
+  | 'loan_late_fee'
   | 'other';
 
 export type FinancialAccountingClass = 'actual' | 'memo_prepaid_usage' | 'forecast';
@@ -659,6 +668,8 @@ export interface DemoProgressState {
 
 export interface GameState {
   version: number;
+  difficulty?: DifficultyId;
+  economy?: WorldEconomyState;
   demoState?: DemoProgressState;
   locale: Locale;
   studioName: string;

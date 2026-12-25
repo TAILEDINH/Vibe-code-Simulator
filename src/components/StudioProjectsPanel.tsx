@@ -2,6 +2,7 @@ import { isVietnameseLocale } from '../i18n/locales';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -9,9 +10,11 @@ import {
   FastForward,
   Layers,
   Lightbulb,
+  Lock,
   Plus,
   RefreshCw,
   Rocket,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -90,6 +93,9 @@ import { formatCompactTokens, formatCurrency, formatUsdCost } from '../i18n/form
 import { getProviderRecoveryCopy } from '../i18n/providerRecoveryCopy';
 import { GameState } from '../types/game';
 import { CompactAiSelectionBar } from './CompactAiSelectionBar';
+import { MarketResearchPanel } from './MarketResearchPanel';
+import { evaluateProjectSetupGate } from '../core/economy';
+import type { MarketResearchDepth } from '../core/economy/types';
 import {
   ProjectCompletionHero,
   ProjectDevWorkspace,
@@ -136,6 +142,17 @@ interface StudioProjectsPanelProps {
   onSwitchMode: (mode: 'studio_ideas' | 'studio_projects') => void;
   onOpenMyProducts?: () => void;
   onOpenAcademyConcept?: (conceptId: string) => void;
+  onStartMarketResearch?: (params: {
+    productCategoryId: StudioIdeaCategory;
+    industryId: string;
+    regionId: string;
+    segmentId: string;
+    depth: MarketResearchDepth;
+    taxonomySelection?: import('../core/economy/types').MarketTaxonomySelection;
+    gameComplexity?: import('../core/economy/types').GameComplexityAssessment;
+  }) => void;
+  onCancelMarketResearch?: (reportId: string) => void;
+  onConfirmResearchProductName?: (reportId: string, productName: string) => void;
 }
 
 const CATEGORY_LABELS: Record<StudioIdeaCategory, { vi: string; en: string; accent: string }> = {
@@ -201,6 +218,9 @@ export function StudioProjectsPanel({
   onSwitchMode,
   onOpenMyProducts,
   onOpenAcademyConcept,
+  onStartMarketResearch,
+  onCancelMarketResearch,
+  onConfirmResearchProductName,
 }: StudioProjectsPanelProps) {
   const isVi = isVietnameseLocale(state.locale);
   const recoveryCopy = getProviderRecoveryCopy(state.locale);
@@ -283,6 +303,12 @@ export function StudioProjectsPanel({
 
   // Idea Board & 4-Step Project Setup state
   const [categoryFilter, setCategoryFilter] = useState<'all' | StudioIdeaCategory>('all');
+  const [workspaceTab, setWorkspaceTab] = useState<'research' | 'setup'>('research');
+  const [activeResearchScope, setActiveResearchScope] = useState<{
+    productCategoryId: StudioIdeaCategory;
+    marketId: string;
+    taxonomyScopedKey?: string;
+  } | null>(null);
   const [isCustomIdea, setIsCustomIdea] = useState(false);
   const [selectedIdeaId, setSelectedIdeaId] = useState<string>(
     STUDIO_IDEA_CATALOG[0].id
@@ -485,11 +511,17 @@ export function StudioProjectsPanel({
     [effectiveStrategy, previewDefaultPrice, qualityTarget]
   );
 
-  const selectTemplate = (tplId: string) => {
+  const selectTemplate = (tplId: string, syncCategory = true) => {
     setIsCustomIdea(false);
     setSelectedIdeaId(tplId);
     const tpl =
       STUDIO_IDEA_CATALOG.find((i) => i.id === tplId) ?? STUDIO_IDEA_CATALOG[0];
+    if (syncCategory) {
+      setCategoryFilter(tpl.category);
+    }
+    if (!isDemoEdition() && onStartMarketResearch) {
+      setWorkspaceTab('research');
+    }
     const loc = getLocalizedIdeaTemplate(tpl, state.locale);
     setTitle(loc.title);
     setTitleEditedByUser(false);
@@ -2065,6 +2097,25 @@ export function StudioProjectsPanel({
   const demoLaunchBlocked =
     isDemo && (demoCompleted || demoLaunchesLeft <= 0 || demoBusy || demoCategoryBlocked);
 
+  const activeResearchCategory: StudioIdeaCategory | null =
+    isCustomIdea
+      ? activeCategory
+      : categoryFilter === 'all'
+      ? null
+      : categoryFilter;
+
+  const researchGate = evaluateProjectSetupGate({
+    reports: state.economy?.researchReports ?? [],
+    activeCategory: activeResearchCategory,
+    activeScope:
+      activeResearchScope && activeResearchScope.productCategoryId === activeResearchCategory
+        ? activeResearchScope
+        : null,
+    difficulty: state.difficulty ?? 'normal',
+  });
+  const unlockedResearchReport = !isDemo && researchGate.unlocked ? researchGate.matchingReport : null;
+  const setupLockedByResearch = Boolean(!isDemo && onStartMarketResearch && !researchGate.unlocked);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {isDemo && (
@@ -2141,6 +2192,7 @@ export function StudioProjectsPanel({
                 if (catLocked) return;
                 setIsCustomIdea(false);
                 setCategoryFilter(cat);
+                if (!isDemo && onStartMarketResearch) setWorkspaceTab('research');
                 const first = STUDIO_IDEA_CATALOG.find((i) => i.category === cat);
                 if (first) selectTemplate(first.id);
               }}
@@ -2179,8 +2231,8 @@ export function StudioProjectsPanel({
       </div>
 
       <div className="master-detail">
-        {/* Left List: Catalog Templates */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {/* Left Column: Clean Idea Catalog Templates */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
           {filteredCatalog.map((tpl) => {
             const locTpl = getLocalizedIdeaTemplate(tpl, state.locale);
             const selected = !isCustomIdea && selectedIdeaId === tpl.id;
@@ -2238,8 +2290,122 @@ export function StudioProjectsPanel({
           })}
         </div>
 
-        {/* Right Wizard: Visual 7-Stage Progress -> Execution Config -> Preflight */}
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Right Workspace: Adjacent [ Market Research ] [ Project Setup ] Tabs */}
+        <div className="project-setup-gate-wrap" style={{ minWidth: 0 }}>
+          {!isDemo && onStartMarketResearch && (
+            <div className="studio-workspace-tabs" role="tablist" data-testid="product-creation-tabs">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workspaceTab === 'research' || setupLockedByResearch}
+                data-testid="tab-market-research"
+                className={`studio-workspace-tab${workspaceTab === 'research' || setupLockedByResearch ? ' active' : ''}`}
+                onClick={() => setWorkspaceTab('research')}
+              >
+                <Search size={14} />
+                <span>{isVi ? 'Nghiên cứu Thị trường' : 'Market Research'}</span>
+                {unlockedResearchReport && (
+                  <CheckCircle2 size={13} color="var(--status-success-text)" />
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={workspaceTab === 'setup' && !setupLockedByResearch}
+                disabled={setupLockedByResearch}
+                data-testid="tab-project-setup"
+                className={`studio-workspace-tab${workspaceTab === 'setup' && !setupLockedByResearch ? ' active' : ''}`}
+                title={
+                  setupLockedByResearch
+                    ? isVi
+                      ? 'Hoàn thành nghiên cứu và đặt tên sản phẩm để mở khóa'
+                      : 'Complete Market Research and name your product to unlock'
+                    : undefined
+                }
+                onClick={() => {
+                  if (!setupLockedByResearch) setWorkspaceTab('setup');
+                }}
+              >
+                {setupLockedByResearch ? <Lock size={13} /> : <Rocket size={13} />}
+                <span>{isVi ? 'Thiết lập Dự án' : 'Project Setup'}</span>
+              </button>
+            </div>
+          )}
+
+          {!isDemo && onStartMarketResearch && (workspaceTab === 'research' || setupLockedByResearch) ? (
+            <MarketResearchPanel
+              state={state}
+              productCategoryId={activeResearchCategory}
+              onStartResearch={onStartMarketResearch}
+              onCancelResearch={onCancelMarketResearch}
+              onConfirmProductName={(reportId, productName) => {
+                onConfirmResearchProductName?.(reportId, productName);
+                setTitle(productName);
+                setTitleEditedByUser(true);
+              }}
+              onProceedToSetup={() => setWorkspaceTab('setup')}
+              onScopeChange={(scope) => setActiveResearchScope(scope)}
+              onSelectCategory={(cat) => {
+                const catLocked = isDemo && !isDemoCategoryAllowed(cat);
+                if (catLocked) return;
+                setIsCustomIdea(false);
+                setCategoryFilter(cat);
+                setWorkspaceTab('research');
+                const first = STUDIO_IDEA_CATALOG.find((i) => i.category === cat);
+                if (first) selectTemplate(first.id, true);
+              }}
+              availableCategories={(Object.keys(CATEGORY_LABELS) as StudioIdeaCategory[]).map((cat) => ({
+                id: cat,
+                labelEn: CATEGORY_LABELS[cat].en,
+                labelVi: CATEGORY_LABELS[cat].vi,
+                accent: CATEGORY_LABELS[cat].accent,
+                locked: isDemo && !isDemoCategoryAllowed(cat),
+              }))}
+            />
+          ) : (
+          <div
+            className="card"
+            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            {unlockedResearchReport && (
+              <div
+                className="inset-panel"
+                data-testid="project-setup-research-summary"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                  borderColor: 'var(--accent-teal)',
+                  fontSize: 11.5,
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <strong>
+                    {isVi ? 'Báo cáo Nghiên cứu liên kết:' : 'Linked Research Report:'}{' '}
+                    {unlockedResearchReport.confirmedProductName}
+                  </strong>
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {(isVi ? unlockedResearchReport.taxonomyPathVi : unlockedResearchReport.taxonomyPathEn) ||
+                      unlockedResearchReport.industryId}{' '}
+                    · {isVi ? 'Giá trung vị:' : 'Median price:'}{' '}
+                    <strong className="mono">
+                      {formatCurrency(unlockedResearchReport.pricingRangeUsd.median, state.locale)}
+                    </strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-xs"
+                  data-testid="view-full-research-report-btn"
+                  onClick={() => setWorkspaceTab('research')}
+                >
+                  <Search size={12} />
+                  <span>{isVi ? 'Xem báo cáo đầy đủ' : 'View Full Report'}</span>
+                </button>
+              </div>
+            )}
           <div className="visual-stage-strip">
             {[
               { icon: 'content' as const, label: isVi ? '1. Ý tưởng' : '1. Idea', done: true, active: false },
@@ -3031,10 +3197,18 @@ export function StudioProjectsPanel({
                   type="button"
                   data-testid="launch-studio-project-btn"
                   className="btn-dev-primary btn-md"
-                  disabled={!preflight.ok || demoLaunchBlocked || setupCompBlocked}
+                  disabled={!preflight.ok || demoLaunchBlocked || setupCompBlocked || setupLockedByResearch}
                   onClick={() => {
-                    if (demoLaunchBlocked || setupCompBlocked) return;
-                    onLaunchProject(setupConfig);
+                    if (demoLaunchBlocked || setupCompBlocked || setupLockedByResearch) return;
+                    onLaunchProject({
+                      ...setupConfig,
+                      title: unlockedResearchReport?.confirmedProductName ?? setupConfig.title,
+                      researchReportId: unlockedResearchReport?.id ?? null,
+                      targetMarketId: unlockedResearchReport?.marketId ?? null,
+                      targetIndustryId: unlockedResearchReport?.industryId ?? null,
+                      targetRegionId: unlockedResearchReport?.regionId ?? null,
+                      targetSegmentId: unlockedResearchReport?.segmentId ?? null,
+                    });
                   }}
                 >
                   <Rocket size={15} />
@@ -3057,6 +3231,8 @@ export function StudioProjectsPanel({
               );
             })()}
           </div>
+          </div>
+          )}
         </div>
       </div>
     </div>

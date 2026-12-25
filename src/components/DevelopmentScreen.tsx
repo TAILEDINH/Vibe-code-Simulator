@@ -3,7 +3,8 @@ import {
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
-import type { ProjectSetupConfig } from '../core/projects';
+import type { ProjectSetupConfig, StudioIdeaCategory } from '../core/projects';
+import type { MarketResearchDepth } from '../core/economy/types';
 import { getDict } from '../i18n';
 import { formatCompactTokens } from '../i18n/format';
 import {
@@ -77,6 +78,15 @@ interface DevelopmentScreenProps {
   onOpenAcademyConcept?: (conceptId: string) => void;
   focusedProjectId?: string | null;
   onFocusProject?: (projectId: string | null) => void;
+  onStartMarketResearch?: (params: {
+    productCategoryId: StudioIdeaCategory;
+    industryId: string;
+    regionId: string;
+    segmentId: string;
+    depth: MarketResearchDepth;
+  }) => void;
+  onCancelMarketResearch?: (reportId: string) => void;
+  onConfirmResearchProductName?: (reportId: string, productName: string) => void;
 }
 
 export function DevelopmentScreen({
@@ -99,6 +109,9 @@ export function DevelopmentScreen({
   onOpenAcademyConcept,
   focusedProjectId,
   onFocusProject,
+  onStartMarketResearch,
+  onCancelMarketResearch,
+  onConfirmResearchProductName,
 }: DevelopmentScreenProps) {
   const d = getDict(state.locale);
   const resolvedView: 'studio_ideas' | 'studio_projects' =
@@ -198,6 +211,9 @@ export function DevelopmentScreen({
         onSwitchMode={onChangeView}
         onOpenMyProducts={onOpenMyProducts}
         onOpenAcademyConcept={onOpenAcademyConcept}
+        onStartMarketResearch={onStartMarketResearch}
+        onCancelMarketResearch={onCancelMarketResearch}
+        onConfirmResearchProductName={onConfirmResearchProductName}
       />
     </div>
   );

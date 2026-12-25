@@ -476,6 +476,22 @@ export function formatFinancialCategoryLabel(
       return vi ? 'Chi phí vận hành' : 'Operations';
     case 'refund':
       return vi ? 'Hoàn tiền' : 'Refund';
+    case 'market_research':
+      return vi ? 'Nghiên cứu thị trường' : 'Market Research';
+    case 'market_development':
+      return vi ? 'Phát triển thị trường' : 'Market Development';
+    case 'corporate_tax':
+      return vi ? 'Thuế thu nhập doanh nghiệp' : 'Corporate Tax';
+    case 'tax_reserve_transfer':
+      return vi ? 'Quỹ dự phòng thuế (nội bộ)' : 'Tax Reserve Transfer';
+    case 'loan_disbursement':
+      return vi ? 'Giải ngân khoản vay' : 'Loan Disbursement';
+    case 'loan_principal_repayment':
+      return vi ? 'Trả gốc khoản vay' : 'Loan Principal Repayment';
+    case 'loan_interest':
+      return vi ? 'Lãi vay ngân hàng' : 'Loan Interest';
+    case 'loan_late_fee':
+      return vi ? 'Phí trả chậm khoản vay' : 'Loan Late Fee';
     default:
       return vi ? 'Giao dịch khác' : 'Other';
   }

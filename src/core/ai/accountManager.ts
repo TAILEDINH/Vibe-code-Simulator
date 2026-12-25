@@ -29,7 +29,11 @@ import {
   getRateWindowUsage,
   reconcileAllPools,
 } from './quotaEngine';
-import { DEFAULT_MODEL_ALIASES } from './router';
+import {
+  DEFAULT_MODEL_ALIASES,
+} from './router';
+import { normalizeAiCoreModels } from './modelCatalog';
+import { migrateModelLifecycleState } from './modelLifecycle';
 import {
   AccountBillingTransaction,
   AccountBlockingReason,
@@ -2825,13 +2829,13 @@ export function migrateAndDeduplicateAiCore(
     };
   }
 
-  // Strip retired models from active catalog while preserving historical ledger
-  const nextModels: Record<string, CoreModelSpec> = { ...FULL_DEFAULT_MODEL_CATALOG };
-  for (const [mId, mSpec] of Object.entries(reconciled.models)) {
-    if (!retiredSet.has(mId) && !nextModels[mId]) {
-      nextModels[mId] = mSpec;
-    }
-  }
+  // Strip retired models from active catalog and normalize persisted custom/news models
+  // (non-destructively repairs malformed legacy entries without wiping player accounts)
+  const nextModels: Record<string, CoreModelSpec> = normalizeAiCoreModels(
+    FULL_DEFAULT_MODEL_CATALOG,
+    reconciled.models as Record<string, unknown>,
+    retiredSet
+  );
 
   const nextRouter = reconciled.router
     ? {
@@ -2846,7 +2850,7 @@ export function migrateAndDeduplicateAiCore(
       }
     : undefined;
 
-  return {
+  return migrateModelLifecycleState({
     ...reconciled,
     timeZone: GAME_CLOCK_TIMEZONE,
     quotaClockMode: 'simulated_game_clock',
@@ -2856,5 +2860,5 @@ export function migrateAndDeduplicateAiCore(
     weeklyPools: nextWeeklyPools,
     models: nextModels,
     router: nextRouter,
-  };
+  });
 }

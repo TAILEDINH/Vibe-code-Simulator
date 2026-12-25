@@ -106,7 +106,7 @@ export function buildIncomeExpenseSeries(params: {
   }
 
   const sortedDays = Array.from(byDay.values()).sort((a, b) =>
-    a.dayKey.localeCompare(b.dayKey)
+    String(a.dayKey ?? '').localeCompare(String(b.dayKey ?? ''))
   );
 
   if (sortedDays.length === 0) return [];

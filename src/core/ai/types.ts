@@ -414,6 +414,45 @@ export interface ModelCapabilities {
 
 export type ModelLifecycleStatus = 'active' | 'preview' | 'deprecated' | 'unavailable';
 
+export type ModelCatalogLifecycleState = 'active' | 'deprecated' | 'archived';
+
+export interface ModelReplacementComparison {
+  oldModelId: string;
+  successorModelId: string;
+  codingDelta: number;
+  reasoningDelta: number;
+  speedDelta: number;
+  contextWindowDelta: number;
+  inputPriceDeltaPer1M: number | null;
+  outputPriceDeltaPer1M: number | null;
+  blendedPriceRatio: number | null;
+  reasonEn: string;
+  reasonVi: string;
+}
+
+export interface ModelLifecycleRecord {
+  modelId: string;
+  state: ModelCatalogLifecycleState;
+  releaseDay: number | null;
+  deprecatedAtDay: number | null;
+  archivedAtDay: number | null;
+  restoredAtDay: number | null;
+  archivalReasonEn?: string;
+  archivalReasonVi?: string;
+  recommendedSuccessorId: string | null;
+  replacementComparison?: ModelReplacementComparison | null;
+  retirementPromptDismissed?: boolean;
+}
+
+export interface ModelRetirementNotification {
+  id: string;
+  oldModelId: string;
+  successorModelId: string;
+  createdAtDay: number;
+  comparison: ModelReplacementComparison;
+  status: 'pending' | 'archived' | 'kept';
+}
+
 export interface CoreModelSpec {
   id: string;
   /** Model creator/developer ID (e.g. 'openai', 'anthropic', 'google', 'deepseek'). */
@@ -429,6 +468,14 @@ export interface CoreModelSpec {
   apiIdentifier: string;
   version: string;
   lifecycleStatus?: ModelLifecycleStatus;
+  /** Player-managed catalog lifecycle state (orthogonal to provider `available` status). */
+  catalogLifecycle?: ModelCatalogLifecycleState;
+  recommendedSuccessorId?: string | null;
+  releaseDay?: number | null;
+  archivedAtDay?: number | null;
+  restoredAtDay?: number | null;
+  archivalReasonEn?: string;
+  archivalReasonVi?: string;
   contextWindow: number;
   maxOutputTokens: number;
   available: boolean;
@@ -943,6 +990,8 @@ export interface AiCoreState {
   sessionPools: Record<string, FiveHourSessionPool>;
   weeklyPools: Record<string, WeeklyQuotaPool>;
   models: Record<string, CoreModelSpec>;
+  modelLifecycle?: Record<string, ModelLifecycleRecord>;
+  retirementNotifications?: ModelRetirementNotification[];
   rateEvents: Record<string, RateWindowEvent[]>;
   activeReservations: Record<string, ReservationRecord>;
   activeStreams?: Record<string, ActiveTokenStream>;

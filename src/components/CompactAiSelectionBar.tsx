@@ -181,13 +181,23 @@ export function CompactAiSelectionBar({
     ? aiCore.subscriptions?.[activeAccount.subscriptionInstanceId]
     : undefined;
   const activePlan = activeSub ? SUBSCRIPTION_PLAN_REGISTRY[activeSub.planId] : undefined;
-  const rawSelectableModels: CoreModelSpec[] = activeSub
+  const rawAllowedModels: CoreModelSpec[] = activeSub
     ? getSelectableModelsForSubscription(aiCore, activeSub.id)
     : activeAccount
     ? activeAccount.allowedModelIds
         .map((id) => aiCore.models[id])
         .filter((m): m is CoreModelSpec => Boolean(m))
     : [];
+  const rawSelectableModels = rawAllowedModels
+    .filter((m) => {
+      const lc = aiCore.modelLifecycle?.[m.id]?.state ?? m.catalogLifecycle ?? 'active';
+      return lc !== 'archived';
+    })
+    .sort((a, b) => {
+      const aDep = (aiCore.modelLifecycle?.[a.id]?.state ?? a.catalogLifecycle) === 'deprecated' ? 1 : 0;
+      const bDep = (aiCore.modelLifecycle?.[b.id]?.state ?? b.catalogLifecycle) === 'deprecated' ? 1 : 0;
+      return aDep - bDep;
+    });
   const selectableModels: CoreModelSpec[] =
     isDemoEdition() && activeAccount
       ? rawSelectableModels.filter((m) =>

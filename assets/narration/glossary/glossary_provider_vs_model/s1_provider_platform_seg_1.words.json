@@ -1,0 +1,79 @@
+{
+  "segmentId": "s1_provider_platform_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "360149ada872b297",
+  "text": "A Provider is the cloud platform managing your account, billing plan, and rate limits.",
+  "durationSec": 6.0,
+  "words": [
+    {
+      "text": "A",
+      "offset_s": 0.1,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "Provider",
+      "offset_s": 0.225,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "is",
+      "offset_s": 0.775,
+      "dur_s": 0.125
+    },
+    {
+      "text": "the",
+      "offset_s": 0.9125,
+      "dur_s": 0.1
+    },
+    {
+      "text": "cloud",
+      "offset_s": 1.025,
+      "dur_s": 0.35
+    },
+    {
+      "text": "platform",
+      "offset_s": 1.3875,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "managing",
+      "offset_s": 1.9375,
+      "dur_s": 0.425
+    },
+    {
+      "text": "your",
+      "offset_s": 2.375,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "account",
+      "offset_s": 2.525,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "billing",
+      "offset_s": 3.225,
+      "dur_s": 0.3
+    },
+    {
+      "text": "plan",
+      "offset_s": 3.5375,
+      "dur_s": 0.425
+    },
+    {
+      "text": "and",
+      "offset_s": 4.2,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "rate",
+      "offset_s": 4.375,
+      "dur_s": 0.2375
+    },
+    {
+      "text": "limits",
+      "offset_s": 4.625,
+      "dur_s": 0.5
+    }
+  ]
+}

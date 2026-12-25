@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { memo, useState } from 'react';
 import {
   Activity,
@@ -54,7 +55,7 @@ export const ProjectActivityCenter = memo(function ProjectActivityCenter({
   onFocusProject,
 }: ProjectActivityCenterProps) {
   const [expanded, setExpanded] = useState(false);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const projects = state.studioProjects ?? [];
   const { active: activeProjects, history: historyProjects } = partitionStudioProjects(projects);
   const activeSummary = getActiveProjectsSummary(state);

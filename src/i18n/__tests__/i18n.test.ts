@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOCALE } from '../index';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { DEFAULT_LOCALE, resetActiveCurrency } from '../index';
 import { EN_DICT } from '../en';
 import { VI_DICT } from '../vi';
 import {
+  USD_TO_VND_RATE,
   formatClock24,
   formatCurrency,
   formatGameDate,
@@ -24,8 +25,12 @@ function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
 }
 
 describe('Vietnamese Localization & Formatting', () => {
-  it('defaults to Vietnamese (vi)', () => {
-    expect(DEFAULT_LOCALE).toBe('vi');
+  beforeEach(() => {
+    resetActiveCurrency();
+  });
+
+  it('defaults to Vietnamese (vi-VN) while remaining compatible with legacy vi code', () => {
+    expect(DEFAULT_LOCALE).toBe('vi-VN');
   });
 
   it('maintains 100% key parity between vi and en dictionaries without empty values', () => {
@@ -69,11 +74,14 @@ describe('Vietnamese Localization & Formatting', () => {
     expect(VI_DICT.metrics.marketFit).toBe('Mức độ phù hợp thị trường');
   });
 
-  it('formats Vietnamese currency (₫), DD/MM/YYYY dates, 24h clock, and hours properly', () => {
-    expect(formatCurrency(120, 'vi')).toBe('1.200.000 ₫');
-    expect(formatCurrency(-235, 'vi')).toBe('-2.350.000 ₫');
-    expect(formatGameDate(0)).toBe('01/06/2026');
-    expect(formatGameDate(6)).toBe('07/06/2026');
+  it('formats Vietnamese currency (₫) using the 17 Dec 2026 SBV rate, DD/MM/YYYY dates, 24h clock, and hours properly', () => {
+    expect(USD_TO_VND_RATE).toBe(25707);
+    expect(formatCurrency(120, 'vi', { exact: true })).toBe('3.084.840 ₫');
+    expect(formatCurrency(-235, 'vi', { exact: true })).toBe('-6.041.145 ₫');
+    expect(formatCurrency(120, 'vi-VN', { exact: true })).toBe('3.084.840 ₫');
+    expect(formatCurrency(120, 'vi-VN')).toBe('3,08 Triệu ₫');
+    expect(formatGameDate(0, 'vi-VN')).toBe('01/06/2026');
+    expect(formatGameDate(6, 'vi-VN')).toBe('07/06/2026');
     expect(formatWeekday(1, 'vi')).toBe('Thứ 2');
     expect(formatWeekday(7, 'vi')).toBe('Chủ nhật');
     expect(formatClock24(16)).toBe('08:00');

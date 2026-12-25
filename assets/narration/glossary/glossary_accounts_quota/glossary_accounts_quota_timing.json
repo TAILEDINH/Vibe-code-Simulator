@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_accounts_quota",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 44.917,
+  "masterWavDurationSec": 44.917,
+  "scenes": [
+    {
+      "id": "scene_1_s1_dual_quota_pools_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 7.708,
+      "frames": 185,
+      "segment": {
+        "id": "s1_dual_quota_pools_seg_1",
+        "startSec": 0.25,
+        "endSec": 7.042,
+        "enText": "Every AI account tracks two independent token reservoirs: a 5-hour pool and a weekly pool."
+      }
+    },
+    {
+      "id": "scene_2_s1_dual_quota_pools_seg_2",
+      "sceneNumber": 2,
+      "startSec": 7.708,
+      "endSec": 14.833,
+      "frames": 171,
+      "segment": {
+        "id": "s1_dual_quota_pools_seg_2",
+        "startSec": 7.958,
+        "endSec": 14.174,
+        "enText": "If either pool empties, calls pause cleanly until the reset timer replenishes capacity."
+      }
+    },
+    {
+      "id": "scene_3_s2_prepaid_and_cap_seg_1",
+      "sceneNumber": 3,
+      "startSec": 14.833,
+      "endSec": 22.792,
+      "frames": 191,
+      "segment": {
+        "id": "s2_prepaid_and_cap_seg_1",
+        "startSec": 15.083,
+        "endSec": 22.139,
+        "enText": "Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap."
+      }
+    },
+    {
+      "id": "scene_4_s2_prepaid_and_cap_seg_2",
+      "sceneNumber": 4,
+      "startSec": 22.792,
+      "endSec": 30.5,
+      "frames": 185,
+      "segment": {
+        "id": "s2_prepaid_and_cap_seg_2",
+        "startSec": 23.042,
+        "endSec": 29.834,
+        "enText": "Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised."
+      }
+    },
+    {
+      "id": "scene_5_s3_reconcile_recover_seg_1",
+      "sceneNumber": 5,
+      "startSec": 30.5,
+      "endSec": 38.167,
+      "frames": 184,
+      "segment": {
+        "id": "s3_reconcile_recover_seg_1",
+        "startSec": 30.75,
+        "endSec": 37.518,
+        "enText": "Always inspect quota, prepaid balance, active reservations, and spending cap separately."
+      }
+    },
+    {
+      "id": "scene_6_s3_reconcile_recover_seg_2",
+      "sceneNumber": 6,
+      "startSec": 38.167,
+      "endSec": 44.917,
+      "frames": 162,
+      "segment": {
+        "id": "s3_reconcile_recover_seg_2",
+        "startSec": 38.417,
+        "endSec": 44.249,
+        "enText": "Once the real blocker is cleared, agents resume from their exact checkpoint automatically."
+      }
+    }
+  ]
+}

@@ -1,8 +1,11 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { CheckCircle2, Edit3, PauseCircle, Trash2 } from 'lucide-react';
 import { Locale } from '../../i18n/types';
 import { formatCurrency, formatUsdCost } from '../../i18n/format';
+import { getUi } from '../../i18n';
 import { GameIcon } from './GameIcon';
 import { ProviderEmblem } from './ProviderEmblem';
+import { ToggleSwitch } from '../ToggleSwitch';
 import { QuotaReservoir } from './QuotaReservoir';
 
 interface AccountVisualCardProps {
@@ -41,6 +44,15 @@ interface AccountVisualCardProps {
   onRemove?: () => void;
   selectedHighlight?: boolean;
   onClickSelect?: () => void;
+  isPaygApi?: boolean;
+  billingModelLabel?: string;
+  usageTierLabel?: string;
+  prepaidBalanceUsd?: number | null;
+  spentThisPeriodUsd?: number;
+  monthlyCapUsd?: number | null;
+  rateLimitSummary?: string;
+  isBlocked?: boolean;
+  statusBadgeText?: string;
 }
 
 /**
@@ -81,9 +93,24 @@ export function AccountVisualCard({
   onRemove,
   selectedHighlight,
   onClickSelect,
+  isPaygApi = false,
+  billingModelLabel,
+  usageTierLabel,
+  prepaidBalanceUsd,
+  spentThisPeriodUsd,
+  monthlyCapUsd,
+  rateLimitSummary,
+  isBlocked,
+  statusBadgeText,
 }: AccountVisualCardProps) {
-  const isVi = locale === 'vi';
-  const exhausted = sessionRemaining <= 0 || weeklyRemaining <= 0;
+  const isVi = isVietnameseLocale(locale);
+  const ab = getUi(locale).aiBilling;
+  const exhausted =
+    isBlocked !== undefined
+      ? isBlocked
+      : isPaygApi
+      ? (prepaidBalanceUsd ?? 0) <= 0
+      : sessionRemaining <= 0 || weeklyRemaining <= 0;
 
   return (
     <div
@@ -173,8 +200,12 @@ export function AccountVisualCard({
           ) : (
             <CheckCircle2 size={11} />
           )}
-          {exhausted
-            ? isVi
+          {statusBadgeText
+            ? statusBadgeText
+            : exhausted
+            ? isPaygApi
+              ? ab.insufficientBalanceBadge
+              : isVi
               ? 'Cạn quota'
               : 'Exhausted'
             : status === 'active' && routingEnabled
@@ -187,29 +218,75 @@ export function AccountVisualCard({
         </span>
       </div>
 
-      {/* Dual Quota Reservoirs */}
-      <div className="grid-2" style={{ gap: 7 }}>
-        <QuotaReservoir
-          locale={locale}
-          label={isVi ? 'Phiên 5 giờ' : '5h Session'}
-          usedTokens={sessionUsed}
-          remainingTokens={sessionRemaining}
-          totalTokens={sessionTotal}
-          resetLabel={sessionResetText}
-          windowKind="five_hour"
-          compact
-        />
-        <QuotaReservoir
-          locale={locale}
-          label={isVi ? 'Hạn mức Tuần' : 'Weekly Pool'}
-          usedTokens={weeklyUsed}
-          remainingTokens={weeklyRemaining}
-          totalTokens={weeklyTotal}
-          resetLabel={weeklyResetText}
-          windowKind="weekly"
-          compact
-        />
-      </div>
+      {/* Dual Quota Reservoirs (Subscriptions) OR API Billing & Rate-Limit Summary */}
+      {isPaygApi ? (
+        <div
+          style={{
+            padding: '8px 10px',
+            borderRadius: 9,
+            background: 'var(--bg-tint)',
+            border: '1px solid var(--border-soft)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            fontSize: 11.5,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontWeight: 700, color: 'var(--ink-primary)' }}>
+              {billingModelLabel ?? ab.modelPrepaidUsage}
+            </span>
+            {usageTierLabel && (
+              <span className="pill mono" style={{ fontSize: 10 }}>
+                {usageTierLabel}
+              </span>
+            )}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', color: 'var(--ink-secondary)' }}>
+            <span>
+              {ab.balanceLabel}:{' '}
+              <strong className="mono">{formatCurrency(prepaidBalanceUsd ?? 0, locale)}</strong>
+            </span>
+            <span>
+              {ab.spentLabel}:{' '}
+              <strong className="mono">
+                {formatCurrency(spentThisPeriodUsd ?? costUsd, locale)}
+                {monthlyCapUsd !== null && monthlyCapUsd !== undefined
+                  ? ` / ${formatCurrency(monthlyCapUsd, locale)}`
+                  : ''}
+              </strong>
+            </span>
+          </div>
+          {rateLimitSummary && (
+            <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+              {rateLimitSummary}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="grid-2" style={{ gap: 7 }}>
+          <QuotaReservoir
+            locale={locale}
+            label={isVi ? 'Phiên 5 giờ' : '5h Session'}
+            usedTokens={sessionUsed}
+            remainingTokens={sessionRemaining}
+            totalTokens={sessionTotal}
+            resetLabel={sessionResetText}
+            windowKind="five_hour"
+            compact
+          />
+          <QuotaReservoir
+            locale={locale}
+            label={isVi ? 'Hạn mức Tuần' : 'Weekly Pool'}
+            usedTokens={weeklyUsed}
+            remainingTokens={weeklyRemaining}
+            totalTokens={weeklyTotal}
+            resetLabel={weeklyResetText}
+            windowKind="weekly"
+            compact
+          />
+        </div>
+      )}
 
       {/* Active model chip row */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }} onClick={(e) => e.stopPropagation()}>
@@ -257,9 +334,13 @@ export function AccountVisualCard({
         >
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
             {onToggleRouting && (
-              <button type="button" className="btn btn-outline btn-xs" onClick={onToggleRouting}>
-                {routingEnabled ? (isVi ? 'Tắt Router' : 'Pause Route') : isVi ? 'Bật Router' : 'Enable Route'}
-              </button>
+              <ToggleSwitch
+                checked={routingEnabled}
+                label={isVi ? 'Định tuyến' : 'Routing'}
+                stateLabel={routingEnabled ? (isVi ? 'BẬT' : 'ON') : isVi ? 'TẮT' : 'OFF'}
+                compact
+                onChange={onToggleRouting}
+              />
             )}
             {onCyclePriority && (
               <button type="button" className="btn btn-outline btn-xs mono" onClick={onCyclePriority}>

@@ -21,6 +21,7 @@ export interface DesignThemeTokens {
   borderSelected: string;
   textPrimary: string;
   textSecondary: string;
+  textTertiary: string;
   textMuted: string;
   textDisabled: string;
   textInverse: string;
@@ -115,6 +116,7 @@ export const THEME_PROTOTYPES: Record<ThemeId, DesignThemeSpec> = {
       borderSelected: '#3B7A57',
       textPrimary: '#3A2B1D',
       textSecondary: '#624D38',
+      textTertiary: '#78614A',
       textMuted: '#69543F',
       textDisabled: '#8B755E',
       textInverse: '#FFFDF8',
@@ -188,6 +190,7 @@ export const THEME_PROTOTYPES: Record<ThemeId, DesignThemeSpec> = {
       borderSelected: '#67B8E3',
       textPrimary: '#F1F5F9',
       textSecondary: '#9FB0C7',
+      textTertiary: '#7E91AC',
       textMuted: '#93A6BF',
       textDisabled: '#6B7E99',
       textInverse: '#F8FAFC',
@@ -288,6 +291,7 @@ export function applyThemePrototypeToDom(themeId: ThemeId = ACTIVE_THEME_ID): vo
 
   root.style.setProperty('--text-primary', t.textPrimary);
   root.style.setProperty('--text-secondary', t.textSecondary);
+  root.style.setProperty('--text-tertiary', t.textTertiary);
   root.style.setProperty('--text-muted', t.textMuted);
   root.style.setProperty('--text-disabled', t.textDisabled);
   root.style.setProperty('--text-inverse', t.textInverse);

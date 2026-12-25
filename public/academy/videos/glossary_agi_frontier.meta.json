@@ -2,139 +2,186 @@
   "videoId": "vid_glossary_agi_frontier",
   "lessonId": "glossary_agi_frontier",
   "slug": "glossary_agi_frontier",
-  "contentVersion": 2,
+  "contentVersion": 3,
   "aspectRatio": "16:9",
   "resolution": "1280x720",
   "fps": 24,
-  "durationSec": 27.0,
+  "durationSec": 43.88,
   "narrationLang": "en",
+  "narrationVoice": "en-US-ChristopherNeural",
   "subtitleLanguages": [
     "en",
     "vi"
   ],
   "chapters": [
     {
-      "id": "s1_narrow_vs_general",
+      "id": "scene_1_s1_narrow_vs_general_seg_1",
       "sceneNumber": 1,
       "titleEn": "1. Narrow Agent Swarms Are Not AGI",
-      "titleVi": "1. Nhiều Agent hẹp không phải là AGI",
+      "titleVi": "1. Đội ngũ Agent chuyên biệt không phải AGI",
       "startSec": 0.0,
-      "endSec": 9.0,
-      "learningPurposeEn": "Narrow agents excel at bounded tasks",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "endSec": 7.458,
+      "learningPurposeEn": "Draws a clear scientific boundary between narrow tools and AGI.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "NARROW_AI",
-        "AGI"
+        "BOUNDARY"
       ]
     },
     {
-      "id": "s2_general_intelligence",
+      "id": "scene_2_s1_narrow_vs_general_seg_2",
       "sceneNumber": 2,
-      "titleEn": "2. Unified Cross-Domain Adaptation",
-      "titleVi": "2. Thích nghi & Suy luận xuyên lĩnh vực",
-      "startSec": 9.0,
-      "endSec": 18.0,
-      "learningPurposeEn": "Learns novel domains with minimal data",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "titleEn": "2. Hand-Crafted Tracks vs. Open World",
+      "titleVi": "2. Đường ray thiết kế sẵn so với thế giới mở",
+      "startSec": 7.458,
+      "endSec": 14.667,
+      "learningPurposeEn": "Shows where narrow engineered pipelines stop at unfamiliar boundaries.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "SANDBOX",
+        "LIMITS"
+      ]
+    },
+    {
+      "id": "scene_3_s2_general_intelligence_seg_1",
+      "sceneNumber": 3,
+      "titleEn": "3. Scientific Targets of General Intelligence",
+      "titleVi": "3. Mục tiêu khoa học của Trí tuệ Tổng quát",
+      "startSec": 14.667,
+      "endSec": 22.083,
+      "learningPurposeEn": "Maps fluid reasoning, continual learning, planning, and transfer.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "GENERALIZATION",
         "REASONING"
       ]
     },
     {
-      "id": "s3_long_horizon_rd",
-      "sceneNumber": 3,
-      "titleEn": "3. Long-Horizon R&D Milestone",
-      "titleVi": "3. Cột mốc Nghiên cứu Dài hạn của Studio",
-      "startSec": 18.0,
-      "endSec": 27.0,
-      "learningPurposeEn": "Build profitable narrow products first",
-      "cameraStyle": "Smooth architectural pan & zoom with structured callout overlay",
+      "id": "scene_4_s2_general_intelligence_seg_2",
+      "sceneNumber": 4,
+      "titleEn": "4. Core Frontier Research Foundations",
+      "titleVi": "4. Bốn trụ cột nghiên cứu biên giới cốt lõi",
+      "startSec": 22.083,
+      "endSec": 29.375,
+      "learningPurposeEn": "Outlines world models, memory, safety alignment, and verification.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "WORLD_MODELS",
+        "ALIGNMENT"
+      ]
+    },
+    {
+      "id": "scene_5_s3_long_horizon_rd_seg_1",
+      "sceneNumber": 5,
+      "titleEn": "5. Funding Frontier R&D From Real Products",
+      "titleVi": "5. Tài trợ nghiên cứu dài hạn từ sản phẩm thực tế",
+      "startSec": 29.375,
+      "endSec": 36.583,
+      "learningPurposeEn": "Shows how reliable narrow AI products sustainably fund frontier labs.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
       "keyConcepts": [
         "R_AND_D",
-        "ALIGNMENT"
+        "FLYWHEEL"
+      ]
+    },
+    {
+      "id": "scene_6_s3_long_horizon_rd_seg_2",
+      "sceneNumber": 6,
+      "titleEn": "6. Disciplined Scientific Horizon & Safety",
+      "titleVi": "6. Chân trời khoa học kỷ luật & An toàn",
+      "startSec": 36.583,
+      "endSec": 43.875,
+      "learningPurposeEn": "Frames AGI calmly as an open horizon grounded in rigor and safety.",
+      "cameraStyle": "24fps animated vector motion graphics with virtual camera & crossfades",
+      "keyConcepts": [
+        "SAFETY",
+        "RIGOR"
       ]
     }
   ],
   "segments": [
     {
       "id": "s1_narrow_vs_general_seg_1",
-      "sceneId": "s1_narrow_vs_general",
-      "startSec": 0.2,
-      "endSec": 4.4,
+      "sceneId": "scene_1_s1_narrow_vs_general_seg_1",
+      "startSec": 0.25,
+      "endSec": 6.802,
       "placement": "bottom",
       "en": {
         "text": "Orchestrating dozens of specialized coding and design agents is powerful—but it is not AGI.",
         "words": [
           {
             "text": "Orchestrating",
-            "startSec": 0.2,
-            "endSec": 0.896
+            "startSec": 0.35,
+            "endSec": 1.025
           },
           {
             "text": "dozens",
-            "startSec": 0.906,
-            "endSec": 1.227
+            "startSec": 1.038,
+            "endSec": 1.4
           },
           {
             "text": "of",
-            "startSec": 1.237,
-            "endSec": 1.344
+            "startSec": 1.413,
+            "endSec": 1.5
           },
           {
             "text": "specialized",
-            "startSec": 1.354,
-            "endSec": 1.942
+            "startSec": 1.512,
+            "endSec": 2.2
           },
           {
             "text": "coding",
-            "startSec": 1.952,
-            "endSec": 2.273
+            "startSec": 2.212,
+            "endSec": 2.612
           },
           {
             "text": "and",
-            "startSec": 2.283,
-            "endSec": 2.444
+            "startSec": 2.625,
+            "endSec": 2.7
           },
           {
             "text": "design",
-            "startSec": 2.454,
-            "endSec": 2.775
+            "startSec": 2.712,
+            "endSec": 3.163
           },
           {
             "text": "agents",
-            "startSec": 2.785,
-            "endSec": 3.106
+            "startSec": 3.175,
+            "endSec": 3.537,
+            "isKeyword": true,
+            "highlight": "violet"
           },
           {
             "text": "is",
-            "startSec": 3.116,
-            "endSec": 3.223
+            "startSec": 3.55,
+            "endSec": 3.675
           },
           {
             "text": "powerful—but",
-            "startSec": 3.233,
-            "endSec": 3.875
+            "startSec": 3.688,
+            "endSec": 4.725
           },
           {
             "text": "it",
-            "startSec": 3.885,
-            "endSec": 3.992
+            "startSec": 4.737,
+            "endSec": 4.825
           },
           {
             "text": "is",
-            "startSec": 4.002,
-            "endSec": 4.109
+            "startSec": 4.838,
+            "endSec": 4.95
           },
           {
             "text": "not",
-            "startSec": 4.119,
-            "endSec": 4.279
+            "startSec": 4.963,
+            "endSec": 5.238
           },
           {
             "text": "AGI.",
-            "startSec": 4.289,
-            "endSec": 4.4
+            "startSec": 5.25,
+            "endSec": 5.925,
+            "isKeyword": true,
+            "highlight": "violet"
           }
         ]
       },
@@ -143,165 +190,167 @@
         "words": [
           {
             "text": "Điều",
-            "startSec": 0.2,
-            "endSec": 0.462
+            "startSec": 0.25,
+            "endSec": 0.663
           },
           {
             "text": "phối",
-            "startSec": 0.472,
-            "endSec": 0.733
+            "startSec": 0.671,
+            "endSec": 1.085
           },
           {
             "text": "hàng",
-            "startSec": 0.743,
-            "endSec": 1.005
+            "startSec": 1.093,
+            "endSec": 1.506
           },
           {
             "text": "chục",
-            "startSec": 1.015,
-            "endSec": 1.276
+            "startSec": 1.514,
+            "endSec": 1.928
           },
           {
             "text": "agent",
-            "startSec": 1.286,
-            "endSec": 1.613
+            "startSec": 1.936,
+            "endSec": 2.453
           },
           {
             "text": "chuyên",
-            "startSec": 1.623,
-            "endSec": 2.016
+            "startSec": 2.461,
+            "endSec": 3.081
           },
           {
             "text": "biệt",
-            "startSec": 2.026,
-            "endSec": 2.287
+            "startSec": 3.089,
+            "endSec": 3.502
           },
           {
             "text": "rất",
-            "startSec": 2.297,
-            "endSec": 2.493
+            "startSec": 3.51,
+            "endSec": 3.82
           },
           {
             "text": "mạnh",
-            "startSec": 2.503,
-            "endSec": 2.765
+            "startSec": 3.828,
+            "endSec": 4.242
           },
           {
             "text": "mẽ,",
-            "startSec": 2.775,
-            "endSec": 2.906
+            "startSec": 4.25,
+            "endSec": 4.457
           },
           {
             "text": "nhưng",
-            "startSec": 2.916,
-            "endSec": 3.243
+            "startSec": 4.465,
+            "endSec": 4.981
           },
           {
             "text": "đó",
-            "startSec": 3.253,
-            "endSec": 3.384
+            "startSec": 4.989,
+            "endSec": 5.196
           },
           {
             "text": "vẫn",
-            "startSec": 3.394,
-            "endSec": 3.59
+            "startSec": 5.204,
+            "endSec": 5.514
           },
           {
             "text": "chưa",
-            "startSec": 3.6,
-            "endSec": 3.861
+            "startSec": 5.522,
+            "endSec": 5.936
           },
           {
             "text": "phải",
-            "startSec": 3.871,
-            "endSec": 4.133
+            "startSec": 5.944,
+            "endSec": 6.357
           },
           {
             "text": "là",
-            "startSec": 4.143,
-            "endSec": 4.274
+            "startSec": 6.365,
+            "endSec": 6.572
           },
           {
             "text": "AGI.",
-            "startSec": 4.284,
-            "endSec": 4.4
+            "startSec": 6.58,
+            "endSec": 6.802
           }
         ]
       }
     },
     {
       "id": "s1_narrow_vs_general_seg_2",
-      "sceneId": "s1_narrow_vs_general",
-      "startSec": 4.6,
-      "endSec": 8.7,
+      "sceneId": "scene_2_s1_narrow_vs_general_seg_2",
+      "startSec": 7.708,
+      "endSec": 14.02,
       "placement": "bottom",
       "en": {
         "text": "Narrow systems rely on hand-crafted tools and workflows built for familiar problem spaces.",
         "words": [
           {
             "text": "Narrow",
-            "startSec": 4.6,
-            "endSec": 4.913
+            "startSec": 7.808,
+            "endSec": 8.195,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "systems",
-            "startSec": 4.923,
-            "endSec": 5.289
+            "startSec": 8.208,
+            "endSec": 8.733
           },
           {
             "text": "rely",
-            "startSec": 5.299,
-            "endSec": 5.508
+            "startSec": 8.745,
+            "endSec": 9.133
           },
           {
             "text": "on",
-            "startSec": 5.518,
-            "endSec": 5.622
+            "startSec": 9.146,
+            "endSec": 9.258
           },
           {
             "text": "hand-crafted",
-            "startSec": 5.632,
-            "endSec": 6.258
+            "startSec": 9.271,
+            "endSec": 10.483
           },
           {
             "text": "tools",
-            "startSec": 6.268,
-            "endSec": 6.529
+            "startSec": 10.495,
+            "endSec": 10.62
           },
           {
             "text": "and",
-            "startSec": 6.539,
-            "endSec": 6.696
+            "startSec": 10.633,
+            "endSec": 11.158
           },
           {
             "text": "workflows",
-            "startSec": 6.706,
-            "endSec": 7.176
+            "startSec": 11.171,
+            "endSec": 11.421
           },
           {
             "text": "built",
-            "startSec": 7.186,
-            "endSec": 7.447
+            "startSec": 11.433,
+            "endSec": 11.595
           },
           {
             "text": "for",
-            "startSec": 7.457,
-            "endSec": 7.614
+            "startSec": 11.608,
+            "endSec": 12.058
           },
           {
             "text": "familiar",
-            "startSec": 7.624,
-            "endSec": 8.041
+            "startSec": 12.07,
+            "endSec": 12.445
           },
           {
             "text": "problem",
-            "startSec": 8.051,
-            "endSec": 8.417
+            "startSec": 12.458,
+            "endSec": 13.146
           },
           {
             "text": "spaces.",
-            "startSec": 8.427,
-            "endSec": 8.7
+            "startSec": 13.146,
+            "endSec": 14.02
           }
         ]
       },
@@ -310,170 +359,170 @@
         "words": [
           {
             "text": "Hệ",
-            "startSec": 4.6,
-            "endSec": 4.722
+            "startSec": 7.708,
+            "endSec": 7.898
           },
           {
             "text": "thống",
-            "startSec": 4.732,
-            "endSec": 5.036
+            "startSec": 7.906,
+            "endSec": 8.381
           },
           {
             "text": "hẹp",
-            "startSec": 5.046,
-            "endSec": 5.229
+            "startSec": 8.389,
+            "endSec": 8.674
           },
           {
             "text": "vẫn",
-            "startSec": 5.239,
-            "endSec": 5.422
+            "startSec": 8.682,
+            "endSec": 8.967
           },
           {
             "text": "dựa",
-            "startSec": 5.432,
-            "endSec": 5.615
+            "startSec": 8.975,
+            "endSec": 9.26
           },
           {
             "text": "vào",
-            "startSec": 5.625,
-            "endSec": 5.807
+            "startSec": 9.268,
+            "endSec": 9.554
           },
           {
             "text": "bộ",
-            "startSec": 5.817,
-            "endSec": 5.939
+            "startSec": 9.562,
+            "endSec": 9.752
           },
           {
             "text": "công",
-            "startSec": 5.949,
-            "endSec": 6.193
+            "startSec": 9.76,
+            "endSec": 10.14
           },
           {
             "text": "cụ",
-            "startSec": 6.203,
-            "endSec": 6.325
+            "startSec": 10.148,
+            "endSec": 10.338
           },
           {
             "text": "và",
-            "startSec": 6.335,
-            "endSec": 6.456
+            "startSec": 10.346,
+            "endSec": 10.536
           },
           {
             "text": "quy",
-            "startSec": 6.466,
-            "endSec": 6.649
+            "startSec": 10.544,
+            "endSec": 10.829
           },
           {
             "text": "trình",
-            "startSec": 6.659,
-            "endSec": 6.964
+            "startSec": 10.837,
+            "endSec": 11.312
           },
           {
             "text": "thiết",
-            "startSec": 6.974,
-            "endSec": 7.278
+            "startSec": 11.32,
+            "endSec": 11.795
           },
           {
             "text": "kế",
-            "startSec": 7.288,
-            "endSec": 7.41
+            "startSec": 11.803,
+            "endSec": 11.993
           },
           {
             "text": "sẵn",
-            "startSec": 7.42,
-            "endSec": 7.603
+            "startSec": 12.001,
+            "endSec": 12.286
           },
           {
             "text": "cho",
-            "startSec": 7.613,
-            "endSec": 7.795
+            "startSec": 12.294,
+            "endSec": 12.58
           },
           {
             "text": "bài",
-            "startSec": 7.805,
-            "endSec": 7.988
+            "startSec": 12.588,
+            "endSec": 12.873
           },
           {
             "text": "toán",
-            "startSec": 7.998,
-            "endSec": 8.242
+            "startSec": 12.881,
+            "endSec": 13.261
           },
           {
             "text": "quen",
-            "startSec": 8.252,
-            "endSec": 8.495
+            "startSec": 13.269,
+            "endSec": 13.649
           },
           {
             "text": "thuộc.",
-            "startSec": 8.505,
-            "endSec": 8.7
+            "startSec": 13.657,
+            "endSec": 14.02
           }
         ]
       }
     },
     {
       "id": "s2_general_intelligence_seg_1",
-      "sceneId": "s2_general_intelligence",
-      "startSec": 9.2,
-      "endSec": 13.5,
+      "sceneId": "scene_3_s2_general_intelligence_seg_1",
+      "startSec": 14.917,
+      "endSec": 21.445,
       "placement": "bottom",
       "en": {
         "text": "Artificial General Intelligence targets fluid reasoning, continual learning, and novel transfer.",
         "words": [
           {
             "text": "Artificial",
-            "startSec": 9.2,
-            "endSec": 9.708
+            "startSec": 15.017,
+            "endSec": 15.63
           },
           {
             "text": "General",
-            "startSec": 9.718,
-            "endSec": 10.074
+            "startSec": 15.642,
+            "endSec": 16.017
           },
           {
             "text": "Intelligence",
-            "startSec": 10.084,
-            "endSec": 10.694
+            "startSec": 16.029,
+            "endSec": 16.667
           },
           {
             "text": "targets",
-            "startSec": 10.704,
-            "endSec": 11.06
+            "startSec": 16.68,
+            "endSec": 17.092
           },
           {
             "text": "fluid",
-            "startSec": 11.07,
-            "endSec": 11.325
+            "startSec": 17.105,
+            "endSec": 17.455
           },
           {
             "text": "reasoning,",
-            "startSec": 11.335,
-            "endSec": 11.792
+            "startSec": 17.467,
+            "endSec": 17.967
           },
           {
             "text": "continual",
-            "startSec": 11.802,
-            "endSec": 12.26
+            "startSec": 18.204,
+            "endSec": 18.779
           },
           {
             "text": "learning,",
-            "startSec": 12.27,
-            "endSec": 12.677
+            "startSec": 18.792,
+            "endSec": 19.155
           },
           {
             "text": "and",
-            "startSec": 12.687,
-            "endSec": 12.839
+            "startSec": 19.404,
+            "endSec": 19.554
           },
           {
             "text": "novel",
-            "startSec": 12.849,
-            "endSec": 13.103
+            "startSec": 19.567,
+            "endSec": 19.904
           },
           {
             "text": "transfer.",
-            "startSec": 13.113,
-            "endSec": 13.5
+            "startSec": 19.917,
+            "endSec": 20.567
           }
         ]
       },
@@ -482,175 +531,183 @@
         "words": [
           {
             "text": "Trí",
-            "startSec": 9.2,
-            "endSec": 9.369
+            "startSec": 14.917,
+            "endSec": 15.177
           },
           {
             "text": "tuệ",
-            "startSec": 9.379,
-            "endSec": 9.548
+            "startSec": 15.185,
+            "endSec": 15.444
           },
           {
             "text": "Nhân",
-            "startSec": 9.558,
-            "endSec": 9.783
+            "startSec": 15.452,
+            "endSec": 15.798
           },
           {
             "text": "tạo",
-            "startSec": 9.793,
-            "endSec": 9.961
+            "startSec": 15.806,
+            "endSec": 16.066
           },
           {
             "text": "Tổng",
-            "startSec": 9.971,
-            "endSec": 10.197
+            "startSec": 16.074,
+            "endSec": 16.42
           },
           {
             "text": "quát",
-            "startSec": 10.207,
-            "endSec": 10.432
+            "startSec": 16.428,
+            "endSec": 16.774
           },
           {
             "text": "hướng",
-            "startSec": 10.442,
-            "endSec": 10.723
+            "startSec": 16.782,
+            "endSec": 17.214
           },
           {
             "text": "tới",
-            "startSec": 10.733,
-            "endSec": 10.902
+            "startSec": 17.222,
+            "endSec": 17.482
           },
           {
             "text": "suy",
-            "startSec": 10.912,
-            "endSec": 11.081
+            "startSec": 17.49,
+            "endSec": 17.749
           },
           {
             "text": "luận",
-            "startSec": 11.091,
-            "endSec": 11.316
+            "startSec": 17.757,
+            "endSec": 18.103
           },
           {
             "text": "linh",
-            "startSec": 11.326,
-            "endSec": 11.551
+            "startSec": 18.111,
+            "endSec": 18.457
           },
           {
             "text": "hoạt,",
-            "startSec": 11.561,
-            "endSec": 11.786
+            "startSec": 18.465,
+            "endSec": 18.811
           },
           {
             "text": "tự",
-            "startSec": 11.796,
-            "endSec": 11.908
+            "startSec": 18.819,
+            "endSec": 18.992
           },
           {
             "text": "học",
-            "startSec": 11.918,
-            "endSec": 12.087
+            "startSec": 19.0,
+            "endSec": 19.26
           },
           {
             "text": "liên",
-            "startSec": 12.097,
-            "endSec": 12.322
+            "startSec": 19.268,
+            "endSec": 19.614
           },
           {
             "text": "tục",
-            "startSec": 12.332,
-            "endSec": 12.501
+            "startSec": 19.622,
+            "endSec": 19.881
           },
           {
             "text": "và",
-            "startSec": 12.511,
-            "endSec": 12.623
+            "startSec": 19.889,
+            "endSec": 20.062
           },
           {
             "text": "chuyển",
-            "startSec": 12.633,
-            "endSec": 12.971
+            "startSec": 20.07,
+            "endSec": 20.589
           },
           {
             "text": "giao",
-            "startSec": 12.981,
-            "endSec": 13.206
+            "startSec": 20.597,
+            "endSec": 20.943
           },
           {
             "text": "tri",
-            "startSec": 13.216,
-            "endSec": 13.385
+            "startSec": 20.951,
+            "endSec": 21.211
           },
           {
             "text": "thức.",
-            "startSec": 13.395,
-            "endSec": 13.5
+            "startSec": 21.219,
+            "endSec": 21.445
           }
         ]
       }
     },
     {
       "id": "s2_general_intelligence_seg_2",
-      "sceneId": "s2_general_intelligence",
-      "startSec": 13.7,
-      "endSec": 17.7,
+      "sceneId": "scene_4_s2_general_intelligence_seg_2",
+      "startSec": 22.333,
+      "endSec": 28.717,
       "placement": "bottom",
       "en": {
         "text": "It demands breakthroughs in world models, memory, safety alignment, and verification.",
         "words": [
           {
             "text": "It",
-            "startSec": 13.7,
-            "endSec": 13.81
+            "startSec": 22.433,
+            "endSec": 22.583
           },
           {
             "text": "demands",
-            "startSec": 13.82,
-            "endSec": 14.207
+            "startSec": 22.595,
+            "endSec": 23.058
           },
           {
             "text": "breakthroughs",
-            "startSec": 14.217,
-            "endSec": 14.935
+            "startSec": 23.07,
+            "endSec": 23.645
           },
           {
             "text": "in",
-            "startSec": 14.945,
-            "endSec": 15.055
+            "startSec": 23.658,
+            "endSec": 23.783
           },
           {
             "text": "world",
-            "startSec": 15.065,
-            "endSec": 15.341
+            "startSec": 23.795,
+            "endSec": 24.083
           },
           {
             "text": "models,",
-            "startSec": 15.351,
-            "endSec": 15.682
+            "startSec": 24.095,
+            "endSec": 24.608,
+            "isKeyword": true,
+            "highlight": "violet"
           },
           {
             "text": "memory,",
-            "startSec": 15.692,
-            "endSec": 16.024
+            "startSec": 24.82,
+            "endSec": 25.32
           },
           {
             "text": "safety",
-            "startSec": 16.034,
-            "endSec": 16.365
+            "startSec": 25.583,
+            "endSec": 25.983,
+            "isKeyword": true,
+            "highlight": "green"
           },
           {
             "text": "alignment,",
-            "startSec": 16.375,
-            "endSec": 16.872
+            "startSec": 25.995,
+            "endSec": 26.57,
+            "isKeyword": true,
+            "highlight": "teal"
           },
           {
             "text": "and",
-            "startSec": 16.882,
-            "endSec": 17.047
+            "startSec": 26.795,
+            "endSec": 26.92
           },
           {
             "text": "verification.",
-            "startSec": 17.057,
-            "endSec": 17.7
+            "startSec": 26.933,
+            "endSec": 27.833,
+            "isKeyword": true,
+            "highlight": "green"
           }
         ]
       },
@@ -659,175 +716,177 @@
         "words": [
           {
             "text": "Điều",
-            "startSec": 13.7,
-            "endSec": 13.953
+            "startSec": 22.333,
+            "endSec": 22.742
           },
           {
             "text": "này",
-            "startSec": 13.963,
-            "endSec": 14.153
+            "startSec": 22.75,
+            "endSec": 23.057
           },
           {
             "text": "đòi",
-            "startSec": 14.163,
-            "endSec": 14.352
+            "startSec": 23.065,
+            "endSec": 23.372
           },
           {
             "text": "hỏi",
-            "startSec": 14.362,
-            "endSec": 14.552
+            "startSec": 23.38,
+            "endSec": 23.687
           },
           {
             "text": "đột",
-            "startSec": 14.562,
-            "endSec": 14.752
+            "startSec": 23.695,
+            "endSec": 24.002
           },
           {
             "text": "phá",
-            "startSec": 14.762,
-            "endSec": 14.951
+            "startSec": 24.01,
+            "endSec": 24.317
           },
           {
             "text": "về",
-            "startSec": 14.961,
-            "endSec": 15.088
+            "startSec": 24.325,
+            "endSec": 24.53
           },
           {
             "text": "mô",
-            "startSec": 15.098,
-            "endSec": 15.224
+            "startSec": 24.538,
+            "endSec": 24.742
           },
           {
             "text": "hình",
-            "startSec": 15.234,
-            "endSec": 15.487
+            "startSec": 24.75,
+            "endSec": 25.16
           },
           {
             "text": "thế",
-            "startSec": 15.497,
-            "endSec": 15.687
+            "startSec": 25.168,
+            "endSec": 25.475
           },
           {
             "text": "giới,",
-            "startSec": 15.697,
-            "endSec": 15.95
+            "startSec": 25.483,
+            "endSec": 25.892
           },
           {
             "text": "trí",
-            "startSec": 15.96,
-            "endSec": 16.149
+            "startSec": 25.9,
+            "endSec": 26.207
           },
           {
             "text": "nhớ",
-            "startSec": 16.159,
-            "endSec": 16.349
+            "startSec": 26.215,
+            "endSec": 26.522
           },
           {
             "text": "dài",
-            "startSec": 16.359,
-            "endSec": 16.549
+            "startSec": 26.53,
+            "endSec": 26.837
           },
           {
             "text": "hạn",
-            "startSec": 16.559,
-            "endSec": 16.748
+            "startSec": 26.845,
+            "endSec": 27.152
           },
           {
             "text": "và",
-            "startSec": 16.758,
-            "endSec": 16.885
+            "startSec": 27.16,
+            "endSec": 27.364
           },
           {
             "text": "an",
-            "startSec": 16.895,
-            "endSec": 17.021
+            "startSec": 27.372,
+            "endSec": 27.577
           },
           {
             "text": "toàn",
-            "startSec": 17.031,
-            "endSec": 17.284
+            "startSec": 27.585,
+            "endSec": 27.994
           },
           {
             "text": "căn",
-            "startSec": 17.294,
-            "endSec": 17.484
+            "startSec": 28.002,
+            "endSec": 28.309
           },
           {
             "text": "chỉnh.",
-            "startSec": 17.494,
-            "endSec": 17.7
+            "startSec": 28.317,
+            "endSec": 28.717
           }
         ]
       }
     },
     {
       "id": "s3_long_horizon_rd_seg_1",
-      "sceneId": "s3_long_horizon_rd",
-      "startSec": 18.2,
-      "endSec": 22.5,
+      "sceneId": "scene_5_s3_long_horizon_rd_seg_1",
+      "startSec": 29.625,
+      "endSec": 35.937,
       "placement": "bottom",
       "en": {
         "text": "Real companies fund frontier research by first mastering reliable narrow AI products.",
         "words": [
           {
             "text": "Real",
-            "startSec": 18.2,
-            "endSec": 18.431
+            "startSec": 29.725,
+            "endSec": 30.075
           },
           {
             "text": "companies",
-            "startSec": 18.441,
-            "endSec": 18.962
+            "startSec": 30.087,
+            "endSec": 30.562
           },
           {
             "text": "fund",
-            "startSec": 18.972,
-            "endSec": 19.203
+            "startSec": 30.575,
+            "endSec": 30.837
           },
           {
             "text": "frontier",
-            "startSec": 19.213,
-            "endSec": 19.675
+            "startSec": 30.85,
+            "endSec": 31.375
           },
           {
             "text": "research",
-            "startSec": 19.685,
-            "endSec": 20.148
+            "startSec": 31.387,
+            "endSec": 31.9
           },
           {
             "text": "by",
-            "startSec": 20.158,
-            "endSec": 20.273
+            "startSec": 31.913,
+            "endSec": 32.062
           },
           {
             "text": "first",
-            "startSec": 20.283,
-            "endSec": 20.572
+            "startSec": 32.075,
+            "endSec": 32.438
           },
           {
             "text": "mastering",
-            "startSec": 20.582,
-            "endSec": 21.103
+            "startSec": 32.45,
+            "endSec": 32.975
           },
           {
             "text": "reliable",
-            "startSec": 21.113,
-            "endSec": 21.575
+            "startSec": 32.987,
+            "endSec": 33.512
           },
           {
             "text": "narrow",
-            "startSec": 21.585,
-            "endSec": 21.932
+            "startSec": 33.525,
+            "endSec": 33.913,
+            "isKeyword": true,
+            "highlight": "amber"
           },
           {
             "text": "AI",
-            "startSec": 21.942,
-            "endSec": 22.058
+            "startSec": 33.925,
+            "endSec": 34.337
           },
           {
             "text": "products.",
-            "startSec": 22.068,
-            "endSec": 22.5
+            "startSec": 34.35,
+            "endSec": 35.075
           }
         ]
       },
@@ -836,175 +895,179 @@
         "words": [
           {
             "text": "Các",
-            "startSec": 18.2,
-            "endSec": 18.386
+            "startSec": 29.625,
+            "endSec": 29.902
           },
           {
             "text": "công",
-            "startSec": 18.396,
-            "endSec": 18.644
+            "startSec": 29.91,
+            "endSec": 30.279
           },
           {
             "text": "ty",
-            "startSec": 18.654,
-            "endSec": 18.779
+            "startSec": 30.287,
+            "endSec": 30.471
           },
           {
             "text": "thực",
-            "startSec": 18.789,
-            "endSec": 19.037
+            "startSec": 30.479,
+            "endSec": 30.848
           },
           {
             "text": "tế",
-            "startSec": 19.047,
-            "endSec": 19.171
+            "startSec": 30.856,
+            "endSec": 31.041
           },
           {
             "text": "tài",
-            "startSec": 19.181,
-            "endSec": 19.367
+            "startSec": 31.049,
+            "endSec": 31.325
           },
           {
             "text": "trợ",
-            "startSec": 19.377,
-            "endSec": 19.563
+            "startSec": 31.333,
+            "endSec": 31.61
           },
           {
             "text": "nghiên",
-            "startSec": 19.573,
-            "endSec": 19.946
+            "startSec": 31.618,
+            "endSec": 32.171
           },
           {
             "text": "cứu",
-            "startSec": 19.956,
-            "endSec": 20.142
+            "startSec": 32.179,
+            "endSec": 32.456
           },
           {
             "text": "biên",
-            "startSec": 20.152,
-            "endSec": 20.4
+            "startSec": 32.464,
+            "endSec": 32.833
           },
           {
             "text": "giới",
-            "startSec": 20.41,
-            "endSec": 20.658
+            "startSec": 32.841,
+            "endSec": 33.21
           },
           {
             "text": "bằng",
-            "startSec": 20.668,
-            "endSec": 20.916
+            "startSec": 33.218,
+            "endSec": 33.587
           },
           {
             "text": "doanh",
-            "startSec": 20.926,
-            "endSec": 21.237
+            "startSec": 33.595,
+            "endSec": 34.056
           },
           {
             "text": "thu",
-            "startSec": 21.247,
-            "endSec": 21.433
+            "startSec": 34.064,
+            "endSec": 34.341
           },
           {
             "text": "từ",
-            "startSec": 21.443,
-            "endSec": 21.567
+            "startSec": 34.349,
+            "endSec": 34.533
           },
           {
             "text": "sản",
-            "startSec": 21.577,
-            "endSec": 21.763
+            "startSec": 34.541,
+            "endSec": 34.818
           },
           {
             "text": "phẩm",
-            "startSec": 21.773,
-            "endSec": 22.021
+            "startSec": 34.826,
+            "endSec": 35.195
           },
           {
             "text": "AI",
-            "startSec": 22.031,
-            "endSec": 22.156
+            "startSec": 35.203,
+            "endSec": 35.387
           },
           {
             "text": "ứng",
-            "startSec": 22.166,
-            "endSec": 22.352
+            "startSec": 35.395,
+            "endSec": 35.672
           },
           {
             "text": "dụng.",
-            "startSec": 22.362,
-            "endSec": 22.5
+            "startSec": 35.68,
+            "endSec": 35.937
           }
         ]
       }
     },
     {
       "id": "s3_long_horizon_rd_seg_2",
-      "sceneId": "s3_long_horizon_rd",
-      "startSec": 22.7,
-      "endSec": 26.6,
+      "sceneId": "scene_6_s3_long_horizon_rd_seg_2",
+      "startSec": 36.833,
+      "endSec": 43.241,
       "placement": "bottom",
       "en": {
         "text": "Treat AGI as a disciplined scientific horizon—grounded in engineering rigor and safety.",
         "words": [
           {
             "text": "Treat",
-            "startSec": 22.7,
-            "endSec": 22.951
+            "startSec": 36.933,
+            "endSec": 37.233
           },
           {
             "text": "AGI",
-            "startSec": 22.961,
-            "endSec": 23.112
+            "startSec": 37.245,
+            "endSec": 37.833,
+            "isKeyword": true,
+            "highlight": "violet"
           },
           {
             "text": "as",
-            "startSec": 23.122,
-            "endSec": 23.223
+            "startSec": 37.846,
+            "endSec": 37.995
           },
           {
             "text": "a",
-            "startSec": 23.233,
-            "endSec": 23.333
+            "startSec": 38.008,
+            "endSec": 38.083
           },
           {
             "text": "disciplined",
-            "startSec": 23.343,
-            "endSec": 23.896
+            "startSec": 38.096,
+            "endSec": 38.62
           },
           {
             "text": "scientific",
-            "startSec": 23.906,
-            "endSec": 24.409
+            "startSec": 38.633,
+            "endSec": 39.295
           },
           {
             "text": "horizon—grounded",
-            "startSec": 24.419,
-            "endSec": 25.223
+            "startSec": 39.308,
+            "endSec": 40.546
           },
           {
             "text": "in",
-            "startSec": 25.233,
-            "endSec": 25.333
+            "startSec": 40.558,
+            "endSec": 40.696
           },
           {
             "text": "engineering",
-            "startSec": 25.343,
-            "endSec": 25.896
+            "startSec": 40.708,
+            "endSec": 41.283
           },
           {
             "text": "rigor",
-            "startSec": 25.906,
-            "endSec": 26.158
+            "startSec": 41.295,
+            "endSec": 41.683
           },
           {
             "text": "and",
-            "startSec": 26.168,
-            "endSec": 26.318
+            "startSec": 41.695,
+            "endSec": 41.808
           },
           {
             "text": "safety.",
-            "startSec": 26.328,
-            "endSec": 26.6
+            "startSec": 41.82,
+            "endSec": 42.37,
+            "isKeyword": true,
+            "highlight": "green"
           }
         ]
       },
@@ -1013,108 +1076,108 @@
         "words": [
           {
             "text": "Hãy",
-            "startSec": 22.7,
-            "endSec": 22.869
+            "startSec": 36.833,
+            "endSec": 37.114
           },
           {
             "text": "xem",
-            "startSec": 22.879,
-            "endSec": 23.047
+            "startSec": 37.122,
+            "endSec": 37.403
           },
           {
             "text": "AGI",
-            "startSec": 23.057,
-            "endSec": 23.226
+            "startSec": 37.411,
+            "endSec": 37.692
           },
           {
             "text": "là",
-            "startSec": 23.236,
-            "endSec": 23.348
+            "startSec": 37.7,
+            "endSec": 37.887
           },
           {
             "text": "chân",
-            "startSec": 23.358,
-            "endSec": 23.583
+            "startSec": 37.895,
+            "endSec": 38.27
           },
           {
             "text": "trời",
-            "startSec": 23.593,
-            "endSec": 23.817
+            "startSec": 38.278,
+            "endSec": 38.652
           },
           {
             "text": "khoa",
-            "startSec": 23.827,
-            "endSec": 24.052
+            "startSec": 38.66,
+            "endSec": 39.035
           },
           {
             "text": "học",
-            "startSec": 24.062,
-            "endSec": 24.231
+            "startSec": 39.043,
+            "endSec": 39.324
           },
           {
             "text": "dài",
-            "startSec": 24.241,
-            "endSec": 24.409
+            "startSec": 39.332,
+            "endSec": 39.613
           },
           {
             "text": "hạn,",
-            "startSec": 24.419,
-            "endSec": 24.588
+            "startSec": 39.621,
+            "endSec": 39.902
           },
           {
             "text": "đặt",
-            "startSec": 24.598,
-            "endSec": 24.766
+            "startSec": 39.91,
+            "endSec": 40.191
           },
           {
             "text": "trên",
-            "startSec": 24.776,
-            "endSec": 25.001
+            "startSec": 40.199,
+            "endSec": 40.573
           },
           {
             "text": "nền",
-            "startSec": 25.011,
-            "endSec": 25.179
+            "startSec": 40.581,
+            "endSec": 40.862
           },
           {
             "text": "tảng",
-            "startSec": 25.189,
-            "endSec": 25.414
+            "startSec": 40.87,
+            "endSec": 41.245
           },
           {
             "text": "kỹ",
-            "startSec": 25.424,
-            "endSec": 25.536
+            "startSec": 41.253,
+            "endSec": 41.44
           },
           {
             "text": "thuật",
-            "startSec": 25.546,
-            "endSec": 25.827
+            "startSec": 41.448,
+            "endSec": 41.916
           },
           {
             "text": "chặt",
-            "startSec": 25.837,
-            "endSec": 26.062
+            "startSec": 41.924,
+            "endSec": 42.299
           },
           {
             "text": "chẽ",
-            "startSec": 26.072,
-            "endSec": 26.241
+            "startSec": 42.307,
+            "endSec": 42.588
           },
           {
             "text": "và",
-            "startSec": 26.251,
-            "endSec": 26.363
+            "startSec": 42.596,
+            "endSec": 42.783
           },
           {
             "text": "an",
-            "startSec": 26.373,
-            "endSec": 26.485
+            "startSec": 42.791,
+            "endSec": 42.978
           },
           {
             "text": "toàn.",
-            "startSec": 26.495,
-            "endSec": 26.6
+            "startSec": 42.986,
+            "endSec": 43.241
           }
         ]
       }

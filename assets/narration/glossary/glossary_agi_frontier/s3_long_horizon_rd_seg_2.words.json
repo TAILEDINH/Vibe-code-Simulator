@@ -1,0 +1,74 @@
+{
+  "segmentId": "s3_long_horizon_rd_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "85aac2ae46791de1",
+  "text": "Treat AGI as a disciplined scientific horizon—grounded in engineering rigor and safety.",
+  "durationSec": 6.408,
+  "words": [
+    {
+      "text": "Treat",
+      "offset_s": 0.1,
+      "dur_s": 0.3
+    },
+    {
+      "text": "AGI",
+      "offset_s": 0.4125,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "as",
+      "offset_s": 1.0125,
+      "dur_s": 0.15
+    },
+    {
+      "text": "a",
+      "offset_s": 1.175,
+      "dur_s": 0.075
+    },
+    {
+      "text": "disciplined",
+      "offset_s": 1.2625,
+      "dur_s": 0.525
+    },
+    {
+      "text": "scientific",
+      "offset_s": 1.8,
+      "dur_s": 0.6625
+    },
+    {
+      "text": "horizon",
+      "offset_s": 2.475,
+      "dur_s": 0.55
+    },
+    {
+      "text": "grounded",
+      "offset_s": 3.325,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "in",
+      "offset_s": 3.725,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "engineering",
+      "offset_s": 3.875,
+      "dur_s": 0.575
+    },
+    {
+      "text": "rigor",
+      "offset_s": 4.4625,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "and",
+      "offset_s": 4.8625,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "safety",
+      "offset_s": 4.9875,
+      "dur_s": 0.55
+    }
+  ]
+}

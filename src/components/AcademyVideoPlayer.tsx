@@ -1,69 +1,107 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { audioManager } from '../core/audio/audioManager';
 import {
-  ArrowLeft,
   ArrowRight,
   Captions,
-  FileText,
-  Gauge,
-  Maximize2,
-  Minimize2,
-  Monitor,
   Pause,
   Play,
-  RotateCcw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { isVietnameseLocale, normalizeLocale } from '../i18n/locales';
+import { getSimplifiedUi } from '../i18n/simplifiedUiCopy';
+import {
+  resolveActiveSubtitleSegment,
+  resolveLocalizedSubtitleCue,
+} from '../core/academy/subtitleTranslations';
 import type {
   DynamicSubtitleSegment,
   LessonVideoAsset,
   VideoStoryboardManifest,
 } from '../core/academy/types';
 import { Locale } from '../i18n/types';
+import {
+  formatComboForDisplay,
+  getEffectivePrimaryCombo,
+  shortcutManager,
+} from '../core/shortcuts';
+import { AcademySubtitleDock } from './AcademySubtitleDock';
 
 interface AcademyVideoPlayerProps {
   videoAsset: LessonVideoAsset;
   locale: Locale;
   lessonTitle?: string;
   learningObjective?: string;
-  transcriptVi: string;
-  transcriptEn: string;
+  transcriptVi?: string;
+  transcriptEn?: string;
   initialSeekSec?: number | null;
+  /** True when the learner has already completed this lesson (saved progress); keeps Next visible during replay. */
+  lessonCompleted?: boolean;
+  /** Fired strictly when the HTMLVideoElement emits `ended`. */
+  onVideoEnded?: () => void;
   onContinueToExercise?: () => void;
 }
-
-const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5] as const;
 
 export function AcademyVideoPlayer({
   videoAsset,
   locale,
   lessonTitle,
-  learningObjective,
-  transcriptVi,
-  transcriptEn,
   initialSeekSec = null,
+  lessonCompleted = false,
+  onVideoEnded,
   onContinueToExercise,
 }: AcademyVideoPlayerProps) {
-  const isVi = locale === 'vi';
-  const shellRef = useRef<HTMLDivElement | null>(null);
+  const activeLocale = normalizeLocale(locale);
+  const isVi = isVietnameseLocale(activeLocale);
+  const copy = getSimplifiedUi(activeLocale).academy;
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [manifest, setManifest] = useState<VideoStoryboardManifest | null>(null);
   const [metaLoading, setMetaLoading] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [playbackRate, setPlaybackRate] = useState<number>(1);
+  const [volume, setVolume] = useState(1);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(videoAsset.durationSec || 28);
-  const [subtitleLang, setSubtitleLang] = useState<'en' | 'vi' | 'off'>(
-    isVi ? 'vi' : 'en'
-  );
-  const [showTranscript, setShowTranscript] = useState(false);
-  const [theaterMode, setTheaterMode] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [subtitlesEnabled, setSubtitlesEnabled] = useState(true);
   const [hasError, setHasError] = useState(false);
+  const [videoEnded, setVideoEnded] = useState(false);
+  const canAdvance = Boolean(lessonCompleted || videoEnded);
 
-  // Lazy-fetch dynamic subtitle + chapter storyboard manifest when the lesson video opens
+  const currentTimeRef = useRef(currentTime);
+  currentTimeRef.current = currentTime;
+
+  // Duck background music while instructional video narration is actively playing
+  const narrationHeldRef = useRef(false);
+  useEffect(() => {
+    if (playing && !narrationHeldRef.current) {
+      narrationHeldRef.current = true;
+      audioManager.setNarrationActive(true);
+    } else if (!playing && narrationHeldRef.current) {
+      narrationHeldRef.current = false;
+      audioManager.setNarrationActive(false);
+    }
+  }, [playing]);
+
+  useEffect(() => {
+    return () => {
+      if (narrationHeldRef.current) {
+        narrationHeldRef.current = false;
+        audioManager.setNarrationActive(false);
+      }
+    };
+  }, []);
+
+  // Keep HTMLVideoElement volume & muted state synchronized
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.volume = Math.max(0, Math.min(1, volume));
+    vid.muted = muted || volume <= 0;
+  }, [volume, muted, videoAsset.mp4Path]);
+
+  // Lazy-fetch dynamic subtitle storyboard manifest when the lesson video opens
   useEffect(() => {
     let cancelled = false;
     setManifest(null);
@@ -81,7 +119,7 @@ export function AcademyVideoPlayer({
         }
       })
       .catch(() => {
-        // Fallback to native metadata & VTT tracks if meta JSON unavailable
+        // Gracefully tolerate missing meta JSON in test/offline environments
       })
       .finally(() => {
         if (!cancelled) setMetaLoading(false);
@@ -91,14 +129,12 @@ export function AcademyVideoPlayer({
     };
   }, [videoAsset.metaPath]);
 
-  // Suppress duplicate native browser caption box while keeping <track> DOM elements mounted
-  const syncTextTracks = useCallback((lang: 'en' | 'vi' | 'off') => {
+  // Keep native browser VTT tracks disabled so captions render exclusively in the integrated dock below
+  const disableNativeTracks = useCallback(() => {
     const vid = videoRef.current;
     if (!vid || !vid.textTracks) return;
     for (let i = 0; i < vid.textTracks.length; i += 1) {
-      const tr = vid.textTracks[i];
-      // Keep 'hidden' so cues stay accessible in textTracks while our kinetic overlay renders cleanly
-      tr.mode = lang !== 'off' && tr.language === lang ? 'hidden' : 'disabled';
+      vid.textTracks[i].mode = 'disabled';
     }
   }, []);
 
@@ -106,18 +142,12 @@ export function AcademyVideoPlayer({
     setPlaying(false);
     setCurrentTime(0);
     setHasError(false);
+    setVideoEnded(false);
     setDuration(videoAsset.durationSec || 28);
-    const defaultLang = isVi ? 'vi' : 'en';
-    setSubtitleLang(defaultLang);
-    const tId = window.setTimeout(() => syncTextTracks(defaultLang), 120);
+    const tId = window.setTimeout(disableNativeTracks, 120);
     return () => window.clearTimeout(tId);
-  }, [videoAsset.mp4Path, videoAsset.durationSec, isVi, syncTextTracks]);
+  }, [videoAsset.mp4Path, videoAsset.durationSec, disableNativeTracks]);
 
-  useEffect(() => {
-    syncTextTracks(subtitleLang);
-  }, [subtitleLang, syncTextTracks]);
-
-  // Jump to requested chapter/concept timestamp (e.g., returning from quiz explanation)
   useEffect(() => {
     if (initialSeekSec === null || initialSeekSec === undefined) return;
     const vid = videoRef.current;
@@ -127,7 +157,7 @@ export function AcademyVideoPlayer({
     setCurrentTime(target);
   }, [initialSeekSec, videoAsset.mp4Path]);
 
-  // 60fps synchronization loop for crisp word-by-word kinetic highlighting during playback
+  // Smooth sync loop for active subtitle timing during playback (cleaned up reliably on pause/unmount)
   useEffect(() => {
     if (!playing) return undefined;
     let rafId = 0;
@@ -142,84 +172,62 @@ export function AcademyVideoPlayer({
     return () => window.cancelAnimationFrame(rafId);
   }, [playing]);
 
-  // ESC exits Theater Mode before bubbling up to close the Academy window modal
-  useEffect(() => {
-    if (!theaterMode) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setTheaterMode(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [theaterMode]);
-
-  useEffect(() => {
-    const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
-    document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
-  }, []);
-
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.playbackRate = playbackRate;
-    }
-  }, [playbackRate]);
-
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     const vid = videoRef.current;
     if (!vid) return;
     if (vid.paused) {
-      vid.playbackRate = playbackRate;
       void vid.play().catch(() => setPlaying(false));
     } else {
       vid.pause();
     }
-  };
+  }, []);
 
-  const handleReplay = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    vid.currentTime = 0;
-    setCurrentTime(0);
-    vid.playbackRate = playbackRate;
-    void vid.play().catch(() => setPlaying(false));
-  };
-
-  const handleSeek = (nextSec: number) => {
-    const vid = videoRef.current;
-    const clamped = Math.max(0, Math.min(duration, nextSec));
-    if (vid) {
-      vid.currentTime = clamped;
-    }
-    setCurrentTime(clamped);
-  };
-
-  const cycleSpeed = () => {
-    const curIdx = SPEED_OPTIONS.indexOf(
-      playbackRate as (typeof SPEED_OPTIONS)[number]
-    );
-    const next = SPEED_OPTIONS[(curIdx + 1) % SPEED_OPTIONS.length];
-    setPlaybackRate(next);
-  };
-
-  const toggleFullscreen = async () => {
-    const shell = shellRef.current;
-    if (!shell) return;
-    try {
-      if (!document.fullscreenElement) {
-        await shell.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
+  const handleSeek = useCallback(
+    (nextSec: number) => {
+      const vid = videoRef.current;
+      const clamped = Math.max(0, Math.min(duration, nextSec));
+      if (vid) {
+        vid.currentTime = clamped;
       }
-    } catch {
-      // Fallback seamlessly to Theater mode if OS/webview blocks Fullscreen API
-      setTheaterMode((prev) => !prev);
-    }
-  };
+      setCurrentTime(clamped);
+    },
+    [duration]
+  );
+
+  // Register contextual Academy video playback shortcuts once (active ONLY while player has focus)
+  useEffect(() => {
+    const unsubs = [
+      shortcutManager.registerHandler('academy.video_toggle_play', () => {
+        togglePlay();
+        return true;
+      }),
+      shortcutManager.registerHandler('academy.video_seek_back', () => {
+        const cur = videoRef.current?.currentTime ?? currentTimeRef.current;
+        handleSeek(cur - 5);
+        return true;
+      }),
+      shortcutManager.registerHandler('academy.video_seek_forward', () => {
+        const cur = videoRef.current?.currentTime ?? currentTimeRef.current;
+        handleSeek(cur + 5);
+        return true;
+      }),
+      shortcutManager.registerHandler('academy.video_restart', () => {
+        handleSeek(0);
+        return true;
+      }),
+      shortcutManager.registerHandler('academy.video_toggle_mute', () => {
+        setMuted((m) => !m);
+        return true;
+      }),
+      shortcutManager.registerHandler('academy.video_toggle_captions', () => {
+        setSubtitlesEnabled((prev) => !prev);
+        return true;
+      }),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [togglePlay, handleSeek]);
 
   const formatTime = (sec: number) => {
     const s = Math.max(0, Math.floor(sec));
@@ -228,325 +236,134 @@ export function AcademyVideoPlayer({
     return `${m}:${String(rem).padStart(2, '0')}`;
   };
 
-  // Resolve active kinetic subtitle segment & fallback opening segment when paused at 0s
   const activeSegment: DynamicSubtitleSegment | null = useMemo(() => {
-    if (!manifest || subtitleLang === 'off' || manifest.segments.length === 0) {
-      return null;
-    }
-    const exact = manifest.segments.find(
-      (seg) => currentTime >= seg.startSec - 0.08 && currentTime <= seg.endSec + 0.12
+    if (!subtitlesEnabled) return null;
+    return resolveActiveSubtitleSegment(manifest, currentTime, playing);
+  }, [manifest, subtitlesEnabled, currentTime, playing]);
+
+  const resolvedCue = useMemo(() => {
+    if (!activeSegment || !subtitlesEnabled) return null;
+    return resolveLocalizedSubtitleCue(
+      videoAsset.videoId || videoAsset.metaPath || '',
+      activeSegment,
+      activeLocale
     );
-    if (exact) return exact;
-    // Before playback starts (at t ~ 0), show first cue softly or between tight gaps keep closest recent
-    if (currentTime < manifest.segments[0].startSec) {
-      return manifest.segments[0];
-    }
-    const preceding = [...manifest.segments]
-      .reverse()
-      .find((seg) => seg.startSec <= currentTime);
-    return preceding ?? manifest.segments[0];
-  }, [manifest, subtitleLang, currentTime]);
+  }, [activeSegment, subtitlesEnabled, videoAsset.videoId, videoAsset.metaPath, activeLocale]);
 
-  const activeChapter = useMemo(() => {
-    const chaps = manifest?.chapters ?? videoAsset.chapters ?? [];
-    if (chaps.length === 0) return null;
-    return (
-      chaps.find((c) => currentTime >= c.startSec && currentTime < c.endSec) ??
-      chaps[0]
-    );
-  }, [manifest?.chapters, videoAsset.chapters, currentTime]);
+  const displayTitle = lessonTitle || (isVi ? videoAsset.titleVi : videoAsset.titleEn);
 
-  const activeWords = useMemo(() => {
-    if (!activeSegment || subtitleLang === 'off') return [];
-    const pack = subtitleLang === 'vi' ? activeSegment.vi : activeSegment.en;
-    return pack?.words ?? [];
-  }, [activeSegment, subtitleLang]);
-
-  const chapters = manifest?.chapters ?? videoAsset.chapters ?? [];
-  const darkSurface = theaterMode || isFullscreen;
+  const overrides = shortcutManager.getOverrides();
+  const playShortcutHint = formatComboForDisplay(
+    getEffectivePrimaryCombo('academy.video_toggle_play', overrides)
+  );
+  const muteShortcutHint = formatComboForDisplay(
+    getEffectivePrimaryCombo('academy.video_toggle_mute', overrides)
+  );
+  const captionsShortcutHint = formatComboForDisplay(
+    getEffectivePrimaryCombo('academy.video_toggle_captions', overrides)
+  );
 
   return (
     <div
-      ref={shellRef}
+      ref={rootRef}
+      tabIndex={0}
+      data-academy-video-root="true"
       data-testid="academy-video-player"
-      data-theater={theaterMode ? 'true' : 'false'}
-      data-fullscreen={isFullscreen ? 'true' : 'false'}
-      className={`academy-video-shell ${theaterMode ? 'academy-video-theater' : ''}`}
+      className="academy-video-shell"
     >
-      {/* Top Cinema Bar: Context + Chapter Indicator + Subtitle Language Switcher */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 10,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          {darkSurface && lessonTitle && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                style={{
-                  background: '#1e293b',
-                  color: '#f8fafc',
-                  borderColor: '#475569',
-                }}
-                onClick={() => setTheaterMode(false)}
-              >
-                <ArrowLeft size={13} />
-                {isVi ? 'Quay lại Bài học' : 'Return to Lesson'}
-              </button>
-              <strong style={{ fontSize: 14.5, color: '#f8fafc' }}>
-                {lessonTitle}
-              </strong>
-              {learningObjective && (
-                <span style={{ fontSize: 12, color: '#94a3b8' }}>
-                  • {learningObjective}
-                </span>
-              )}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: 13.5, color: darkSurface ? '#F8FAFC' : 'var(--text-primary)' }}>
-              {isVi ? videoAsset.titleVi : videoAsset.titleEn}
-            </strong>
-            <span
-              className="mono"
-              style={{
-                fontSize: 10.5,
-                color: darkSurface ? '#4ADE80' : 'var(--status-success-text)',
-                background: darkSurface ? 'rgba(22, 163, 74, 0.16)' : 'var(--status-success-bg)',
-                padding: '2px 8px',
-                borderRadius: 6,
-                border: `1px solid ${darkSurface ? 'rgba(34, 197, 94, 0.38)' : 'var(--status-success-border)'}`,
-              }}
-            >
-              EN Voice · {Math.round(duration)}s
-              {activeChapter ? ` · ${isVi ? activeChapter.titleVi : activeChapter.titleEn}` : ''}
-            </span>
-          </div>
+      {/* Clean Lesson Video Title (no production metadata) */}
+      {displayTitle && (
+        <div className="academy-video-header">
+          <strong className="academy-video-title">{displayTitle}</strong>
         </div>
+      )}
 
-        {/* Subtitle Language Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
-          <Captions size={14} color={darkSurface ? '#94A3B8' : 'var(--text-muted)'} />
-          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
-            {isVi ? 'Phụ đề động:' : 'Dynamic Subtitles:'}
-          </span>
-          {(
-            [
-              { id: 'vi', label: 'Tiếng Việt' },
-              { id: 'en', label: 'English' },
-              { id: 'off', label: isVi ? 'Tắt' : 'Off' },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              data-testid={`subtitle-btn-${opt.id}`}
-              aria-pressed={subtitleLang === opt.id}
-              className={`btn btn-sm ${
-                subtitleLang === opt.id ? 'btn-primary' : 'btn-outline'
-              }`}
-              style={{
-                fontSize: 11,
-                padding: '3px 9px',
-                ...(darkSurface && subtitleLang !== opt.id
-                  ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' }
-                  : {}),
-              }}
-              onClick={() => setSubtitleLang(opt.id)}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Prominent Full-Width 16:9 Cinema Stage + Synchronized Kinetic Subtitle Overlay */}
+      {/* Unified Media Component: Unobstructed 16:9 Video + Flush Integrated Subtitle Dock */}
       <div
-        className="academy-video-stage"
-        data-testid="video-stage-container"
-        onClick={togglePlay}
-        style={{ cursor: 'pointer' }}
+        className={`academy-media-frame${subtitlesEnabled ? ' has-subtitle-dock' : ''}`}
+        data-testid="academy-media-frame"
       >
-        <video
-          ref={videoRef}
-          data-testid="lesson-video-element"
-          src={videoAsset.mp4Path}
-          poster={videoAsset.posterPlate}
-          muted={muted}
-          playsInline
-          preload="metadata"
-          onLoadedMetadata={(e) => {
-            const vid = e.currentTarget;
-            if (Number.isFinite(vid.duration) && vid.duration > 0) {
-              setDuration(vid.duration);
-            }
-            vid.playbackRate = playbackRate;
-            syncTextTracks(subtitleLang);
-            if (initialSeekSec !== null && initialSeekSec !== undefined) {
-              vid.currentTime = Math.max(0, initialSeekSec);
-              setCurrentTime(Math.max(0, initialSeekSec));
-            }
+        <div
+          className="academy-video-stage"
+          data-testid="video-stage-container"
+          onClick={() => {
+            rootRef.current?.focus();
+            togglePlay();
           }}
-          onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => setHasError(true)}
         >
-          <track
-            label="English"
-            kind="subtitles"
-            srcLang="en"
-            src={videoAsset.subtitles.en}
-            default={!isVi}
-          />
-          <track
-            label="Tiếng Việt"
-            kind="subtitles"
-            srcLang="vi"
-            src={videoAsset.subtitles.vi}
-            default={isVi}
-          />
-        </video>
-
-        {/* Dynamic Word-by-Word Kinetic Subtitle Overlay */}
-        {subtitleLang !== 'off' && activeSegment && activeWords.length > 0 && (
-          <div
-            key={activeSegment.id}
-            data-testid="kinetic-subtitle-overlay"
-            data-sub-lang={subtitleLang}
-            className={`kinetic-subtitle-overlay ${
-              activeSegment.placement === 'top' ? 'pos-top' : 'pos-bottom'
-            }`}
-          >
-            <div className="kinetic-sub-pill">
-              {activeWords.map((w, idx) => {
-                const isActiveWord =
-                  currentTime >= w.startSec - 0.04 && currentTime <= w.endSec + 0.08;
-                const isSpoken = currentTime >= w.startSec - 0.04;
-                const kwClass = w.highlight ? `kinetic-kw-${w.highlight}` : '';
-                return (
-                  <span
-                    key={`${activeSegment.id}_${idx}_${w.text}`}
-                    data-active={isActiveWord ? 'true' : 'false'}
-                    data-keyword={w.isKeyword ? 'true' : 'false'}
-                    className={`kinetic-word ${isSpoken ? 'kinetic-word-spoken' : ''} ${
-                      isActiveWord ? 'kinetic-word-active' : ''
-                    } ${kwClass}`}
-                  >
-                    {w.text}
-                  </span>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {metaLoading && (
-          <div
-            style={{
-              position: 'absolute',
-              top: 10,
-              right: 12,
-              fontSize: 10.5,
-              color: '#cbd5e1',
-              background: 'rgba(15, 23, 42, 0.75)',
-              padding: '3px 8px',
-              borderRadius: 6,
+          <video
+            ref={videoRef}
+            data-testid="lesson-video-element"
+            src={videoAsset.mp4Path}
+            poster={videoAsset.posterPlate}
+            muted={muted || volume <= 0}
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={(e) => {
+              const vid = e.currentTarget;
+              if (Number.isFinite(vid.duration) && vid.duration > 0) {
+                setDuration(vid.duration);
+              }
+              disableNativeTracks();
+              if (initialSeekSec !== null && initialSeekSec !== undefined) {
+                vid.currentTime = Math.max(0, initialSeekSec);
+                setCurrentTime(Math.max(0, initialSeekSec));
+              }
             }}
+            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            onSeeked={(e) => setCurrentTime(e.currentTarget.currentTime)}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => {
+              setPlaying(false);
+              setVideoEnded(true);
+              onVideoEnded?.();
+            }}
+            onError={() => setHasError(true)}
           >
-            {isVi ? 'Đang tải phụ đề...' : 'Loading captions...'}
-          </div>
+            <track
+              label="English"
+              kind="subtitles"
+              srcLang="en"
+              src={videoAsset.subtitles.en}
+            />
+            <track
+              label="Tiếng Việt"
+              kind="subtitles"
+              srcLang="vi"
+              src={videoAsset.subtitles.vi}
+            />
+          </video>
+        </div>
+
+        {subtitlesEnabled && (
+          <AcademySubtitleDock
+            activeLocale={activeLocale}
+            activeSegment={activeSegment}
+            resolvedCue={resolvedCue}
+            currentTime={currentTime}
+            playing={playing}
+            metaLoading={metaLoading}
+            loadingLabel={copy.loadingSubtitles}
+          />
         )}
       </div>
 
       {hasError && (
-        <div
-          style={{
-            fontSize: 11.5,
-            color: darkSurface ? '#FDE68A' : 'var(--status-warning-text)',
-            padding: '7px 10px',
-            background: darkSurface ? 'rgba(245, 158, 11, 0.16)' : 'var(--status-warning-bg)',
-            border: `1px solid ${darkSurface ? 'rgba(245, 158, 11, 0.42)' : 'var(--status-warning-border)'}`,
-            borderRadius: 8,
-          }}
-        >
-          {isVi
-            ? 'Không thể phát luồng MP4 trực tiếp; bạn vẫn có thể mở Bản chép lời và Mô phỏng Tương tác đầy đủ bên dưới.'
-            : 'Video stream unavailable in current context; full transcript and interactive simulation remain available below.'}
-        </div>
+        <div className="academy-video-error">{copy.videoUnavailable}</div>
       )}
 
-      {/* Scene Chapter Pills */}
-      {chapters.length > 0 && (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
-            {isVi ? 'Cảnh:' : 'Scenes:'}
-          </span>
-          {chapters.map((ch) => {
-            const isCur = activeChapter?.id === ch.id;
-            return (
-              <button
-                key={ch.id}
-                type="button"
-                data-testid={`video-chapter-${ch.sceneNumber}`}
-                className={`btn btn-sm ${isCur ? 'btn-primary' : 'btn-outline'}`}
-                style={{
-                  fontSize: 11,
-                  padding: '2px 9px',
-                  ...(darkSurface && !isCur
-                    ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' }
-                    : {}),
-                }}
-                onClick={() => {
-                  handleSeek(ch.startSec + 0.05);
-                  if (videoRef.current?.paused) {
-                    void videoRef.current.play().catch(() => setPlaying(false));
-                  }
-                }}
-              >
-                {ch.sceneNumber}. {isVi ? ch.titleVi : ch.titleEn}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Compact Playback Controls: Play/Pause, Replay, Seek, Time, Speed, Mute, Transcript, Theater, Fullscreen, Exercise */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 7,
-          flexWrap: 'wrap',
-        }}
-      >
+      {/* Essential Playback Controls + Distinct Next Primary CTA */}
+      <div className="academy-video-controls">
         <button
           type="button"
           data-testid="video-play-toggle"
-          className="btn btn-primary btn-sm"
+          className="btn btn-outline btn-sm"
+          title={`${playing ? copy.pauseBtn : copy.playBtn} (${playShortcutHint})`}
           onClick={togglePlay}
         >
           {playing ? <Pause size={13} /> : <Play size={13} />}
-          {playing ? (isVi ? 'Tạm dừng' : 'Pause') : isVi ? 'Phát Video' : 'Play Video'}
-        </button>
-
-        <button
-          type="button"
-          data-testid="video-replay-btn"
-          className="btn btn-outline btn-sm"
-          style={darkSurface ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={handleReplay}
-        >
-          <RotateCcw size={13} />
-          {isVi ? 'Xem lại' : 'Replay'}
+          <span>{playing ? copy.pauseBtn : copy.playBtn}</span>
         </button>
 
         <input
@@ -556,106 +373,83 @@ export function AcademyVideoPlayer({
           max={Math.max(1, duration)}
           step={0.1}
           value={Math.min(currentTime, duration)}
-          aria-label={isVi ? 'Tua video' : 'Seek video'}
+          aria-label={copy.seekVideo}
           onChange={(e) => handleSeek(Number(e.target.value))}
-          style={{ flex: 1, minWidth: 110 }}
+          className="academy-video-seek"
         />
 
-        <span className="mono" style={{ fontSize: 11.5, color: darkSurface ? '#CBD5E1' : 'var(--text-secondary)' }}>
+        <span className="mono academy-video-time">
           {formatTime(currentTime)} / {formatTime(duration)}
         </span>
 
         <button
           type="button"
-          data-testid="video-speed-btn"
-          className="btn btn-outline btn-sm mono"
-          title={isVi ? 'Tốc độ phát' : 'Playback speed'}
-          style={darkSurface ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={cycleSpeed}
-        >
-          <Gauge size={13} />
-          {playbackRate}x
-        </button>
-
-        <button
-          type="button"
+          data-testid="video-mute-toggle"
           className="btn btn-outline btn-sm"
-          aria-label={muted ? 'Unmute' : 'Mute'}
-          style={darkSurface ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={() => setMuted((m) => !m)}
+          aria-label={muted || volume <= 0 ? copy.unmuteAudio : copy.muteAudio}
+          title={`${muted || volume <= 0 ? copy.unmuteAudio : copy.muteAudio} (${muteShortcutHint})`}
+          onClick={() => {
+            if (muted || volume <= 0) {
+              setMuted(false);
+              if (volume <= 0) setVolume(1);
+            } else {
+              setMuted(true);
+            }
+          }}
         >
-          {muted ? <VolumeX size={13} /> : <Volume2 size={13} />}
+          {muted || volume <= 0 ? <VolumeX size={13} /> : <Volume2 size={13} />}
         </button>
+
+        <input
+          type="range"
+          data-testid="video-volume-slider"
+          min={0}
+          max={1}
+          step={0.05}
+          value={muted ? 0 : volume}
+          aria-label={isVi ? 'Âm lượng video' : 'Video volume'}
+          onChange={(e) => {
+            const nextVol = Number(e.target.value);
+            setVolume(nextVol);
+            setMuted(nextVol <= 0);
+          }}
+          style={{ width: 64, accentColor: 'var(--primary)', cursor: 'pointer' }}
+        />
 
         <button
           type="button"
-          className={`btn btn-sm ${showTranscript ? 'btn-secondary' : 'btn-outline'}`}
-          style={darkSurface && !showTranscript ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={() => setShowTranscript((v) => !v)}
+          data-testid="video-subtitles-toggle"
+          aria-pressed={subtitlesEnabled}
+          className={`btn btn-sm ${subtitlesEnabled ? 'btn-selected' : 'btn-outline'}`}
+          onClick={() => setSubtitlesEnabled((prev) => !prev)}
+          title={`${copy.subtitlesLabel} (${captionsShortcutHint})`}
         >
-          <FileText size={13} />
-          {isVi ? 'Lời thoại' : 'Transcript'}
-        </button>
-
-        <button
-          type="button"
-          data-testid="video-theater-toggle"
-          className={`btn btn-sm ${theaterMode ? 'btn-primary' : 'btn-outline'}`}
-          style={darkSurface && !theaterMode ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={() => setTheaterMode((v) => !v)}
-        >
-          <Monitor size={13} />
-          {theaterMode ? (isVi ? 'Thu gọn' : 'Exit Theater') : isVi ? 'Rạp chiếu' : 'Theater'}
-        </button>
-
-        <button
-          type="button"
-          data-testid="video-fullscreen-toggle"
-          className="btn btn-outline btn-sm"
-          style={darkSurface ? { background: '#1e293b', color: '#e2e8f0', borderColor: '#475569' } : undefined}
-          onClick={() => void toggleFullscreen()}
-        >
-          {isFullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-          {isFullscreen ? (isVi ? 'Thoát' : 'Exit') : isVi ? 'Toàn màn hình' : 'Fullscreen'}
+          <Captions size={13} />
+          <span>{subtitlesEnabled ? copy.subtitlesOn : copy.subtitlesOff}</span>
         </button>
 
         {onContinueToExercise && (
           <button
             type="button"
             data-testid="video-continue-exercise-btn"
-            className="btn btn-secondary btn-sm"
+            data-next-visible={canAdvance ? 'true' : 'false'}
+            aria-hidden={!canAdvance}
+            tabIndex={canAdvance ? 0 : -1}
+            className="btn btn-primary btn-sm academy-video-next-btn"
+            style={{
+              visibility: canAdvance ? 'visible' : 'hidden',
+              pointerEvents: canAdvance ? 'auto' : 'none',
+            }}
             onClick={() => {
-              setTheaterMode(false);
-              if (document.fullscreenElement) {
-                void document.exitFullscreen().catch(() => undefined);
-              }
+              if (!canAdvance) return;
               onContinueToExercise();
             }}
           >
-            {isVi ? 'Làm Bài tập ngay' : 'Continue to Exercise'}
+            <span>{copy.nextBtn}</span>
             <ArrowRight size={13} />
           </button>
         )}
       </div>
-
-      {showTranscript && (
-        <div
-          style={{
-            padding: '10px 12px',
-            borderRadius: 8,
-            background: darkSurface ? '#1B2734' : 'var(--surface-panel)',
-            border: `1px solid ${darkSurface ? '#2F3F50' : 'var(--border-subtle)'}`,
-            fontSize: 12,
-            lineHeight: 1.55,
-            color: darkSurface ? '#F8FAFC' : 'var(--text-primary)',
-            maxHeight: 140,
-            overflowY: 'auto',
-          }}
-        >
-          <strong>{isVi ? 'Bản chép lời bài giảng:' : 'Narration Transcript:'}</strong>{' '}
-          {isVi ? transcriptVi : transcriptEn}
-        </div>
-      )}
     </div>
   );
 }

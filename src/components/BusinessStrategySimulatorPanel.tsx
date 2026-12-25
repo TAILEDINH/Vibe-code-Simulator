@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
@@ -29,7 +31,7 @@ interface BusinessStrategySimulatorPanelProps {
   product: ProductRecord;
   skills: Record<SkillId, SkillState>;
   reputation: number;
-  locale: 'vi' | 'en';
+  locale: Locale;
   onApplyStrategy: (productId: string, patch: ProductBusinessStrategyPatch) => void;
 }
 
@@ -43,13 +45,13 @@ const MODEL_LABELS: Record<ProductMonetizationModel, { en: string; vi: string }>
   b2b_service: { en: 'B2B / Enterprise Contract', vi: 'Hợp đồng B2B' },
 };
 
-function formatSignedCurrency(amountUsd: number, locale: 'vi' | 'en'): string {
+function formatSignedCurrency(amountUsd: number, locale: Locale): string {
   if (!Number.isFinite(amountUsd)) return formatCurrency(0, locale);
   if (amountUsd > 0) return `+${formatCurrency(amountUsd, locale)}`;
   return formatCurrency(amountUsd, locale);
 }
 
-function formatCurrencyRange(minUsd: number, maxUsd: number, locale: 'vi' | 'en'): string {
+function formatCurrencyRange(minUsd: number, maxUsd: number, locale: Locale): string {
   const lo = Math.min(minUsd, maxUsd);
   const hi = Math.max(minUsd, maxUsd);
   return `${formatSignedCurrency(lo, locale)} → ${formatSignedCurrency(hi, locale)}`;
@@ -73,7 +75,7 @@ export function BusinessStrategySimulatorPanel({
   locale,
   onApplyStrategy,
 }: BusinessStrategySimulatorPanelProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [expanded, setExpanded] = useState(true);
   const defaultInput = useMemo(
     () => buildDefaultBusinessSimInput(product, skills, reputation),

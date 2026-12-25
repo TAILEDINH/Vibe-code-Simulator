@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { CheckCircle2 } from 'lucide-react';
 import { getCanonicalAcademyProgress } from '../../core/academy';
 import type { AcademyTrackId } from '../../core/academy/types';
@@ -22,7 +23,7 @@ export function KnowledgeTreeMap({
   selectedSkill,
   onSelectSkill,
 }: KnowledgeTreeMapProps) {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const d = getDict(state.locale);
   const canonicalProgress = getCanonicalAcademyProgress(state.academy);
   const completedTracksCount = SKILL_ORDER.filter(

@@ -1,3 +1,5 @@
+import type { Locale } from '../../i18n/types';
+import { isVietnameseLocale } from '../../i18n/locales';
 export interface Clock {
   now(): number;
 }
@@ -173,11 +175,11 @@ export function getWeekWindowBounds(
 export function formatResetDateTime(
   utcMs: number,
   timeZone: string,
-  locale: 'vi' | 'en'
+  locale: Locale
 ): string {
   const validTz = resolveTimeZone(timeZone);
   try {
-    return new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-US', {
+    return new Intl.DateTimeFormat(isVietnameseLocale(locale) ? 'vi-VN' : 'en-US', {
       timeZone: validTz,
       day: '2-digit',
       month: '2-digit',
@@ -199,16 +201,16 @@ const GAME_START_DAY_UTC_MS = Date.UTC(2026, 5, 1, 0, 0, 0, 0);
 export function formatDurationUntilReset(
   targetSimMs: number,
   currentSimMs: number,
-  locale: 'vi' | 'en'
+  locale: Locale
 ): string {
   const diffMs = Math.max(0, targetSimMs - currentSimMs);
   const totalMinutes = Math.ceil(diffMs / 60_000);
   const days = Math.floor(totalMinutes / (24 * 60));
   const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
   const minutes = totalMinutes % 60;
-  const hUnit = locale === 'vi' ? 'g' : 'h';
-  const mUnit = locale === 'vi' ? 'p' : 'm';
-  const dUnit = locale === 'vi' ? 'ng' : 'd';
+  const hUnit = isVietnameseLocale(locale) ? 'g' : 'h';
+  const mUnit = isVietnameseLocale(locale) ? 'p' : 'm';
+  const dUnit = isVietnameseLocale(locale) ? 'ng' : 'd';
 
   if (days > 0) {
     return `${days}${dUnit} ${String(hours).padStart(2, '0')}${hUnit} ${String(minutes).padStart(2, '0')}${mUnit}`;
@@ -216,7 +218,7 @@ export function formatDurationUntilReset(
   return `${String(hours).padStart(2, '0')}${hUnit} ${String(minutes).padStart(2, '0')}${mUnit}`;
 }
 
-export function formatSimDayAndTime(simMs: number, locale: 'vi' | 'en'): string {
+export function formatSimDayAndTime(simMs: number, locale: Locale): string {
   const d = new Date(simMs);
   const dayNumber =
     Math.max(0, Math.floor((simMs - GAME_START_DAY_UTC_MS) / 86_400_000)) + 1;
@@ -224,7 +226,7 @@ export function formatSimDayAndTime(simMs: number, locale: 'vi' | 'en'): string 
   const mm = String(d.getUTCMinutes()).padStart(2, '0');
   const dd = String(d.getUTCDate()).padStart(2, '0');
   const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
-  return locale === 'vi'
+  return isVietnameseLocale(locale)
     ? `Ngày ${dayNumber}, ${hh}:${mm} (${dd}/${mo})`
     : `Day ${dayNumber}, ${hh}:${mm} (${dd}/${mo})`;
 }
@@ -239,7 +241,7 @@ export interface ResetDiagnosticDisplay {
 export function formatResetDiagnostics(
   resetAtMs: number,
   nowSimMs: number,
-  locale: 'vi' | 'en'
+  locale: Locale
 ): ResetDiagnosticDisplay {
   const d = new Date(resetAtMs);
   const clockOnlyLabel = `${String(d.getUTCHours()).padStart(2, '0')}:${String(

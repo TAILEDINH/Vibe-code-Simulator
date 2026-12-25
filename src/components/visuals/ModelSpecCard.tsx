@@ -1,8 +1,9 @@
 import { Eye, Wrench } from 'lucide-react';
 import { MODEL_DEVELOPERS } from '../../core/ai/modelCatalog';
-import { CoreModelSpec } from '../../core/ai/types';
+import { CoreModelSpec, ModelCatalogLifecycleState } from '../../core/ai/types';
 import { formatCompactTokens } from '../../i18n/format';
 import { Locale } from '../../i18n/types';
+import { DEMO_UNAVAILABLE_LABEL } from '../../core/demo';
 import { ProviderEmblem } from './ProviderEmblem';
 
 interface ModelSpecCardProps {
@@ -11,6 +12,9 @@ interface ModelSpecCardProps {
   selected?: boolean;
   onSelect?: () => void;
   compact?: boolean;
+  demoLocked?: boolean;
+  lifecycleState?: ModelCatalogLifecycleState;
+  successorName?: string | null;
 }
 
 function getCoreAccent(family: string): string {
@@ -33,9 +37,15 @@ export function ModelSpecCard({
   selected = false,
   onSelect,
   compact = false,
+  demoLocked = false,
+  lifecycleState,
+  successorName,
 }: ModelSpecCardProps) {
+  const effectiveLifecycle: ModelCatalogLifecycleState =
+    lifecycleState ?? model.catalogLifecycle ?? (model.lifecycleStatus === 'deprecated' ? 'deprecated' : 'active');
   const accent = getCoreAccent(model.family);
   const devProvider = model.developerId ?? model.originId;
+  const interactive = Boolean(onSelect) && !demoLocked;
   const stats = [
     { key: 'Code', val: model.capabilities?.coding ?? 75, color: 'var(--teal)' },
     { key: 'Reason', val: model.capabilities?.reasoning ?? 75, color: 'var(--sage-dark)' },
@@ -44,25 +54,26 @@ export function ModelSpecCard({
 
   return (
     <div
-      onClick={onSelect}
-      role={onSelect ? 'button' : undefined}
-      tabIndex={onSelect ? 0 : undefined}
+      onClick={interactive ? onSelect : undefined}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      aria-disabled={demoLocked ? true : undefined}
+      title={demoLocked ? DEMO_UNAVAILABLE_LABEL : undefined}
       onKeyDown={(e) => {
-        if (onSelect && (e.key === 'Enter' || e.key === ' ')) {
+        if (interactive && onSelect && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
           onSelect();
         }
       }}
+      className={`vcs-pkg-card${selected ? ' is-selected' : ''}`}
       style={{
-        background: selected ? 'var(--teal-soft)' : 'var(--paper)',
-        border: `1.5px solid ${selected ? 'var(--teal)' : 'var(--border-soft)'}`,
-        borderRadius: 12,
         padding: compact ? 9 : 11,
         display: 'flex',
         flexDirection: 'column',
         gap: 7,
-        cursor: onSelect ? 'pointer' : undefined,
-        transition: 'border-color 150ms ease, background 150ms ease',
+        cursor: demoLocked ? 'not-allowed' : onSelect ? 'pointer' : undefined,
+        opacity: demoLocked ? 0.62 : 1,
+        filter: demoLocked ? 'grayscale(0.45)' : undefined,
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -92,16 +103,60 @@ export function ModelSpecCard({
             </svg>
           </span>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 800, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="vcs-pkg-card-title" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {model.officialName}
             </div>
-            <div className="mono" style={{ fontSize: 10.5, color: 'var(--ink-muted)' }}>
+            <div className="mono" style={{ fontSize: 10.5, color: 'var(--text-secondary)' }}>
               {model.displaySlug ?? model.family}
             </div>
           </div>
         </div>
-        <ProviderEmblem providerId={devProvider} size={24} title={MODEL_DEVELOPERS[devProvider]?.name} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {effectiveLifecycle === 'deprecated' && (
+            <span
+              className="pill mono"
+              data-testid={`model-lifecycle-badge-${model.id}`}
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                padding: '1px 5px',
+                background: 'rgba(245,158,11,0.14)',
+                borderColor: 'rgba(245,158,11,0.38)',
+                color: '#f59e0b',
+              }}
+            >
+              Legacy
+            </span>
+          )}
+          {effectiveLifecycle === 'archived' && (
+            <span
+              className="pill mono"
+              data-testid={`model-lifecycle-badge-${model.id}`}
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                padding: '1px 5px',
+                background: 'rgba(148,163,184,0.16)',
+                borderColor: 'rgba(148,163,184,0.35)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Archived
+            </span>
+          )}
+          {demoLocked && (
+            <span className="pill pill-amber mono" style={{ fontSize: 9, fontWeight: 800, padding: '1px 5px' }}>
+              {DEMO_UNAVAILABLE_LABEL}
+            </span>
+          )}
+          <ProviderEmblem providerId={devProvider} size={24} title={MODEL_DEVELOPERS[devProvider]?.name} />
+        </div>
       </div>
+      {successorName && effectiveLifecycle !== 'active' && (
+        <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+          → Successor: <strong style={{ color: 'var(--text-secondary)' }}>{successorName}</strong>
+        </div>
+      )}
 
       {/* Stat Bars */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
@@ -118,9 +173,9 @@ export function ModelSpecCard({
         ))}
       </div>
 
-      {/* Footer capabilities */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10.5 }}>
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      {/* Footer capabilities + single compact highlighted pricing line */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+        <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap', fontSize: 10.5 }}>
           <span className="pill mono" style={{ padding: '1px 6px', fontSize: 10 }}>
             Ctx {formatCompactTokens(model.contextWindow, locale)}
           </span>
@@ -135,11 +190,24 @@ export function ModelSpecCard({
             </span>
           )}
         </div>
-        <span className="mono" style={{ color: 'var(--ink-muted)' }}>
-          {model.pricing.standardInputPerMillion !== null
-            ? `$${model.pricing.standardInputPerMillion}/$${model.pricing.outputPerMillion} M`
-            : 'N/A'}
-        </span>
+        {(() => {
+          const parts: string[] = [];
+          if (model.pricing.standardInputPerMillion !== null) {
+            parts.push(`In: $${model.pricing.standardInputPerMillion} / 1M`);
+          }
+          if (model.pricing.cachedInputPerMillion !== null && model.pricing.cachedInputPerMillion !== undefined) {
+            parts.push(`Cache: $${model.pricing.cachedInputPerMillion} / 1M`);
+          }
+          if (model.pricing.outputPerMillion !== null) {
+            parts.push(`Out: $${model.pricing.outputPerMillion} / 1M`);
+          }
+          if (parts.length === 0) return null;
+          return (
+            <div className="vcs-model-price-line mono" data-testid={`model-price-line-${model.id}`}>
+              {parts.join(' · ')}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );

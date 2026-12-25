@@ -1,0 +1,94 @@
+{
+  "segmentId": "s2_smart_failover_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "ba5852c34aefa64f",
+  "text": "If you pin a project to a specific account, the router honors your lock instead of guessing.",
+  "durationSec": 5.664,
+  "words": [
+    {
+      "text": "If",
+      "offset_s": 0.1,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "you",
+      "offset_s": 0.275,
+      "dur_s": 0.125
+    },
+    {
+      "text": "pin",
+      "offset_s": 0.4125,
+      "dur_s": 0.2125
+    },
+    {
+      "text": "a",
+      "offset_s": 0.6375,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "project",
+      "offset_s": 0.7125,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "to",
+      "offset_s": 1.1875,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "a",
+      "offset_s": 1.2875,
+      "dur_s": 0.075
+    },
+    {
+      "text": "specific",
+      "offset_s": 1.375,
+      "dur_s": 0.5
+    },
+    {
+      "text": "account",
+      "offset_s": 1.8875,
+      "dur_s": 0.425
+    },
+    {
+      "text": "the",
+      "offset_s": 2.55,
+      "dur_s": 0.1
+    },
+    {
+      "text": "router",
+      "offset_s": 2.6625,
+      "dur_s": 0.35
+    },
+    {
+      "text": "honors",
+      "offset_s": 3.025,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "your",
+      "offset_s": 3.375,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "lock",
+      "offset_s": 3.525,
+      "dur_s": 0.3
+    },
+    {
+      "text": "instead",
+      "offset_s": 3.8375,
+      "dur_s": 0.325
+    },
+    {
+      "text": "of",
+      "offset_s": 4.175,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "guessing",
+      "offset_s": 4.275,
+      "dur_s": 0.5125
+    }
+  ]
+}

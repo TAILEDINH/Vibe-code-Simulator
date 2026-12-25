@@ -1,0 +1,79 @@
+{
+  "segmentId": "s2_reproduce_patch_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "099a30a667b98096",
+  "text": "Skipping QA ships silent bugs that tank user ratings and bleed paying customers overnight.",
+  "durationSec": 6.408,
+  "words": [
+    {
+      "text": "Skipping",
+      "offset_s": 0.1,
+      "dur_s": 0.525
+    },
+    {
+      "text": "QA",
+      "offset_s": 0.6375,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "ships",
+      "offset_s": 1.1125,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "silent",
+      "offset_s": 1.4875,
+      "dur_s": 0.425
+    },
+    {
+      "text": "bugs",
+      "offset_s": 1.925,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "that",
+      "offset_s": 2.3,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "tank",
+      "offset_s": 2.475,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "user",
+      "offset_s": 2.775,
+      "dur_s": 0.375
+    },
+    {
+      "text": "ratings",
+      "offset_s": 3.1625,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "and",
+      "offset_s": 3.5875,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "bleed",
+      "offset_s": 3.7375,
+      "dur_s": 0.325
+    },
+    {
+      "text": "paying",
+      "offset_s": 4.075,
+      "dur_s": 0.275
+    },
+    {
+      "text": "customers",
+      "offset_s": 4.3625,
+      "dur_s": 0.5625
+    },
+    {
+      "text": "overnight",
+      "offset_s": 4.9375,
+      "dur_s": 0.6
+    }
+  ]
+}

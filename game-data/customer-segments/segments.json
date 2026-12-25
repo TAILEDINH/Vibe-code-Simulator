@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "segments": [
+    {
+      "id": "individuals",
+      "nameEn": "Individuals",
+      "nameVi": "Cá nhân",
+      "buyerUnitEn": "individual buyer",
+      "buyerUnitVi": "người mua cá nhân",
+      "priceSensitivity": 1.35,
+      "retentionBase": 0.68,
+      "willingnessToPayMult": 0.45,
+      "qualityExpectationOffset": -6,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "freelancers",
+      "nameEn": "Freelancers",
+      "nameVi": "Freelancer",
+      "buyerUnitEn": "independent professional",
+      "buyerUnitVi": "chuyên gia độc lập",
+      "priceSensitivity": 1.1,
+      "retentionBase": 0.78,
+      "willingnessToPayMult": 0.75,
+      "qualityExpectationOffset": 0,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "small_businesses",
+      "nameEn": "Small Businesses",
+      "nameVi": "Doanh nghiệp Nhỏ",
+      "buyerUnitEn": "small business",
+      "buyerUnitVi": "doanh nghiệp nhỏ",
+      "priceSensitivity": 0.95,
+      "retentionBase": 0.84,
+      "willingnessToPayMult": 1.1,
+      "qualityExpectationOffset": 2,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "medium_businesses",
+      "nameEn": "Medium Businesses",
+      "nameVi": "Doanh nghiệp Vừa",
+      "buyerUnitEn": "mid-market company",
+      "buyerUnitVi": "công ty quy mô vừa",
+      "priceSensitivity": 0.72,
+      "retentionBase": 0.9,
+      "willingnessToPayMult": 1.85,
+      "qualityExpectationOffset": 8,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "enterprises",
+      "nameEn": "Enterprises",
+      "nameVi": "Tập đoàn / Enterprise",
+      "buyerUnitEn": "enterprise account",
+      "buyerUnitVi": "tài khoản tập đoàn",
+      "priceSensitivity": 0.45,
+      "retentionBase": 0.94,
+      "willingnessToPayMult": 3.4,
+      "qualityExpectationOffset": 14,
+      "typicalPurchaseCycleDays": 90
+    },
+    {
+      "id": "property_owners",
+      "nameEn": "Property Owners",
+      "nameVi": "Chủ sở hữu Bất động sản",
+      "buyerUnitEn": "property owner",
+      "buyerUnitVi": "chủ sở hữu tài sản",
+      "priceSensitivity": 1.0,
+      "retentionBase": 0.82,
+      "willingnessToPayMult": 0.9,
+      "qualityExpectationOffset": 0,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "small_landlords",
+      "nameEn": "Small Landlords",
+      "nameVi": "Chủ nhà Cho thuê Nhỏ",
+      "buyerUnitEn": "small landlord",
+      "buyerUnitVi": "chủ nhà cho thuê nhỏ",
+      "priceSensitivity": 1.08,
+      "retentionBase": 0.85,
+      "willingnessToPayMult": 0.8,
+      "qualityExpectationOffset": 0,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "professional_property_managers",
+      "nameEn": "Professional Property Managers",
+      "nameVi": "Đơn vị Quản lý BĐS Chuyên nghiệp",
+      "buyerUnitEn": "property management firm",
+      "buyerUnitVi": "công ty quản lý bất động sản",
+      "priceSensitivity": 0.68,
+      "retentionBase": 0.91,
+      "willingnessToPayMult": 1.95,
+      "qualityExpectationOffset": 8,
+      "typicalPurchaseCycleDays": 30
+    },
+    {
+      "id": "large_property_companies",
+      "nameEn": "Large Property Companies",
+      "nameVi": "Tập đoàn Bất động sản Lớn",
+      "buyerUnitEn": "large property company",
+      "buyerUnitVi": "công ty bất động sản lớn",
+      "priceSensitivity": 0.42,
+      "retentionBase": 0.95,
+      "willingnessToPayMult": 3.8,
+      "qualityExpectationOffset": 14,
+      "typicalPurchaseCycleDays": 90
+    }
+  ]
+}

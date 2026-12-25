@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/types';
 import type { VirtualOfficeEmployee } from '../core/office/agentWorkplaceMapper';
 import type { VirtualOfficeState } from '../core/office/officeTypes';
 import type {
@@ -20,7 +21,7 @@ export type StudioZoneKey =
   | 'bed';
 
 export interface StudioSceneState {
-  locale?: 'en' | 'vi';
+  locale?: Locale;
   ownedUpgrades: UpgradeId[];
   studioTier: StudioTier;
   worldStage?: WorldStageId;
@@ -48,6 +49,10 @@ export interface StudioSceneState {
   ownedAccountsCount?: number;
   /** Authoritative GameClock epoch ms used by 24h traffic/pedestrian population schedule */
   simEpochMs?: number;
+  /** True while global world acceleration (+1h/+2h/+5h/Sleep) is actively running */
+  isAccelerating?: boolean;
+  /** True while Sleep global world acceleration to 08:00 is actively running */
+  isSleeping?: boolean;
   /** Active timed player work shift for real outdoor Café walking & Delivery scooter visualization */
   activeWorkShift?: {
     activityId: string;

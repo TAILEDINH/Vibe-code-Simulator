@@ -1,0 +1,79 @@
+{
+  "segmentId": "s1_central_switch_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "d1b1a5383c23ceca",
+  "text": "An AI Routing Hub sits between your studio workflows and every connected provider account.",
+  "durationSec": 6.216,
+  "words": [
+    {
+      "text": "An",
+      "offset_s": 0.1,
+      "dur_s": 0.225
+    },
+    {
+      "text": "AI",
+      "offset_s": 0.3375,
+      "dur_s": 0.475
+    },
+    {
+      "text": "Routing",
+      "offset_s": 0.825,
+      "dur_s": 0.375
+    },
+    {
+      "text": "Hub",
+      "offset_s": 1.2125,
+      "dur_s": 0.275
+    },
+    {
+      "text": "sits",
+      "offset_s": 1.5,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "between",
+      "offset_s": 1.85,
+      "dur_s": 0.325
+    },
+    {
+      "text": "your",
+      "offset_s": 2.1875,
+      "dur_s": 0.125
+    },
+    {
+      "text": "studio",
+      "offset_s": 2.325,
+      "dur_s": 0.45
+    },
+    {
+      "text": "workflows",
+      "offset_s": 2.7875,
+      "dur_s": 0.6375
+    },
+    {
+      "text": "and",
+      "offset_s": 3.4375,
+      "dur_s": 0.175
+    },
+    {
+      "text": "every",
+      "offset_s": 3.625,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "connected",
+      "offset_s": 3.9,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "provider",
+      "offset_s": 4.375,
+      "dur_s": 0.45
+    },
+    {
+      "text": "account",
+      "offset_s": 4.8375,
+      "dur_s": 0.5
+    }
+  ]
+}

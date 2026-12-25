@@ -1,3 +1,7 @@
+import {
+  normalizeDifficulty,
+  normalizeWorldEconomyOnLoad,
+} from '../core/economy';
 import { BALANCE } from '../config/balance';
 import {
   createInitialAcademyState,
@@ -15,7 +19,10 @@ import {
   deduplicateBlockedOperationalTasks,
 } from '../core/operations';
 import { normalizeCompanyChatState } from '../core/chat';
-import { normalizeFinancialLedger } from '../core/finance';
+import {
+  normalizeFinancialDistressOnLoad,
+  normalizeFinancialLedger,
+} from '../core/finance';
 import {
   backfillProductsFromCompletedProjects,
   ensureSubscriptionCohorts,
@@ -30,7 +37,10 @@ import {
   sanitizeLegacyBrandText,
   syncAccountWithPlan,
 } from '../core/ai';
-import { reconcileAndRecoverPausedProjects } from '../core/projects';
+import {
+  migrateAndValidateProjectProviderReferences,
+  reconcileAndRecoverPausedProjects,
+} from '../core/projects';
 import {
   createInitialGameClock,
   getDailyResetDayKey,
@@ -43,7 +53,13 @@ import {
   inferVirtualStageFromLegacySave,
   inferWorldStageFromLegacySave,
 } from '../data/worldProgression';
-import { DEFAULT_LOCALE, getDict } from '../i18n';
+import {
+  DEFAULT_LOCALE,
+  getDict,
+  isDefaultStudioName,
+  isVietnameseLocale,
+  normalizeLocale,
+} from '../i18n';
 import {
   ActivePersonalProject,
   GameState,
@@ -51,10 +67,15 @@ import {
   ProjectStage,
   SkillId,
 } from '../types/game';
+import { isDemoEdition, normalizeDemoStateOnLoad } from '../core/demo';
 import {
   createInitialState,
   GAME_VERSION,
 } from './simulation';
+
+function getStorageKey(baseKey: string): string {
+  return isDemoEdition() ? `demo_${baseKey}` : baseKey;
+}
 
 export const SAVE_STORAGE_KEY = 'ivcs_life_sim_save_v2';
 export const LEGACY_SAVE_KEY = 'ivcs_prototype_save_v1';
@@ -72,6 +93,8 @@ declare global {
     desktopStorage?: DesktopStorageBridge;
     desktopInfo?: {
       isElectron: boolean;
+      isTauri?: boolean;
+      runtime?: 'electron' | 'tauri' | 'web';
       version: string;
       platform: string;
     };
@@ -127,12 +150,12 @@ function persistSerializedSaveSync(
     if (!wroteDesktop || mirrorLocalStorage) {
       try {
         if (window.localStorage) {
-          const prev = window.localStorage.getItem(SAVE_STORAGE_KEY);
+          const prev = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY));
           if (prev && validateSerializedGameState(prev)) {
-            window.localStorage.setItem(SAVE_BACKUP_KEY, prev);
+            window.localStorage.setItem(getStorageKey(SAVE_BACKUP_KEY), prev);
           }
-          window.localStorage.setItem(SAVE_STORAGE_KEY, serialized);
-          wroteLocal = window.localStorage.getItem(SAVE_STORAGE_KEY) === serialized;
+          window.localStorage.setItem(getStorageKey(SAVE_STORAGE_KEY), serialized);
+          wroteLocal = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY)) === serialized;
         }
       } catch {
         // Ignore storage quota or private-mode errors
@@ -226,8 +249,9 @@ export function clearGameState(): void {
   }
   try {
     if (window.localStorage) {
-      window.localStorage.removeItem(SAVE_STORAGE_KEY);
-      window.localStorage.removeItem(LEGACY_SAVE_KEY);
+      window.localStorage.removeItem(getStorageKey(SAVE_STORAGE_KEY));
+      window.localStorage.removeItem(getStorageKey(SAVE_BACKUP_KEY));
+      window.localStorage.removeItem(getStorageKey(LEGACY_SAVE_KEY));
     }
   } catch {
     // Ignore
@@ -277,7 +301,7 @@ export function migrateLegacyV1Save(
           id: `log_migrated_${now}`,
           timestamp: now,
           text:
-            DEFAULT_LOCALE === 'vi'
+            isVietnameseLocale(DEFAULT_LOCALE)
               ? 'Đã chuyển dữ liệu kỹ năng & nâng cấp sang phiên bản tiếng Việt thử nghiệm.'
               : 'Migrated studio skills & upgrades to v0.2.',
           tone: 'info',
@@ -347,9 +371,25 @@ export function parseAndApplyOffline(
       return { state: createInitialState(now, DEFAULT_LOCALE), offlineSummary: null };
     }
 
-    const locale = parsed.locale === 'en' ? 'en' : 'vi';
+    const locale = normalizeLocale(parsed.locale, DEFAULT_LOCALE);
     const base = createInitialState(now, locale);
     const planId = parsed.aiPlanId ?? base.aiPlanId;
+
+    // Preserve a recoverable copy of raw save data before running schema-version migrations
+    if (
+      typeof parsed.version === 'number' &&
+      parsed.version < GAME_VERSION &&
+      typeof localStorage !== 'undefined'
+    ) {
+      try {
+        const bakKey = `vibe_code_save_pre_migration_v${parsed.version}`;
+        if (!localStorage.getItem(bakKey)) {
+          localStorage.setItem(bakKey, rawJson);
+        }
+      } catch {
+        // Non-fatal if storage quota is constrained
+      }
+    }
 
     const hydratedClock = parsed.gameClock
       ? {
@@ -454,6 +494,11 @@ export function parseAndApplyOffline(
                 typeof acc.budget.totalApiSpendUsd === 'number'
                   ? acc.budget.totalApiSpendUsd
                   : Math.round((acc.budget.spentThisPeriodUsd ?? 0) * 1000) / 1000,
+              creditOveragesEnabled: Boolean(acc.budget.creditOveragesEnabled),
+              totalOverageSpendUsd:
+                typeof acc.budget.totalOverageSpendUsd === 'number'
+                  ? acc.budget.totalOverageSpendUsd
+                  : 0,
               autoRechargeEnabled: acc.budget.autoRechargeEnabled ?? false,
               autoRechargeThresholdUsd: acc.budget.autoRechargeThresholdUsd ?? 25,
               autoRechargeAmountUsd: acc.budget.autoRechargeAmountUsd ?? 100,
@@ -513,31 +558,46 @@ export function parseAndApplyOffline(
     const rawHydratedStudioProjects = Array.isArray(parsed.studioProjects)
       ? parsed.studioProjects.map((proj) => {
           const isGateWait = proj.activeGate !== null;
-          const isQuotaWait =
-            (proj.state === 'waiting_for_resources' || proj.state === 'paused') &&
-            Boolean(proj.pauseInfo);
+          const isAutoResetPause =
+            proj.state === 'waiting_for_resources' &&
+            Boolean(proj.pauseInfo) &&
+            proj.waitingReason !== 'manual_account_selection' &&
+            (proj.pauseInfo!.reason === 'quota_exhausted' ||
+              proj.pauseInfo!.reason === 'monthly_quota_exhausted' ||
+              proj.pauseInfo!.reason === 'insufficient_remaining_quota' ||
+              proj.pauseInfo!.reason === 'rate_limited' ||
+              proj.pauseInfo!.reason === 'concurrency_limit') &&
+            (proj.consecutiveImmediatePauses ?? 0) < 2;
           return {
             ...proj,
             executionMode: 'guided' as const,
             waitingReason:
               proj.waitingReason ??
-              (isQuotaWait
+              (isAutoResetPause
                 ? ('quota_reset' as const)
                 : isGateWait
                 ? ('human_approval' as const)
+                : proj.pauseInfo
+                ? ('manual_account_selection' as const)
                 : null),
             pauseInfo: proj.pauseInfo
               ? {
                   ...proj.pauseInfo,
-                  waitingForReset:
-                    proj.state === 'waiting_for_resources'
-                      ? true
-                      : proj.pauseInfo.waitingForReset,
+                  waitingForReset: isAutoResetPause
+                    ? Boolean(proj.pauseInfo.waitingForReset)
+                    : false,
                 }
               : null,
           };
         })
       : [];
+
+    // Deterministic, idempotent provider/account/plan/model migration & recovery check
+    const providerValidated = migrateAndValidateProjectProviderReferences(
+      rawHydratedStudioProjects,
+      hydratedAiCore,
+      hydratedClock.simEpochMs
+    );
 
     // Reconcile orphaned reservations & stale pauseInfo numbers/blockers on load without silently switching accounts
     const loadQuotaNowMs = getEffectiveQuotaClockMs(
@@ -545,7 +605,7 @@ export function parseAndApplyOffline(
       hydratedClock.simEpochMs
     );
     const loadReconciled = reconcileAndRecoverPausedProjects({
-      projects: rawHydratedStudioProjects,
+      projects: providerValidated.nextProjects,
       aiCore: hydratedAiCore,
       clock: hydratedClock,
       quotaNowMs: loadQuotaNowMs,
@@ -683,17 +743,29 @@ export function parseAndApplyOffline(
       locale,
     });
 
+    const migratedDifficulty = normalizeDifficulty(parsed.difficulty);
+    const hydratedTotalDays =
+      typeof parsed.calendar?.totalDaysElapsed === 'number'
+        ? parsed.calendar.totalDaysElapsed
+        : 0;
+    const hydratedEconomy = normalizeWorldEconomyOnLoad(
+      parsed.economy,
+      migratedDifficulty,
+      hydratedTotalDays
+    );
+
     let hydrated: GameState = {
       ...base,
       ...parsed,
       version: GAME_VERSION,
+      difficulty: migratedDifficulty,
+      economy: hydratedEconomy,
       money: hydratedMoney,
       locale,
       studioName:
         typeof parsed.studioName === 'string' &&
         parsed.studioName.trim().length > 0 &&
-        parsed.studioName !== getDict('vi').app.studioName &&
-        parsed.studioName !== getDict('en').app.studioName
+        !isDefaultStudioName(parsed.studioName)
           ? parsed.studioName.trim()
           : getDict(locale).app.studioName,
       worldStage: hydratedWorldStage,
@@ -739,6 +811,11 @@ export function parseAndApplyOffline(
         : createInitialProductOperationsState(),
       companyChat: normalizeCompanyChatState(parsed.companyChat),
       financialLedger: normalizeFinancialLedger(parsed.financialLedger, hydratedMoney),
+      financialDistress: normalizeFinancialDistressOnLoad(
+        parsed.financialDistress,
+        hydratedMoney,
+        hydratedClock.simEpochMs
+      ),
       pendingDailySummary: parsed.pendingDailySummary ?? null,
       academy: hydratedAcademy,
       calendar: {
@@ -800,6 +877,7 @@ export function parseAndApplyOffline(
         lastRealTickMs: now,
       },
     };
+    hydrated = normalizeDemoStateOnLoad(hydrated);
 
     return {
       state: hydrated,
@@ -827,7 +905,7 @@ export function loadGameState(now = Date.now()): {
     }
 
     if (window.localStorage) {
-      const rawV2 = window.localStorage.getItem(SAVE_STORAGE_KEY);
+      const rawV2 = window.localStorage.getItem(getStorageKey(SAVE_STORAGE_KEY));
       if (rawV2 && validateSerializedGameState(rawV2)) {
         const res = parseAndApplyOffline(rawV2, now);
         // Migrate existing localStorage save cleanly into durable AppData storage
@@ -838,12 +916,12 @@ export function loadGameState(now = Date.now()): {
       }
 
       // Automatic backup recovery if primary save was missing or corrupted
-      const rawBak = window.localStorage.getItem(SAVE_BACKUP_KEY);
+      const rawBak = window.localStorage.getItem(getStorageKey(SAVE_BACKUP_KEY));
       if (rawBak && validateSerializedGameState(rawBak)) {
         const res = parseAndApplyOffline(rawBak, now);
         // Heal primary storage atomically with validated backup
         try {
-          window.localStorage.setItem(SAVE_STORAGE_KEY, rawBak);
+          window.localStorage.setItem(getStorageKey(SAVE_STORAGE_KEY), rawBak);
         } catch {
           // Ignore quota error
         }
@@ -853,7 +931,7 @@ export function loadGameState(now = Date.now()): {
         return res;
       }
 
-      const rawV1 = window.localStorage.getItem(LEGACY_SAVE_KEY);
+      const rawV1 = window.localStorage.getItem(getStorageKey(LEGACY_SAVE_KEY));
       if (rawV1) {
         const migrated = migrateLegacyV1Save(rawV1, now);
         if (migrated) {

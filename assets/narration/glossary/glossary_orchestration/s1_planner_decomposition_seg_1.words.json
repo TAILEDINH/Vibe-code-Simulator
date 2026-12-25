@@ -1,0 +1,74 @@
+{
+  "segmentId": "s1_planner_decomposition_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "4573534bfdf6421f",
+  "text": "Orchestration starts with a central planner breaking a product brief into concrete stages.",
+  "durationSec": 5.712,
+  "words": [
+    {
+      "text": "Orchestration",
+      "offset_s": 0.1,
+      "dur_s": 0.7625
+    },
+    {
+      "text": "starts",
+      "offset_s": 0.875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "with",
+      "offset_s": 1.25,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "a",
+      "offset_s": 1.375,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "central",
+      "offset_s": 1.45,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "planner",
+      "offset_s": 1.85,
+      "dur_s": 0.4
+    },
+    {
+      "text": "breaking",
+      "offset_s": 2.2625,
+      "dur_s": 0.35
+    },
+    {
+      "text": "a",
+      "offset_s": 2.625,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "product",
+      "offset_s": 2.7,
+      "dur_s": 0.425
+    },
+    {
+      "text": "brief",
+      "offset_s": 3.1375,
+      "dur_s": 0.3
+    },
+    {
+      "text": "into",
+      "offset_s": 3.45,
+      "dur_s": 0.225
+    },
+    {
+      "text": "concrete",
+      "offset_s": 3.6875,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "stages",
+      "offset_s": 4.1875,
+      "dur_s": 0.6625
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "count": 15,
   "entries": [
     {
@@ -52,9 +52,9 @@
       "mp4Path": "./academy/videos/glossary_provider_vs_model.mp4",
       "metaPath": "./academy/videos/glossary_provider_vs_model.meta.json",
       "posterPath": "./academy/glossary/provider_vs_model.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 17.5,
+      "durationSec": 41.04,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -63,9 +63,9 @@
       "mp4Path": "./academy/videos/glossary_accounts_quota.mp4",
       "metaPath": "./academy/videos/glossary_accounts_quota.meta.json",
       "posterPath": "./academy/glossary/accounts_quota.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 4.2,
+      "durationSec": 44.92,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -107,9 +107,9 @@
       "mp4Path": "./academy/videos/glossary_orchestration.mp4",
       "metaPath": "./academy/videos/glossary_orchestration.meta.json",
       "posterPath": "./academy/glossary/orchestration.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 18.0,
+      "durationSec": 41.71,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -118,9 +118,9 @@
       "mp4Path": "./academy/videos/glossary_router_node.mp4",
       "metaPath": "./academy/videos/glossary_router_node.meta.json",
       "posterPath": "./academy/glossary/router_node.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 17.5,
+      "durationSec": 42.17,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -140,9 +140,9 @@
       "mp4Path": "./academy/videos/glossary_hitl_gate.mp4",
       "metaPath": "./academy/videos/glossary_hitl_gate.meta.json",
       "posterPath": "./academy/glossary/hitl_gate.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 4.2,
+      "durationSec": 42.21,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -151,9 +151,9 @@
       "mp4Path": "./academy/videos/glossary_qa_station.mp4",
       "metaPath": "./academy/videos/glossary_qa_station.meta.json",
       "posterPath": "./academy/glossary/qa_station.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 11.5,
+      "durationSec": 45.62,
+      "chapterCount": 6,
       "segmentCount": 6
     },
     {
@@ -162,9 +162,9 @@
       "mp4Path": "./academy/videos/glossary_agi_frontier.mp4",
       "metaPath": "./academy/videos/glossary_agi_frontier.meta.json",
       "posterPath": "./academy/glossary/agi_frontier.png",
-      "posterTimestampSec": 3.5,
-      "durationSec": 27.0,
-      "chapterCount": 3,
+      "posterTimestampSec": 18.0,
+      "durationSec": 43.88,
+      "chapterCount": 6,
       "segmentCount": 6
     }
   ]

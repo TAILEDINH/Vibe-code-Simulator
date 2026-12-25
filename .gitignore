@@ -1,9 +1,11 @@
 # Dependencies
 node_modules/
 
-# Production build & packaged Electron installers
+# Production build & packaged installers
 dist/
+dist-demo/
 release/
+src-tauri/target/
 
 # Raw downloaded asset packs (curated runtime assets live in public/)
 assets_source/

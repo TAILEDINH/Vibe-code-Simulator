@@ -238,5 +238,90 @@ describe('Physical Space Ambient Vehicle Traffic & Pedestrian Simulation', () =>
     expect(Number.isFinite(out.x)).toBe(true);
     expect(Number.isFinite(out.y)).toBe(true);
   });
+
+  it('prevents permanent intersection deadlocks under heavy traffic, 2x/4x speeds, Fast Forward, and Sleep jumps', () => {
+    const layout = getPhysicalNeighborhoodLayout(6, 5, false);
+    const sim = new PhysicalAmbientSimulation(
+      layout,
+      {
+        ...DEFAULT_PHYSICAL_AMBIENT_CONFIG,
+        maxVehicles: 19,
+        maxPedestrians: 40,
+      },
+      20261220
+    );
+
+    let simEpoch = Date.UTC(2026, 5, 1, 10, 0, 0);
+    sim.onClockTick(1, false, simEpoch);
+
+    const lastPos = new Map<string, { x: number; y: number; stationarySec: number }>();
+    let maxStationarySec = 0;
+
+    // Simulate 90 seconds of heavy mixed 1x / 2x / 4x traffic plus Fast Forward (+1h, +2h, +5h) & Sleep (+8h) jumps
+    const speeds = [1, 2, 4] as const;
+    for (let sec = 0; sec < 90; sec++) {
+      const speed = speeds[sec % speeds.length]!;
+
+      // Inject Fast Forward & Sleep jumps mid-session
+      if (sec === 25) simEpoch += 1 * 3600_000;
+      else if (sec === 45) simEpoch += 2 * 3600_000;
+      else if (sec === 60) simEpoch += 5 * 3600_000;
+      else if (sec === 75) simEpoch += 8 * 3600_000;
+      else simEpoch += 60_000;
+
+      sim.onClockTick(speed, false, simEpoch);
+
+      for (let f = 0; f < 30; f++) {
+        sim.advanceFrame(1 / 30, speed, false);
+      }
+
+      const report = sim.validateSimulationState();
+      expect(report.errors).toEqual([]);
+      expect(report.valid).toBe(true);
+
+      // Track if any vehicle ever permanently freezes in place
+      for (const v of sim.getVehicles()) {
+        const prev = lastPos.get(v.id);
+        if (prev) {
+          const moved = Math.hypot(v.x - prev.x, v.y - prev.y);
+          const nextStat = moved < 0.05 ? prev.stationarySec + 1 : 0;
+          maxStationarySec = Math.max(maxStationarySec, nextStat);
+          lastPos.set(v.id, { x: v.x, y: v.y, stationarySec: nextStat });
+        } else {
+          lastPos.set(v.id, { x: v.x, y: v.y, stationarySec: 0 });
+        }
+      }
+    }
+
+    // No vehicle should ever be permanently deadlocked at an intersection
+    expect(maxStationarySec).toBeLessThan(15);
+  });
+
+  it('spawns varied urban vehicle archetypes (including scooter, motorcycle, bicycle, compact_car) and lively pedestrians', () => {
+    const layout = getPhysicalNeighborhoodLayout(6, 5, false);
+    const seenArchetypes = new Set<string>();
+    const seenPedTopColors = new Set<string>();
+
+    for (let seed = 100; seed < 120; seed++) {
+      const sim = new PhysicalAmbientSimulation(
+        layout,
+        { maxVehicles: 19, maxPedestrians: 40 },
+        seed
+      );
+      for (const v of sim.getVehicles()) seenArchetypes.add(v.style.archetype);
+      for (const p of sim.getPedestrians()) seenPedTopColors.add(p.appearance.topColor);
+    }
+
+    expect(seenArchetypes.has('compact_car')).toBe(true);
+    expect(seenArchetypes.has('compact_hatch')).toBe(true);
+    expect(seenArchetypes.has('sedan')).toBe(true);
+    expect(seenArchetypes.has('small_suv')).toBe(true);
+    expect(seenArchetypes.has('delivery_van')).toBe(true);
+    expect(seenArchetypes.has('scooter')).toBe(true);
+    expect(seenArchetypes.has('motorcycle')).toBe(true);
+    expect(seenArchetypes.has('bicycle')).toBe(true);
+    expect(seenPedTopColors.size).toBeGreaterThanOrEqual(12);
+  });
 });
+
 

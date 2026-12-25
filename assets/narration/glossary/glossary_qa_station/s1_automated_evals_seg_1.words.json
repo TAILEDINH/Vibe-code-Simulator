@@ -1,0 +1,84 @@
+{
+  "segmentId": "s1_automated_evals_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "55ad462caaf9ec20",
+  "text": "The QA and Evaluation Bench probes every feature for logic bugs, broken layouts, and crashes.",
+  "durationSec": 7.32,
+  "words": [
+    {
+      "text": "The",
+      "offset_s": 0.1,
+      "dur_s": 0.15
+    },
+    {
+      "text": "QA",
+      "offset_s": 0.2625,
+      "dur_s": 0.5
+    },
+    {
+      "text": "and",
+      "offset_s": 0.775,
+      "dur_s": 0.15
+    },
+    {
+      "text": "Evaluation",
+      "offset_s": 0.9375,
+      "dur_s": 0.7375
+    },
+    {
+      "text": "Bench",
+      "offset_s": 1.6875,
+      "dur_s": 0.3
+    },
+    {
+      "text": "probes",
+      "offset_s": 2.0,
+      "dur_s": 0.475
+    },
+    {
+      "text": "every",
+      "offset_s": 2.4875,
+      "dur_s": 0.25
+    },
+    {
+      "text": "feature",
+      "offset_s": 2.75,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "for",
+      "offset_s": 3.2,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "logic",
+      "offset_s": 3.35,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "bugs",
+      "offset_s": 3.775,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "broken",
+      "offset_s": 4.4625,
+      "dur_s": 0.375
+    },
+    {
+      "text": "layouts",
+      "offset_s": 4.85,
+      "dur_s": 0.525
+    },
+    {
+      "text": "and",
+      "offset_s": 5.55,
+      "dur_s": 0.175
+    },
+    {
+      "text": "crashes",
+      "offset_s": 5.7375,
+      "dur_s": 0.7125
+    }
+  ]
+}

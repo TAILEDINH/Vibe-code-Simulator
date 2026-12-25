@@ -1,4 +1,7 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import { BALANCE, ProjectComplexityTier } from '../../config/balance';
+import { getEffectiveProjectComplexity } from '../demo/demoBalance';
 import { PromptPayload, UsageRecord } from '../ai/types';
 import { estimatePromptInputTokens } from '../ai/tokenEstimator';
 import { SkillId, SkillState } from '../../types/game';
@@ -132,7 +135,7 @@ export function createInitialProjectContextState(
   complexityTier?: ProjectComplexityTier
 ): ProjectContextState {
   const tier = complexityTier ?? resolveComplexityTier(scope);
-  const cfg = BALANCE.projectComplexity[tier];
+  const cfg = getEffectiveProjectComplexity(tier);
   const aiSkill = skills?.ai?.level ?? 1;
   const ctxBonus =
     (academy?.contextEfficiencyBonus ?? 0) +
@@ -203,7 +206,7 @@ export function buildContextAwareProjectRequest(params: {
 } {
   const tier =
     params.complexityTier ?? resolveComplexityTier(params.scope);
-  const tierScale = BALANCE.projectComplexity[tier].contextScale;
+  const tierScale = getEffectiveProjectComplexity(tier).contextScale;
 
   const bloat = params.forceFocusedContext
     ? 0.84
@@ -934,11 +937,11 @@ export function computePreflightTokenRanges(params: {
   coreFeatures?: string[];
   featureSpecs?: FeatureSpecification[];
   technicalDebtScore?: number;
-  locale?: 'en' | 'vi';
+  locale?: Locale;
 }): PreflightTokenRange {
   const tier =
     params.complexityTier ?? resolveComplexityTier(params.scope, params.category);
-  const tierCfg = BALANCE.projectComplexity[tier];
+  const tierCfg = getEffectiveProjectComplexity(tier);
 
   const roleOverhead = Math.max(0, params.teamRolesCount - 4) * 0.06;
   const avgSkill = params.skills
@@ -1023,7 +1026,7 @@ export function computePreflightTokenRanges(params: {
     riskFactorsVi.push('Ngữ cảnh tinh gọn & đội hình cân bằng giúp kiểm soát rủi ro lặp thừa');
   }
 
-  const riskFactors = params.locale === 'vi' ? riskFactorsVi : riskFactorsEn;
+  const riskFactors = isVietnameseLocale(params.locale) ? riskFactorsVi : riskFactorsEn;
 
   return {
     complexityTier: tier,

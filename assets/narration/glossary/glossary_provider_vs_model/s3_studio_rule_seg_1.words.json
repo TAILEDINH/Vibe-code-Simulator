@@ -1,0 +1,74 @@
+{
+  "segmentId": "s3_studio_rule_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "a247cb29e5e3ed4d",
+  "text": "Match fast models to lightweight drafts and reserve frontier engines for complex architecture.",
+  "durationSec": 6.168,
+  "words": [
+    {
+      "text": "Match",
+      "offset_s": 0.1,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "fast",
+      "offset_s": 0.5,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "models",
+      "offset_s": 0.875,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "to",
+      "offset_s": 1.3,
+      "dur_s": 0.1125
+    },
+    {
+      "text": "lightweight",
+      "offset_s": 1.425,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "drafts",
+      "offset_s": 1.925,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "and",
+      "offset_s": 2.4,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "reserve",
+      "offset_s": 2.55,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "frontier",
+      "offset_s": 2.925,
+      "dur_s": 0.55
+    },
+    {
+      "text": "engines",
+      "offset_s": 3.4875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "for",
+      "offset_s": 3.8625,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "complex",
+      "offset_s": 4.0125,
+      "dur_s": 0.475
+    },
+    {
+      "text": "architecture",
+      "offset_s": 4.5,
+      "dur_s": 0.7875
+    }
+  ]
+}

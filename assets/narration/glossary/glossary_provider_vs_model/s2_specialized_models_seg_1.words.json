@@ -1,0 +1,74 @@
+{
+  "segmentId": "s2_specialized_models_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "97ac1c9cd79f8d0c",
+  "text": "Inside each provider live distinct Models tuned for speed, coding, or deep reasoning.",
+  "durationSec": 6.312,
+  "words": [
+    {
+      "text": "Inside",
+      "offset_s": 0.1,
+      "dur_s": 0.5375
+    },
+    {
+      "text": "each",
+      "offset_s": 0.65,
+      "dur_s": 0.225
+    },
+    {
+      "text": "provider",
+      "offset_s": 0.8875,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "live",
+      "offset_s": 1.3875,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "distinct",
+      "offset_s": 1.6875,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "Models",
+      "offset_s": 2.1875,
+      "dur_s": 0.425
+    },
+    {
+      "text": "tuned",
+      "offset_s": 2.625,
+      "dur_s": 0.3125
+    },
+    {
+      "text": "for",
+      "offset_s": 2.95,
+      "dur_s": 0.15
+    },
+    {
+      "text": "speed",
+      "offset_s": 3.1125,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "coding",
+      "offset_s": 3.7875,
+      "dur_s": 0.45
+    },
+    {
+      "text": "or",
+      "offset_s": 4.475,
+      "dur_s": 0.15
+    },
+    {
+      "text": "deep",
+      "offset_s": 4.6375,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "reasoning",
+      "offset_s": 4.9125,
+      "dur_s": 0.5375
+    }
+  ]
+}

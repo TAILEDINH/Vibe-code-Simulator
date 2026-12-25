@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_provider_vs_model",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 41.042,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_provider_platform_seg_1",
+      "segmentId": "s1_provider_platform_seg_1",
+      "startSec": 0.0,
+      "endSec": 6.917,
+      "frames": 166
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_provider_platform_seg_2",
+      "segmentId": "s1_provider_platform_seg_2",
+      "startSec": 6.917,
+      "endSec": 13.458,
+      "frames": 157
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_specialized_models_seg_1",
+      "segmentId": "s2_specialized_models_seg_1",
+      "startSec": 13.458,
+      "endSec": 20.667,
+      "frames": 173
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_specialized_models_seg_2",
+      "segmentId": "s2_specialized_models_seg_2",
+      "startSec": 20.667,
+      "endSec": 27.375,
+      "frames": 161
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_studio_rule_seg_1",
+      "segmentId": "s3_studio_rule_seg_1",
+      "startSec": 27.375,
+      "endSec": 34.458,
+      "frames": 170
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_studio_rule_seg_2",
+      "segmentId": "s3_studio_rule_seg_2",
+      "startSec": 34.458,
+      "endSec": 41.042,
+      "frames": 158
+    }
+  ]
+}

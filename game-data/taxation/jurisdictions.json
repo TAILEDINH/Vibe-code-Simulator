@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "jurisdictions": [
+    {
+      "id": "jurisdiction_easy",
+      "nameEn": "Founders Haven Zone",
+      "nameVi": "Khu Khuyến Khích Khởi Nghiệp",
+      "periodType": "quarterly",
+      "brackets": [
+        { "upToUsd": 15000, "rate": 0.0 },
+        { "upToUsd": 75000, "rate": 0.07 },
+        { "upToUsd": 150000, "rate": 0.14 },
+        { "upToUsd": null, "rate": 0.2 }
+      ],
+      "deductibleCategories": [
+        "hosting_infra",
+        "marketing",
+        "marketing_ads",
+        "marketing_campaign",
+        "ai_subscription",
+        "ai_api_usage",
+        "product_development",
+        "operational",
+        "market_research",
+        "market_development",
+        "loan_interest"
+      ],
+      "interestDeductible": true,
+      "lossCarryforwardEnabled": true,
+      "latePenaltyRatePerMonth": 0.01,
+      "complianceFeePerPeriodUsd": 0
+    },
+    {
+      "id": "jurisdiction_normal",
+      "nameEn": "Civic Republic Tax Authority",
+      "nameVi": "Cơ Quan Thuế Liên Minh Dân Sự",
+      "periodType": "quarterly",
+      "brackets": [
+        { "upToUsd": 10000, "rate": 0.0 },
+        { "upToUsd": 50000, "rate": 0.1 },
+        { "upToUsd": 100000, "rate": 0.2 },
+        { "upToUsd": null, "rate": 0.3 }
+      ],
+      "deductibleCategories": [
+        "hosting_infra",
+        "marketing",
+        "marketing_ads",
+        "marketing_campaign",
+        "ai_subscription",
+        "ai_api_usage",
+        "product_development",
+        "operational",
+        "market_research",
+        "market_development",
+        "loan_interest"
+      ],
+      "interestDeductible": true,
+      "lossCarryforwardEnabled": true,
+      "latePenaltyRatePerMonth": 0.02,
+      "complianceFeePerPeriodUsd": 0
+    },
+    {
+      "id": "jurisdiction_hard",
+      "nameEn": "Metropolitan Fiscal Bureau",
+      "nameVi": "Cục Tài Chính Đô Thị",
+      "periodType": "quarterly",
+      "brackets": [
+        { "upToUsd": 5000, "rate": 0.0 },
+        { "upToUsd": 35000, "rate": 0.14 },
+        { "upToUsd": 80000, "rate": 0.24 },
+        { "upToUsd": null, "rate": 0.35 }
+      ],
+      "deductibleCategories": [
+        "hosting_infra",
+        "marketing",
+        "marketing_ads",
+        "marketing_campaign",
+        "ai_subscription",
+        "ai_api_usage",
+        "product_development",
+        "operational",
+        "market_research",
+        "loan_interest"
+      ],
+      "interestDeductible": true,
+      "lossCarryforwardEnabled": true,
+      "latePenaltyRatePerMonth": 0.035,
+      "complianceFeePerPeriodUsd": 120
+    }
+  ]
+}

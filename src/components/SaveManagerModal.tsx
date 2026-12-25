@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -29,7 +30,8 @@ import {
   type SaveLoadResult,
   type SaveSlotMetadata,
 } from '../engine/saveManager';
-import { formatCurrency } from '../i18n/format';
+import { getUi, interpolate } from '../i18n';
+import { formatCurrency, formatDateTime } from '../i18n/format';
 import { audioManager } from '../core/audio/audioManager';
 import type { Locale } from '../i18n/types';
 import type { GameState } from '../types/game';
@@ -59,7 +61,7 @@ export function SaveManagerModal({
   onSaved,
   onSlotsChanged,
 }: SaveManagerModalProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const [slots, setSlots] = useState<SaveSlotMetadata[]>(() => listSaveSlots());
   const [newSaveName, setNewSaveName] = useState(
     () => currentState?.studioName || (isVi ? 'Bản lưu Studio' : 'Studio Save')
@@ -92,44 +94,33 @@ export function SaveManagerModal({
     onSlotsChanged?.();
   };
 
-  const formatTimestamp = (ts: number) => {
-    try {
-      return new Intl.DateTimeFormat(isVi ? 'vi-VN' : 'en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(new Date(ts));
-    } catch {
-      return new Date(ts).toLocaleString();
-    }
-  };
+  const ui = getUi(locale);
+  const sm = ui.saveManager;
+
+  const formatTimestamp = (ts: number) => formatDateTime(ts, locale);
 
   const kindLabel = (kind: SaveSlotMetadata['kind']) => {
-    if (kind === 'autosave') return isVi ? 'Tự động lưu' : 'Autosave';
-    if (kind === 'imported') return isVi ? 'Đã nhập' : 'Imported';
-    return isVi ? 'Thủ công' : 'Manual';
+    if (kind === 'autosave') return sm.autosaveKind;
+    if (kind === 'imported') return sm.importedKind;
+    return sm.manualKind;
   };
 
   const compatText = (slot: SaveSlotMetadata) => {
     if (slot.compatibility === 'compatible') {
-      return isVi ? `Tương thích (v${slot.saveVersion})` : `Compatible (v${slot.saveVersion})`;
+      return `${sm.compatible} (v${slot.saveVersion})`;
     }
     if (slot.compatibility === 'migratable') {
-      return isVi
-        ? `Tự nâng cấp v${slot.saveVersion}`
-        : `Auto-migrates v${slot.saveVersion}`;
+      return `${sm.autoMigrates} v${slot.saveVersion}`;
     }
     if (slot.compatibility === 'incompatible') {
-      return isVi ? `Phiên bản mới hơn v${slot.saveVersion}` : `Newer build v${slot.saveVersion}`;
+      return `${sm.newerBuild} v${slot.saveVersion}`;
     }
-    return isVi ? 'Dữ liệu lỗi' : 'Corrupted';
+    return sm.corrupted;
   };
 
   const handleCreateManualSave = () => {
     if (!currentState) return;
-    const trimmed = newSaveName.trim() || (isVi ? 'Bản lưu mới' : 'New Save');
+    const trimmed = newSaveName.trim() || sm.defaultSaveName;
     const saved = saveToSlot(currentState, {
       name: trimmed,
       kind: 'manual',
@@ -139,7 +130,7 @@ export function SaveManagerModal({
     audioManager.playUi('ui_success');
     setFeedback({
       tone: 'ok',
-      text: isVi ? `Đã lưu thành công: "${saved.name}"` : `Saved successfully: "${saved.name}"`,
+      text: interpolate(sm.savedSuccess, { name: saved.name }),
     });
     onSaved?.(saved);
   };

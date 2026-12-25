@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { StudioProject } from '../../core/projects';
 import { Locale } from '../../i18n/types';
 import { AgentRoleAvatar } from './AgentRoleAvatar';
@@ -54,7 +55,7 @@ export function WorkflowPipelineDiagram({
   project,
   locale,
 }: WorkflowPipelineDiagramProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const cur = resolveCurrentStage(
     project.state === 'waiting_for_resources' && project.pauseInfo
       ? project.pauseInfo.checkpointStage

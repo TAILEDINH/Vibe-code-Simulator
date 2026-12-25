@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { clearGameState } from '../engine/storage';
+import { isVietnameseLocale, normalizeLocale } from '../i18n';
+import type { SupportedLocale } from '../i18n/types';
 
 interface AppErrorBoundaryProps {
   children: ReactNode;
@@ -10,18 +12,21 @@ interface AppErrorBoundaryState {
   errorMessage: string;
 }
 
-function detectSavedLocale(): 'en' | 'vi' {
+function detectSavedLocale(): SupportedLocale {
   try {
-    const raw = window.localStorage.getItem('ai_factory_simulator_save_v1');
+    const rawSettings = window.localStorage.getItem('ai_factory_app_settings_v1');
+    if (rawSettings) {
+      const parsed = JSON.parse(rawSettings) as { locale?: string };
+      if (parsed?.locale) return normalizeLocale(parsed.locale, 'en-US');
+    }
+    const raw = window.localStorage.getItem('ivcs_life_sim_save_v2');
     if (raw) {
       const parsed = JSON.parse(raw) as { locale?: string };
-      if (parsed?.locale === 'vi') return 'vi';
-      if (parsed?.locale === 'en') return 'en';
+      if (parsed?.locale) return normalizeLocale(parsed.locale, 'en-US');
     }
-    const lang = (navigator.language || '').toLowerCase();
-    return lang.startsWith('vi') ? 'vi' : 'en';
+    return normalizeLocale(navigator.language || 'en-US', 'en-US');
   } catch {
-    return 'en';
+    return 'en-US';
   }
 }
 
@@ -59,7 +64,7 @@ export class AppErrorBoundary extends Component<
       return this.props.children;
     }
 
-    const isVi = detectSavedLocale() === 'vi';
+    const isVi = isVietnameseLocale(detectSavedLocale());
 
     return (
       <div

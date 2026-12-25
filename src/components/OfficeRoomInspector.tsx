@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -38,7 +40,7 @@ export interface OfficeRoomInspectorProps {
   room: FreeformRoom;
   workforce: VirtualOfficeWorkforce;
   productOptions: ProductPodOption[];
-  language: 'en' | 'vi';
+  language: Locale;
   onClose: () => void;
   onAssignDepartment: (roomId: string, departmentId: VirtualDepartmentId) => void;
   onRenameRoom: (roomId: string, name: string) => void;
@@ -92,7 +94,7 @@ export const OfficeRoomInspector: React.FC<OfficeRoomInspectorProps> = ({
   onRemoveProductPod,
   onSelectAgent,
 }) => {
-  const isVi = language === 'vi';
+  const isVi = isVietnameseLocale(language);
   const [nameInput, setNameInput] = useState(room.customName ?? '');
   const [selectedPodKey, setSelectedPodKey] = useState('');
   const [activeTab, setActiveTab] = useState<'assign' | 'style' | 'manage'>('assign');

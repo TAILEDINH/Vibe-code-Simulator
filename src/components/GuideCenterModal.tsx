@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Film,
   HelpCircle,
@@ -16,14 +18,22 @@ import {
 } from 'lucide-react';
 import { Locale } from '../i18n/types';
 import {
-  GUIDE_TOPICS,
+  formatGuideUi,
+  getGuideUi,
+  getGuideVisualBundle,
+  getLocalizedGuideTopic,
+  getLocalizedGuideTopics,
+  getLocalizedWalkthrough,
+  GUIDED_WALKTHROUGHS,
   GUIDE_TOPIC_MAP,
-  WALKTHROUGH_MAP,
   type GuideProgressState,
   type GuideTopicId,
+  type ResolvedGuideTopic,
   type WalkthroughId,
 } from '../core/guide';
 import { CONCEPT_VISUAL_LIBRARY, type ConceptKey } from './visuals/ConceptIllustrations';
+import { GuideTopicVisual } from './guide/GuideTopicVisual';
+import { shortcutManager } from '../core/shortcuts';
 
 interface GuideCenterModalProps {
   open: boolean;
@@ -34,6 +44,8 @@ interface GuideCenterModalProps {
   onTopicViewed: (topicId: GuideTopicId) => void;
   onStartWalkthrough: (walkthroughId: WalkthroughId) => void;
   onOpenGlossaryVideo?: (conceptKey: ConceptKey) => void;
+  /** Optional override primarily used in automated tests; defaults to false (progressive disclosure collapsed). */
+  defaultDetailsExpanded?: boolean;
 }
 
 export function GuideCenterModal({
@@ -45,18 +57,27 @@ export function GuideCenterModal({
   onTopicViewed,
   onStartWalkthrough,
   onOpenGlossaryVideo,
+  defaultDetailsExpanded = false,
 }: GuideCenterModalProps) {
-  const isVi = locale === 'vi';
+  const ui = useMemo(() => getGuideUi(locale), [locale]);
+  const visual = useMemo(() => getGuideVisualBundle(locale), [locale]);
+  const localizedTopics = useMemo(() => getLocalizedGuideTopics(locale), [locale]);
   const [selectedTopicId, setSelectedTopicId] = useState<GuideTopicId>(
     initialTopicId ?? 'getting_started'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState<boolean>(defaultDetailsExpanded);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open && initialTopicId) {
       setSelectedTopicId(initialTopicId);
     }
   }, [open, initialTopicId]);
+
+  useEffect(() => {
+    setDetailsOpen(defaultDetailsExpanded);
+  }, [selectedTopicId, defaultDetailsExpanded]);
 
   useEffect(() => {
     if (open) {
@@ -66,52 +87,57 @@ export function GuideCenterModal({
 
   useEffect(() => {
     if (!open) return undefined;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onClose();
-      }
+    const unsubEsc = shortcutManager.registerEscapeLayer('guide_center', 340, () => {
+      onClose();
+      return true;
+    });
+    const unsubSearch = shortcutManager.registerHandler('search.focus', () => {
+      const el = searchInputRef.current;
+      if (!el) return false;
+      el.focus();
+      el.select();
+      return true;
+    });
+    return () => {
+      unsubEsc();
+      unsubSearch();
     };
-    window.addEventListener('keydown', handleKey, true);
-    return () => window.removeEventListener('keydown', handleKey, true);
   }, [open, onClose]);
 
   const filteredTopics = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return GUIDE_TOPICS;
-    return GUIDE_TOPICS.filter((topic) => {
+    if (!q) return localizedTopics;
+    return localizedTopics.filter((topic) => {
+      const base = GUIDE_TOPIC_MAP[topic.id];
       const haystack = [
-        topic.titleEn,
-        topic.titleVi,
-        topic.summaryEn,
-        topic.summaryVi,
-        topic.categoryEn,
-        topic.categoryVi,
-        topic.whatItDoesEn,
-        topic.whatItDoesVi,
+        topic.title,
+        topic.summary,
+        topic.category,
+        topic.whatItDoes,
+        topic.whyItMatters,
+        ...(base ? [base.titleEn, base.summaryEn, base.categoryEn] : []),
       ]
         .join(' ')
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [searchQuery]);
+  }, [localizedTopics, searchQuery]);
 
   const groupedTopics = useMemo(() => {
-    const groups = new Map<string, typeof GUIDE_TOPICS>();
+    const groups = new Map<string, ResolvedGuideTopic[]>();
     for (const topic of filteredTopics) {
-      const cat = isVi ? topic.categoryVi : topic.categoryEn;
-      const list = groups.get(cat) ?? [];
+      const list = groups.get(topic.category) ?? [];
       list.push(topic);
-      groups.set(cat, list);
+      groups.set(topic.category, list);
     }
     return Array.from(groups.entries());
-  }, [filteredTopics, isVi]);
+  }, [filteredTopics]);
 
   if (!open || typeof document === 'undefined') return null;
 
-  const activeTopic = GUIDE_TOPIC_MAP[selectedTopicId] ?? GUIDE_TOPICS[0];
+  const activeTopic = getLocalizedGuideTopic(selectedTopicId, locale);
   const walkthrough = activeTopic.walkthroughId
-    ? WALKTHROUGH_MAP[activeTopic.walkthroughId]
+    ? getLocalizedWalkthrough(activeTopic.walkthroughId, locale)
     : null;
   const walkthroughDone = walkthrough
     ? progress.completedWalkthroughs.includes(walkthrough.id)
@@ -120,17 +146,20 @@ export function GuideCenterModal({
     ? CONCEPT_VISUAL_LIBRARY.find((c) => c.key === activeTopic.relatedGlossaryConcept)
     : null;
 
-  const steps = isVi ? activeTopic.stepsVi : activeTopic.stepsEn;
-  const rules = isVi ? activeTopic.rulesVi : activeTopic.rulesEn;
-  const mistakes = isVi ? activeTopic.mistakesVi : activeTopic.mistakesEn;
+  const headerSubtitle = formatGuideUi(ui.headerSubtitle, {
+    topics: localizedTopics.length,
+    completed: progress.completedWalkthroughs.length,
+    total: GUIDED_WALKTHROUGHS.length,
+  });
 
   return createPortal(
     <div
       className="modal-backdrop guide-modal-backdrop"
       data-testid="guide-center-modal"
+      data-locale={locale}
       role="dialog"
       aria-modal="true"
-      aria-label={isVi ? 'Trung tâm Hướng dẫn' : 'Guide Center'}
+      aria-label={ui.modalAriaLabel}
       onClick={onClose}
     >
       <div
@@ -149,22 +178,20 @@ export function GuideCenterModal({
                   margin: 0,
                   fontSize: 16.5,
                   fontWeight: 800,
-                  color: 'var(--text-primary, #F8FAFC)',
+                  color: 'var(--text-primary)',
                   lineHeight: 1.25,
                 }}
               >
-                {isVi ? 'Trung tâm Hướng dẫn & Cầm tay chỉ việc' : 'Guide Center & Interactive Walkthroughs'}
+                {ui.headerTitle}
               </h2>
               <div
                 style={{
                   fontSize: 12,
-                  color: 'var(--text-secondary, #CBD5E1)',
+                  color: 'var(--text-secondary)',
                   marginTop: 2,
                 }}
               >
-                {isVi
-                  ? `${GUIDE_TOPICS.length} chủ đề vận hành studio · ${progress.completedWalkthroughs.length}/5 hướng dẫn trực tiếp đã hoàn thành`
-                  : `${GUIDE_TOPICS.length} studio operations topics · ${progress.completedWalkthroughs.length}/5 live walkthroughs completed`}
+                {headerSubtitle}
               </div>
             </div>
           </div>
@@ -176,7 +203,7 @@ export function GuideCenterModal({
             onClick={onClose}
           >
             <X size={15} />
-            <span>{isVi ? 'Đóng' : 'Close'}</span>
+            <span>{ui.closeBtn}</span>
           </button>
         </div>
 
@@ -184,14 +211,23 @@ export function GuideCenterModal({
         <div className="guide-modal-body">
           {/* Left Navigation Rail */}
           <aside className="guide-sidebar">
-            <div className="guide-search-wrap">
-              <Search size={14} color="var(--text-muted, #94A3B8)" />
+            <div className="guide-search-wrap" data-shortcut-search-scope="true">
+              <Search size={14} color="var(--text-muted)" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchQuery.length > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSearchQuery('');
+                  }
+                }}
+                data-shortcut-search-input="true"
                 data-testid="guide-search-input"
-                placeholder={isVi ? 'Tìm chủ đề, token, studio...' : 'Search topics, tokens, studio...'}
+                placeholder={ui.searchPlaceholder}
                 className="guide-search-input"
               />
             </div>
@@ -202,11 +238,11 @@ export function GuideCenterModal({
                   style={{
                     padding: '18px 12px',
                     fontSize: 12,
-                    color: 'var(--text-muted, #94A3B8)',
+                    color: 'var(--text-muted)',
                     textAlign: 'center',
                   }}
                 >
-                  {isVi ? 'Không tìm thấy chủ đề phù hợp.' : 'No matching guide topics.'}
+                  {ui.emptySearch}
                 </div>
               ) : (
                 groupedTopics.map(([category, topics]) => (
@@ -227,24 +263,22 @@ export function GuideCenterModal({
                             className={`guide-topic-item ${selected ? 'active' : ''}`}
                             onClick={() => setSelectedTopicId(topic.id)}
                           >
-                            <span style={{ flex: 1, textAlign: 'left', lineHeight: 1.3 }}>
-                              {isVi ? topic.titleVi : topic.titleEn}
+                            <span style={{ flex: 1, textAlign: 'left', lineHeight: 1.3, minWidth: 0 }}>
+                              {topic.title}
                             </span>
                             {hasWt && (
                               <span
                                 title={
                                   wtDone
-                                    ? isVi
-                                      ? 'Đã hoàn thành hướng dẫn trực tiếp'
-                                      : 'Live walkthrough completed'
-                                    : isVi
-                                    ? 'Có chế độ Cầm tay chỉ việc'
-                                    : 'Interactive walkthrough available'
+                                    ? ui.walkthroughCompletedTooltip
+                                    : ui.walkthroughAvailableTooltip
                                 }
                                 style={{
                                   display: 'inline-flex',
                                   alignItems: 'center',
-                                  color: wtDone ? '#4ADE80' : '#38BDF8',
+                                  color: wtDone
+                                    ? 'var(--status-success-fg)'
+                                    : 'var(--status-info-text)',
                                   flexShrink: 0,
                                 }}
                               >
@@ -261,34 +295,35 @@ export function GuideCenterModal({
             </div>
           </aside>
 
-          {/* Right Structured Reader */}
+          {/* Right Visual-First Reader */}
           <section className="guide-reader" data-testid="guide-reader-panel">
+            {/* 1. Compact Header Hero */}
             <div className="guide-reader-hero">
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div className="guide-reader-eyebrow">
                   <BookOpen size={12} />
-                  <span>{isVi ? activeTopic.categoryVi : activeTopic.categoryEn}</span>
+                  <span>{activeTopic.category}</span>
                 </div>
                 <h3
                   style={{
-                    margin: '4px 0 6px',
+                    margin: '4px 0 4px',
                     fontSize: 19,
                     fontWeight: 800,
-                    color: 'var(--text-primary, #F8FAFC)',
+                    color: 'var(--text-primary)',
                     lineHeight: 1.25,
                   }}
                 >
-                  {isVi ? activeTopic.titleVi : activeTopic.titleEn}
+                  {activeTopic.title}
                 </h3>
                 <p
                   style={{
                     margin: 0,
-                    fontSize: 13,
-                    color: 'var(--text-secondary, #CBD5E1)',
-                    lineHeight: 1.5,
+                    fontSize: 12.5,
+                    color: 'var(--text-secondary)',
+                    lineHeight: 1.45,
                   }}
                 >
-                  {isVi ? activeTopic.summaryVi : activeTopic.summaryEn}
+                  {activeTopic.summary}
                 </p>
               </div>
 
@@ -305,13 +340,7 @@ export function GuideCenterModal({
                   >
                     <Play size={13} />
                     <span>
-                      {walkthroughDone
-                        ? isVi
-                          ? 'Chạy lại Cầm tay chỉ việc'
-                          : 'Replay Live Walkthrough'
-                        : isVi
-                        ? 'Bắt đầu Cầm tay chỉ việc'
-                        : 'Start Live Walkthrough'}
+                      {walkthroughDone ? ui.replayWalkthrough : ui.startWalkthrough}
                     </span>
                   </button>
                 )}
@@ -323,46 +352,24 @@ export function GuideCenterModal({
                     data-testid={`guide-watch-video-${activeTopic.relatedGlossaryConcept}`}
                     onClick={() => onOpenGlossaryVideo(activeTopic.relatedGlossaryConcept!)}
                   >
-                    <Film size={13} color="#38BDF8" />
-                    <span>
-                      {isVi ? 'Xem Video Minh họa' : 'Watch Concept Video'}
-                    </span>
+                    <Film size={13} color="var(--status-info-text)" />
+                    <span>{ui.watchConceptVideo}</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* What It Does + Why It Matters */}
-            <div className="guide-two-col">
-              <div className="guide-card">
-                <div className="guide-card-title">
-                  <Sparkles size={13} color="#38BDF8" />
-                  <span>{isVi ? 'Hệ thống này làm gì?' : 'What It Does'}</span>
-                </div>
-                <p className="guide-card-copy">
-                  {isVi ? activeTopic.whatItDoesVi : activeTopic.whatItDoesEn}
-                </p>
-              </div>
+            {/* 2. Primary Interactive Visual Stage */}
+            <GuideTopicVisual topicId={activeTopic.id} locale={locale} />
 
-              <div className="guide-card">
-                <div className="guide-card-title">
-                  <ShieldCheck size={13} color="#4ADE80" />
-                  <span>{isVi ? 'Vì sao quan trọng?' : 'Why It Matters'}</span>
-                </div>
-                <p className="guide-card-copy">
-                  {isVi ? activeTopic.whyItMattersVi : activeTopic.whyItMattersEn}
-                </p>
-              </div>
-            </div>
-
-            {/* Step-by-Step Workflow */}
-            <div className="guide-card">
+            {/* 3. Scannable Quick Steps */}
+            <div className="guide-card guide-quick-steps">
               <div className="guide-card-title">
-                <Compass size={13} color="#4ADE80" />
-                <span>{isVi ? 'Quy trình từng bước' : 'Step-by-Step Workflow'}</span>
+                <Compass size={13} color="var(--status-success-fg)" />
+                <span>{visual.chrome.quickStepsTitle}</span>
               </div>
               <ol className="guide-steps-list">
-                {steps.map((step, index) => (
+                {activeTopic.steps.map((step, index) => (
                   <li key={index} className="guide-step-row">
                     <span className="guide-step-num">{index + 1}</span>
                     <span>{step}</span>
@@ -371,44 +378,93 @@ export function GuideCenterModal({
               </ol>
             </div>
 
-            {/* Key Rules + Common Mistakes */}
-            <div className="guide-two-col">
-              <div className="guide-card">
-                <div className="guide-card-title">
-                  <CheckCircle2 size={13} color="var(--status-success-fg)" />
-                  <span>{isVi ? 'Quy tắc cốt lõi' : 'Key Rules'}</span>
-                </div>
-                <ul className="guide-bullet-list">
-                  {rules.map((rule, idx) => (
-                    <li key={idx}>{rule}</li>
-                  ))}
-                </ul>
-              </div>
+            {/* 4. Progressive Disclosure: Detailed Prose, Key Rules & Common Mistakes */}
+            <div className="guide-disclosure">
+              <button
+                type="button"
+                className="guide-disclosure-toggle"
+                data-testid="guide-details-toggle"
+                aria-expanded={detailsOpen}
+                aria-controls="guide-details-panel"
+                onClick={() => setDetailsOpen((prev) => !prev)}
+              >
+                <span className="guide-disclosure-toggle-main">
+                  <Sparkles size={13} color="var(--status-info-text)" />
+                  <span>
+                    {detailsOpen
+                      ? visual.chrome.moreDetailsHide
+                      : visual.chrome.moreDetailsShow}
+                  </span>
+                </span>
+                <span className="guide-disclosure-toggle-meta">
+                  <span className="guide-disclosure-tag">{visual.chrome.advancedNoteTag}</span>
+                  {detailsOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </span>
+              </button>
 
-              <div className="guide-card guide-card-warn">
-                <div className="guide-card-title">
-                  <AlertTriangle size={13} color="var(--status-warning-fg)" />
-                  <span>{isVi ? 'Lỗi thường gặp cần tránh' : 'Common Mistakes to Avoid'}</span>
+              {detailsOpen && (
+                <div
+                  id="guide-details-panel"
+                  className="guide-disclosure-body"
+                  data-testid="guide-details-panel"
+                >
+                  <div className="guide-two-col">
+                    <div className="guide-card">
+                      <div className="guide-card-title">
+                        <Sparkles size={13} color="var(--status-info-text)" />
+                        <span>{ui.whatItDoesHeading}</span>
+                      </div>
+                      <p className="guide-card-copy">{activeTopic.whatItDoes}</p>
+                    </div>
+
+                    <div className="guide-card">
+                      <div className="guide-card-title">
+                        <ShieldCheck size={13} color="var(--status-success-fg)" />
+                        <span>{ui.whyItMattersHeading}</span>
+                      </div>
+                      <p className="guide-card-copy">{activeTopic.whyItMatters}</p>
+                    </div>
+                  </div>
+
+                  <div className="guide-two-col">
+                    <div className="guide-card">
+                      <div className="guide-card-title">
+                        <CheckCircle2 size={13} color="var(--status-success-fg)" />
+                        <span>{ui.rulesHeading}</span>
+                      </div>
+                      <ul className="guide-bullet-list">
+                        {activeTopic.rules.map((rule, idx) => (
+                          <li key={idx}>{rule}</li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <div className="guide-card guide-card-warn">
+                      <div className="guide-card-title">
+                        <AlertTriangle size={13} color="var(--status-warning-fg)" />
+                        <span>{ui.mistakesHeading}</span>
+                      </div>
+                      <ul className="guide-bullet-list">
+                        {activeTopic.mistakes.map((mistake, idx) => (
+                          <li key={idx}>{mistake}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
                 </div>
-                <ul className="guide-bullet-list">
-                  {mistakes.map((mistake, idx) => (
-                    <li key={idx}>{mistake}</li>
-                  ))}
-                </ul>
-              </div>
+              )}
             </div>
 
-            {/* Related Topics */}
+            {/* 5. Related Topics */}
             {activeTopic.relatedTopics.length > 0 && (
-              <div className="guide-card">
+              <div className="guide-related-bar">
                 <div className="guide-card-title">
-                  <ArrowRight size={13} color="#38BDF8" />
-                  <span>{isVi ? 'Chủ đề liên quan' : 'Related Topics'}</span>
+                  <ArrowRight size={13} color="var(--status-info-text)" />
+                  <span>{ui.relatedTopicsHeading}</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                <div className="guide-related-links">
                   {activeTopic.relatedTopics.map((relId) => {
-                    const rel = GUIDE_TOPIC_MAP[relId];
-                    if (!rel) return null;
+                    const rel = getLocalizedGuideTopic(relId, locale);
                     return (
                       <button
                         key={relId}
@@ -416,7 +472,7 @@ export function GuideCenterModal({
                         className="btn btn-outline btn-sm"
                         onClick={() => setSelectedTopicId(relId)}
                       >
-                        <span>{isVi ? rel.titleVi : rel.titleEn}</span>
+                        <span>{rel.title}</span>
                         <ArrowRight size={12} />
                       </button>
                     );
@@ -431,3 +487,4 @@ export function GuideCenterModal({
     document.body
   );
 }
+

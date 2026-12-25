@@ -1,6 +1,6 @@
 # AI Factory Simulator — Phase 0 Technical Audit & Target Architecture
 
-**Project:** `d:\Vibe code Simulator` (`idle-vibe-code-simulator` v0.1.0)
+**Project:** `<REPO_ROOT>` (`idle-vibe-code-simulator` v0.1.0)
 **Date:** 2026-12-06
 **Audit Scope:** Full codebase (`src/engine/*`, `src/data/*`, `src/types/*`, `src/components/*`, `src/scene/*`, `src/i18n/*`) prior to Phase 1 AI Core implementation.
 

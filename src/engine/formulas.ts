@@ -1,3 +1,4 @@
+import { getEffectiveWeeklyExpenses, isDemoEdition } from '../core/demo';
 import { BALANCE } from '../config/balance';
 import {
   applyXpToSkillState,
@@ -564,9 +565,14 @@ export function computeWeeklyLivingExpenses(
   channelHosting: number;
   total: number;
 } {
-  const { food, internet, equipment } = BALANCE.weeklyExpenses;
+  const effExpenses = getEffectiveWeeklyExpenses();
+  const { food, internet, equipment } = effExpenses;
   const stageRent = getWorldStageSpec(worldStage).weeklyRent;
-  const rent = worldStage ? stageRent : BALANCE.weeklyExpenses.rent;
+  const rent = worldStage
+    ? isDemoEdition()
+      ? Math.min(stageRent, effExpenses.rent)
+      : stageRent
+    : effExpenses.rent;
   const aiPlan = AI_PLANS[aiPlanId].weeklyCost;
   const channelHosting = publishedProducts.reduce(
     (sum, p) => sum + DISTRIBUTION_CHANNELS[p.channelId].weeklyHostingCost,

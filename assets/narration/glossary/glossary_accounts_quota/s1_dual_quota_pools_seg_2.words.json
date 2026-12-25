@@ -1,0 +1,74 @@
+{
+  "segmentId": "s1_dual_quota_pools_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "cb20e183435219c7",
+  "text": "If either pool empties, calls pause cleanly until the reset timer replenishes capacity.",
+  "durationSec": 6.216,
+  "words": [
+    {
+      "text": "If",
+      "offset_s": 0.1,
+      "dur_s": 0.1875
+    },
+    {
+      "text": "either",
+      "offset_s": 0.3,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "pool",
+      "offset_s": 0.575,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "empties",
+      "offset_s": 0.95,
+      "dur_s": 0.475
+    },
+    {
+      "text": "calls",
+      "offset_s": 1.6,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "pause",
+      "offset_s": 1.95,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "cleanly",
+      "offset_s": 2.325,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "until",
+      "offset_s": 2.775,
+      "dur_s": 0.3
+    },
+    {
+      "text": "the",
+      "offset_s": 3.0875,
+      "dur_s": 0.1
+    },
+    {
+      "text": "reset",
+      "offset_s": 3.2,
+      "dur_s": 0.45
+    },
+    {
+      "text": "timer",
+      "offset_s": 3.6625,
+      "dur_s": 0.325
+    },
+    {
+      "text": "replenishes",
+      "offset_s": 4.0,
+      "dur_s": 0.6
+    },
+    {
+      "text": "capacity",
+      "offset_s": 4.6125,
+      "dur_s": 0.725
+    }
+  ]
+}

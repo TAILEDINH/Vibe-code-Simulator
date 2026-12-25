@@ -1,0 +1,64 @@
+{
+  "segmentId": "s2_general_intelligence_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "20369d197422cb25",
+  "text": "Artificial General Intelligence targets fluid reasoning, continual learning, and novel transfer.",
+  "durationSec": 6.528,
+  "words": [
+    {
+      "text": "Artificial",
+      "offset_s": 0.1,
+      "dur_s": 0.6125
+    },
+    {
+      "text": "General",
+      "offset_s": 0.725,
+      "dur_s": 0.375
+    },
+    {
+      "text": "Intelligence",
+      "offset_s": 1.1125,
+      "dur_s": 0.6375
+    },
+    {
+      "text": "targets",
+      "offset_s": 1.7625,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "fluid",
+      "offset_s": 2.1875,
+      "dur_s": 0.35
+    },
+    {
+      "text": "reasoning",
+      "offset_s": 2.55,
+      "dur_s": 0.5
+    },
+    {
+      "text": "continual",
+      "offset_s": 3.2875,
+      "dur_s": 0.575
+    },
+    {
+      "text": "learning",
+      "offset_s": 3.875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "and",
+      "offset_s": 4.4875,
+      "dur_s": 0.15
+    },
+    {
+      "text": "novel",
+      "offset_s": 4.65,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "transfer",
+      "offset_s": 5.0,
+      "dur_s": 0.65
+    }
+  ]
+}

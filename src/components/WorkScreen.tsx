@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
 import {
   BatteryCharging,
@@ -10,6 +11,7 @@ import {
   Moon,
   Receipt,
 } from 'lucide-react';
+import { getEffectiveJobBasePay } from '../core/demo';
 import { BALANCE } from '../config/balance';
 import { JOBS } from '../data/jobs';
 import { computeWeeklyLivingExpenses } from '../engine/formulas';
@@ -33,7 +35,7 @@ interface WorkScreenProps {
 export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps) {
   const [jobCategory, setJobCategory] = useState<JobCategory | 'all'>('all');
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const workHours = isWorkAcceptanceOpenAt(state.gameClock.simEpochMs);
   const clockLabel = `${String(workHours.hour).padStart(2, '0')}:${String(workHours.minute).padStart(2, '0')}`;
   const activePlayerTask =
@@ -82,7 +84,7 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
       state.calendar.hoursRemaining >= job.hoursCost &&
       state.calendar.energy >= job.energyCost;
     const locJob = d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs];
-    const payStr = formatCurrency(job.basePay, state.locale);
+    const payStr = formatCurrency(getEffectiveJobBasePay(job.basePay), state.locale);
     const locMode = job.locationMode ?? 'home';
     const locationBadge =
       locMode === 'cafe'
@@ -142,12 +144,9 @@ export function WorkScreen({ state, onDoJob, onRest, onEndDay }: WorkScreenProps
               +{payStr}
             </span>
           </div>
-          <h3 style={{ margin: '7px 0 4px', fontSize: 14.5, fontWeight: 800 }}>
+          <h3 style={{ margin: '8px 0 0', fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)' }}>
             {locJob?.title ?? job.title}
           </h3>
-          <p style={{ margin: 0, fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-            {locJob?.desc ?? job.description}
-          </p>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

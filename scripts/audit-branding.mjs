@@ -65,7 +65,9 @@ const TARGET_FILES_AND_DIRS = [
   'index.html',
   'src/i18n/en.ts',
   'src/i18n/vi.ts',
-  'src/core/guide/guideCatalog.ts',
+  'src/i18n/ui.ts',
+  'src/i18n/locales',
+  'src/core/guide',
   'src/data/worldProgression.ts',
   'src/core/academy/mediaCatalog.ts',
   'src/core/academy/curriculum.ts',
@@ -178,23 +180,28 @@ for (const pid of providerIds) {
 }
 
 if (checkDist) {
-  const distDir = path.join(ROOT, 'dist');
-  if (!fs.existsSync(distDir)) {
-    violations.push('dist/ directory does not exist (run npm run build first)');
+  const candidateDistDirs = ['dist', 'dist-demo'].filter((d) =>
+    fs.existsSync(path.join(ROOT, d))
+  );
+  if (candidateDistDirs.length === 0) {
+    violations.push('Neither dist/ nor dist-demo/ exists (run npm run build first)');
   } else {
-    if (fs.existsSync(path.join(distDir, 'assets', 'aistudio'))) {
-      violations.push('dist/assets/aistudio still exists in production bundle!');
-    }
-    for (const rel of walkFiles('dist')) {
-      if (!/\.(html|json|vtt)$/i.test(rel)) continue;
-      const lines = fs.readFileSync(path.join(ROOT, rel), 'utf8').split(/\r?\n/);
-      lines.forEach((line, idx) => {
-        for (const pat of FORBIDDEN_BRAND_PATTERNS) {
-          if (pat.test(line)) {
-            violations.push(`${rel}:${idx + 1} [DIST_FORBIDDEN_BRAND ${pat}] ${line.trim()}`);
+    for (const relDir of candidateDistDirs) {
+      const absDist = path.join(ROOT, relDir);
+      if (fs.existsSync(path.join(absDist, 'assets', 'aistudio'))) {
+        violations.push(`${relDir}/assets/aistudio still exists in production bundle!`);
+      }
+      for (const rel of walkFiles(relDir)) {
+        if (!/\.(html|json|vtt)$/i.test(rel)) continue;
+        const lines = fs.readFileSync(path.join(ROOT, rel), 'utf8').split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          for (const pat of FORBIDDEN_BRAND_PATTERNS) {
+            if (pat.test(line)) {
+              violations.push(`${rel}:${idx + 1} [DIST_FORBIDDEN_BRAND ${pat}] ${line.trim()}`);
+            }
           }
-        }
-      });
+        });
+      }
     }
   }
 }

@@ -3,7 +3,8 @@ import {
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
-import type { ProjectSetupConfig } from '../core/projects';
+import type { ProjectSetupConfig, StudioIdeaCategory } from '../core/projects';
+import type { MarketResearchDepth } from '../core/economy/types';
 import { getDict } from '../i18n';
 import { formatCompactTokens } from '../i18n/format';
 import {
@@ -16,6 +17,11 @@ import {
   SkillId,
 } from '../types/game';
 import { StudioProjectsPanel } from './StudioProjectsPanel';
+import {
+  formatComboForDisplay,
+  getEffectivePrimaryCombo,
+  shortcutManager,
+} from '../core/shortcuts';
 
 interface DevelopmentScreenProps {
   state: GameState;
@@ -52,6 +58,7 @@ interface DevelopmentScreenProps {
     targetAccountId: string,
     newModelId?: string
   ) => void;
+  onCancelStudioProject?: (projectId: string) => void;
   onWaitForQuotaReset?: (projectId: string) => void;
   onRefreshAiAccountStatus?: (accountId: string) => void;
   onTopUpApiCredits?: (accountId: string, amountUsd: number) => void;
@@ -59,15 +66,27 @@ interface DevelopmentScreenProps {
     accountId: string,
     settings: {
       monthlyBudgetUsd?: number | null;
+      creditOveragesEnabled?: boolean;
       autoRechargeEnabled?: boolean;
       autoRechargeThresholdUsd?: number;
       autoRechargeAmountUsd?: number;
     }
   ) => void;
   onFastForward?: (simMinutes: number) => void;
+  isTimeLapseActive?: boolean;
   onOpenMyProducts?: () => void;
   onOpenAcademyConcept?: (conceptId: string) => void;
   focusedProjectId?: string | null;
+  onFocusProject?: (projectId: string | null) => void;
+  onStartMarketResearch?: (params: {
+    productCategoryId: StudioIdeaCategory;
+    industryId: string;
+    regionId: string;
+    segmentId: string;
+    depth: MarketResearchDepth;
+  }) => void;
+  onCancelMarketResearch?: (reportId: string) => void;
+  onConfirmResearchProductName?: (reportId: string, productName: string) => void;
 }
 
 export function DevelopmentScreen({
@@ -79,14 +98,20 @@ export function DevelopmentScreen({
   onLaunchStudioProject,
   onSubmitHumanGate,
   onSwitchProjectAccount,
+  onCancelStudioProject,
   onWaitForQuotaReset,
   onRefreshAiAccountStatus,
   onTopUpApiCredits,
   onUpdateApiBillingSettings,
   onFastForward,
+  isTimeLapseActive = false,
   onOpenMyProducts,
   onOpenAcademyConcept,
   focusedProjectId,
+  onFocusProject,
+  onStartMarketResearch,
+  onCancelMarketResearch,
+  onConfirmResearchProductName,
 }: DevelopmentScreenProps) {
   const d = getDict(state.locale);
   const resolvedView: 'studio_ideas' | 'studio_projects' =
@@ -115,6 +140,7 @@ export function DevelopmentScreen({
             className={`btn btn-sm ${
               resolvedView === 'studio_ideas' ? 'btn-secondary' : 'btn-outline'
             }`}
+            title={`${d.subtabs.studioIdeas} (${formatComboForDisplay(getEffectivePrimaryCombo('project.tab_ideas', shortcutManager.getOverrides()))})`}
             onClick={() => onChangeView('studio_ideas')}
           >
             <Sparkles size={13} />
@@ -125,6 +151,7 @@ export function DevelopmentScreen({
             className={`btn btn-sm ${
               resolvedView === 'studio_projects' ? 'btn-secondary' : 'btn-outline'
             }`}
+            title={`${d.subtabs.studioProjects} (${formatComboForDisplay(getEffectivePrimaryCombo('project.tab_active', shortcutManager.getOverrides()))})`}
             onClick={() => onChangeView('studio_projects')}
           >
             <Bot size={13} />
@@ -165,6 +192,7 @@ export function DevelopmentScreen({
         state={state}
         mode={resolvedView}
         focusedProjectId={focusedProjectId}
+        onFocusProject={onFocusProject}
         onLaunchProject={(setup) => onLaunchStudioProject?.(setup)}
         onSubmitHumanGate={(projectId, optionId) =>
           onSubmitHumanGate?.(projectId, optionId)
@@ -172,15 +200,20 @@ export function DevelopmentScreen({
         onSwitchProjectAccount={(projectId, targetAccountId, newModelId) =>
           onSwitchProjectAccount?.(projectId, targetAccountId, newModelId)
         }
+        onCancelProject={onCancelStudioProject}
         onWaitForQuotaReset={(projectId) => onWaitForQuotaReset?.(projectId)}
         onRefreshAiAccountStatus={onRefreshAiAccountStatus}
         onTopUpApiCredits={onTopUpApiCredits}
         onUpdateApiBillingSettings={onUpdateApiBillingSettings}
         onFastForward={(mins) => onFastForward?.(mins)}
+        isTimeLapseActive={isTimeLapseActive}
         onOpenAiWindow={onOpenAiWindow}
         onSwitchMode={onChangeView}
         onOpenMyProducts={onOpenMyProducts}
         onOpenAcademyConcept={onOpenAcademyConcept}
+        onStartMarketResearch={onStartMarketResearch}
+        onCancelMarketResearch={onCancelMarketResearch}
+        onConfirmResearchProductName={onConfirmResearchProductName}
       />
     </div>
   );

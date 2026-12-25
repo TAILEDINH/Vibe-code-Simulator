@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import {
   PROVIDER_REGISTRY,
   evaluateRouterDiagnostics,
@@ -35,7 +36,7 @@ export function RouterNetworkDiagram({
   clockMs,
   locale,
 }: RouterNetworkDiagramProps) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const diag = evaluateRouterDiagnostics(aiCore, clockMs);
   const routerActive = diag.automatic;
   const routerHealthy = diag.status === 'active';

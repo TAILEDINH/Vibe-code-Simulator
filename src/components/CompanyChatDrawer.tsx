@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getModelDisplayName } from '../core/ai';
 import {
@@ -111,7 +112,7 @@ export const CompanyChatDrawer: React.FC<CompanyChatDrawerProps> = ({
   onOpenProductRegistry,
   onOpenProjectWorkspace,
 }) => {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const [draftText, setDraftText] = useState('');
   const [linkedProposalId, setLinkedProposalId] = useState<string | null>(null);
   const [visibleLimit, setVisibleLimit] = useState(40);

@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../i18n/locales';
 import { useState } from 'react';
 import { Building2, CheckCircle2, Cpu, Home, Lock, Server, Sparkles, Wrench } from 'lucide-react';
 import {
@@ -7,6 +8,11 @@ import {
   getAggregateQuotaSummary,
   getEffectiveQuotaClockMs,
 } from '../core/ai';
+import {
+  DEMO_UNAVAILABLE_LABEL,
+  isDemoEdition,
+  isDemoWorldStageAllowed,
+} from '../core/demo';
 import { UPGRADES } from '../data/upgrades';
 import {
   VIRTUAL_STUDIO_STAGES,
@@ -59,7 +65,7 @@ export function StudioInfraPanel({
   const [tab, setTab] = useState<'expansion' | 'virtual' | 'upgrades' | 'infrastructure'>('expansion');
   const [upgCategory, setUpgCategory] = useState<UpgradeCategoryFilter>('all');
   const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
 
   const currentStage = getWorldStageSpec(state.worldStage);
   const nextStage = getNextWorldStage(state.worldStage);
@@ -114,22 +120,21 @@ export function StudioInfraPanel({
         }}
       >
         <div>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-info)' }}>
-            {isVi ? 'QUY MÔ HIỆN TẠI' : 'CURRENT FACILITY STAGE'} • Stage {currentStage.index}/7
+          <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-tertiary)', letterSpacing: '0.04em', marginBottom: 4 }}>
+            {isVi ? 'QUY MÔ HIỆN TẠI' : 'CURRENT FACILITY STAGE'} · Stage {currentStage.index}/7
           </div>
           <strong style={{ fontSize: 15, color: 'var(--text-primary)' }}>
             {isVi ? currentStage.nameVi : currentStage.nameEn}
           </strong>
-          <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-            {isVi ? currentStage.subtitleVi : currentStage.subtitleEn}
-          </div>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <span className="pill pill-teal mono">
             {isVi ? `Tối đa ${worldBonuses.maxConcurrentProjects} dự án` : `Max ${worldBonuses.maxConcurrentProjects} projects`}
           </span>
           <span className="pill mono">
-            {isVi ? `Thuê $${bills.rent}/tuần` : `Rent $${bills.rent}/wk`}
+            {isVi
+              ? `Thuê ${formatCurrency(bills.rent, state.locale)}/tuần`
+              : `Rent ${formatCurrency(bills.rent, state.locale)}/wk`}
           </span>
           <span className="pill pill-amber mono">
             {isVi ? `Doanh thu x${worldBonuses.revenueMultiplier}` : `Rev x${worldBonuses.revenueMultiplier}`}
@@ -196,9 +201,6 @@ export function StudioInfraPanel({
                         {formatCurrency(nextStage.unlockCost, state.locale)}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {isVi ? nextStage.descriptionVi : nextStage.descriptionEn}
-                    </p>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {(isVi ? nextStage.unlockedFeaturesVi : nextStage.unlockedFeaturesEn).map((feat) => (
                         <span key={feat} className="pill pill-sage" style={{ fontSize: 11 }}>
@@ -221,26 +223,38 @@ export function StudioInfraPanel({
                         {unmet.join(' • ')}
                       </div>
                     )}
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
-                      disabled={!check.canUnlock || !onUpgradeWorldStage}
-                      onClick={() => onUpgradeWorldStage?.(nextStage.id)}
-                    >
-                      <Sparkles size={13} />
-                      {check.canUnlock
-                        ? `${isVi ? 'Mở rộng lên Giai đoạn' : 'Expand to Stage'} ${nextStage.index} (${formatCurrency(nextStage.unlockCost, state.locale)})`
-                        : isVi
-                        ? 'Chưa đủ điều kiện mở rộng'
-                        : 'Requirements not met yet'}
-                    </button>
+                    {(() => {
+                      const stageDemoLocked =
+                        isDemoEdition() && !isDemoWorldStageAllowed(nextStage.id);
+                      return (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={stageDemoLocked || !check.canUnlock || !onUpgradeWorldStage}
+                          style={stageDemoLocked ? { cursor: 'not-allowed', opacity: 0.65 } : undefined}
+                          onClick={() => {
+                            if (stageDemoLocked) return;
+                            onUpgradeWorldStage?.(nextStage.id);
+                          }}
+                        >
+                          <Sparkles size={13} />
+                          {stageDemoLocked
+                            ? DEMO_UNAVAILABLE_LABEL
+                            : check.canUnlock
+                            ? `${isVi ? 'Mở rộng lên Giai đoạn' : 'Expand to Stage'} ${nextStage.index} (${formatCurrency(nextStage.unlockCost, state.locale)})`
+                            : isVi
+                            ? 'Chưa đủ điều kiện mở rộng'
+                            : 'Requirements not met yet'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 );
               })()}
             </div>
           )}
 
-          <div className="grid-2" style={{ gap: 10 }}>
+          <div className="grid-2" style={{ gap: 14 }}>
             {WORLD_STAGES.map((stage) => {
               const isCurrent = stage.id === currentStage.id;
               const isUnlocked = stage.index <= currentStage.index;
@@ -261,18 +275,18 @@ export function StudioInfraPanel({
                       ? 'var(--action-primary-border)'
                       : isUnlocked
                       ? 'var(--border-strong)'
-                      : 'var(--border-soft)',
-                    opacity: isUnlocked || stage.index === currentStage.index + 1 ? 1 : 0.85,
+                      : 'var(--border-subtle)',
+                    opacity: isUnlocked || stage.index === currentStage.index + 1 ? 1 : 0.88,
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
-                    gap: 6,
-                    padding: 11,
+                    gap: 10,
+                    padding: '14px 16px',
                   }}
                 >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontSize: 13 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <strong style={{ fontSize: 13.5, color: 'var(--text-primary)' }}>
                         {isVi ? stage.nameVi : stage.nameEn}
                       </strong>
                       {isCurrent ? (
@@ -284,23 +298,26 @@ export function StudioInfraPanel({
                           <CheckCircle2 size={10} /> {isVi ? 'Đã qua' : 'Completed'}
                         </span>
                       ) : (
-                        <span className="pill mono" style={{ fontSize: 10 }}>
+                        <span className="pill mono" style={{ fontSize: 10.5, color: 'var(--text-primary)' }}>
                           {formatCurrency(stage.unlockCost, state.locale)}
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--status-info-text)', marginTop: 2 }}>
-                      {isVi ? stage.subtitleVi : stage.subtitleEn}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
-                      {isVi
-                        ? `Dự án song song: ${stage.maxConcurrentProjects} • +${stage.bonusAccountSlots} Slot AI • Thuê $${stage.weeklyRent}/tuần`
-                        : `Concurrent: ${stage.maxConcurrentProjects} • +${stage.bonusAccountSlots} AI Slots • Rent $${stage.weeklyRent}/wk`}
+                    <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <span>{isVi ? `Dự án: ${stage.maxConcurrentProjects}` : `Projects: ${stage.maxConcurrentProjects}`}</span>
+                      <span>+{stage.bonusAccountSlots} AI</span>
+                      <span>{formatCurrency(stage.weeklyRent, state.locale)}/{isVi ? 'tuần' : 'wk'}</span>
                     </div>
                   </div>
-                  {!isUnlocked && (
-                    <div style={{ fontSize: 10.5, color: check.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
-                      {check.canUnlock ? (
+                  {!isUnlocked && (() => {
+                    const stageDemoLocked = isDemoEdition() && !isDemoWorldStageAllowed(stage.id);
+                    return (
+                    <div style={{ fontSize: 10.5, color: stageDemoLocked ? 'var(--status-warning-text)' : check.canUnlock ? 'var(--status-success-text)' : 'var(--status-warning-text)' }}>
+                      {stageDemoLocked ? (
+                        <span className="pill pill-amber mono" style={{ fontSize: 9.5, fontWeight: 800 }}>
+                          {DEMO_UNAVAILABLE_LABEL}
+                        </span>
+                      ) : check.canUnlock ? (
                         <button
                           type="button"
                           className="btn btn-primary btn-sm"
@@ -316,7 +333,8 @@ export function StudioInfraPanel({
                         </>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -385,9 +403,6 @@ export function StudioInfraPanel({
                         {formatCurrency(nextVirtualStage.unlockCost, state.locale)}
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
-                      {isVi ? nextVirtualStage.descriptionVi : nextVirtualStage.descriptionEn}
-                    </p>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {nextVirtualStage.departments.map((dept) => (
                         <span
@@ -491,10 +506,7 @@ export function StudioInfraPanel({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--status-info-text)', marginTop: 4 }}>
-                      {isVi ? vStage.subtitleVi : vStage.subtitleEn}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 5, lineHeight: 1.45 }}>
+                    <div style={{ fontSize: 11.5, color: 'var(--text-tertiary)', marginTop: 8, lineHeight: 1.45 }}>
                       {vStage.departments.map((dItem) => (isVi ? dItem.nameVi : dItem.nameEn)).join(' · ')}
                     </div>
                   </div>
@@ -618,12 +630,9 @@ export function StudioInfraPanel({
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--status-success-text)', marginTop: 4 }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--status-success-text)', marginTop: 6 }}>
                       {locUpg.effect}
                     </div>
-                    <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', margin: '5px 0 0', lineHeight: 1.45 }}>
-                      {locUpg.desc}
-                    </p>
                   </div>
 
                   {!owned && (

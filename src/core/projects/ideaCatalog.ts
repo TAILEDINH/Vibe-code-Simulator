@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import type { TaskCategory } from '../ai/types';
 
 export type StudioIdeaCategory =
@@ -65,9 +67,9 @@ export interface LocalizedIdeaTemplate {
 
 export function getLocalizedDesignDirection(
   dir: DesignDirectionOption,
-  locale: 'en' | 'vi'
+  locale: Locale
 ): LocalizedDesignDirection {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   return {
     id: dir.id,
     label: isVi ? dir.label : dir.labelEn,
@@ -79,9 +81,9 @@ export function getLocalizedDesignDirection(
 
 export function getLocalizedIdeaTemplate(
   template: StudioIdeaTemplate,
-  locale: 'en' | 'vi'
+  locale: Locale
 ): LocalizedIdeaTemplate {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   return {
     id: template.id,
     title: isVi ? template.title : template.titleEn,

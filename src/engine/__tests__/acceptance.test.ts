@@ -25,7 +25,7 @@ import { SKILL_ORDER } from '../../data/skills';
 describe('First-Week Pacing & 20-Step Acceptance Scenario (Vietnamese Default)', () => {
   it('progresses coherently through guided objectives, survival, 5h AI quota, UI/UX, Build, Test/Debug, Deploy Prep, 0-user launch, marketing, learning, and Project #2', () => {
     let state = createInitialState(1_000_000);
-    expect(state.locale).toBe('vi');
+    expect(state.locale).toBe('vi-VN');
     expect(state.money).toBe(120);
     expect(getCurrentObjective(state).stepIndex).toBe(1);
 

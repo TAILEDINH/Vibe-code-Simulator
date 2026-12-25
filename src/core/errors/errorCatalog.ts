@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { formatCompactTokens, formatCurrency, formatUsdCost } from '../../i18n/format';
 import type { Locale } from '../../i18n/types';
 import type {
@@ -22,7 +23,7 @@ export function getSuggestedActionLabel(
   action: SuggestedResolutionAction,
   locale: Locale
 ): string | undefined {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   switch (action) {
     case 'adjust_development_budget':
       return isVi ? 'Điều chỉnh Ngân sách Dự án' : 'Adjust Development Budget';
@@ -75,7 +76,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'review_upgrade_scope',
     localizationKey: 'errors.development.project_budget_too_low',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       const shortfall =
@@ -134,7 +135,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_development',
     localizationKey: 'errors.upgrade.already_in_progress',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const label = issue?.entityLabel ? ` "${issue.entityLabel}"` : '';
       return {
         title: isVi ? 'Đang có bản nâng cấp chạy' : 'Upgrade Already In Progress',
@@ -144,6 +145,31 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
         resolution: isVi
           ? 'Hoàn thành hoặc hủy dự án nâng cấp hiện tại trong mục Phát triển trước khi tạo bản nâng cấp mới.'
           : 'Complete or cancel the current upgrade in Development before starting another upgrade.',
+      };
+    },
+  },
+
+  redundant_upgrade_no_change: {
+    code: 'redundant_upgrade_no_change',
+    owningSystem: 'products.upgrade',
+    actualCause: 'Requested upgrade repeats the previous upgrade scope with no open bugs, no new features, and no newly learned competencies.',
+    resourceCategory: 'product_state',
+    budgetCategory: 'none',
+    severity: 'warning',
+    suggestedAction: 'review_upgrade_scope',
+    secondaryAction: 'open_academy',
+    localizationKey: 'errors.upgrade.redundant_no_change',
+    format: (locale, issue) => {
+      const isVi = isVietnameseLocale(locale);
+      const label = issue?.entityLabel ? ` "${issue.entityLabel}"` : '';
+      return {
+        title: isVi ? 'Bản cập nhật chưa có thay đổi thực tế' : 'No New Improvement Selected',
+        reason: isVi
+          ? `Sản phẩm${label} không còn lỗi mở nào cho phạm vi này và bạn chưa thêm tính năng mới hay áp dụng kiến thức mới từ Học viện so với bản cập nhật liền trước.`
+          : `Product${label} has no remaining open issues for this scope and no new features or newly learned Academy skills compared to the previous update.`,
+        resolution: isVi
+          ? 'Chọn hạng mục cải tiến khác, thêm tính năng mới hoặc học thêm bài học mới trong Học viện AI trước khi cập nhật.'
+          : 'Select a different improvement focus, add a new feature, or complete a new Academy lesson before releasing another update.',
       };
     },
   },
@@ -158,7 +184,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_products',
     localizationKey: 'errors.upgrade.product_archived',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const label = issue?.entityLabel ? ` "${issue.entityLabel}"` : '';
       return {
         title: isVi ? 'Sản phẩm đã lưu trữ' : 'Product Is Archived',
@@ -182,7 +208,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_academy',
     localizationKey: 'errors.academy.prerequisite_incomplete',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const courseName = String(
         issue?.entityLabel ?? issue?.params?.courseName ?? (isVi ? 'khóa học yêu cầu' : 'required course')
       );
@@ -208,7 +234,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_academy',
     localizationKey: 'errors.academy.skill_level_required',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const skillName = String(issue?.entityLabel ?? issue?.params?.skillName ?? 'Skill');
       const req = issue?.requiredAmount ?? 1;
       const avail = issue?.availableAmount ?? 0;
@@ -234,7 +260,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'review_team_assignments',
     localizationKey: 'errors.development.max_concurrent_projects_reached',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const active = issue?.availableAmount;
       const max = issue?.requiredAmount;
       const stageName = issue?.ownerLabel;
@@ -265,7 +291,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'review_team_assignments',
     localizationKey: 'errors.development.no_agents_assigned',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chưa phân công Agent phát triển' : 'No Development Agents Assigned',
         reason: isVi
@@ -289,7 +315,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'review_team_assignments',
     localizationKey: 'errors.ai.account_concurrency_saturated',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const acct = issue?.ownerLabel ? ` "${issue.ownerLabel}"` : '';
       return {
         title: isVi ? 'Tài khoản AI đang quá tải song song' : 'Account Concurrency Capacity Full',
@@ -313,7 +339,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_development',
     localizationKey: 'errors.projects.not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Dự án' : 'Project Not Found',
         reason: isVi
@@ -336,7 +362,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.projects.not_paused',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Dự án không ở trạng thái tạm dừng' : 'Project Is Not Paused',
         reason: isVi
@@ -359,7 +385,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_development',
     localizationKey: 'errors.projects.not_completed',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Dự án chưa hoàn thành' : 'Project Not Completed Yet',
         reason: isVi
@@ -382,7 +408,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.projects.no_active_gate',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không có Cổng phê duyệt đang chờ' : 'No Pending Approval Gate',
         reason: isVi
@@ -405,7 +431,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_development',
     localizationKey: 'errors.projects.qa_failed_blocking_delivery',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Kiểm thử QA chưa đạt yêu cầu bàn giao' : 'QA Issues Block Release',
         reason: isVi
@@ -432,7 +458,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'open_marketing_management',
     localizationKey: 'errors.marketing.budget_insufficient',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const camp = issue?.entityLabel ? `"${issue.entityLabel}" ` : '';
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
@@ -478,7 +504,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'open_marketing_management',
     localizationKey: 'errors.marketing.monthly_limit_exceeded',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const camp = issue?.entityLabel ? `"${issue.entityLabel}" ` : '';
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
@@ -523,7 +549,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'adjust_marketing_budget',
     localizationKey: 'errors.marketing.per_campaign_limit_exceeded',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const camp = issue?.entityLabel ? `"${issue.entityLabel}" ` : '';
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
@@ -575,7 +601,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'adjust_operating_budget',
     localizationKey: 'errors.operations.daily_budget_exceeded',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -614,7 +640,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'adjust_operating_budget',
     localizationKey: 'errors.operations.monthly_budget_exceeded',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -653,7 +679,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'adjust_operating_budget',
     localizationKey: 'errors.operations.monthly_ai_limit_exceeded',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -692,7 +718,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'adjust_operating_budget',
     localizationKey: 'errors.finance.emergency_reserve_protected',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       const reserve = typeof issue?.params?.reserveUsd === 'number' ? issue.params.reserveUsd : undefined;
@@ -732,7 +758,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.finance.insufficient_company_cash',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -771,7 +797,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_marketing_management',
     localizationKey: 'errors.marketing.already_running',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chiến dịch đang chạy' : 'Campaign Already Running',
         reason: isVi
@@ -794,7 +820,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_marketing_management',
     localizationKey: 'errors.marketing.capacity_reached',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const cur = issue?.availableAmount;
       const max = issue?.requiredAmount;
       return {
@@ -824,7 +850,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_marketing_management',
     localizationKey: 'errors.operations.requires_manual_approval',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chờ phê duyệt Thủ công' : 'Awaiting Manual Approval',
         reason: isVi
@@ -847,7 +873,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_marketing_management',
     localizationKey: 'errors.operations.requires_gated_approval',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chờ duyệt xuất bản / chi tiêu' : 'Awaiting Publication or Spend Approval',
         reason: isVi
@@ -870,7 +896,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_products',
     localizationKey: 'errors.operations.team_exists',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Đội Vận hành đã tồn tại' : 'Operations Team Already Active',
         reason: isVi
@@ -893,7 +919,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_products',
     localizationKey: 'errors.operations.team_not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Đội Vận hành' : 'Operations Team Not Found',
         reason: isVi
@@ -916,7 +942,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.operations.task_not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Tác vụ Vận hành' : 'Operational Task Not Found',
         reason: isVi
@@ -939,7 +965,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_products',
     localizationKey: 'errors.products.not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Sản phẩm' : 'Product Not Found',
         reason: isVi
@@ -962,7 +988,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_products',
     localizationKey: 'errors.products.unavailable',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Sản phẩm không khả dụng' : 'Product Unavailable',
         reason: isVi
@@ -989,7 +1015,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.insufficient_prepaid_credits',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const acct = issue?.ownerLabel ? `"${issue.ownerLabel}" ` : '';
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
@@ -1030,7 +1056,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.monthly_spending_cap_reached',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const acct = issue?.ownerLabel ? `"${issue.ownerLabel}" ` : '';
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
@@ -1096,7 +1122,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.session_quota_exhausted',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -1146,7 +1172,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'wait_quota_reset',
     localizationKey: 'errors.ai.weekly_quota_exhausted',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -1234,7 +1260,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.context_window_exceeded',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Vượt Cửa sổ Ngữ cảnh Model' : 'Model Context Window Exceeded',
         reason: isVi
@@ -1257,7 +1283,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.max_output_exceeded',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Vượt Giới hạn Đầu ra Model' : 'Model Output Limit Exceeded',
         reason: isVi
@@ -1280,7 +1306,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'wait_quota_reset',
     localizationKey: 'errors.ai.rpm_limit_exceeded',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chạm Giới hạn Tốc độ Yêu cầu (RPM)' : 'Request Rate Limit Reached',
         reason: isVi
@@ -1303,7 +1329,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'wait_quota_reset',
     localizationKey: 'errors.ai.tpm_limit_exceeded',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chạm Giới hạn Thông lượng Token (TPM)' : 'Token Throughput Limit Reached',
         reason: isVi
@@ -1327,7 +1353,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.concurrency_limit_reached',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản đang chạy tối đa luồng' : 'Concurrent Request Limit Reached',
         reason: isVi
@@ -1351,7 +1377,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.cooldown_active',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản AI đang hồi tốc độ' : 'AI Account Cooling Down',
         reason: isVi
@@ -1374,7 +1400,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.account_not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Tài khoản AI' : 'AI Account Not Found',
         reason: isVi
@@ -1410,7 +1436,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'switch_ai_account',
     localizationKey: 'errors.ai.account_inactive',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản AI đang tạm tắt' : 'AI Account Inactive',
         reason: isVi
@@ -1446,7 +1472,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.account_removed',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản AI đã bị gỡ' : 'AI Account Removed',
         reason: isVi
@@ -1470,7 +1496,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'open_ai_billing',
     localizationKey: 'errors.ai.account_unavailable',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản AI không khả dụng' : 'AI Account Unavailable',
         reason: isVi
@@ -1493,7 +1519,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.subscription_inactive',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Gói AI chưa kích hoạt hoặc đã hết hạn' : 'AI Subscription Inactive',
         reason: isVi
@@ -1540,7 +1566,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.subscription_cancelled',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Gói AI đã bị hủy' : 'AI Subscription Cancelled',
         reason: isVi
@@ -1563,7 +1589,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.plan_not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Gói dịch vụ AI' : 'AI Plan Not Found',
         reason: isVi
@@ -1586,7 +1612,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.account_subscription_mismatch',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản và Gói AI không khớp' : 'Account and Subscription Mismatch',
         reason: isVi
@@ -1609,7 +1635,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.provider_mismatch',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Nhà cung cấp AI không khớp' : 'Provider Mismatch',
         reason: isVi
@@ -1632,7 +1658,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.routing_disabled',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Tài khoản đang tắt định tuyến tự động' : 'Automatic Routing Disabled',
         reason: isVi
@@ -1655,7 +1681,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.model_not_found',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không tìm thấy Mô hình AI' : 'AI Model Not Found',
         reason: isVi
@@ -1678,7 +1704,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.model_unavailable',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Mô hình AI tạm thời không khả dụng' : 'AI Model Unavailable',
         reason: isVi
@@ -1702,7 +1728,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     secondaryAction: 'open_ai_billing',
     localizationKey: 'errors.ai.model_not_permitted',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Gói AI không hỗ trợ Mô hình này' : 'Model Not Included in Plan',
         reason: isVi
@@ -1738,7 +1764,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.model_incompatible_select_model',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Cần chọn Mô hình tương thích' : 'Select a Compatible Model',
         reason: isVi
@@ -1761,7 +1787,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.retired_model',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Mô hình đã ngừng hỗ trợ' : 'Retired Model Selected',
         reason: isVi
@@ -1784,7 +1810,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.pricing_unverified',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Chưa xác minh Biểu phí Model' : 'Model Pricing Unverified',
         reason: isVi
@@ -1807,7 +1833,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'retry',
     localizationKey: 'errors.ai.duplicate_request',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Đã chặn Yêu cầu Trùng lặp' : 'Duplicate Request Prevented',
         reason: isVi
@@ -1830,7 +1856,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.ai.max_slots_reached',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Đã đạt Số khe Tài khoản Tối đa' : 'Maximum Account Slots Reached',
         reason: isVi
@@ -1865,7 +1891,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.account_capacity_full',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Hết khe Tài khoản AI' : 'AI Account Slots Full',
         reason: isVi
@@ -1888,7 +1914,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'retry',
     localizationKey: 'errors.ai.duplicate_account_id',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Trùng Mã Tài khoản' : 'Duplicate Account',
         reason: isVi
@@ -1911,7 +1937,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'retry',
     localizationKey: 'errors.finance.invalid_amount',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Số tiền không hợp lệ' : 'Invalid Amount',
         reason: isVi
@@ -1934,7 +1960,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_ai_billing',
     localizationKey: 'errors.ai.topup_failed',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Không thể nạp Tín dụng API' : 'API Credit Top-Up Failed',
         reason: isVi
@@ -1960,7 +1986,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.clock.player_activity_in_progress',
     format: (locale) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       return {
         title: isVi ? 'Founder đang bận việc khác' : 'Founder Already Busy',
         reason: isVi
@@ -1986,7 +2012,7 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.insufficient_money',
     format: (locale, issue) => {
-      const isVi = locale === 'vi';
+      const isVi = isVietnameseLocale(locale);
       const req = issue?.requiredAmount;
       const avail = issue?.availableAmount;
       if (typeof req === 'number' && typeof avail === 'number') {
@@ -2025,13 +2051,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.min_room_size_3x3',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Phòng quá nhỏ' : 'Room Too Small',
+      title: isVietnameseLocale(locale) ? 'Phòng quá nhỏ' : 'Room Too Small',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Phòng tối thiểu phải rộng từ 3×3 ô.'
           : 'Every office room must be at least 3×3 tiles.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Kéo vùng rộng tối thiểu 3×3 ô để tạo phòng.'
           : 'Drag an area of at least 3×3 tiles.',
     }),
@@ -2047,13 +2073,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.outside_unlocked_plot',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Ngoài khu vực đã mở khóa' : 'Outside Unlocked Plot',
+      title: isVietnameseLocale(locale) ? 'Ngoài khu vực đã mở khóa' : 'Outside Unlocked Plot',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vị trí chọn vượt ra ngoài phạm vi mặt bằng đã mở khóa.'
           : 'The target area extends outside your unlocked floor space.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đặt bên trong vùng sáng hoặc mở rộng mặt bằng trước.'
           : 'Place inside the unlocked boundary or expand your plot first.',
     }),
@@ -2069,13 +2095,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.room_collision',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Trùng vị trí phòng' : 'Room Overlap',
+      title: isVietnameseLocale(locale) ? 'Trùng vị trí phòng' : 'Room Overlap',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Khu vực chọn bị chồng lấn lên một phòng hiện có.'
           : 'The target area overlaps an existing room.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một khu vực trống không giao cắt phòng khác.'
           : 'Choose an empty space that does not overlap another room.',
     }),
@@ -2091,13 +2117,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.room_not_found',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không tìm thấy Phòng' : 'Room Not Found',
+      title: isVietnameseLocale(locale) ? 'Không tìm thấy Phòng' : 'Room Not Found',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Phòng bạn chọn không còn tồn tại trong sơ đồ văn phòng.'
           : 'The selected room could not be found in the floor plan.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một phòng khác trên bản đồ.'
           : 'Select an existing room on the map.',
     }),
@@ -2113,13 +2139,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.shrink_would_invalidate_furniture',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Nội thất bị vướng khi thu hẹp' : 'Furniture Blocks Room Resize',
+      title: isVietnameseLocale(locale) ? 'Nội thất bị vướng khi thu hẹp' : 'Furniture Blocks Room Resize',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Thu hẹp phòng sẽ khiến một số đồ đạc nằm ngoài ranh giới phòng.'
           : 'Shrinking this room would leave existing furniture outside its walls.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Di chuyển hoặc gỡ bớt đồ ở mép phòng trước khi thu hẹp.'
           : 'Move or remove furniture near the edge before resizing.',
     }),
@@ -2135,13 +2161,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.furniture_blocks_doorway',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Nội thất chắn cửa ra vào' : 'Furniture Blocks Doorway',
+      title: isVietnameseLocale(locale) ? 'Nội thất chắn cửa ra vào' : 'Furniture Blocks Doorway',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không thể đặt cửa tại vị trí đang có đồ đạc chắn ngang.'
           : 'Existing furniture blocks that doorway tile.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Di chuyển nội thất ra chỗ khác trước khi mở cửa.'
           : 'Move the furniture out of the way before placing the doorway.',
     }),
@@ -2157,13 +2183,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.split_leaves_room_too_small',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể chia phòng' : 'Cannot Split Room',
+      title: isVietnameseLocale(locale) ? 'Không thể chia phòng' : 'Cannot Split Room',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chia phòng ở vị trí này sẽ làm một nửa nhỏ hơn mức tối thiểu 3×3 ô.'
           : 'Splitting here would make one of the rooms smaller than 3×3 tiles.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Mở rộng phòng trước hoặc chọn vị trí chia ở giữa hơn.'
           : 'Expand the room first or split closer to the center.',
     }),
@@ -2179,13 +2205,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.rooms_must_share_full_aligned_edge',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể gộp hai phòng' : 'Rooms Cannot Be Merged',
+      title: isVietnameseLocale(locale) ? 'Không thể gộp hai phòng' : 'Rooms Cannot Be Merged',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Hai phòng phải tiếp giáp thẳng hàng trọn vẹn một cạnh mới có thể gộp.'
           : 'Both rooms must share a full aligned edge to merge cleanly.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Điều chỉnh kích thước để hai phòng khớp cạnh trước khi gộp.'
           : 'Align the edges of both rooms before merging.',
     }),
@@ -2201,13 +2227,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.cannot_demolish_last_room',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể phá phòng cuối cùng' : 'Cannot Demolish Final Room',
+      title: isVietnameseLocale(locale) ? 'Không thể phá phòng cuối cùng' : 'Cannot Demolish Final Room',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Trụ sở bắt buộc phải giữ lại ít nhất một phòng hoạt động.'
           : 'Your studio must keep at least one remaining room.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Xây thêm phòng mới trước nếu bạn muốn thay thế phòng này.'
           : 'Build another room first if you want to remove this one.',
     }),
@@ -2223,13 +2249,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.unknown_item',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Vật dụng không hợp lệ' : 'Unknown Build Item',
+      title: isVietnameseLocale(locale) ? 'Vật dụng không hợp lệ' : 'Unknown Build Item',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không tìm thấy vật dụng này trong danh mục xây dựng.'
           : 'This item could not be found in the office catalog.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một vật dụng khác từ thanh công cụ xây dựng.'
           : 'Select another item from the build toolbar.',
     }),
@@ -2245,13 +2271,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.invalid_rotation',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Góc xoay không hỗ trợ' : 'Unsupported Rotation',
+      title: isVietnameseLocale(locale) ? 'Góc xoay không hỗ trợ' : 'Unsupported Rotation',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Góc xoay hiện tại không được hỗ trợ cho vật dụng này.'
           : 'This rotation angle is not supported for this object.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Xoay vật dụng sang góc khác rồi đặt lại.'
           : 'Rotate the item to another angle and place it again.',
     }),
@@ -2267,13 +2293,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.must_place_inside_room',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Cần đặt trong phòng' : 'Place Inside a Room',
+      title: isVietnameseLocale(locale) ? 'Cần đặt trong phòng' : 'Place Inside a Room',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vật dụng phải được đặt bên trong một phòng đã xây dựng.'
           : 'Objects must be placed inside a built room.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Di chuyển con trỏ vào bên trong phòng hoặc xây phòng trước.'
           : 'Move the cursor inside a room or build a room first.',
     }),
@@ -2289,13 +2315,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.crosses_room_boundary',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Vượt qua tường phòng' : 'Crosses Room Wall',
+      title: isVietnameseLocale(locale) ? 'Vượt qua tường phòng' : 'Crosses Room Wall',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vật dụng không thể đặt đè xuyên qua tường ngăn giữa các phòng.'
           : 'This item cannot extend across a room wall boundary.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đặt gọn toàn bộ vật dụng trong cùng một phòng.'
           : 'Position the entire item inside a single room.',
     }),
@@ -2311,13 +2337,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.requires_desk_surface',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Cần mặt bàn hỗ trợ' : 'Desk Surface Required',
+      title: isVietnameseLocale(locale) ? 'Cần mặt bàn hỗ trợ' : 'Desk Surface Required',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Thiết bị hoặc phụ kiện để bàn phải đặt lên mặt bàn hoặc kệ hợp lệ.'
           : 'Computers and desk accessories must sit on a desk or shelf surface.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đặt một chiếc bàn trước rồi đặt thiết bị này lên trên.'
           : 'Place a desk first, then place this item on top of it.',
     }),
@@ -2345,13 +2371,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.desktop_slot_occupied',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Mặt bàn đã có thiết bị' : 'Desk Slot Occupied',
+      title: isVietnameseLocale(locale) ? 'Mặt bàn đã có thiết bị' : 'Desk Slot Occupied',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Ô mặt bàn này đã có thiết bị khác đặt sẵn.'
           : 'That desk tile already holds another device.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một ô mặt bàn trống khác.'
           : 'Pick an empty desk tile.',
     }),
@@ -2367,13 +2393,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.rug_overlap',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Thảm bị chồng lên nhau' : 'Rug Overlap',
+      title: isVietnameseLocale(locale) ? 'Thảm bị chồng lên nhau' : 'Rug Overlap',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vị trí này đã có một tấm thảm khác.'
           : 'Another rug is already placed on these tiles.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn vị trí sàn trống hoặc gỡ tấm thảm cũ trước.'
           : 'Choose clear floor tiles or remove the existing rug first.',
     }),
@@ -2389,13 +2415,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.wall_item_must_hug_wall',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Cần đặt sát tường' : 'Must Sit Along a Wall',
+      title: isVietnameseLocale(locale) ? 'Cần đặt sát tường' : 'Must Sit Along a Wall',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đồ gắn tường phải được đặt sát vào tường phòng.'
           : 'Wall-mounted items must be positioned along a room wall.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Di chuyển vật dụng sát mép tường phòng.'
           : 'Move the item next to a room wall.',
     }),
@@ -2411,13 +2437,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.wall_slot_occupied',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Vị trí tường đã có đồ' : 'Wall Slot Occupied',
+      title: isVietnameseLocale(locale) ? 'Vị trí tường đã có đồ' : 'Wall Slot Occupied',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Ô tường này đã gắn vật dụng khác.'
           : 'Another wall item is already mounted here.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một đoạn tường trống khác.'
           : 'Choose an empty wall tile.',
     }),
@@ -2433,13 +2459,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.item_collision',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Vị trí bị vướng đồ' : 'Placement Blocked',
+      title: isVietnameseLocale(locale) ? 'Vị trí bị vướng đồ' : 'Placement Blocked',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vị trí đặt bị trùng với đồ nội thất hiện có.'
           : 'This placement overlaps an existing object.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Di chuyển sang ô sàn trống khác.'
           : 'Place it on unobstructed floor tiles.',
     }),
@@ -2455,13 +2481,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.cannot_block_doorway',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể chắn cửa ra vào' : 'Cannot Block Doorway',
+      title: isVietnameseLocale(locale) ? 'Không thể chắn cửa ra vào' : 'Cannot Block Doorway',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không được đặt nội thất chắn ngay lối đi trước cửa.'
           : 'Items cannot block doorway entrance tiles.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chừa trống lối đi trước cửa để nhân sự di chuyển.'
           : 'Keep doorway tiles clear so agents can walk through.',
     }),
@@ -2477,13 +2503,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.cannot_block_window',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể chắn cửa sổ' : 'Cannot Block Window',
+      title: isVietnameseLocale(locale) ? 'Không thể chắn cửa sổ' : 'Cannot Block Window',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không đặt tủ kệ cao chắn ngang cửa sổ phòng.'
           : 'Tall racks and shelves cannot block room windows.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đặt dọc theo bức tường kín không có cửa sổ.'
           : 'Place this item along a solid wall section.',
     }),
@@ -2499,13 +2525,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.incompatible_room_function',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không phù hợp chức năng phòng' : 'Incompatible Room Function',
+      title: isVietnameseLocale(locale) ? 'Không phù hợp chức năng phòng' : 'Incompatible Room Function',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vật dụng này không phù hợp với chức năng phòng ban hiện tại.'
           : 'This item does not fit the current room’s assigned function.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Đặt vào phòng có chức năng phù hợp hoặc đổi chức năng phòng trước.'
           : 'Place it in a matching room or change this room’s function first.',
     }),
@@ -2521,13 +2547,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.missing_access_clearance',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Thiếu lối tiếp cận' : 'Missing Access Clearance',
+      title: isVietnameseLocale(locale) ? 'Thiếu lối tiếp cận' : 'Missing Access Clearance',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Cần ít nhất một ô sàn trống liền kề để Agent có thể tiếp cận và sử dụng thiết bị này.'
           : 'At least one open adjacent tile is required so agents can reach this workstation.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chừa lối đi trống cạnh bàn làm việc rồi đặt lại.'
           : 'Leave an open walkway tile beside the workstation.',
     }),
@@ -2543,13 +2569,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.object_not_found',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không tìm thấy Vật dụng' : 'Object Not Found',
+      title: isVietnameseLocale(locale) ? 'Không tìm thấy Vật dụng' : 'Object Not Found',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vật dụng bạn chọn không còn nằm trong phòng.'
           : 'The selected object is no longer in this room.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn lại một vật dụng khác trên mặt bằng.'
           : 'Select another object on the floor plan.',
     }),
@@ -2565,13 +2591,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.unknown_template',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không tìm thấy Mẫu phòng' : 'Room Template Not Found',
+      title: isVietnameseLocale(locale) ? 'Không tìm thấy Mẫu phòng' : 'Room Template Not Found',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Mẫu thiết kế phòng này không tồn tại trong thư viện.'
           : 'This room template could not be found in the catalog.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một mẫu phòng khác.'
           : 'Select a different room template.',
     }),
@@ -2587,13 +2613,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.max_grid_reached',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Đã mở rộng tối đa cạnh này' : 'Maximum Plot Edge Reached',
+      title: isVietnameseLocale(locale) ? 'Đã mở rộng tối đa cạnh này' : 'Maximum Plot Edge Reached',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Mặt bằng đã chạm giới hạn tối đa theo hướng này.'
           : 'This side of the floor plan has reached its maximum size.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Mở rộng sang hướng khác còn trống.'
           : 'Expand along another available side instead.',
     }),
@@ -2609,13 +2635,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.nothing_to_undo',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không có gì để hoàn tác' : 'Nothing to Undo',
+      title: isVietnameseLocale(locale) ? 'Không có gì để hoàn tác' : 'Nothing to Undo',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chưa có thao tác xây dựng nào gần đây để hoàn tác.'
           : 'There are no recent build changes to undo.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Tiếp tục chỉnh sửa mặt bằng của bạn.'
           : 'Continue editing your floor plan.',
     }),
@@ -2631,13 +2657,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.insufficient_money_to_undo_refund',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không đủ Tiền mặt để hoàn tác' : 'Insufficient Cash to Undo',
+      title: isVietnameseLocale(locale) ? 'Không đủ Tiền mặt để hoàn tác' : 'Insufficient Cash to Undo',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Hoàn tác thao tác gỡ đồ này cần trả lại khoản tiền đã hoàn trước đó, nhưng Tiền mặt Công ty chưa đủ.'
           : 'Undoing this removal reverses a prior refund, which requires more Company Cash than currently available.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Kiếm thêm Tiền mặt Công ty trước khi hoàn tác.'
           : 'Earn additional Company Cash before undoing.',
     }),
@@ -2653,13 +2679,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.nothing_to_redo',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không có gì để làm lại' : 'Nothing to Redo',
+      title: isVietnameseLocale(locale) ? 'Không có gì để làm lại' : 'Nothing to Redo',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không có thao tác nào đã hoàn tác để làm lại.'
           : 'There are no undone build changes to redo.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Tiếp tục thiết kế không gian của bạn.'
           : 'Continue designing your workspace.',
     }),
@@ -2675,13 +2701,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.office.insufficient_money_to_redo',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không đủ Tiền mặt để làm lại' : 'Insufficient Cash to Redo',
+      title: isVietnameseLocale(locale) ? 'Không đủ Tiền mặt để làm lại' : 'Insufficient Cash to Redo',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Tiền mặt Công ty hiện không đủ để thanh toán lại thao tác xây dựng này.'
           : 'Company Cash is not enough to pay for redoing this build step.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Kiếm thêm Tiền mặt Công ty rồi thử lại.'
           : 'Earn additional Company Cash before redoing.',
     }),
@@ -2697,13 +2723,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'retry',
     localizationKey: 'errors.office.industry_name_required',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Thiếu tên Phân khu Ngành' : 'Industry Division Name Required',
+      title: isVietnameseLocale(locale) ? 'Thiếu tên Phân khu Ngành' : 'Industry Division Name Required',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vui lòng nhập tên hợp lệ cho phân khu ngành trước khi tạo.'
           : 'Please enter a valid name for the industry division.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Nhập tên phân khu ngành rồi nhấn xác nhận lại.'
           : 'Type a division name and submit again.',
     }),
@@ -2722,13 +2748,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'review_team_assignments',
     localizationKey: 'errors.agents.tool_unavailable',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Công cụ Agent chưa sẵn sàng' : 'Agent Tool Unavailable',
+      title: isVietnameseLocale(locale) ? 'Công cụ Agent chưa sẵn sàng' : 'Agent Tool Unavailable',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Công cụ mà Agent yêu cầu hiện chưa được kích hoạt.'
           : 'The tool requested by this agent is currently unavailable.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Kiểm tra cấu hình công cụ và vai trò Agent.'
           : 'Review agent role and tool assignments.',
     }),
@@ -2744,13 +2770,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'review_team_assignments',
     localizationKey: 'errors.agents.permission_denied',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Agent không có quyền thực thi' : 'Agent Permission Denied',
+      title: isVietnameseLocale(locale) ? 'Agent không có quyền thực thi' : 'Agent Permission Denied',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Vai trò Agent hiện tại chưa được cấp phép cho thao tác này.'
           : 'This agent role does not have permission for that action.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Phê duyệt trực tiếp hoặc điều chỉnh quyền tự chủ của nhóm.'
           : 'Approve the action directly or adjust team autonomy settings.',
     }),
@@ -2766,13 +2792,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'switch_ai_account',
     localizationKey: 'errors.ai.missing_vision_capability',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Model chưa hỗ trợ Thị giác (Vision)' : 'Model Lacks Vision Support',
+      title: isVietnameseLocale(locale) ? 'Model chưa hỗ trợ Thị giác (Vision)' : 'Model Lacks Vision Support',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Tác vụ này cần model hỗ trợ phân tích hình ảnh (Vision), nhưng model đang chọn không hỗ trợ.'
           : 'This task requires image analysis, which the selected model does not support.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chọn một mô hình đa phương thức (hỗ trợ Vision) để tiếp tục.'
           : 'Switch to a multimodal model with vision support.',
     }),
@@ -2788,13 +2814,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'retry',
     localizationKey: 'errors.agents.delegation_parent_missing',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Không thể ủy quyền Tác vụ con' : 'Cannot Delegate Sub-Task',
+      title: isVietnameseLocale(locale) ? 'Không thể ủy quyền Tác vụ con' : 'Cannot Delegate Sub-Task',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Không tìm thấy tác vụ gốc để phân rã cho Sub-Agent.'
           : 'The parent task required for sub-agent delegation could not be found.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Thử chạy lại tác vụ chính từ bảng Dự án.'
           : 'Retry the parent workflow from the project workspace.',
     }),
@@ -2810,13 +2836,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.agents.max_nesting_depth_exceeded',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Đã đạt giới hạn phân cấp Sub-Agent' : 'Sub-Agent Depth Limit Reached',
+      title: isVietnameseLocale(locale) ? 'Đã đạt giới hạn phân cấp Sub-Agent' : 'Sub-Agent Depth Limit Reached',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Hệ thống giới hạn độ sâu ủy quyền để tránh vòng lặp lãng phí token.'
           : 'Delegation depth is capped to prevent unnecessary token overhead.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Agent hiện tại sẽ hoàn thành trực tiếp bước này.'
           : 'The current agent will complete this step directly.',
     }),
@@ -2832,13 +2858,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.agents.duplicate_subagent_task',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Tác vụ Sub-Agent đã được lên lịch' : 'Sub-Agent Task Already Scheduled',
+      title: isVietnameseLocale(locale) ? 'Tác vụ Sub-Agent đã được lên lịch' : 'Sub-Agent Task Already Scheduled',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Một Sub-Agent khác đã nhận tác vụ tương tự nên hệ thống không tạo bản trùng.'
           : 'An identical sub-agent task is already scheduled, preventing duplicate work.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Chờ Sub-Agent hiện tại hoàn tất.'
           : 'Wait for the existing sub-agent task to finish.',
     }),
@@ -2854,13 +2880,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'none',
     localizationKey: 'errors.agents.recursion_cycle_detected',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Phát hiện vòng lặp phụ thuộc' : 'Circular Delegation Blocked',
+      title: isVietnameseLocale(locale) ? 'Phát hiện vòng lặp phụ thuộc' : 'Circular Delegation Blocked',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Hệ thống đã chặn vòng lặp ủy quyền giữa các Sub-Agent.'
           : 'A circular dependency between sub-agents was automatically prevented.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Các tác vụ hợp lệ còn lại vẫn tiếp tục bình thường.'
           : 'Remaining valid tasks will continue normally.',
     }),
@@ -2876,13 +2902,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'review_team_assignments',
     localizationKey: 'errors.agents.max_subagents_exceeded',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Đạt giới hạn Sub-Agent đồng thời' : 'Sub-Agent Capacity Reached',
+      title: isVietnameseLocale(locale) ? 'Đạt giới hạn Sub-Agent đồng thời' : 'Sub-Agent Capacity Reached',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Số lượng Sub-Agent hoạt động song song đã đạt giới hạn tối đa.'
           : 'The maximum number of concurrent sub-agents is currently active.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Các tác vụ kế tiếp sẽ tự chạy khi có Sub-Agent hoàn tất.'
           : 'Queued sub-tasks will start automatically as active sub-agents finish.',
     }),
@@ -2898,13 +2924,13 @@ export const ERROR_CATALOG: Record<string, ErrorCatalogEntry> = {
     suggestedAction: 'open_development',
     localizationKey: 'errors.agents.upstream_dependency_failed',
     format: (locale) => ({
-      title: locale === 'vi' ? 'Bước tiền đề chưa hoàn tất' : 'Prerequisite Step Incomplete',
+      title: isVietnameseLocale(locale) ? 'Bước tiền đề chưa hoàn tất' : 'Prerequisite Step Incomplete',
       reason:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Tác vụ này chưa thể chạy vì một bước phụ thuộc phía trước chưa hoàn thành.'
           : 'This task cannot start because a required upstream step has not completed.',
       resolution:
-        locale === 'vi'
+        isVietnameseLocale(locale)
           ? 'Xử lý bước đang bị chặn phía trước để tiếp tục chuỗi công việc.'
           : 'Resolve the blocked upstream step so the workflow can proceed.',
     }),
@@ -2945,7 +2971,7 @@ export function buildUnknownFallbackMessage(
   locale: Locale,
   issue?: StructuredValidationIssue
 ): PlayerFacingErrorMessage {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const title = isVi ? 'Không thể thực hiện' : 'Action Unavailable';
   const reason = isVi
     ? 'Thao tác chưa thể hoàn tất ngay lúc này.'
@@ -3085,7 +3111,7 @@ export function sanitizeErrorForPlayer(
     return token;
   });
 
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   return {
     code: 'human_message',
     title: isVi ? 'Không thể thực hiện' : 'Action Unavailable',

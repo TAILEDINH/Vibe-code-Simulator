@@ -1,0 +1,74 @@
+{
+  "segmentId": "s1_automated_evals_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "b61665dfaf7df0a2",
+  "text": "AI-generated code often looks plausible at first glance, so automated verification is mandatory.",
+  "durationSec": 6.984,
+  "words": [
+    {
+      "text": "AI-generated",
+      "offset_s": 0.1,
+      "dur_s": 0.9875
+    },
+    {
+      "text": "code",
+      "offset_s": 1.1,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "often",
+      "offset_s": 1.4,
+      "dur_s": 0.375
+    },
+    {
+      "text": "looks",
+      "offset_s": 1.7875,
+      "dur_s": 0.2
+    },
+    {
+      "text": "plausible",
+      "offset_s": 2.0,
+      "dur_s": 0.5125
+    },
+    {
+      "text": "at",
+      "offset_s": 2.525,
+      "dur_s": 0.1
+    },
+    {
+      "text": "first",
+      "offset_s": 2.6375,
+      "dur_s": 0.325
+    },
+    {
+      "text": "glance",
+      "offset_s": 2.975,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "so",
+      "offset_s": 3.7,
+      "dur_s": 0.1875
+    },
+    {
+      "text": "automated",
+      "offset_s": 3.9,
+      "dur_s": 0.55
+    },
+    {
+      "text": "verification",
+      "offset_s": 4.4625,
+      "dur_s": 0.7625
+    },
+    {
+      "text": "is",
+      "offset_s": 5.2375,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "mandatory",
+      "offset_s": 5.3875,
+      "dur_s": 0.725
+    }
+  ]
+}

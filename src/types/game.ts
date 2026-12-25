@@ -1,3 +1,4 @@
+import type { DifficultyId, WorldEconomyState } from '../core/economy/types';
 import type { PlayerAcademyState } from '../core/academy/types';
 import type { AgentFactoryState } from '../core/agents/delegationEngine';
 import type { AiCoreState } from '../core/ai/types';
@@ -566,6 +567,14 @@ export type FinancialTransactionCategory =
   | 'upgrade_purchase'
   | 'operational'
   | 'refund'
+  | 'market_research'
+  | 'market_development'
+  | 'corporate_tax'
+  | 'tax_reserve_transfer'
+  | 'loan_disbursement'
+  | 'loan_principal_repayment'
+  | 'loan_interest'
+  | 'loan_late_fee'
   | 'other';
 
 export type FinancialAccountingClass = 'actual' | 'memo_prepaid_usage' | 'forecast';
@@ -628,8 +637,40 @@ export interface FinancialLedgerState {
   openingCashUsd?: number;
 }
 
+export interface FinancialDistressState {
+  isInDistress: boolean;
+  /** UTC YYYY-MM-DD calendar date when balance first dropped below 0 */
+  firstNegativeDayKey: string | null;
+  /** Simulated GameClock epoch ms when balance first dropped below 0 */
+  firstNegativeSimMs: number | null;
+  /** Consecutive in-game calendar days spent with a negative balance (1 on first day, 0 when solvent) */
+  consecutiveNegativeDays: number;
+  /** Most recent calendar date reconciled while in negative balance */
+  lastTrackedDayKey: string | null;
+  /** Calendar date of the most recent daily warning shown */
+  lastWarningShownDayKey: string | null;
+  /** Calendar date on which the player dismissed the daily warning (prevents reopening same day) */
+  warningDismissedDayKey: string | null;
+  /** True on Days 1–5 of negative balance; false starting on Day 6+ */
+  workOptionAvailable: boolean;
+  /** Count of distinct warning days triggered during this distress episode (capped at 5) */
+  warningDaysShownCount: number;
+}
+
+export interface DemoProgressState {
+  slotsConsumed: number;
+  consumedProjectIds: string[];
+  launchedProductIds: string[];
+  demoCompleted: boolean;
+  completedAtSimMs: number | null;
+  endingModalDismissed: boolean;
+}
+
 export interface GameState {
   version: number;
+  difficulty?: DifficultyId;
+  economy?: WorldEconomyState;
+  demoState?: DemoProgressState;
   locale: Locale;
   studioName: string;
   money: number;
@@ -655,6 +696,7 @@ export interface GameState {
   productOperations?: ProductOperationsState;
   companyChat?: CompanyChatState;
   financialLedger?: FinancialLedgerState;
+  financialDistress?: FinancialDistressState;
   pendingDailySummary?: DailyFinancialSummary | null;
   academy: PlayerAcademyState;
   skills: Record<SkillId, SkillState>;

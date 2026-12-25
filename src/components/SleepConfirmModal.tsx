@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { AlertTriangle, BedDouble, Calendar, Moon, Sparkles, Users, X } from 'lucide-react';
-import { simClockToCalendarView } from '../core/clock';
+import { BALANCE } from '../config/balance';
+import { getNextDailyResetMs } from '../core/clock';
 import { getActiveProjectsSummary } from '../core/projects/activeProjectSelector';
-import { formatCurrency } from '../i18n/format';
+import { getUi, interpolate, tp } from '../i18n';
+import { formatCurrency, formatGameDate, formatNumber } from '../i18n/format';
 import { GameState } from '../types/game';
 
 interface SleepConfirmModalProps {
@@ -19,22 +21,15 @@ export function SleepConfirmModal({
   onConfirmSleep,
 }: SleepConfirmModalProps) {
   const [sleeping, setSleeping] = useState(false);
-  const isVi = state.locale === 'vi';
 
   if (!open) return null;
 
+  const ui = getUi(state.locale);
+  const sl = ui.sleep;
+
   const curEpoch = state.gameClock?.simEpochMs ?? Date.UTC(2026, 5, 1, 8, 0);
-  const curDate = new Date(curEpoch);
-  const tomorrow0800Ms = Date.UTC(
-    curDate.getUTCFullYear(),
-    curDate.getUTCMonth(),
-    curDate.getUTCDate() + 1,
-    8,
-    0,
-    0,
-    0
-  );
-  const tomorrowView = simClockToCalendarView(tomorrow0800Ms);
+  const nextMorning0800Ms = getNextDailyResetMs(curEpoch, BALANCE.dailyResetHour);
+  const tomorrowDateStr = formatGameDate(nextMorning0800Ms, state.locale);
 
   const liveProducts = (state.productRegistry ?? []).filter(
     (p) => p.currentStatus !== 'archived'
@@ -63,10 +58,8 @@ export function SleepConfirmModal({
   const handleConfirm = () => {
     if (sleeping) return;
     setSleeping(true);
-    window.setTimeout(() => {
-      onConfirmSleep();
-      setSleeping(false);
-    }, 320);
+    onConfirmSleep();
+    setSleeping(false);
   };
 
   return (
@@ -74,7 +67,7 @@ export function SleepConfirmModal({
       className="modal-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={isVi ? 'Xác nhận Đi ngủ' : 'Confirm Sleep'}
+      aria-label={sl.ariaLabel}
       onClick={() => !sleeping && onCancel()}
       style={{ zIndex: 1150 }}
     >
@@ -113,12 +106,10 @@ export function SleepConfirmModal({
             </div>
             <div>
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800 }}>
-                {isVi ? 'Đi ngủ & Chuyển sang Ngày mới' : 'Go to Sleep & Advance to Morning'}
+                {sl.title}
               </h3>
               <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
-                {isVi
-                  ? `Thức dậy vào 08:00 sáng (${tomorrowView.formattedDateDdMmYyyy})`
-                  : `Wake up refreshed at 08:00 AM (${tomorrowView.formattedDateDdMmYyyy})`}
+                {interpolate(sl.wakeUpSubtitle, { date: tomorrowDateStr })}
               </div>
             </div>
           </div>
@@ -128,7 +119,7 @@ export function SleepConfirmModal({
             className="btn-icon"
             onClick={onCancel}
             disabled={sleeping}
-            aria-label={isVi ? 'Đóng' : 'Close'}
+            aria-label={ui.common.close}
           >
             <X size={15} />
           </button>
@@ -148,32 +139,25 @@ export function SleepConfirmModal({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--emerald)' }}>
             <Sparkles size={14} />
-            <span>
-              {isVi
-                ? 'Hồi phục đầy 100/100 Năng lượng & 16 giờ làm việc vào 08:00 sáng'
-                : 'Restores 100/100 Energy & 16 daily work hours at 08:00 AM'}
-            </span>
+            <span>{sl.restoreNote}</span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--ink-secondary)' }}>
             <Calendar size={14} color="var(--cyan)" />
             <span>
-              {isVi
-                ? `Tự động chốt doanh thu sản phẩm (${liveProducts.length} SP, MRR ${formatCurrency(totalMrr, state.locale)}) & xử lý các tác vụ qua đêm.`
-                : `Settles overnight product revenue (${liveProducts.length} products, MRR ${formatCurrency(totalMrr, state.locale)}) & queued tasks.`}
+              {interpolate(sl.overnightSummary, {
+                count: formatNumber(liveProducts.length, state.locale),
+                mrr: formatCurrency(totalMrr, state.locale),
+              })}
             </span>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--ink-secondary)' }}>
             <Users size={14} color="var(--teal-dark)" />
             <span data-testid="sleep-active-projects-count">
-              {isVi
-                ? `${totalActiveUsers.toLocaleString()} người dùng đang hoạt động • ${activeProjects} dự án đang chạy`
-                : `${totalActiveUsers.toLocaleString()} active users • ${activeProjects} active projects`}
+              {tp(state.locale, 'activeUsers', totalActiveUsers)} • {tp(state.locale, 'activeProjects', activeProjects)}
               {activeSummary.pausedCount > 0
-                ? isVi
-                  ? ` (${activeSummary.pausedCount} tạm dừng)`
-                  : ` (${activeSummary.pausedCount} paused)`
+                ? interpolate(sl.pausedSuffix, { count: activeSummary.pausedCount })
                 : ''}
             </span>
           </div>
@@ -196,22 +180,13 @@ export function SleepConfirmModal({
               <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 <span>
-                  {isVi
-                    ? `Có ${totalOpenBugs} lỗi (bug) đang mở trên sản phẩm live:`
-                    : `${totalOpenBugs} open bug(s) on live product(s):`}
+                  {interpolate(sl.openBugsWarning, { count: totalOpenBugs })}
                 </span>
                 <div style={{ fontSize: 11.2, color: 'var(--status-danger-text)' }}>
                   {productsWithBugs.map((pb) => (
                     <div key={pb.productId}>
-                      • {pb.title} ({pb.version}): {pb.openBugs}{' '}
-                      {isVi ? 'lỗi' : 'bug(s)'}
-                      {pb.beingFixed
-                        ? isVi
-                          ? ' — đang chạy nâng cấp vá lỗi'
-                          : ' — bug-fix upgrade running'
-                        : isVi
-                        ? ' — mở Sản phẩm → Nâng cấp để sửa'
-                        : ' — open Products → Upgrade to fix'}
+                      • {pb.title} ({pb.version}): {tp(state.locale, 'bugs', pb.openBugs)}
+                      {pb.beingFixed ? sl.bugFixingNote : sl.bugOpenProductsNote}
                     </div>
                   ))}
                 </div>
@@ -228,7 +203,7 @@ export function SleepConfirmModal({
             onClick={onCancel}
             disabled={sleeping}
           >
-            {isVi ? 'Ở lại làm tiếp' : 'Stay Awake'}
+            {sl.stayAwake}
           </button>
           <button
             type="button"
@@ -238,15 +213,7 @@ export function SleepConfirmModal({
             disabled={sleeping}
           >
             <Moon size={13} />
-            <span>
-              {sleeping
-                ? isVi
-                  ? 'Đang qua đêm...'
-                  : 'Sleeping...'
-                : isVi
-                ? 'Đi ngủ ngay'
-                : 'Confirm & Sleep'}
-            </span>
+            <span>{sleeping ? sl.sleeping : sl.confirmSleep}</span>
           </button>
         </div>
       </div>

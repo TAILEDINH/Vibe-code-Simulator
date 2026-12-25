@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "competitors": [
+    {
+      "id": "comp_harbor_pm",
+      "name": "HarborKey Systems",
+      "archetype": "market_leader",
+      "productQuality": 76,
+      "pricingUsd": 59,
+      "marketingSpendDailyUsd": 140,
+      "reputation": 78,
+      "financialCapability": 82,
+      "techCapability": 70
+    },
+    {
+      "id": "comp_ledger_nest",
+      "name": "LedgerNest Software",
+      "archetype": "regional_specialist",
+      "productQuality": 71,
+      "pricingUsd": 34,
+      "marketingSpendDailyUsd": 65,
+      "reputation": 68,
+      "financialCapability": 60,
+      "techCapability": 62
+    },
+    {
+      "id": "comp_brightpage_studio",
+      "name": "BrightPage Digital",
+      "archetype": "regional_specialist",
+      "productQuality": 67,
+      "pricingUsd": 29,
+      "marketingSpendDailyUsd": 50,
+      "reputation": 64,
+      "financialCapability": 55,
+      "techCapability": 60
+    },
+    {
+      "id": "comp_pixelmint_lite",
+      "name": "PixelMint Lite",
+      "archetype": "low_cost",
+      "productQuality": 58,
+      "pricingUsd": 15,
+      "marketingSpendDailyUsd": 40,
+      "reputation": 54,
+      "financialCapability": 45,
+      "techCapability": 52
+    },
+    {
+      "id": "comp_cartcraft",
+      "name": "CartCraft Commerce",
+      "archetype": "market_leader",
+      "productQuality": 79,
+      "pricingUsd": 49,
+      "marketingSpendDailyUsd": 180,
+      "reputation": 81,
+      "financialCapability": 85,
+      "techCapability": 76
+    },
+    {
+      "id": "comp_synthflow",
+      "name": "SynthFlow Works",
+      "archetype": "innovative_startup",
+      "productQuality": 74,
+      "pricingUsd": 39,
+      "marketingSpendDailyUsd": 120,
+      "reputation": 70,
+      "financialCapability": 65,
+      "techCapability": 84
+    },
+    {
+      "id": "comp_nimbus_spark",
+      "name": "NimbusSpark Apps",
+      "archetype": "low_cost",
+      "productQuality": 66,
+      "pricingUsd": 12,
+      "marketingSpendDailyUsd": 95,
+      "reputation": 62,
+      "financialCapability": 58,
+      "techCapability": 68
+    },
+    {
+      "id": "comp_pipeline_core",
+      "name": "PipelineCore Inc.",
+      "archetype": "market_leader",
+      "productQuality": 80,
+      "pricingUsd": 72,
+      "marketingSpendDailyUsd": 210,
+      "reputation": 84,
+      "financialCapability": 88,
+      "techCapability": 75
+    },
+    {
+      "id": "comp_taskloom",
+      "name": "TaskLoom Cloud",
+      "archetype": "premium_specialist",
+      "productQuality": 77,
+      "pricingUsd": 24,
+      "marketingSpendDailyUsd": 110,
+      "reputation": 75,
+      "financialCapability": 70,
+      "techCapability": 73
+    },
+    {
+      "id": "comp_keyvault_ent",
+      "name": "KeyVault Enterprise",
+      "archetype": "enterprise_focused",
+      "productQuality": 86,
+      "pricingUsd": 145,
+      "marketingSpendDailyUsd": 250,
+      "reputation": 88,
+      "financialCapability": 92,
+      "techCapability": 85
+    }
+  ]
+}

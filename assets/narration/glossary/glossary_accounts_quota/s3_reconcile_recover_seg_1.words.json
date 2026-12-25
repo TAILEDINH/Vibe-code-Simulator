@@ -1,0 +1,64 @@
+{
+  "segmentId": "s3_reconcile_recover_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "7c1ee66f6148dca0",
+  "text": "Always inspect quota, prepaid balance, active reservations, and spending cap separately.",
+  "durationSec": 6.768,
+  "words": [
+    {
+      "text": "Always",
+      "offset_s": 0.1,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "inspect",
+      "offset_s": 0.55,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "quota",
+      "offset_s": 1.025,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "prepaid",
+      "offset_s": 1.6375,
+      "dur_s": 0.5
+    },
+    {
+      "text": "balance",
+      "offset_s": 2.15,
+      "dur_s": 0.5
+    },
+    {
+      "text": "active",
+      "offset_s": 2.9125,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "reservations",
+      "offset_s": 3.2625,
+      "dur_s": 0.8125
+    },
+    {
+      "text": "and",
+      "offset_s": 4.3,
+      "dur_s": 0.175
+    },
+    {
+      "text": "spending",
+      "offset_s": 4.4875,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "cap",
+      "offset_s": 4.9375,
+      "dur_s": 0.3
+    },
+    {
+      "text": "separately",
+      "offset_s": 5.25,
+      "dur_s": 0.6375
+    }
+  ]
+}

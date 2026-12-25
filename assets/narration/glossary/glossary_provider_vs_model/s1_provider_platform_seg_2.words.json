@@ -1,0 +1,69 @@
+{
+  "segmentId": "s1_provider_platform_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "3ad4d09eade7590b",
+  "text": "One provider account can power multiple studio projects within its concurrency budget.",
+  "durationSec": 5.64,
+  "words": [
+    {
+      "text": "One",
+      "offset_s": 0.1,
+      "dur_s": 0.3
+    },
+    {
+      "text": "provider",
+      "offset_s": 0.4125,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "account",
+      "offset_s": 0.9125,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "can",
+      "offset_s": 1.3125,
+      "dur_s": 0.15
+    },
+    {
+      "text": "power",
+      "offset_s": 1.475,
+      "dur_s": 0.325
+    },
+    {
+      "text": "multiple",
+      "offset_s": 1.8125,
+      "dur_s": 0.425
+    },
+    {
+      "text": "studio",
+      "offset_s": 2.25,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "projects",
+      "offset_s": 2.7,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "within",
+      "offset_s": 3.3,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "its",
+      "offset_s": 3.575,
+      "dur_s": 0.125
+    },
+    {
+      "text": "concurrency",
+      "offset_s": 3.7125,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "budget",
+      "offset_s": 4.3125,
+      "dur_s": 0.45
+    }
+  ]
+}

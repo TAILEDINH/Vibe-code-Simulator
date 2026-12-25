@@ -1,5 +1,13 @@
-import { DEFAULT_LOCALE } from '../../i18n';
-import type { Locale } from '../../i18n/types';
+import {
+  DEFAULT_LOCALE,
+  detectSystemLocale,
+  getDefaultCurrencyForLocale,
+  isSupportedCurrency,
+  normalizeCurrency,
+  normalizeLocale,
+  setActiveCurrency,
+} from '../../i18n';
+import type { CurrencyCode, SupportedLocale } from '../../i18n/types';
 import type { SimSpeed } from '../../types/game';
 import {
   ACTIVE_THEME_ID,
@@ -7,6 +15,10 @@ import {
   resolveThemePrototypeId,
   type ThemePrototypeId,
 } from '../../theme/designTokens';
+import {
+  normalizeShortcutOverrides,
+  type ShortcutOverridesMap,
+} from '../shortcuts';
 
 export const APP_SETTINGS_STORAGE_KEY = 'ai_factory_app_settings_v1';
 export const APP_DISPLAY_VERSION = '1.4.0';
@@ -42,8 +54,11 @@ export interface AppSettings {
   uiVolume: number; // 0..1
   muted: boolean;
 
-  // Language
-  locale: Locale;
+  // Language & Currency (stored independently)
+  locale: SupportedLocale;
+  currency: CurrencyCode;
+  localeManuallySelected: boolean;
+  currencyManuallySelected: boolean;
 
   // Gameplay & Accessibility
   cameraSensitivity: number; // 0.6..1.8
@@ -51,6 +66,9 @@ export interface AppSettings {
   autosaveIntervalSec: 0 | 60 | 180 | 300;
   highReadabilityText: boolean;
   reducedMotion: boolean;
+
+  // Controls & Keyboard Shortcuts (custom overrides; empty object = defaults)
+  keyboardShortcuts: ShortcutOverridesMap;
 }
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -74,12 +92,17 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   muted: false,
 
   locale: DEFAULT_LOCALE,
+  currency: getDefaultCurrencyForLocale(DEFAULT_LOCALE),
+  localeManuallySelected: false,
+  currencyManuallySelected: false,
 
   cameraSensitivity: 1.0,
   defaultSimSpeed: 1,
   autosaveIntervalSec: 180,
   highReadabilityText: false,
   reducedMotion: false,
+
+  keyboardShortcuts: {},
 };
 
 export interface DesktopSettingsBridge {
@@ -105,7 +128,7 @@ function clamp01(val: unknown, fallback: number): number {
 
 export function normalizeAppSettings(raw: unknown): AppSettings {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_APP_SETTINGS };
-  const p = raw as Partial<AppSettings>;
+  const p = raw as Partial<AppSettings> & { locale?: unknown; currency?: unknown };
   const windowMode: WindowDisplayMode =
     p.windowMode === 'fullscreen' || p.windowMode === 'borderless' || p.windowMode === 'windowed'
       ? p.windowMode
@@ -139,7 +162,20 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
       : 'standard';
   const fpsLimit: FpsLimitOption =
     p.fpsLimit === 30 || p.fpsLimit === 60 || p.fpsLimit === 0 ? p.fpsLimit : 60;
-  const locale: Locale = p.locale === 'en' ? 'en' : 'vi';
+  const locale: SupportedLocale = normalizeLocale(p.locale, DEFAULT_LOCALE);
+  const defaultCurrencyForLoc = getDefaultCurrencyForLocale(locale);
+  const hasExplicitValidCurrency = isSupportedCurrency(p.currency);
+  const currency: CurrencyCode = hasExplicitValidCurrency
+    ? normalizeCurrency(p.currency, defaultCurrencyForLoc)
+    : defaultCurrencyForLoc;
+  const localeManuallySelected =
+    typeof p.localeManuallySelected === 'boolean'
+      ? p.localeManuallySelected
+      : typeof p.locale === 'string';
+  const currencyManuallySelected =
+    typeof p.currencyManuallySelected === 'boolean'
+      ? p.currencyManuallySelected
+      : hasExplicitValidCurrency && currency !== defaultCurrencyForLoc;
   const cameraSensitivity =
     typeof p.cameraSensitivity === 'number' && Number.isFinite(p.cameraSensitivity)
       ? Math.max(0.6, Math.min(1.8, Math.round(p.cameraSensitivity * 10) / 10))
@@ -172,11 +208,15 @@ export function normalizeAppSettings(raw: unknown): AppSettings {
     uiVolume: clamp01(p.uiVolume, DEFAULT_APP_SETTINGS.uiVolume),
     muted: typeof p.muted === 'boolean' ? p.muted : false,
     locale,
+    currency,
+    localeManuallySelected,
+    currencyManuallySelected,
     cameraSensitivity,
     defaultSimSpeed,
     autosaveIntervalSec,
     highReadabilityText: Boolean(p.highReadabilityText),
     reducedMotion: Boolean(p.reducedMotion),
+    keyboardShortcuts: normalizeShortcutOverrides(p.keyboardShortcuts),
   };
 }
 
@@ -218,24 +258,43 @@ export function getAmbientPopulationForDensity(density: AmbientDensityLevel): {
   maxVehicles: number;
   maxPedestrians: number;
 } {
-  if (density === 'low') return { maxVehicles: 6, maxPedestrians: 10 };
-  if (density === 'lively') return { maxVehicles: 14, maxPedestrians: 26 };
-  return { maxVehicles: 10, maxPedestrians: 18 };
+  if (density === 'low') return { maxVehicles: 8, maxPedestrians: 14 };
+  if (density === 'lively') return { maxVehicles: 19, maxPedestrians: 40 };
+  return { maxVehicles: 15, maxPedestrians: 30 };
 }
 
 type SettingsListener = (settings: AppSettings) => void;
 const listeners = new Set<SettingsListener>();
 let cachedSettings: AppSettings | null = null;
 
+export function createFirstLaunchAppSettings(
+  systemLocales?: readonly string[] | null
+): AppSettings {
+  const detectedLocale = detectSystemLocale(systemLocales, DEFAULT_LOCALE);
+  return {
+    ...DEFAULT_APP_SETTINGS,
+    locale: detectedLocale,
+    currency: getDefaultCurrencyForLocale(detectedLocale),
+    localeManuallySelected: false,
+    currencyManuallySelected: false,
+  };
+}
+
+export function resetCachedAppSettings(): void {
+  cachedSettings = null;
+}
+
 export function loadAppSettings(): AppSettings {
   if (typeof window === 'undefined') {
     cachedSettings = { ...DEFAULT_APP_SETTINGS };
+    setActiveCurrency(cachedSettings.currency);
     return cachedSettings;
   }
   try {
     const desktopRaw = window.desktopSettings?.readSettings?.();
     if (desktopRaw) {
       cachedSettings = normalizeAppSettings(JSON.parse(desktopRaw));
+      setActiveCurrency(cachedSettings.currency);
       return cachedSettings;
     }
   } catch {
@@ -245,12 +304,14 @@ export function loadAppSettings(): AppSettings {
     const raw = window.localStorage?.getItem(APP_SETTINGS_STORAGE_KEY);
     if (raw) {
       cachedSettings = normalizeAppSettings(JSON.parse(raw));
+      setActiveCurrency(cachedSettings.currency);
       return cachedSettings;
     }
   } catch {
-    // Fallback cleanly to defaults
+    // Fallback cleanly to first-launch detection
   }
-  cachedSettings = { ...DEFAULT_APP_SETTINGS };
+  cachedSettings = createFirstLaunchAppSettings();
+  setActiveCurrency(cachedSettings.currency);
   return cachedSettings;
 }
 
@@ -264,6 +325,7 @@ export function getAppSettings(): AppSettings {
 export function saveAppSettings(next: AppSettings): AppSettings {
   const normalized = normalizeAppSettings(next);
   cachedSettings = normalized;
+  setActiveCurrency(normalized.currency);
   const serialized = JSON.stringify(normalized, null, 2);
   if (typeof window !== 'undefined') {
     try {

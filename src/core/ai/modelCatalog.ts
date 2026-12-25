@@ -1,4 +1,4 @@
-import { CoreModelSpec, ModelLifecycleStatus, PricingStatus, TaskCategory } from './types';
+import { CoreModelSpec, ModelCatalogLifecycleState, ModelLifecycleStatus, PricingStatus, TaskCategory } from './types';
 
 export interface ModelDeveloperSpec {
   id: string;
@@ -255,6 +255,8 @@ export interface ModelCatalogFilter {
   requiresToolCalling?: boolean;
   minContextWindow?: number;
   taskCategory?: TaskCategory;
+  /** Defaults to `'available'` (shows `active` + `deprecated`, hides `archived`). */
+  lifecycleFilter?: 'available' | 'active' | 'deprecated' | 'archived' | 'all';
 }
 
 export function scoreModelForTask(
@@ -294,18 +296,296 @@ export function scoreModelForTask(
   }
 }
 
+export function safeCompareStrings(a: unknown, b: unknown): number {
+  return String(a ?? '').localeCompare(String(b ?? ''));
+}
+
+const DEVELOPER_DEFAULT_PLATFORM: Record<string, string> = {
+  openai: 'openai_api',
+  anthropic: 'anthropic_api',
+  google: 'google_gemini_api',
+  deepseek: 'deepseek_api',
+  xai: 'xai_api',
+  mistral: 'mistral_api',
+  alibaba_qwen: 'dashscope_api',
+  moonshot_kimi: 'moonshot_api',
+  zhipu_glm: 'zhipu_api',
+  minimax: 'minimax_api',
+  cohere: 'cohere_api',
+  meta_llama: 'openrouter',
+  microsoft_phi: 'azure_foundry',
+  amazon_nova: 'aws_bedrock',
+};
+
+function toFiniteNumber(val: unknown, fallback: number, min?: number): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? val : fallback;
+  return typeof min === 'number' ? Math.max(min, n) : n;
+}
+
+/**
+ * Safely normalizes any persisted or newly generated model record into a valid `CoreModelSpec`.
+ * Repairs legacy/corrupted records (such as malformed news-injected models missing `officialName`,
+ * `servingPlatformId`, `pricing`, or `capabilities`) without throwing or wiping player accounts.
+ */
+export function normalizeCoreModelSpec(
+  raw: unknown,
+  fallbackId?: string
+): CoreModelSpec | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  const id = String(rec.id ?? fallbackId ?? '').trim();
+  if (!id) return null;
+
+  const devId = String(rec.developerId ?? rec.originId ?? rec.providerId ?? 'openai').trim() || 'openai';
+  const defaultPlat = DEVELOPER_DEFAULT_PLATFORM[devId] ?? 'openrouter';
+  const servingPlatformId =
+    typeof rec.servingPlatformId === 'string' && rec.servingPlatformId.trim().length > 0
+      ? rec.servingPlatformId.trim()
+      : defaultPlat;
+
+  const supportedServingPlatforms = Array.isArray(rec.supportedServingPlatforms) && rec.supportedServingPlatforms.length > 0
+    ? Array.from(new Set(rec.supportedServingPlatforms.map((p) => String(p ?? '').trim()).filter(Boolean)))
+    : Array.from(new Set([servingPlatformId, 'openrouter']));
+  if (!supportedServingPlatforms.includes(servingPlatformId)) {
+    supportedServingPlatforms.unshift(servingPlatformId);
+  }
+
+  const officialName =
+    String(rec.officialName ?? rec.displayName ?? rec.name ?? rec.displaySlug ?? id).trim() || id;
+  const family =
+    String(rec.family ?? officialName.split(/\s+/)[0] ?? 'Model').trim() || 'Model';
+  const slugBase = officialName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const displaySlug =
+    typeof rec.displaySlug === 'string' && rec.displaySlug.trim().length > 0
+      ? rec.displaySlug.trim()
+      : `${devId}/${slugBase}`;
+  const apiIdentifier =
+    typeof rec.apiIdentifier === 'string' && rec.apiIdentifier.trim().length > 0
+      ? rec.apiIdentifier.trim()
+      : slugBase;
+  const version =
+    typeof rec.version === 'string' && rec.version.trim().length > 0
+      ? rec.version.trim()
+      : '1.0';
+
+  const rawStatus = String(rec.lifecycleStatus ?? 'active');
+  const lifecycleStatus: ModelLifecycleStatus =
+    rawStatus === 'active' || rawStatus === 'preview' || rawStatus === 'deprecated' || rawStatus === 'unavailable'
+      ? rawStatus
+      : 'active';
+
+  const rawCaps = (rec.capabilities && typeof rec.capabilities === 'object'
+    ? (rec.capabilities as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  const capabilities: CoreModelSpec['capabilities'] = {
+    speed: toFiniteNumber(rawCaps.speed ?? rec.speed, 75, 1),
+    coding: toFiniteNumber(rawCaps.coding ?? rec.codingCapability ?? rec.codingScore, 75, 1),
+    reasoning: toFiniteNumber(rawCaps.reasoning ?? rec.reasoningCapability ?? rec.reasoningScore, 75, 1),
+    writing: toFiniteNumber(rawCaps.writing ?? rec.designCapability ?? rec.designScore, 72, 1),
+    research: toFiniteNumber(rawCaps.research ?? rec.reasoningCapability ?? rec.reasoningScore, 72, 1),
+    vision: Boolean(rawCaps.vision ?? false),
+    audio: Boolean(rawCaps.audio ?? false),
+    toolCalling: rawCaps.toolCalling === undefined ? true : Boolean(rawCaps.toolCalling),
+    structuredOutput: rawCaps.structuredOutput === undefined ? true : Boolean(rawCaps.structuredOutput),
+  };
+
+  const rawPricing = (rec.pricing && typeof rec.pricing === 'object'
+    ? (rec.pricing as Record<string, unknown>)
+    : {}) as Record<string, unknown>;
+  const rawIn = rawPricing.standardInputPerMillion ?? rec.inputPricePer1M;
+  const rawCache = rawPricing.cachedInputPerMillion ?? rec.cachedInputPricePer1M;
+  const rawOut = rawPricing.outputPerMillion ?? rec.outputPricePer1M;
+  const stdIn = typeof rawIn === 'number' && Number.isFinite(rawIn) ? rawIn : null;
+  const cacheIn =
+    typeof rawCache === 'number' && Number.isFinite(rawCache)
+      ? rawCache
+      : stdIn !== null
+      ? Math.round(stdIn * 0.25 * 1000) / 1000
+      : null;
+  const outP = typeof rawOut === 'number' && Number.isFinite(rawOut) ? rawOut : null;
+  const rawPricingStatus = String(rawPricing.pricingStatus ?? '');
+  const pricingStatus: PricingStatus =
+    rawPricingStatus === 'verified' || rawPricingStatus === 'simulated_reference' || rawPricingStatus === 'unknown'
+      ? rawPricingStatus
+      : stdIn === null || outP === null
+      ? 'unknown'
+      : 'simulated_reference';
+
+  const pricing: CoreModelSpec['pricing'] = {
+    pricingVersion:
+      typeof rawPricing.pricingVersion === 'string' && rawPricing.pricingVersion.trim().length > 0
+        ? rawPricing.pricingVersion.trim()
+        : 'game-ref-2026-12',
+    pricingStatus,
+    currency: 'USD',
+    standardInputPerMillion: stdIn,
+    cachedInputPerMillion: cacheIn,
+    cacheWritePerMillion:
+      typeof rawPricing.cacheWritePerMillion === 'number' && Number.isFinite(rawPricing.cacheWritePerMillion)
+        ? rawPricing.cacheWritePerMillion
+        : stdIn !== null
+        ? Math.round(stdIn * 1.25 * 1000) / 1000
+        : null,
+    outputPerMillion: outP,
+    reasoningPerMillion:
+      typeof rawPricing.reasoningPerMillion === 'number' && Number.isFinite(rawPricing.reasoningPerMillion)
+        ? rawPricing.reasoningPerMillion
+        : 0,
+    perToolCallCharge: toFiniteNumber(rawPricing.perToolCallCharge, 0, 0),
+    cachedIsSubsetOfInput:
+      rawPricing.cachedIsSubsetOfInput === undefined ? true : Boolean(rawPricing.cachedIsSubsetOfInput),
+    billReasoningSeparately: Boolean(rawPricing.billReasoningSeparately ?? false),
+  };
+
+  const rawCatalogLifecycle = String(rec.catalogLifecycle ?? '');
+  const catalogLifecycle: ModelCatalogLifecycleState =
+    rawCatalogLifecycle === 'active' ||
+    rawCatalogLifecycle === 'deprecated' ||
+    rawCatalogLifecycle === 'archived'
+      ? rawCatalogLifecycle
+      : lifecycleStatus === 'deprecated'
+      ? 'deprecated'
+      : 'active';
+
+  return {
+    id,
+    originId: String(rec.originId ?? devId).trim() || devId,
+    developerId: devId,
+    servingPlatformId,
+    supportedServingPlatforms,
+    supportedEndpoints:
+      Array.isArray(rec.supportedEndpoints) && rec.supportedEndpoints.length > 0
+        ? rec.supportedEndpoints.map((e) => String(e)).filter(Boolean) as CoreModelSpec['supportedEndpoints']
+        : ['chat', 'tools'],
+    family,
+    officialName,
+    displaySlug,
+    apiIdentifier,
+    version,
+    lifecycleStatus,
+    catalogLifecycle,
+    recommendedSuccessorId:
+      typeof rec.recommendedSuccessorId === 'string' && rec.recommendedSuccessorId.trim().length > 0
+        ? rec.recommendedSuccessorId.trim()
+        : null,
+    releaseDay:
+      typeof rec.releaseDay === 'number' && Number.isFinite(rec.releaseDay)
+        ? rec.releaseDay
+        : null,
+    archivedAtDay:
+      typeof rec.archivedAtDay === 'number' && Number.isFinite(rec.archivedAtDay)
+        ? rec.archivedAtDay
+        : null,
+    restoredAtDay:
+      typeof rec.restoredAtDay === 'number' && Number.isFinite(rec.restoredAtDay)
+        ? rec.restoredAtDay
+        : null,
+    archivalReasonEn:
+      typeof rec.archivalReasonEn === 'string' ? rec.archivalReasonEn : undefined,
+    archivalReasonVi:
+      typeof rec.archivalReasonVi === 'string' ? rec.archivalReasonVi : undefined,
+    contextWindow: Math.round(toFiniteNumber(rec.contextWindow, 128_000, 8_192)),
+    maxOutputTokens: Math.round(toFiniteNumber(rec.maxOutputTokens, 16_384, 1_024)),
+    available: rec.available === undefined ? (lifecycleStatus === 'active' || lifecycleStatus === 'preview') : Boolean(rec.available),
+    rpmLimit: Math.round(toFiniteNumber(rec.rpmLimit, 60, 1)),
+    tpmLimit: Math.round(toFiniteNumber(rec.tpmLimit, 250_000, 1_000)),
+    capabilities,
+    pricing,
+    lastVerifiedDate:
+      typeof rec.lastVerifiedDate === 'string' && rec.lastVerifiedDate.trim().length > 0
+        ? rec.lastVerifiedDate.trim()
+        : '2026-12-06',
+    sourceReference:
+      typeof rec.sourceReference === 'string' && rec.sourceReference.trim().length > 0
+        ? rec.sourceReference.trim()
+        : 'Vibe Code Simulator Reference Registry (Simulated Game Economy Model)',
+  };
+}
+
+export function normalizeAiCoreModels(
+  baseCatalog: Record<string, CoreModelSpec>,
+  persistedModels: Record<string, unknown> | undefined,
+  retiredIds: Set<string> = new Set()
+): Record<string, CoreModelSpec> {
+  const nextModels: Record<string, CoreModelSpec> = { ...baseCatalog };
+  if (!persistedModels || typeof persistedModels !== 'object') return nextModels;
+  for (const [mId, mSpec] of Object.entries(persistedModels)) {
+    if (retiredIds.has(mId)) continue;
+    if (nextModels[mId]) {
+      // Preserve player-managed lifecycle metadata on base catalog models across save/load!
+      if (mSpec && typeof mSpec === 'object') {
+        const raw = mSpec as Record<string, unknown>;
+        const lc = String(raw.catalogLifecycle ?? '');
+        const validLc =
+          lc === 'active' || lc === 'deprecated' || lc === 'archived'
+            ? (lc as ModelCatalogLifecycleState)
+            : nextModels[mId].catalogLifecycle;
+        nextModels[mId] = {
+          ...nextModels[mId],
+          catalogLifecycle: validLc,
+          recommendedSuccessorId:
+            typeof raw.recommendedSuccessorId === 'string'
+              ? raw.recommendedSuccessorId
+              : nextModels[mId].recommendedSuccessorId ?? null,
+          releaseDay:
+            typeof raw.releaseDay === 'number' && Number.isFinite(raw.releaseDay)
+              ? raw.releaseDay
+              : nextModels[mId].releaseDay ?? null,
+          archivedAtDay:
+            typeof raw.archivedAtDay === 'number' && Number.isFinite(raw.archivedAtDay)
+              ? raw.archivedAtDay
+              : nextModels[mId].archivedAtDay ?? null,
+          restoredAtDay:
+            typeof raw.restoredAtDay === 'number' && Number.isFinite(raw.restoredAtDay)
+              ? raw.restoredAtDay
+              : nextModels[mId].restoredAtDay ?? null,
+          archivalReasonEn:
+            typeof raw.archivalReasonEn === 'string'
+              ? raw.archivalReasonEn
+              : nextModels[mId].archivalReasonEn,
+          archivalReasonVi:
+            typeof raw.archivalReasonVi === 'string'
+              ? raw.archivalReasonVi
+              : nextModels[mId].archivalReasonVi,
+        };
+      }
+      continue;
+    }
+    const normalized = normalizeCoreModelSpec(mSpec, mId);
+    if (normalized) {
+      nextModels[mId] = normalized;
+    } else {
+      console.warn(`[ai-catalog] Skipped unrecoverable malformed model record: ${mId}`);
+    }
+  }
+  return nextModels;
+}
+
 export function listCatalogModels(
   models: Record<string, CoreModelSpec>,
   filter: ModelCatalogFilter = {}
 ): CoreModelSpec[] {
   const q = filter.search?.trim().toLowerCase() ?? '';
+  const lcFilter = filter.lifecycleFilter ?? 'available';
   const list = Object.values(models).filter((m) => {
-    const dev = m.developerId ?? m.originId;
+    if (!m || typeof m !== 'object') return false;
+    const dev = m.developerId ?? m.originId ?? '';
+    const officialName = m.officialName ?? m.displaySlug ?? m.id ?? '';
+    const family = m.family ?? '';
+    const mLifecycle: ModelCatalogLifecycleState =
+      m.catalogLifecycle ?? (m.lifecycleStatus === 'deprecated' ? 'deprecated' : 'active');
+    if (lcFilter === 'available' && mLifecycle === 'archived') return false;
+    if (lcFilter === 'active' && mLifecycle !== 'active') return false;
+    if (lcFilter === 'deprecated' && mLifecycle !== 'deprecated') return false;
+    if (lcFilter === 'archived' && mLifecycle !== 'archived') return false;
     if (filter.onlyAvailable && !m.available) return false;
     if (filter.developerId && filter.developerId !== 'all' && dev !== filter.developerId) {
       return false;
     }
-    if (filter.family && filter.family !== 'all' && m.family !== filter.family) {
+    if (filter.family && filter.family !== 'all' && family !== filter.family) {
       return false;
     }
     if (
@@ -320,25 +600,28 @@ export function listCatalogModels(
     if (filter.requiresToolCalling && m.capabilities && !m.capabilities.toolCalling) {
       return false;
     }
-    if (filter.minContextWindow && m.contextWindow < filter.minContextWindow) {
+    if (filter.minContextWindow && (m.contextWindow ?? 0) < filter.minContextWindow) {
       return false;
     }
     if (q) {
       const devName = MODEL_DEVELOPERS[dev]?.name.toLowerCase() ?? '';
-      const hay = `${m.officialName} ${m.displaySlug ?? ''} ${m.family} ${devName}`.toLowerCase();
+      const hay = `${officialName} ${m.displaySlug ?? ''} ${family} ${devName}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
   if (filter.taskCategory) {
-    return list.sort(
-      (a, b) =>
-        scoreModelForTask(b, filter.taskCategory!) -
-        scoreModelForTask(a, filter.taskCategory!)
-    );
+    return list.sort((a, b) => {
+      const aArch = a.catalogLifecycle === 'deprecated' ? 1 : 0;
+      const bArch = b.catalogLifecycle === 'deprecated' ? 1 : 0;
+      if (aArch !== bArch) return aArch - bArch;
+      return scoreModelForTask(b, filter.taskCategory!) - scoreModelForTask(a, filter.taskCategory!);
+    });
   }
-  return list.sort((a, b) => a.officialName.localeCompare(b.officialName));
+  return list.sort((a, b) =>
+    safeCompareStrings(a.officialName || a.displaySlug || a.id, b.officialName || b.displaySlug || b.id)
+  );
 }
 
 export function compareModels(

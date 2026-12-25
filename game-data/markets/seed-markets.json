@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "markets": [
+    {
+      "industryId": "property_management",
+      "regionId": "town",
+      "segmentId": "small_landlords",
+      "totalPotentialCustomers": 12000,
+      "minCapacityBound": 4000,
+      "maxCapacityBound": 24000,
+      "initialActiveDemandIndex": 0.78,
+      "baseGrowthTrend": 0.0004,
+      "competitorInitialShares": { "comp_harbor_pm": 0.25, "comp_ledger_nest": 0.1667 }
+    },
+    {
+      "industryId": "property_management",
+      "regionId": "city",
+      "segmentId": "professional_property_managers",
+      "totalPotentialCustomers": 3800,
+      "minCapacityBound": 1500,
+      "maxCapacityBound": 8500,
+      "initialActiveDemandIndex": 0.85,
+      "baseGrowthTrend": 0.0006,
+      "competitorInitialShares": { "comp_harbor_pm": 0.34, "comp_keyvault_ent": 0.18 }
+    },
+    {
+      "industryId": "rental_management",
+      "regionId": "local_area",
+      "segmentId": "small_landlords",
+      "totalPotentialCustomers": 5400,
+      "minCapacityBound": 2000,
+      "maxCapacityBound": 11000,
+      "initialActiveDemandIndex": 0.82,
+      "baseGrowthTrend": 0.0005,
+      "competitorInitialShares": { "comp_ledger_nest": 0.22 }
+    },
+    {
+      "industryId": "website_dev_services",
+      "regionId": "local_area",
+      "segmentId": "small_businesses",
+      "totalPotentialCustomers": 6500,
+      "minCapacityBound": 2500,
+      "maxCapacityBound": 14000,
+      "initialActiveDemandIndex": 0.9,
+      "baseGrowthTrend": 0.0005,
+      "competitorInitialShares": { "comp_brightpage_studio": 0.24, "comp_pixelmint_lite": 0.14 }
+    },
+    {
+      "industryId": "ecommerce_platforms",
+      "regionId": "city",
+      "segmentId": "small_businesses",
+      "totalPotentialCustomers": 14500,
+      "minCapacityBound": 6000,
+      "maxCapacityBound": 28000,
+      "initialActiveDemandIndex": 0.95,
+      "baseGrowthTrend": 0.0007,
+      "competitorInitialShares": { "comp_cartcraft": 0.32, "comp_pixelmint_lite": 0.15 }
+    },
+    {
+      "industryId": "ai_productivity_tools",
+      "regionId": "district",
+      "segmentId": "freelancers",
+      "totalPotentialCustomers": 18000,
+      "minCapacityBound": 7000,
+      "maxCapacityBound": 36000,
+      "initialActiveDemandIndex": 1.05,
+      "baseGrowthTrend": 0.001,
+      "competitorInitialShares": { "comp_synthflow": 0.28, "comp_nimbus_spark": 0.18 }
+    },
+    {
+      "industryId": "business_automation",
+      "regionId": "city",
+      "segmentId": "medium_businesses",
+      "totalPotentialCustomers": 4200,
+      "minCapacityBound": 1600,
+      "maxCapacityBound": 9000,
+      "initialActiveDemandIndex": 0.88,
+      "baseGrowthTrend": 0.0008,
+      "competitorInitialShares": { "comp_synthflow": 0.3, "comp_keyvault_ent": 0.22 }
+    },
+    {
+      "industryId": "crm_systems",
+      "regionId": "province",
+      "segmentId": "small_businesses",
+      "totalPotentialCustomers": 16000,
+      "minCapacityBound": 6000,
+      "maxCapacityBound": 30000,
+      "initialActiveDemandIndex": 0.8,
+      "baseGrowthTrend": 0.0004,
+      "competitorInitialShares": { "comp_pipeline_core": 0.38, "comp_synthflow": 0.14 }
+    },
+    {
+      "industryId": "project_management",
+      "regionId": "district",
+      "segmentId": "small_businesses",
+      "totalPotentialCustomers": 11000,
+      "minCapacityBound": 4000,
+      "maxCapacityBound": 22000,
+      "initialActiveDemandIndex": 0.86,
+      "baseGrowthTrend": 0.0005,
+      "competitorInitialShares": { "comp_taskloom": 0.29, "comp_nimbus_spark": 0.17 }
+    },
+    {
+      "industryId": "mobile_productivity",
+      "regionId": "city",
+      "segmentId": "individuals",
+      "totalPotentialCustomers": 45000,
+      "minCapacityBound": 18000,
+      "maxCapacityBound": 90000,
+      "initialActiveDemandIndex": 0.92,
+      "baseGrowthTrend": 0.0006,
+      "competitorInitialShares": { "comp_taskloom": 0.2, "comp_nimbus_spark": 0.22 }
+    },
+    {
+      "industryId": "accounting_software",
+      "regionId": "province",
+      "segmentId": "small_businesses",
+      "totalPotentialCustomers": 9500,
+      "minCapacityBound": 4000,
+      "maxCapacityBound": 19000,
+      "initialActiveDemandIndex": 0.84,
+      "baseGrowthTrend": 0.0004,
+      "competitorInitialShares": { "comp_ledger_nest": 0.36, "comp_keyvault_ent": 0.16 }
+    },
+    {
+      "industryId": "cybersecurity_software",
+      "regionId": "national",
+      "segmentId": "medium_businesses",
+      "totalPotentialCustomers": 5200,
+      "minCapacityBound": 2200,
+      "maxCapacityBound": 12000,
+      "initialActiveDemandIndex": 0.9,
+      "baseGrowthTrend": 0.0009,
+      "competitorInitialShares": { "comp_keyvault_ent": 0.42 }
+    }
+  ]
+}

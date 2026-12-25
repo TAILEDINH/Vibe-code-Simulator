@@ -1,182 +1,158 @@
 # Vibe Code Simulator
 
-**Build an autonomous AI software studio from a rented starter apartment to a 42nd-floor multi-product Vibe Studio.**
+**Build and operate an AI-powered software studio — from a rented starter apartment to a multi-product 2.5D office tower.**
 
-**Vibe Code Simulator** is a 2.5D isometric desktop management simulation game built with React, TypeScript, HTML5 Canvas, and Electron. Start as a solo developer with `$120`, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, design modular 2.5D virtual offices for AI agents, ship software products through a 10-stage development pipeline, operate live products, and learn practical engineering, design, product, business, and AI skills along the way.
+**Vibe Code Simulator** is an offline-first desktop management and business simulation game built with **React 19**, **TypeScript**, **HTML5 2D Canvas**, and **Tauri v2 (Rust)**. Start as a solo developer with limited cash, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, research finite markets, develop and ship software products, manage live customer businesses, navigate world events, taxes, and banking, and build practical skills along the way.
 
-| Light Mode | Dark Mode (Soft Cyber Layers) |
+> **Evaluation Package (Official Full Game):** This README and the paired **Light & Dark (`1920×1080`)** screenshot suite under [`docs/screenshots/light/`](docs/screenshots/light/) and [`docs/screenshots/dark/`](docs/screenshots/dark/) document the current Full Game codebase for independent human and AI review. See the [Screenshot Index](docs/screenshots/SCREENSHOT_INDEX.md) and [AI Review Guide](docs/AI_REVIEW_GUIDE.md).
+
+| Light Mode (Editorial) | Dark Mode (Soft Cyber Layers) |
 | :---: | :---: |
-| ![Vibe Code Simulator — Main Menu (Light Mode)](docs/screenshots/main-menu.png) | ![Vibe Code Simulator — Main Menu (Dark Mode)](docs/screenshots/main-menu-dark.png) |
-| *Warm editorial Light Mode over the live 2.5D isometric starter neighborhood.* | *Soft Cyber Layers Dark Mode with full-contrast HUD and preserved isometric world art.* |
+| ![Vibe Code Simulator — Main Gameplay (Light)](docs/screenshots/light/main-gameplay.png) | ![Vibe Code Simulator — Main Gameplay (Dark)](docs/screenshots/dark/main-gameplay.png) |
+| *Warm editorial Light Mode over the live 2.5D starter neighborhood.* | *Stepped slate-navy Dark Mode with preserved isometric world art.* |
+
+---
+
+## Game Overview
+
+In **Vibe Code Simulator**, you manage both the **maker** side of software creation and the **operator** side of running a software company:
+
+- **Physical Space** tracks your founder's living and working progression in a 2.5D isometric neighborhood.
+- **Virtual Studio & Build Studio** let you organize products across Industry Divisions and design modular 2.5D office floors on a `32×32` grid.
+- **Fictional AI Ecosystem** simulates subscription vs. pay-as-you-go API economics across 13 original fictional providers, rolling session/weekly quotas, prepaid credits, and model lifecycle archiving (Active / Deprecated / Legacy Archive).
+- **Dynamic Economy & World Simulation** connects finite market pools, market research, competitive positioning, corporate taxation, tiered banking, and color-coded world news events.
+
+All AI providers, models, and workflows run **100% deterministically offline** — no external API keys are required to play.
 
 ---
 
 ## Core Gameplay Loop
 
-1. **Earn Seed Capital in Physical Space:** Start in a tiny rented apartment (`$120` cash), take shifts or freelance gigs, and manage energy on a unified `GameClock` across 7 physical progression stages.
-2. **Subscribe to AI Providers & Manage Quotas:** Allocate funds across **13 fictional AI providers** and **22 subscription / pay-as-you-go API plans** spanning **74 models**. Balance 5-hour rolling session pools, weekly token pools, concurrency limits, prepaid API credits, and automatic **AI Router** failover.
-3. **Design Your 2.5D Virtual Studio:** Expand across a 3-level hierarchy (**Vibe Studio Root → Industry Divisions → 2.5D Product Studios**) and switch into **Build Studio** to draw rooms, place walls/doors/windows, and furnish workstations on a 32×32 isometric grid.
-4. **Orchestrate Multi-Agent Development:** Configure product vision, target audience, core features, AI team roles, and model selection, then run a 10-stage pipeline with human approval gates, defect fixing, and per-stage token accounting.
-5. **Operate Live Products & Audit Cash Flow:** Launch products, review live customer ratings, test pricing/monetization scenarios in the **Business Strategy Simulator**, coordinate autonomous teams in **Company Chat**, and audit every dollar in the **Finance Center & Cash Ledger**.
-6. **Learn Practical Skills:** Complete **42 interactive lessons** across 5 Skill Academies, **6 Interactive Labs**, and **15 offline bilingual explainer videos** that grant permanent studio bonuses.
+1. **Fund Your Start:** Begin in a starter apartment, take shifts or freelance jobs (`jobs-and-income.png`), and manage founder energy on a unified `GameClock`.
+2. **Acquire AI Capacity:** Choose fictional AI providers, monthly plans, or prepaid pay-as-you-go API accounts (`ai-providers-accounts.png`) and select/compare models across lifecycle states (`ai-model-catalog.png`).
+3. **Research & Scope:** Select a product category and run category-integrated **Market Research** (`market-research.png`) to inspect demand and opportunity before starting development (`project-creation.png`).
+4. **Build & Ship Products:** Orchestrate multi-stage development workflows with specialized agent roles, approval gates, QA scoring, and token cost accounting.
+5. **Operate & Optimize:** Monitor delivered products from the simplified **Product Detail** dashboard (`product-detail.png`), respond to customer reviews (`product-reviews-quality.png`), manage autonomous **AI Operations** (`product-ai-operations.png`), and audit cash flow, renewals, and conversion in **Business Reports** (`business-report-financials.png`).
+6. **Grow the Business:** Handle progressive taxes (`tax-overview.png`), evaluate tiered bank loans (`banking-overview.png`), react to dynamic world news (`news-center.png`), expand your 2.5D studio (`virtual-studio.png`, `virtual-office-floor.png`), and level up through 5 practical **Skill Academies** (`academy-overview.png`).
 
 ---
 
-## Studio & World Systems
+## Major Game Systems
 
-### Physical Space vs. Virtual Studio & Build Studio
-
-The game separates your founder's real-world living progression (**Physical Space**, 7 stages) from your digital company (**Vibe Studio**, a 42nd-floor 2.5D isometric office tower).
-
-| Physical Space (Starter Apartment & Neighborhood) | Vibe Studio Root (Industry Divisions) |
-| :---: | :---: |
-| ![Physical Space Starter Room](docs/screenshots/physical-space.png) | ![Vibe Studio Hierarchy Root](docs/screenshots/vibe-studio-hierarchy.png) |
-| *Live 2.5D neighborhood with pedestrian/vehicle ambient simulation and bottom HUD dock.* | *Level 1 organization view grouping products and active studios by Industry Division.* |
-
-| Level 3: 2.5D Product Studio | Build Studio (32×32 Isometric Designer) |
-| :---: | :---: |
-| ![Virtual Studio 2.5D Office](docs/screenshots/virtual-studio.png) | ![Build Studio Object Catalog](docs/screenshots/build-studio.png) |
-| *Expandable 42nd-floor glass office tower with animated robot staff and room labels.* | *6-category tool rail, room drawing, wall/door/window placement, and searchable furniture catalog.* |
-
----
-
-## Fictional AI Provider Ecosystem & Model Catalog
-
-Vibe Code Simulator simulates AI infrastructure economics completely offline with a 100% fictional provider and model ecosystem:
-
-- **13 Selectable Providers** (including **AetherMind Labs**, **Veridian Research**, **Solstice AI**, **Kestrel Compute**, **Valkyrie Systems**, **Boreal Labs**, **Cinder Cloud**, **Nocturne AI**, **JadeMatrix**, **Polyrhythm AI**, **OpenHerd Compute**, **Tessera Logic**, and **Switchboard Mesh**) plus **14 model developers** and **19 serving platforms**.
-- **74 Data-Driven Models** with distinct context windows, input/cached/output pricing, RPM/TPM limits, vision/audio/tool capabilities, and coding/reasoning/speed/writing/research ratings.
-- **Account & Quota Engine:** 5-hour rolling session windows, Monday `00:00` weekly resets, prepaid API credit balances, monthly spending caps, and policy-based **AI Router** failover.
-
-| Provider Store & Active Accounts | 74-Model Catalog & Side-by-Side Comparison |
-| :---: | :---: |
-| ![AI Provider Store and Accounts](docs/screenshots/provider-selection.png) | ![AI Model Catalog and Comparison](docs/screenshots/model-selection.png) |
-| *Compare monthly fixed subscriptions vs. prepaid pay-as-you-go API accounts.* | *Filter 74 models by developer, modality, or task rank and compare specs side by side.* |
+| System | Status | What Players Do | Representative View |
+| :--- | :---: | :--- | :--- |
+| **Main Menu, HUD & Dual Themes** | Implemented | Manage studio identity, balance, clock speeds, objective tracker, dismissible top-right news briefing, and Light/Dark theme switching | [Light](docs/screenshots/light/main-gameplay.png) · [Dark](docs/screenshots/dark/main-gameplay.png) |
+| **Physical Space & Starter Jobs** | Implemented | Live 2.5D isometric apartment & neighborhood with ambient pedestrians/vehicles and income gigs | [Light](docs/screenshots/light/jobs-and-income.png) · [Dark](docs/screenshots/dark/jobs-and-income.png) |
+| **Vibe Studio Hierarchy & 2.5D Office** | Implemented | Organize products by Industry Division (Root → Division → Product Studio) and expand 42nd-floor workspaces | [Root](docs/screenshots/dark/virtual-studio.png) · [Floor](docs/screenshots/dark/virtual-office-floor.png) |
+| **Build Studio (`32×32` Grid)** | Implemented | Draw rooms, place walls/doors/windows, and furnish workstations from a categorized catalog | [Light](docs/screenshots/light/build-studio.png) · [Dark](docs/screenshots/dark/build-studio.png) |
+| **AI Provider Store & Model Lifecycle** | Implemented | Manage 13 fictional providers, subscriptions/API credits, and Active/Deprecated/Legacy Archive model states | [Providers](docs/screenshots/dark/ai-providers-accounts.png) · [Catalog](docs/screenshots/dark/ai-model-catalog.png) |
+| **Project Creation & Market Research** | Implemented | Select product categories, run pre-project market research, and configure project scope | [Research](docs/screenshots/light/market-research.png) · [Setup](docs/screenshots/dark/project-creation.png) |
+| **Product Portfolio & Simplified Detail** | Implemented | View 4 executive KPIs, 5 above-the-fold tabs, overflow `⋯` archive menu, reviews, versions, and specs | [Light](docs/screenshots/light/product-detail.png) · [Dark](docs/screenshots/dark/product-detail.png) |
+| **Autonomous Product AI Operations** | Implemented | Configure post-launch operational teams, budgets, and human-in-the-loop task approvals | [Light](docs/screenshots/light/product-ai-operations.png) · [Dark](docs/screenshots/dark/product-ai-operations.png) |
+| **Business Reports & Strategy Simulator** | Implemented | Inspect rolling 15d/30d renewals, Monthly/Quarterly/Yearly cash inflows, conversion vs. actual cost (with stable fixed-height info rows), and strategy forecasts | [Actuals](docs/screenshots/dark/business-report-financials.png) · [Simulator](docs/screenshots/light/business-strategy-simulator.png) |
+| **Finance Center, Tax & Banking** | Implemented | Audit ledger transactions, manage progressive corporate tax brackets and Auto Tax Reserve, and evaluate 5 tiered banks | [Tax](docs/screenshots/dark/tax-overview.png) · [Banking](docs/screenshots/light/banking-overview.png) |
+| **Dynamic World & Economy News** | Implemented | Follow 16 color-coded world/economy categories, World Timeline, AI Release Calendar, and dismissible HUD notifications | [Light](docs/screenshots/light/news-center.png) · [Dark](docs/screenshots/dark/news-center.png) |
+| **Five Practical Skill Academies** | Implemented | Complete 42 lessons across Design, Technical, Product, Business, and AI tracks plus 6 interactive labs and 15 bilingual explainer videos | [Light](docs/screenshots/light/academy-overview.png) · [Dark](docs/screenshots/dark/academy-overview.png) |
+| **Settings, Saves & Localization** | Implemented | Configure Light/Dark theme, UI scale, audio, multi-slot saves, keyboard shortcuts, and English/Vietnamese localization | [Light](docs/screenshots/light/settings.png) · [Dark](docs/screenshots/dark/settings.png) |
 
 ---
 
-## Multi-Agent Development, Company Chat & Business Simulation
+## Visual Design & Dual Themes
 
-### Product Development & 10-Stage Orchestrator
+The interface pairs two cohesive themes toggled live from the top bar or Settings:
 
-Configure projects with structured target audiences, feature scopes, and a **Compact Horizontal AI Setup (Provider → Account → Model)**, then watch specialized agents execute through 10 stages with human-in-the-loop approval gates and live terminal/code logs.
+- **Light Mode:** Warm cream and soft beige surfaces with sage-green primary actions and dark slate typography.
+- **Dark Mode (*Soft Cyber Layers*):** Stepped slate-navy translucent glass panels with restrained cyan/emerald/violet semantic accents while preserving the isometric world art.
 
-| Project Setup & AI Configuration | 10-Stage Live Execution & Token Breakdown |
-| :---: | :---: |
-| ![Project Creation and AI Setup](docs/screenshots/project-creation.png) | ![Active Multi-Agent Workflow](docs/screenshots/project-workflow.png) |
-| *Select Provider, Account, Model, and Agent Team with preflight token estimates.* | *Live stage progress, terminal/build logs, code artifacts, and token/cost accounting.* |
+### Curated Paired Gallery
 
-### Company Chat, Product Portfolio & Finance Center
+| Screen | Light Mode | Dark Mode |
+| :--- | :---: | :---: |
+| **Simplified Product Detail** | ![Product Detail Light](docs/screenshots/light/product-detail.png) | ![Product Detail Dark](docs/screenshots/dark/product-detail.png) |
+| **Product Business Report** | ![Business Report Light](docs/screenshots/light/business-report-financials.png) | ![Business Report Dark](docs/screenshots/dark/business-report-financials.png) |
+| **Tax Reporting Center** | ![Tax Center Light](docs/screenshots/light/tax-overview.png) | ![Tax Center Dark](docs/screenshots/dark/tax-overview.png) |
+| **Banking Center** | ![Banking Center Light](docs/screenshots/light/banking-overview.png) | ![Banking Center Dark](docs/screenshots/dark/banking-overview.png) |
+| **World & Economy News Center** | ![News Center Light](docs/screenshots/light/news-center.png) | ![News Center Dark](docs/screenshots/dark/news-center.png) |
+| **Five Skill Academies** | ![Academy Light](docs/screenshots/light/academy-overview.png) | ![Academy Dark](docs/screenshots/dark/academy-overview.png) |
 
-Communicate directly with department agents in **Company Chat**, track delivered products in **Products**, and audit every inflow and outflow in the **Finance Center & Cash Ledger**.
-
-| Company Group Chat | Finance Center & Cash Ledger |
-| :---: | :---: |
-| ![Company Group Chat Drawer](docs/screenshots/company-chat.png) | ![Finance Center and Cash Ledger](docs/screenshots/finance-ledger.png) |
-| *Agent handoffs, approval alerts, live product overview, and CEO directives.* | *Reconciled cash balance, P&L tabs, category filters, and prepaid API memo tracking.* |
-
-| New Studio Setup | Delivered Products Portfolio |
-| :---: | :---: |
-| ![New Game Setup Modal](docs/screenshots/new-game-dialog.png) | ![Products Portfolio](docs/screenshots/products-portfolio.png) |
-| *Customize studio name, save slot, and starting simulation speed.* | *Manage shipped products, user ratings, upgrades, and autonomous operations.* |
-
----
-
-## Five Practical Skill Academies & Offline Media
-
-Learning is driven by active participation—no passive wait timers:
-
-- **5 Skill Academies:** Design Skills, Technical Skills, Product Skills, Business Skills, and AI Skills (**42 lessons** total).
-- **6 Interactive Labs** & **15 Offline Explainer Videos** with synchronized English and Vietnamese dynamic subtitles (`.vtt` + `.meta.json`).
-- **Mistake-Driven Recommendations:** Project rework or high-cost runs recommend targeted lessons that grant permanent UI, Debugging, Scope, Business, and AI Prompt bonuses.
-
-| 5-Academy Learning Hub | Interactive Lesson & Bundled Video Player |
-| :---: | :---: |
-| ![Five Skill Academies Hub](docs/screenshots/ai-academy.png) | ![Academy Lesson Video Player](docs/screenshots/academy-lesson-video.png) |
-| *Track mastery across 5 disciplines with spaced review and mistake recommendations.* | *Bundled offline MP4 player with kinetic EN/VI subtitles, chapters, and exercises.* |
+For all **24 paired Light/Dark screenshots (48 PNGs)**, see the [Screenshot Index](docs/screenshots/SCREENSHOT_INDEX.md), or browse [`docs/screenshots/light/`](docs/screenshots/light/) and [`docs/screenshots/dark/`](docs/screenshots/dark/) directly.
 
 ---
 
 ## Technology Stack
 
-- **Frontend & UI:** React 19, TypeScript (~5.7), Vite 6.1, Lucide Icons, bundled `@fontsource/be-vietnam-pro` & `@fontsource/jetbrains-mono`
-- **2.5D Isometric Renderer:** Custom HTML5 2D Canvas engine (`src/office25d/`) with Kenney CC0 isometric sprite atlases and procedural characters/lighting
-- **Desktop Runtime & Packaging:** Electron 45.6 (`electron/main.cjs`, `electron/preload.cjs`) + `electron-builder` 26.18 (Windows x64 Portable & NSIS Installer)
-- **Testing & Quality:** Vitest 3.0 (`vitest run`), TypeScript strict checking (`tsc --noEmit`), and automated branding audit (`scripts/audit-branding.mjs`)
+Verified directly from [`package.json`](package.json) and [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json):
+
+- **Frontend & UI:** React `19`, TypeScript `~5.7.2`, Vite `6.1.0`, `lucide-react`, bundled `@fontsource/be-vietnam-pro` & `@fontsource/jetbrains-mono`
+- **2.5D Isometric Engine:** Custom HTML5 2D Canvas renderer (`src/office25d/`)
+- **Desktop Runtime & Packaging:** Tauri v2 (`@tauri-apps/api`, `@tauri-apps/cli`, Rust backend in `src-tauri/`) targeting Windows x64 NSIS installers and WebView2
+- **Testing & Quality:** Vitest `3.0.5`, Cargo unit tests (`npm run test:rust`), TypeScript strict check (`tsc --noEmit`), and automated branding audit (`scripts/audit-branding.mjs`)
 
 ---
 
-## Project Structure
-
-```text
-├── build/                      # Windows application icons (icon.ico, icon.png)
-├── docs/
-│   ├── PROJECT_GUIDE.md        # Developer & architecture reference guide
-│   └── screenshots/            # Current 1440×900 in-game screenshots
-├── electron/
-│   ├── main.cjs                # Electron main process, custom app:// protocol, atomic saves
-│   └── preload.cjs             # Sandboxed IPC storage & settings bridge
-├── public/
-│   ├── academy/                # Bundled offline MP4 videos, VTT subtitles, posters & storyboards
-│   ├── assets/                 # 2.5D isometric sprites & upgrade illustrations
-│   └── audio/                  # 4 original soundtrack themes, ambient beds & 33 SFX
-├── scripts/
-│   ├── audit-branding.mjs      # Automated branding & raw-ID regression audit
-│   └── ...                     # Icon, audio, video & acceptance test scripts
-├── src/
-│   ├── components/             # 59 React UI components (menus, HUD, modals, visual cards)
-│   ├── config/balance.ts       # Centralized tunable economy & progression constants
-│   ├── core/                   # Modular simulation domains (ai, academy, agents, chat, clock,
-│   │                           #   errors, finance, guide, office, operations, products, projects, skills)
-│   ├── data/                   # Static catalogs (jobs, upgrades, worldProgression, ideas, courses)
-│   ├── engine/                 # Top-level simulation loop, objectives, storage & multi-slot saveManager
-│   ├── i18n/                   # Full English (en.ts) & Vietnamese (vi.ts) localization
-│   ├── office25d/              # 2.5D isometric projection, camera, ambient sim & canvas renderers
-│   └── theme/                  # Light Mode & Dark Mode (Soft Cyber Layers) design tokens
-├── index.html
-├── package.json
-└── vite.config.ts
-```
-
----
-
-## How to Run, Test, and Build
+## Running & Building the Project
 
 ### Prerequisites
 - **Node.js** (18+ / 20+ recommended) and **npm**
-- **Windows x64** host for building Windows `.exe` deliverables via `electron-builder`
+- **Rust** (`x86_64-pc-windows-msvc` stable toolchain) + **Visual Studio C++ Build Tools** (for Tauri desktop builds)
+- **Windows x64** with **Microsoft Edge WebView2 Runtime** (embedded bootstrapper configured for NSIS)
 
-### Development
+### Commands
 ```bash
+# Install dependencies
 npm install
+
+# Web development server (http://localhost:5173/)
 npm run dev
-```
-Open `http://localhost:3000/` in your browser, or run Electron against the dev server:
-```powershell
-$env:AIFACTORY_DEV_URL="http://localhost:3000"; npx electron electron/main.cjs
+
+# Desktop development window (Tauri v2)
+npm run tauri:dev
+
+# Type check, unit tests, Rust tests & branding audit
+npx tsc --noEmit
+npm test
+npm run test:rust
+npm run audit:branding
+
+# Production web bundle & Windows x64 release executable
+npm run build
+npm run audit:branding -- --check-dist
+npm run release:win
 ```
 
-### Verification & Automated Audits
-```bash
-npx tsc --noEmit                         # TypeScript strict check
-npm test                                 # Run Vitest unit & integration suites
-npm run audit:branding                   # Verify zero real-world AI brands or raw ID leaks
-```
-
-### Production Build & Windows Packaging
-```bash
-npm run build                            # Build production dist/ bundle
-npm run dist:win                         # Build dist/ + Windows x64 Portable & Setup EXEs
-npm run audit:branding -- --check-dist   # Verify dist/ bundle cleanliness
-```
-Windows build outputs are written to `release/Vibe-Code-Simulator-Windows/`:
-- `Vibe-Code-Simulator-Portable.exe` (portable executable)
-- `Vibe-Code-Simulator-Setup.exe` (NSIS installer)
+Canonical Windows x64 output: `release/Vibe Code Simulator.exe` (generated locally by `npm run release:win`; not committed to Git).
 
 ---
 
-## Developer Documentation & Status
+## Verified Controls & Keyboard Shortcuts
 
-- **Architecture & Developer Reference:** See [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md) for module responsibilities, source-of-truth file tables, data flows, and persistence details.
-- **Current Status:** Offline-first Windows desktop & web build (`v1.4.0` Studio Edition / save schema `v14`). All AI providers, models, token metering, and agent workflows run deterministically offline without external API keys.
-- **Known Limitations:** Designed for desktop landscape viewports (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted. Note that some legacy unit tests in `src/i18n/__tests__/` and `src/office25d/__tests__/worldBackdropAlignment.test.ts` reflect pre-rebalance fixture expectations.
+Verified from [`src/core/shortcuts/registry.ts`](src/core/shortcuts/registry.ts) (customizable in **Settings → Controls**):
+
+| Shortcut | Action | Scope |
+| :--- | :--- | :--- |
+| `Escape` | Close topmost modal / panel / drawer | Global |
+| `F1` | Open Guide Center | Global |
+| `Ctrl+,` | Open Settings | Global |
+| `F` | Open Finance Center & Cash Ledger | Gameplay |
+| `Alt+1` – `Alt+6` | Switch bottom dock windows (`Jobs`, `Build`, `Products`, `AI & Ops`, `Studio`, `Academy`) | Gameplay |
+| `Space` | Toggle simulation pause / resume | Gameplay |
+| `ArrowLeft` / `ArrowRight` / `Home` / `End` / `Escape` | Step / pin / clear selected column in focused Business Report charts | Focused Chart |
+
+---
+
+## Evaluation Resources
+
+- **[Screenshot Index (24 Light/Dark pairs)](docs/screenshots/SCREENSHOT_INDEX.md)**
+- **[Light Theme Screenshots (`docs/screenshots/light/`)](docs/screenshots/light/)**
+- **[Dark Theme Screenshots (`docs/screenshots/dark/`)](docs/screenshots/dark/)**
+- **[AI Review Guide & Copy-Ready Reviewer Prompt](docs/AI_REVIEW_GUIDE.md)**
+- **[Developer & Architecture Guide](docs/PROJECT_GUIDE.md)**
+
+---
+
+## Current Limitations
+
+- **Desktop-first layout:** Designed for landscape desktop viewports (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted.
+- **Active development & balancing:** Advanced economy calibration (e.g., long-run market share ratios after 300+ simulated days visible in `product-portfolio.png`) and visual polish remain under active iteration.
+- **Automated browser capture notes:** Screenshots in this package were captured from a sanitized English (`en-US` / USD) evaluation copy of a real Day-306+ save. Some older historical screenshots remain directly inside `docs/screenshots/` for archival context.
+- **No public roadmap or private credentials:** Internal balancing tables, event-generation rules, and private saves are intentionally excluded from this public documentation package.

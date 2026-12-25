@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -10,8 +10,14 @@ import {
   X,
 } from 'lucide-react';
 import { Locale } from '../i18n/types';
-import { WALKTHROUGH_MAP, type WalkthroughId } from '../core/guide';
+import {
+  formatGuideUi,
+  getGuideUi,
+  getLocalizedWalkthrough,
+  type WalkthroughId,
+} from '../core/guide';
 import type { WindowId } from '../types/game';
+import { shortcutManager } from '../core/shortcuts';
 
 interface GuidedWalkthroughOverlayProps {
   walkthroughId: WalkthroughId | null;
@@ -37,8 +43,11 @@ export function GuidedWalkthroughOverlay({
   onComplete,
   onSkip,
 }: GuidedWalkthroughOverlayProps) {
-  const isVi = locale === 'vi';
-  const walkthrough = walkthroughId ? WALKTHROUGH_MAP[walkthroughId] : null;
+  const ui = useMemo(() => getGuideUi(locale), [locale]);
+  const walkthrough = useMemo(
+    () => (walkthroughId ? getLocalizedWalkthrough(walkthroughId, locale) : null),
+    [walkthroughId, locale]
+  );
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<SpotlightRect | null>(null);
 
@@ -120,20 +129,20 @@ export function GuidedWalkthroughOverlay({
 
   useEffect(() => {
     if (!walkthrough) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        onSkip();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return shortcutManager.registerEscapeLayer('guided_walkthrough', 470, () => {
+      onSkip();
+      return true;
+    });
   }, [walkthrough, onSkip]);
 
   if (!walkthrough || !currentStep || typeof document === 'undefined') return null;
 
   const totalSteps = walkthrough.steps.length;
   const isLastStep = stepIndex === totalSteps - 1;
+  const stepBadge = formatGuideUi(ui.walkthroughBadge, {
+    step: stepIndex + 1,
+    total: totalSteps,
+  });
 
   // Smart non-overlapping popover positioning relative to the spotlight target
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -164,6 +173,7 @@ export function GuidedWalkthroughOverlay({
     <div
       className="walkthrough-layer"
       data-testid="guided-walkthrough-overlay"
+      data-locale={locale}
       aria-live="polite"
     >
       {/* Non-blocking Spotlight Ring over the real live UI element */}
@@ -185,7 +195,7 @@ export function GuidedWalkthroughOverlay({
         className="walkthrough-card"
         data-testid="walkthrough-coach-card"
         role="dialog"
-        aria-label={isVi ? walkthrough.titleVi : walkthrough.titleEn}
+        aria-label={walkthrough.title}
         style={{
           top: cardTop,
           left: cardLeft,
@@ -204,9 +214,7 @@ export function GuidedWalkthroughOverlay({
                 textTransform: 'uppercase',
               }}
             >
-              {isVi
-                ? `Hướng dẫn Trực tiếp · Bước ${stepIndex + 1}/${totalSteps}`
-                : `Live Walkthrough · Step ${stepIndex + 1}/${totalSteps}`}
+              {stepBadge}
             </span>
           </div>
           <button
@@ -214,7 +222,7 @@ export function GuidedWalkthroughOverlay({
             className="btn-icon"
             data-testid="walkthrough-skip-btn"
             onClick={onSkip}
-            title={isVi ? 'Thoát hướng dẫn (Esc)' : 'Exit walkthrough (Esc)'}
+            title={ui.walkthroughExitTooltip}
             style={{ width: 26, height: 26 }}
           >
             <X size={13} />
@@ -230,7 +238,7 @@ export function GuidedWalkthroughOverlay({
             lineHeight: 1.3,
           }}
         >
-          {isVi ? currentStep.titleVi : currentStep.titleEn}
+          {currentStep.title}
         </h4>
 
         <p
@@ -241,13 +249,13 @@ export function GuidedWalkthroughOverlay({
             lineHeight: 1.5,
           }}
         >
-          {isVi ? currentStep.instructionVi : currentStep.instructionEn}
+          {currentStep.instruction}
         </p>
 
-        {(currentStep.tipEn || currentStep.tipVi) && (
+        {currentStep.tip && (
           <div className="walkthrough-tip-box">
             <Lightbulb size={13} color="#F59E0B" style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{isVi ? currentStep.tipVi : currentStep.tipEn}</span>
+            <span>{currentStep.tip}</span>
           </div>
         )}
 
@@ -259,7 +267,7 @@ export function GuidedWalkthroughOverlay({
             style={{ marginTop: 8, width: '100%' }}
           >
             <Navigation size={13} />
-            <span>{isVi ? 'Mở đúng bảng mục tiêu' : 'Open Target Panel'}</span>
+            <span>{ui.walkthroughOpenTargetPanel}</span>
           </button>
         )}
 
@@ -282,7 +290,7 @@ export function GuidedWalkthroughOverlay({
             onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
           >
             <ArrowLeft size={13} />
-            <span>{isVi ? 'Trước' : 'Back'}</span>
+            <span>{ui.walkthroughBack}</span>
           </button>
 
           <button
@@ -294,11 +302,11 @@ export function GuidedWalkthroughOverlay({
             {isLastStep ? (
               <>
                 <CheckCircle2 size={13} />
-                <span>{isVi ? 'Hoàn tất' : 'Finish'}</span>
+                <span>{ui.walkthroughFinish}</span>
               </>
             ) : (
               <>
-                <span>{isVi ? 'Tiếp theo' : 'Next'}</span>
+                <span>{ui.walkthroughNext}</span>
                 <ArrowRight size={13} />
               </>
             )}

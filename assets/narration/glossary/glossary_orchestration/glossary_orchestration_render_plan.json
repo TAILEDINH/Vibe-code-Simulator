@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_orchestration",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 41.708,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_planner_decomposition_seg_1",
+      "segmentId": "s1_planner_decomposition_seg_1",
+      "startSec": 0.0,
+      "endSec": 6.625,
+      "frames": 159
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_planner_decomposition_seg_2",
+      "segmentId": "s1_planner_decomposition_seg_2",
+      "startSec": 6.625,
+      "endSec": 13.458,
+      "frames": 164
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_parallel_lanes_seg_1",
+      "segmentId": "s2_parallel_lanes_seg_1",
+      "startSec": 13.458,
+      "endSec": 21.333,
+      "frames": 189
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_parallel_lanes_seg_2",
+      "segmentId": "s2_parallel_lanes_seg_2",
+      "startSec": 21.333,
+      "endSec": 27.958,
+      "frames": 159
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_converge_verify_seg_1",
+      "segmentId": "s3_converge_verify_seg_1",
+      "startSec": 27.958,
+      "endSec": 34.75,
+      "frames": 163
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_converge_verify_seg_2",
+      "segmentId": "s3_converge_verify_seg_2",
+      "startSec": 34.75,
+      "endSec": 41.708,
+      "frames": 167
+    }
+  ]
+}

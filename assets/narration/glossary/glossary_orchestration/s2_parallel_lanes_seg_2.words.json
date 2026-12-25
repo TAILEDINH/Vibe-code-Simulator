@@ -1,0 +1,54 @@
+{
+  "segmentId": "s2_parallel_lanes_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "6de6f69f5d7a8d10",
+  "text": "Running specialists concurrently slashes delivery cycles without sacrificing depth.",
+  "durationSec": 5.712,
+  "words": [
+    {
+      "text": "Running",
+      "offset_s": 0.1,
+      "dur_s": 0.35
+    },
+    {
+      "text": "specialists",
+      "offset_s": 0.4625,
+      "dur_s": 0.675
+    },
+    {
+      "text": "concurrently",
+      "offset_s": 1.15,
+      "dur_s": 0.575
+    },
+    {
+      "text": "slashes",
+      "offset_s": 1.7375,
+      "dur_s": 0.525
+    },
+    {
+      "text": "delivery",
+      "offset_s": 2.275,
+      "dur_s": 0.45
+    },
+    {
+      "text": "cycles",
+      "offset_s": 2.7375,
+      "dur_s": 0.5
+    },
+    {
+      "text": "without",
+      "offset_s": 3.25,
+      "dur_s": 0.325
+    },
+    {
+      "text": "sacrificing",
+      "offset_s": 3.5875,
+      "dur_s": 0.8
+    },
+    {
+      "text": "depth",
+      "offset_s": 4.4,
+      "dur_s": 0.45
+    }
+  ]
+}

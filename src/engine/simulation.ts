@@ -1,9 +1,66 @@
+import {
+  archiveModelInCore,
+  keepDeprecatedModelInCore,
+  restoreModelInCore,
+} from '../core/ai/modelLifecycle';
+import {
+  DEMO_MAX_CONCURRENT_PROJECTS,
+  DEMO_MAX_LAUNCHED_PRODUCTS,
+  DEMO_UNAVAILABLE_LABEL,
+  createInitialDemoState,
+  getDemoActiveProjectCount,
+  getDemoLaunchesCompleted,
+  getEffectiveJobBasePay,
+  getEffectiveStartingMoney,
+  getEffectiveWeeklyExpenses,
+  isDemoCategoryAllowed,
+  isDemoEdition,
+  isDemoLessonAllowed,
+  isDemoModelAllowed,
+  isDemoProviderAllowed,
+  isDemoWorldStageAllowed,
+} from '../core/demo';
+import {
+  type BankTierId,
+  type DifficultyId,
+  type InterestRateType,
+  type LoanProductType,
+  type MarketResearchDepth,
+  buildCompletedMarketResearchReport,
+  calculateResearchCostAndDuration,
+  createInitialWorldEconomy,
+  ensureOrFindMarketCell,
+  evaluateHardModeGate,
+  evaluateLoanUnderwriting,
+  getEffectiveDifficultyStartingMoney,
+  investInMarketDevelopment,
+  makeMarketId,
+  meetsResearchDepthRequirement,
+  normalizeDifficulty,
+  normalizeWorldEconomyOnLoad,
+  originateLoan,
+  processDailyBankingTick,
+  processDailyNewsTick,
+  processDailyTaxTick,
+  recordMarketShareHistorySnapshot,
+  repayLoanPrincipal,
+  resolveDefaultMarketForCategory,
+  resolveTaxonomyMarketModifiers,
+  simulateDailyMarketTick,
+  validateResearchReportIntegrity,
+} from '../core/economy';
 import { BALANCE } from '../config/balance';
 import {
   ACADEMY_LESSONS,
+  ACADEMY_QUESTIONS,
+  COMPETENCY_BY_ID,
   completeAcademyLesson,
   computeAcademyGameplayModifiers,
   createInitialAcademyState,
+  evaluateMarketingCampaignCompetency,
+  evaluatePlayerCompetencies,
+  evaluateProjectSetupCompetencies,
+  evaluateUpgradeCompetencies,
   recommendLessonForMistake,
   recordPracticalConceptApplication,
   saveLessonDraftProgress,
@@ -81,7 +138,10 @@ import {
   updateProductOperationsConfig,
 } from '../core/operations';
 import {
+  createInitialFinancialDistressState,
+  dismissFinancialDistressWarningForToday,
   normalizeFinancialLedger,
+  reconcileFinancialDistress,
   recordCanonicalFinancialEvent,
   roundUsd,
   summarizeDayTransactions,
@@ -105,7 +165,9 @@ import {
   applyMarketingCampaignToProduct,
   applyUserCohortReviewsToProduct,
   archiveProductInRegistry,
+  evaluateRedundantUpgradeGuard,
   getDefaultMonetizationForCategory,
+  getEffectiveVersionReviewRating,
   registerDeliveredProductFromProject,
   rollbackProductVersionInRegistry,
   simulateProductBusinessDay,
@@ -145,6 +207,8 @@ import {
   renewOrUpgradeSubscription,
   selectAndExecuteRoute,
   selectModelForSubscription,
+  splitCreditAndOverage,
+  SUBSCRIPTION_PLAN_REGISTRY,
   setAccountPriority,
   setAccountRoutingEnabled,
   setAiCoreTimeZone,
@@ -170,8 +234,11 @@ import {
   type ProjectPreflightResult,
   type RouterSwitchEvent,
   ProjectSetupConfig,
+  buildFallbackPauseInfoForProject,
+  cancelStudioProject,
   computeUpgradeEstimatePreview,
   createAndStartStudioProject,
+  createProviderAssignmentSnapshot,
   evaluateProjectPreflight,
   interruptActiveStreamsForProject,
   processCompletedProjectActivity,
@@ -183,9 +250,11 @@ import {
   switchProjectAccount,
   syncLiveProjectWorkspaceActivity,
 } from '../core/projects';
+import { getProviderRecoveryCopy } from '../i18n/providerRecoveryCopy';
 import {
+  ONE_MINUTE_MS,
   ScheduledActivity,
-  computeRealDeltaSimMinutes,
+  computeRealDeltaSimMs,
   createInitialGameClock,
   getDailyResetDayKey,
   getNextDailyResetMs,
@@ -212,10 +281,18 @@ import {
   evaluateWorldStageUnlock,
   getVirtualStageSpec,
   getWorldGameplayBonuses,
+  WORLD_STAGES,
   getWorldStageSpec,
 } from '../data/worldProgression';
 import { UPGRADES_BY_ID } from '../data/upgrades';
-import { DEFAULT_LOCALE, getDict, interpolate } from '../i18n';
+import {
+  DEFAULT_LOCALE,
+  getDict,
+  interpolate,
+  isDefaultStudioName,
+  isVietnameseLocale,
+  normalizeLocale,
+} from '../i18n';
 import {
   formatCurrency,
   formatHours,
@@ -265,7 +342,7 @@ import {
   simulateProductDay,
 } from './formulas';
 
-export const GAME_VERSION = 14;
+export const GAME_VERSION = 15;
 
 export interface ActionResult {
   state: GameState;
@@ -400,13 +477,21 @@ function makeStarterSkills(): Record<SkillId, SkillState> {
 
 export function createInitialState(
   now = Date.now(),
-  locale: Locale = DEFAULT_LOCALE
+  locale: Locale = DEFAULT_LOCALE,
+  difficulty: DifficultyId = 'normal'
 ): GameState {
+  const normDifficulty = normalizeDifficulty(difficulty);
   const d = getDict(locale);
+  const startMoney = isDemoEdition()
+    ? getEffectiveStartingMoney()
+    : getEffectiveDifficultyStartingMoney(getEffectiveStartingMoney(), normDifficulty);
+  const weeklyExp = getEffectiveWeeklyExpenses();
+  const weeklyTotal =
+    weeklyExp.rent + weeklyExp.food + weeklyExp.internet + weeklyExp.equipment;
   const initLog =
-    locale === 'vi'
-      ? `Tuần 1, Thứ 2 (01/06/2026): Khởi đầu với ${formatCurrency(BALANCE.startingMoney, locale)}, chưa có gói AI và sắp đến hạn ${formatCurrency(235, locale)} chi phí tuần. Hãy làm việc thêm để đăng ký gói AI!`
-      : `Week 1, Mon (01/06/2026): Started with ${formatCurrency(BALANCE.startingMoney, locale)}, no AI plan, and ${formatCurrency(235, locale)}/wk bills ahead. Work shifts to subscribe to AI!`;
+    isVietnameseLocale(locale)
+      ? `Tuần 1, Thứ 2 (01/06/2026): Khởi đầu với ${formatCurrency(startMoney, locale)}, chưa có gói AI và sắp đến hạn ${formatCurrency(weeklyTotal, locale)} chi phí tuần. Hãy làm việc thêm để đăng ký gói AI!`
+      : `Week 1, Mon (01/06/2026): Started with ${formatCurrency(startMoney, locale)}, no AI plan, and ${formatCurrency(weeklyTotal, locale)}/wk bills ahead. Work shifts to subscribe to AI!`;
 
     const gameClock = createInitialGameClock(now);
     const aiCore = createDefaultAiCoreState(gameClock.simEpochMs, 'none');
@@ -414,9 +499,11 @@ export function createInitialState(
 
     return {
     version: GAME_VERSION,
+    difficulty: normDifficulty,
+    economy: createInitialWorldEconomy(normDifficulty),
     locale,
     studioName: d.app.studioName,
-    money: BALANCE.startingMoney,
+    money: startMoney,
     reputation: BALANCE.startingReputation,
     studioTier: 'struggling_indie',
     worldStage: 'stage_0_rented_room',
@@ -443,12 +530,14 @@ export function createInitialState(
     weeklyQuotaMax: 0,
     aiCore,
     gameClock,
+    ...(isDemoEdition() ? { demoState: createInitialDemoState() } : {}),
     agentFactory: createInitialAgentFactoryState(),
     studioProjects: [],
     productRegistry: [],
     marketingCampaigns: [],
     productOperations: createInitialProductOperationsState(),
     companyChat: createInitialCompanyChatState(),
+    financialDistress: createInitialFinancialDistressState(),
     academy: createInitialAcademyState(),
     skills: makeStarterSkills(),
     skillLedger: createInitialSkillLedger(gameClock.simEpochMs),
@@ -577,11 +666,12 @@ function computeStudioTier(state: GameState): StudioTier {
 }
 
 export function setLocale(state: GameState, locale: Locale): GameState {
-  const d = getDict(locale);
+  const normalized = normalizeLocale(locale);
+  const d = getDict(normalized);
   return {
     ...state,
-    locale,
-    studioName: d.app.studioName,
+    locale: normalized,
+    studioName: isDefaultStudioName(state.studioName) ? d.app.studioName : state.studioName,
   };
 }
 
@@ -635,7 +725,7 @@ export function doJob(state: GameState, jobId: string, now = Date.now()): Action
 
   const tierBonus =
     state.studioTier === 'micro_studio' && job.category === 'freelance' ? 1.15 : 1.0;
-  const pay = Math.round(job.basePay * tierBonus);
+  const pay = Math.round(getEffectiveJobBasePay(job.basePay) * tierBonus);
   const jobTitle =
     d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs]?.title ?? job.title;
 
@@ -711,7 +801,7 @@ export function restShort(state: GameState, now = Date.now()): ActionResult {
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Nghỉ ngơi ${BALANCE.restHours} giờ (Năng lượng -> ${nextEnergy}/100).`
           : `Rested for ${BALANCE.restHours}h (Energy -> ${nextEnergy}/100).`,
         'info',
@@ -767,7 +857,7 @@ export function startWorkShiftAction(
   if (!workHours.open) {
     return {
       state,
-      error: state.locale === 'vi' ? workHours.reasonVi : workHours.reasonEn,
+      error: isVietnameseLocale(state.locale) ? workHours.reasonVi : workHours.reasonEn,
     };
   }
 
@@ -775,7 +865,7 @@ export function startWorkShiftAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Bạn đang bận một hoạt động khác. Chờ hoàn tất trước khi nhận ca mới.'
           : 'Another player activity is already running on the clock.',
     };
@@ -833,7 +923,7 @@ export function startWorkShiftAction(
     nextIdCounter: state.nextIdCounter + 1,
     activityLog: appendLog(
       state,
-      state.locale === 'vi'
+      isVietnameseLocale(state.locale)
         ? `Bắt đầu ca làm "${jobTitle}" (${formatHours(job.hoursCost, state.locale)} trên đồng hồ).`
         : `Started shift "${jobTitle}" (${formatHours(job.hoursCost, state.locale)} on clock).`,
       'info',
@@ -854,7 +944,7 @@ function completeWorkShiftActivity(
   const d = getDict(state.locale);
   const tierBonus =
     state.studioTier === 'micro_studio' && job.category === 'freelance' ? 1.15 : 1.0;
-  const pay = Math.round(job.basePay * tierBonus);
+  const pay = Math.round(getEffectiveJobBasePay(job.basePay) * tierBonus);
   const jobTitle =
     d.catalogs.jobs[job.id as keyof typeof d.catalogs.jobs]?.title ?? job.title;
   const { nextSkills, levelUps } = grantSkills(
@@ -883,6 +973,11 @@ function completeWorkShiftActivity(
     ...state,
     money: workCharge.nextMoneyUsd,
     financialLedger: workCharge.nextLedger,
+    financialDistress: reconcileFinancialDistress(
+      state.financialDistress,
+      workCharge.nextMoneyUsd,
+      state.gameClock.simEpochMs
+    ),
     reputation: state.reputation + job.reputationGain,
     skills: nextSkills,
     totalJobsCompleted: state.totalJobsCompleted + 1,
@@ -919,7 +1014,7 @@ export function startRestAction(state: GameState, now = Date.now()): ActionResul
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Đang có hoạt động chạy trên đồng hồ.'
           : 'Another player activity is currently in progress.',
     };
@@ -936,7 +1031,7 @@ export function startRestAction(state: GameState, now = Date.now()): ActionResul
   const sched = scheduleActivity(state.gameClock, {
     type: 'rest',
     lane: 'player',
-    title: state.locale === 'vi' ? 'Nghỉ ngơi hồi sức' : 'Short Rest',
+    title: isVietnameseLocale(state.locale) ? 'Nghỉ ngơi hồi sức' : 'Short Rest',
     durationSimMinutes: Math.max(30, Math.round(BALANCE.restHours * 60)),
     payload: { energyGain: BALANCE.restEnergyGain },
   });
@@ -956,7 +1051,7 @@ export function startRestAction(state: GameState, now = Date.now()): ActionResul
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Bắt đầu nghỉ ngơi ${BALANCE.restHours} giờ...`
           : `Started resting for ${BALANCE.restHours}h...`,
         'info',
@@ -975,7 +1070,7 @@ function completeRestActivity(
     state.calendar.energy + BALANCE.restEnergyGain
   );
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Nghỉ ngơi xong (Năng lượng -> ${nextEnergy}/100).`
       : `Finished resting (Energy -> ${nextEnergy}/100).`;
   return {
@@ -990,7 +1085,7 @@ function completeRestActivity(
     },
     toast: {
       id: `toast_rest_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Hồi phục năng lượng' : 'Energy Restored',
+      title: isVietnameseLocale(state.locale) ? 'Hồi phục năng lượng' : 'Energy Restored',
       detail: msg,
       tone: 'info',
     },
@@ -1060,7 +1155,7 @@ export function selectAiPlan(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đăng ký ${planName} (-${formatCurrency(upfrontCost, state.locale)}): ${plan.weeklyQuotaHours} giờ hạn mức tuần.`
           : `Subscribed to ${planName} (-${formatCurrency(upfrontCost, state.locale)}): ${plan.weeklyQuotaHours}h weekly quota.`,
         'success',
@@ -1111,7 +1206,7 @@ export function buyExtraQuota(state: GameState, now = Date.now()): ActionResult 
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Mua thêm +${BALANCE.quotaTopUpHours} giờ Hạn mức sử dụng AI (-${formatCurrency(BALANCE.quotaTopUpCost, state.locale)}).`
           : `Purchased +${BALANCE.quotaTopUpHours}h AI Quota (-${formatCurrency(BALANCE.quotaTopUpCost, state.locale)}).`,
         'info',
@@ -1274,6 +1369,7 @@ function settleSingleDayRollover(
       })();
 
     const unresolvedBugs = prod.knownIssues.filter((i) => !i.resolved).length;
+    const effectiveReview = getEffectiveVersionReviewRating(prod);
     const sim = simulateProductBusinessDay({
       metrics: baseMetrics,
       qualityScore: prod.qualityScore,
@@ -1282,7 +1378,7 @@ function settleSingleDayRollover(
       reputation: state.reputation,
       ownedAutoscaler: ownsAutoscaler,
       seed: state.nextIdCounter + idx * 31 + (targetTotalDaysElapsed ?? 1),
-      publicUserRating: prod.publicUserRating ?? null,
+      publicUserRating: effectiveReview.rating ?? prod.publicUserRating ?? null,
       reviewCount: prod.totalReviewCount ?? prod.reviews?.length ?? 0,
       productStrategy: prod.productStrategy,
       nonRecurringRevenueScale: stageRevenueScale,
@@ -1492,13 +1588,12 @@ function settleSingleDayRollover(
       lastWeeklyExpensesPaid = totalWeeklyBills;
       weeklyQuotaRemaining = weeklyQuotaMax;
       weekSummaryText =
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Bắt đầu Tuần ${week}! Đã thanh toán ${formatCurrency(totalWeeklyBills, state.locale)} chi phí tuần.`
           : `Week ${week} started! Paid ${formatCurrency(totalWeeklyBills, state.locale)} weekly bills.`;
     } else {
       const coreBills = roundUsd(bills.rent + bills.food + bills.internet + bills.equipment);
-      const payableCore = Math.min(Math.max(0, nextMoney), coreBills);
-      if (payableCore > 0.005) {
+      if (coreBills > 0.005) {
         const coreEv = recordCanonicalFinancialEvent({
           moneyUsd: nextMoney,
           ledger: nextLedger,
@@ -1507,7 +1602,7 @@ function settleSingleDayRollover(
           dayKey: rolloverDayKey,
           type: 'expense',
           category: 'living_expenses',
-          amountUsd: payableCore,
+          amountUsd: coreBills,
           descriptionEn: `Week ${week} core living expenses`,
           descriptionVi: `Sinh hoạt phí cơ bản Tuần ${week}`,
           source: 'system_billing',
@@ -1517,7 +1612,7 @@ function settleSingleDayRollover(
         nextLedger = coreEv.nextLedger;
         ++txCounter;
       }
-      lastWeeklyExpensesPaid = payableCore;
+      lastWeeklyExpensesPaid = coreBills;
       if (bills.aiPlan > 0) {
         aiPlanId = 'none';
         weeklyQuotaMax = 0;
@@ -1528,14 +1623,14 @@ function settleSingleDayRollover(
           getEffectiveQuotaClockMs(nextAiCore, state.gameClock.simEpochMs, now)
         );
         weekSummaryText =
-          state.locale === 'vi'
-            ? `Tuần ${week}: Số dư hạn hẹp nên gói AI tạm dừng sau khi trả ${formatCurrency(payableCore, state.locale)} sinh hoạt phí.`
-            : `Week ${week}: Low funds paused your AI subscription after ${formatCurrency(payableCore, state.locale)} core bills.`;
+          isVietnameseLocale(state.locale)
+            ? `Tuần ${week}: Số dư hạn hẹp nên gói AI tạm dừng sau khi ghi nhận ${formatCurrency(coreBills, state.locale)} sinh hoạt phí.`
+            : `Week ${week}: Low funds paused your AI subscription after charging ${formatCurrency(coreBills, state.locale)} core bills.`;
       } else {
         weekSummaryText =
-          state.locale === 'vi'
-            ? `Tuần ${week}: Đã trả ${formatCurrency(payableCore, state.locale)} chi phí sinh hoạt.`
-            : `Week ${week}: Paid ${formatCurrency(payableCore, state.locale)} living expenses.`;
+          isVietnameseLocale(state.locale)
+            ? `Tuần ${week}: Đã ghi nhận ${formatCurrency(coreBills, state.locale)} chi phí sinh hoạt.`
+            : `Week ${week}: Charged ${formatCurrency(coreBills, state.locale)} living expenses.`;
       }
     }
     dailyEvents.push({
@@ -1552,7 +1647,7 @@ function settleSingleDayRollover(
   );
   let opsClock = state.gameClock;
   let opsAiCore = nextAiCore;
-  let opsMoney = Math.max(0, roundUsd(nextMoney));
+  let opsMoney = roundUsd(nextMoney);
   const currentOpsDay = Math.floor(state.gameClock.simEpochMs / 86_400_000);
   for (const team of nextProductOps.teams) {
     if (team.status !== 'active') continue;
@@ -1593,8 +1688,142 @@ function settleSingleDayRollover(
     );
   }
 
-  // Strictly deduplicated DailyFinancialSummary derived from the canonical ledger (includes ALL manual + automated spend!)
+  // Connected Dynamic Economy Tick (News -> Finite Markets -> Banking -> Taxation)
   const dayNumber = targetTotalDaysElapsed ?? state.calendar.totalDaysElapsed + 1;
+  const activeDiff = normalizeDifficulty(state.difficulty);
+  let nextEconomy = normalizeWorldEconomyOnLoad(
+    state.economy,
+    activeDiff,
+    Math.max(0, dayNumber - 1)
+  );
+  if (dayNumber > nextEconomy.lastProcessedDay) {
+    // 1. News & Economic Events (catch up day-by-day on multi-day Sleep/Fast-Forward jumps up to 10 years)
+    const startNewsDay = Math.max(nextEconomy.lastProcessedDay + 1, dayNumber - 3650);
+    const msPerDay = 86_400_000;
+    for (let simDay = startNewsDay; simDay <= dayNumber; simDay++) {
+      const daysAgo = dayNumber - simDay;
+      const newsRes = processDailyNewsTick({
+        economy: nextEconomy,
+        aiCore: opsAiCore,
+        currentDay: simDay,
+        simEpochMs: state.gameClock.simEpochMs - daysAgo * msPerDay,
+      });
+      nextEconomy = newsRes.nextEconomy;
+      if (newsRes.nextAiCore) opsAiCore = newsRes.nextAiCore;
+      for (const ev of newsRes.publishedEvents) {
+        dailyEvents.push({
+          titleEn: `[News] ${ev.headlineEn}`,
+          titleVi: `[Tin tức] ${ev.headlineVi}`,
+          tone: ev.severity === 'major' ? 'warning' : 'info',
+        });
+      }
+    }
+
+    // 2. Finite Market Pools & Competitor Allocation
+    const marketInputs = nextRegistry
+      .filter((p) => p.currentStatus !== 'archived' && p.businessMetrics)
+      .map((p) => {
+        const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+        const marketId = p.targetMarketId || defM.marketId;
+        if (!nextEconomy.markets[marketId]) {
+          const indId = p.targetIndustryId || defM.industryId;
+          const regId = p.targetRegionId || defM.regionId;
+          const segId = p.targetSegmentId || defM.segmentId;
+          const createdCell = ensureOrFindMarketCell(nextEconomy, indId, regId, segId);
+          nextEconomy = {
+            ...nextEconomy,
+            markets: {
+              ...nextEconomy.markets,
+              [marketId]: { ...createdCell, marketId },
+            },
+          };
+        }
+        return {
+          productId: p.productId,
+          marketId,
+          qualityScore: p.qualityScore,
+          pricingUsd: p.businessMetrics!.pricingUsd,
+          reputation: state.reputation,
+          awarenessScore: p.businessMetrics!.awarenessScore,
+          retentionRate: p.businessMetrics!.retentionRate,
+          marketingPressure: p.businessMetrics!.dailyMarketingSpent,
+        };
+      });
+    const mktRes = simulateDailyMarketTick({
+      economy: nextEconomy,
+      products: marketInputs,
+      difficulty: activeDiff,
+      currentDay: dayNumber,
+    });
+    nextEconomy = mktRes.nextEconomy;
+
+    // Enforce finite market pool ceiling on each non-archived product's activeUsers
+    nextRegistry = nextRegistry.map((p) => {
+      if (p.currentStatus === 'archived' || !p.businessMetrics) return p;
+      const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+      const marketId = p.targetMarketId || defM.marketId;
+      const cell = nextEconomy.markets[marketId];
+      if (!cell || p.businessMetrics.activeUsers <= cell.totalPotentialCustomers) return p;
+      return {
+        ...p,
+        businessMetrics: {
+          ...p.businessMetrics,
+          activeUsers: cell.totalPotentialCustomers,
+        },
+      };
+    });
+
+    // Record deduplicated Market Share History observation (first active day & every 30 days)
+    const hasUnrecordedMarket = nextRegistry.some((p) => {
+      if (p.currentStatus === 'archived' || !p.businessMetrics) return false;
+      const defM = resolveDefaultMarketForCategory(p.category || p.productType);
+      const mId = p.targetMarketId || defM.marketId;
+      return !(nextEconomy.marketShareHistory ?? []).some((h) => h.marketId === mId);
+    });
+    if (hasUnrecordedMarket || (dayNumber > 0 && dayNumber % 30 === 0)) {
+      nextEconomy = recordMarketShareHistorySnapshot({
+        state: { ...state, productRegistry: nextRegistry, financialLedger: nextLedger },
+        economy: nextEconomy,
+        dayNumber,
+        dayKey: rolloverDayKey,
+      });
+    }
+
+    // 3. Banking (daily interest accrual, floating rate resets, monthly installments)
+    const bankRes = processDailyBankingTick({
+      banking: nextEconomy.banking,
+      moneyUsd: opsMoney,
+      ledger: nextLedger,
+      currentDay: dayNumber,
+      simEpochMs: state.gameClock.simEpochMs,
+      dayKey: rolloverDayKey,
+    });
+    opsMoney = bankRes.nextMoneyUsd;
+    nextLedger = bankRes.nextLedger ?? nextLedger;
+    nextEconomy = { ...nextEconomy, banking: bankRes.nextBanking };
+
+    // 4. Corporate Taxation (ledger accrual, automatic reserve sync, quarterly settlement)
+    const taxRes = processDailyTaxTick({
+      taxState: nextEconomy.tax,
+      moneyUsd: opsMoney,
+      ledger: nextLedger,
+      currentDay: dayNumber,
+      simEpochMs: state.gameClock.simEpochMs,
+      dayKey: rolloverDayKey,
+    });
+    opsMoney = taxRes.nextMoneyUsd;
+    nextLedger = taxRes.nextLedger ?? nextLedger;
+    nextEconomy = { ...nextEconomy, tax: taxRes.nextTaxState, lastProcessedDay: dayNumber };
+    if (taxRes.settledRecord) {
+      dailyEvents.push({
+        titleEn: `Quarterly Tax Settled: $${taxRes.settledRecord.totalTaxUsd.toLocaleString()} (Profit $${taxRes.settledRecord.taxableProfitUsd.toLocaleString()})`,
+        titleVi: `Quyết toán Thuế quý: $${taxRes.settledRecord.totalTaxUsd.toLocaleString()} (Lợi nhuận $${taxRes.settledRecord.taxableProfitUsd.toLocaleString()})`,
+        tone: 'info',
+      });
+    }
+  }
+
+  // Strictly deduplicated DailyFinancialSummary derived from the canonical ledger (includes ALL manual + automated spend!)
   const alreadyHasSummary = nextLedger.dailySummaries.some(
     (s) => s.dayKey === rolloverDayKey
   );
@@ -1612,7 +1841,7 @@ function settleSingleDayRollover(
       dailyRecognizedRevenueUsd: roundUsd(totalDailyRecognizedRevUsd),
       activeUsersTotal: totalActiveUsers,
       openingBalanceUsd,
-      closingBalanceUsd: Math.max(0, roundUsd(opsMoney)),
+      closingBalanceUsd: roundUsd(opsMoney),
       manualMarketingSpentUsd: dayTotals.manualMarketingSpentUsd,
       automatedMarketingSpentUsd: dayTotals.automatedMarketingSpentUsd,
       aiOperatingCostUsd: dayTotals.aiOperatingCostUsd,
@@ -1626,9 +1855,16 @@ function settleSingleDayRollover(
     pendingSummary = summary;
   }
 
+  const finalRolloverMoney = roundUsd(opsMoney);
+  const nextDistress = reconcileFinancialDistress(
+    state.financialDistress,
+    finalRolloverMoney,
+    opsClock.simEpochMs
+  );
+
   const nextStateBase: GameState = {
     ...state,
-    money: Math.max(0, roundUsd(opsMoney)),
+    money: finalRolloverMoney,
     aiPlanId,
     weeklyQuotaMax,
     weeklyQuotaRemaining,
@@ -1639,6 +1875,8 @@ function settleSingleDayRollover(
     productRegistry: nextRegistry,
     productOperations: nextProductOps,
     financialLedger: nextLedger,
+    financialDistress: nextDistress,
+    economy: nextEconomy,
     pendingDailySummary: pendingSummary,
     totalPassiveEarned:
       roundUsd(state.totalPassiveEarned + Math.max(0, totalDailyGross)),
@@ -1656,14 +1894,14 @@ function settleSingleDayRollover(
   const totalProductCount = nextProducts.length + nextRegistry.length;
   const dailySummary =
     totalProductCount > 0
-      ? state.locale === 'vi'
+      ? isVietnameseLocale(state.locale)
         ? ` Lợi nhuận sản phẩm: ${totalDailyNet >= 0 ? '+' : ''}${formatCurrency(totalDailyNet, state.locale)}.`
         : ` Product net: ${totalDailyNet >= 0 ? '+' : ''}${formatCurrency(totalDailyNet, state.locale)}.`
       : '';
 
   const logText =
     weekSummaryText ||
-    (state.locale === 'vi'
+    (isVietnameseLocale(state.locale)
       ? `Sang ngày mới Tuần ${week}, ${weekday}.${dailySummary}`
       : `Midnight rollover — Week ${week}, ${weekday}.${dailySummary}`);
 
@@ -1707,7 +1945,7 @@ export function applyDailyMorningRecovery(
   const d = getDict(state.locale);
   const weekday = formatWeekday(state.calendar.dayOfWeek, state.locale);
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `08:00 sáng (${weekday}, ${resetDayKey}): Hồi đầy ${BALANCE.hoursPerDay} giờ làm việc & ${BALANCE.maxEnergy} Năng lượng.`
       : `08:00 AM (${weekday}, ${resetDayKey}): Restored ${BALANCE.hoursPerDay}h work hours & ${BALANCE.maxEnergy} Energy.`;
 
@@ -1740,19 +1978,17 @@ export function applyDailyMorningRecovery(
 }
 
 export function advanceDay(state: GameState, now = Date.now()): ActionResult {
-  // Advance GameClock through tomorrow 08:00 so any in-progress scheduled tasks complete cleanly
-  const curDate = new Date(state.gameClock.simEpochMs);
-  const tomorrow0800Ms = Date.UTC(
-    curDate.getUTCFullYear(),
-    curDate.getUTCMonth(),
-    curDate.getUTCDate() + 1,
-    8,
-    0,
-    0,
-    0
+  // Advance GameClock to the next 08:00 AM strictly later than simEpochMs
+  // (today 08:00 if currently between 00:00 and 07:59; tomorrow 08:00 if >= 08:00)
+  const nextMorning0800Ms = getNextDailyResetMs(
+    state.gameClock.simEpochMs,
+    BALANCE.dailyResetHour
   );
-  const deltaMin = Math.max(60, Math.round((tomorrow0800Ms - state.gameClock.simEpochMs) / 60_000));
-  const ff = fastForwardGameSimulation(state, deltaMin, now);
+  const deltaMin = Math.max(
+    1,
+    (nextMorning0800Ms - state.gameClock.simEpochMs) / 60_000
+  );
+  const ff = advanceGameTime(state, deltaMin, 'sleep', now);
   return {
     state: ff.state,
     toast: ff.toast,
@@ -1906,7 +2142,7 @@ export function researchIdea(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Nghiên cứu thị trường "${ideaTitle}" (${nextResearchLevel}/2).${lvNote}`
           : `Researched "${ideaTitle}" (${nextResearchLevel}/2).${lvNote}`,
         'info',
@@ -1938,6 +2174,35 @@ export function startPersonalProject(
   if (state.activeProject) return { state, error: d.errors.workspaceBusy };
   const idea = state.ideas.find((i) => i.id === ideaId);
   if (!idea) return { state, error: d.errors.ideaNotFound };
+  if (isDemoEdition()) {
+    if (
+      state.demoState?.demoCompleted ||
+      getDemoLaunchesCompleted(state) >= DEMO_MAX_LAUNCHED_PRODUCTS
+    ) {
+      return {
+        state,
+        error:
+          isVietnameseLocale(state.locale)
+            ? `Bản Demo đã hoàn thành (${DEMO_MAX_LAUNCHED_PRODUCTS}/${DEMO_MAX_LAUNCHED_PRODUCTS} sản phẩm phát hành) — ${DEMO_UNAVAILABLE_LABEL}.`
+            : `Demo completed (${DEMO_MAX_LAUNCHED_PRODUCTS}/${DEMO_MAX_LAUNCHED_PRODUCTS} products launched) — ${DEMO_UNAVAILABLE_LABEL}.`,
+      };
+    }
+    if (!isDemoCategoryAllowed(idea.category)) {
+      return {
+        state,
+        error: `${idea.categoryLabel}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+    if (getDemoActiveProjectCount(state) >= DEMO_MAX_CONCURRENT_PROJECTS) {
+      return {
+        state,
+        error:
+          isVietnameseLocale(state.locale)
+            ? 'Bản Demo chỉ cho phép 1 dự án đang phát triển tại một thời điểm.'
+            : 'Demo Edition allows 1 active development project at a time.',
+      };
+    }
+  }
 
   const activeSubs = getActiveSubscriptions(state.aiCore);
   const starterSub = activeSubs[0];
@@ -1981,20 +2246,29 @@ export function startPersonalProject(
     knownLimitationsCount: 0,
     report: null,
     buildLog: [
-      state.locale === 'vi'
+      isVietnameseLocale(state.locale)
         ? `Khởi tạo "${ideaTitle}" ở bước Lập kế hoạch sản phẩm.`
         : `Opened "${ideaTitle}" in Product Planning.`,
     ],
   };
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextDemoState = isDemoEdition()
+    ? {
+        ...prevDemo,
+        consumedProjectIds: Array.from(new Set([...prevDemo.consumedProjectIds, project.id])),
+      }
+    : state.demoState;
+
   return {
     state: {
       ...state,
+      ...(nextDemoState ? { demoState: nextDemoState } : {}),
       activeProject: project,
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Bắt đầu lập kế hoạch dự án: ${ideaTitle}.`
           : `Started planning project: ${ideaTitle}.`,
         'info',
@@ -2058,7 +2332,7 @@ export function configureProjectScope(
       return {
         state,
         error:
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? 'Mô hình không được hỗ trợ bởi gói đăng ký của tài khoản đã chọn.'
             : 'Selected model is not permitted by the chosen account subscription.',
       };
@@ -2143,10 +2417,10 @@ export function prepareProjectSpec(
 
   const logMsg =
     step === 'requirements'
-      ? state.locale === 'vi'
+      ? isVietnameseLocale(state.locale)
         ? 'Đã xác định Yêu cầu dự án rõ ràng (+Độ rõ).'
         : 'Defined clear Project Requirements (+Clarity).'
-      : state.locale === 'vi'
+      : isVietnameseLocale(state.locale)
       ? 'Đã chuẩn bị Prompt và ràng buộc cho AI (+Kiểm soát AI).'
       : 'Prepared structured AI Prompt (+AI Control).';
 
@@ -2202,7 +2476,7 @@ export function beginDevelopmentStage(
         stageHoursRequired: uiUxHours,
         buildLog: [
           ...project.buildLog,
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? `Chuyển sang Giai đoạn 2: Thiết kế UI/UX (${scopeName} với ${project.selectedModelId ? getModelDisplayName(project.selectedModelId) : 'Chế độ thủ công'}).`
             : `Entered Stage 2: UI/UX Design (${scopeName} with ${project.selectedModelId ? getModelDisplayName(project.selectedModelId) : 'Manual mode'}).`,
         ],
@@ -2210,7 +2484,7 @@ export function beginDevelopmentStage(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Bắt đầu Thiết kế UI/UX cho dự án "${d.catalogs.ideas[project.idea.id as keyof typeof d.catalogs.ideas]?.title ?? project.idea.title}".`
           : `Started UI/UX Design for "${project.idea.title}".`,
         'info',
@@ -2413,7 +2687,7 @@ export function workOnProject(
         newInc.title;
       const locSeverity = d.workspace.severities[newInc.severity];
       nextLog.push(
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Phát hiện sự cố (${locSeverity}): ${locTitle}.`
           : `Incident detected (${locSeverity}): ${locTitle}.`
       );
@@ -2445,7 +2719,7 @@ export function workOnProject(
         state.ownedUpgrades
       );
       nextLog.push(
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Hoàn tất Thiết kế UI/UX! Chuyển sang Giai đoạn 3: Phát triển.'
           : 'UI/UX Design complete! Entered Stage 3: Development.'
       );
@@ -2470,7 +2744,7 @@ export function workOnProject(
         state.ownedUpgrades
       );
       nextLog.push(
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Hoàn tất Phát triển tính năng! Chuyển sang Giai đoạn 4: Kiểm thử & Sửa lỗi.'
           : 'Development complete! Entered Stage 4: Testing & Debugging.'
       );
@@ -2488,7 +2762,7 @@ export function workOnProject(
       finalStageHoursDone = 1;
       finalStageHoursReq = 1;
       nextLog.push(
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Kiểm thử hoàn tất! Hãy thực hiện Chuẩn bị triển khai (1 giờ) để xem Báo cáo Chất lượng.'
           : 'Testing complete! Run Deployment Prep (1h) to generate your Quality Report.'
       );
@@ -2504,7 +2778,7 @@ export function workOnProject(
     }
   } else {
     nextLog.push(
-      state.locale === 'vi'
+      isVietnameseLocale(state.locale)
         ? `${mode === 'ai_sprint' ? `Phiên AI (${agent.name})` : 'Tự làm thủ công'} (-2 giờ${quotaCost > 0 ? `, -${quotaCost} giờ hạn mức` : ''}): ${finalStageHoursDone}/${finalStageHoursReq} giờ.`
         : `${mode === 'ai_sprint' ? `AI Sprint (${agent.name})` : 'Manual Work'} (-2h${quotaCost > 0 ? `, -${quotaCost}h quota` : ''}): ${finalStageHoursDone}/${finalStageHoursReq}h.`
     );
@@ -2542,7 +2816,7 @@ export function workOnProject(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Làm việc trên "${ideaTitle}"${lvNote}`
           : `Worked on "${ideaTitle}"${lvNote}`,
         'info',
@@ -2681,7 +2955,7 @@ export function resolveIncident(
   const lvNote = levelUps.length > 0 ? ` (${levelUps.join(', ')})` : '';
 
   const logText =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Xử lý sự cố "${incTitle}" (${method === 'manual' ? 'Tự sửa lỗi' : method === 'ai' ? 'Sửa bằng AI' : method === 'hire' ? 'Thuê sửa' : 'Giữ lại lỗi đã biết'}).${lvNote}`
       : `Resolved "${incTitle}" (${method}).${lvNote}`;
 
@@ -2791,7 +3065,7 @@ export function prepareDeployment(
         report,
         buildLog: [
           ...project.buildLog,
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? `Đã chuẩn bị triển khai: Chất lượng sản phẩm ${report.overallScore}/100 (${report.grade}).`
             : `Deployment prepared: Quality ${report.overallScore}/100 (${report.grade}).`,
         ],
@@ -2949,8 +3223,31 @@ export function publishPersonalProject(
     completedDay: state.calendar.totalDaysElapsed + 1,
   };
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextLaunchedIds = isDemoEdition()
+    ? Array.from(new Set([...prevDemo.launchedProductIds, newProduct.id]))
+    : prevDemo.launchedProductIds;
+  const reachedDemoEnd =
+    isDemoEdition() && nextLaunchedIds.length >= DEMO_MAX_LAUNCHED_PRODUCTS;
+  const nextDemoState = isDemoEdition()
+    ? {
+        ...prevDemo,
+        slotsConsumed: Math.max(prevDemo.slotsConsumed, nextLaunchedIds.length),
+        launchedProductIds: nextLaunchedIds,
+        demoCompleted: prevDemo.demoCompleted || reachedDemoEnd,
+        completedAtSimMs:
+          prevDemo.completedAtSimMs ??
+          (reachedDemoEnd ? state.gameClock.simEpochMs : null),
+        endingModalDismissed:
+          reachedDemoEnd && !prevDemo.demoCompleted
+            ? false
+            : prevDemo.endingModalDismissed,
+      }
+    : state.demoState;
+
   const nextBase: GameState = {
     ...state,
+    ...(nextDemoState ? { demoState: nextDemoState } : {}),
     money: Math.round((state.money - channel.launchCost) * 100) / 100,
     reputation: state.reputation + repGain,
     skills: nextSkills,
@@ -2969,7 +3266,7 @@ export function publishPersonalProject(
       studioTier,
       activityLog: appendLog(
         nextBase,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đã phát hành "${prodName}" v1.0 trên ${channelName} (${initialUsers} người dùng ban đầu).${lvNote}`
           : `Published "${prodName}" v1.0 on ${channelName} (${initialUsers} initial users).${lvNote}`,
         'success',
@@ -3004,7 +3301,7 @@ export function abandonActiveProject(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đã tạm gác dự án "${title}".`
           : `Shelved project "${title}".`,
         'warning',
@@ -3141,7 +3438,7 @@ export function setProductMonetizationAction(
   if (!existing) {
     return {
       state,
-      error: state.locale === 'vi' ? 'Không tìm thấy sản phẩm Studio.' : 'Product not found.',
+      error: isVietnameseLocale(state.locale) ? 'Không tìm thấy sản phẩm Studio.' : 'Product not found.',
     };
   }
   const requestedModels =
@@ -3153,7 +3450,7 @@ export function setProductMonetizationAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? validation.conflictsVi[0]
           : validation.conflictsEn[0],
     };
@@ -3211,7 +3508,7 @@ export function setProductMonetizationAction(
   );
 
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Cập nhật mô hình doanh thu "${existing.title}": ${validation.models.join(' + ')} (${formatCurrency(pricingUsd, state.locale)}).`
       : `Updated monetization for "${existing.title}": ${validation.models.join(' + ')} (${formatCurrency(pricingUsd, state.locale)}).`;
 
@@ -3235,7 +3532,7 @@ export function applyBusinessStrategyAction(
   if (!existing) {
     return {
       state,
-      error: state.locale === 'vi' ? 'Không tìm thấy sản phẩm Studio.' : 'Product not found.',
+      error: isVietnameseLocale(state.locale) ? 'Không tìm thấy sản phẩm Studio.' : 'Product not found.',
     };
   }
   const baseRes = setProductMonetizationAction(
@@ -3276,7 +3573,7 @@ export function applyBusinessStrategyAction(
   });
   const xpNote = formatSkillXpSummary(bizStratXp.grantedBySkill, state.locale);
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã áp dụng Chiến lược Kinh doanh mới cho "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)})${xpNote ? ` • ${xpNote}` : ''}.`
       : `Applied Business Strategy to "${existing.title}": ${patch.monetizationModel} (${formatCurrency(patch.pricingUsd, state.locale)})${xpNote ? ` • ${xpNote}` : ''}.`;
 
@@ -3291,7 +3588,7 @@ export function applyBusinessStrategyAction(
     },
     toast: {
       id: `toast_bizstrat_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã áp dụng Chiến lược Kinh doanh' : 'Business Strategy Applied',
+      title: isVietnameseLocale(state.locale) ? 'Đã áp dụng Chiến lược Kinh doanh' : 'Business Strategy Applied',
       detail: msg,
       tone: 'success',
     },
@@ -3363,6 +3660,31 @@ export function startMarketingActivityAction(
     d.catalogs.marketing[campaign.id as keyof typeof d.catalogs.marketing]?.title ??
     campaign.title;
   const targetTitle = studioProduct?.title ?? legacyProduct?.name ?? 'Product';
+
+  const mktComp = isDemoEdition()
+    ? evaluateMarketingCampaignCompetency(campaign.id, state.academy, state.skills)
+    : null;
+  if (mktComp && !mktComp.unlocked && mktComp.missing.length > 0) {
+    const firstMiss = mktComp.missing[0];
+    return failAction(state, {
+      code: 'academy_prerequisite_incomplete',
+      owningSystem: 'academy',
+      resourceCategory: 'academy_prerequisite',
+      budgetCategory: 'none',
+      entityId: firstMiss.lessonId,
+      entityLabel: isVietnameseLocale(state.locale)
+        ? firstMiss.lessonTitleVi
+        : firstMiss.lessonTitleEn,
+      params: {
+        conceptId: firstMiss.conceptId,
+        lessonId: firstMiss.lessonId,
+        campaignId: campaign.id,
+      },
+      retryable: true,
+      suggestedAction: 'open_academy',
+      severity: 'error',
+    });
+  }
 
   const cap = getMarketingCapacitySummary(state);
   if (cap.availableSlots <= 0) {
@@ -3583,10 +3905,20 @@ export function startMarketingActivityAction(
         })
       : state.productRegistry ?? [];
 
+  const nextAcademyAfterMkt =
+    mktComp && mktComp.unlocked && mktComp.appliedCompetencyId
+      ? recordPracticalConceptApplication(
+          state.academy ?? createInitialAcademyState(),
+          [COMPETENCY_BY_ID[mktComp.appliedCompetencyId].conceptId],
+          state.gameClock.simEpochMs
+        )
+      : state.academy;
+
   return {
     campaignRecord: newRecord,
     state: {
       ...state,
+      ...(nextAcademyAfterMkt ? { academy: nextAcademyAfterMkt } : {}),
       money: mktCharge.nextMoneyUsd,
       financialLedger: mktCharge.nextLedger,
       productRegistry: nextProductRegistry,
@@ -3605,7 +3937,7 @@ export function startMarketingActivityAction(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Triển khai chiến dịch song song "${campTitle}" cho "${targetTitle}" (-${formatCurrency(effectiveBudgetUsd, state.locale)}, ${Math.round((durationSimMin / 60) * 10) / 10}g).`
           : `Launched background marketing "${campTitle}" for "${targetTitle}" (-${formatCurrency(effectiveBudgetUsd, state.locale)}, ${Math.round((durationSimMin / 60) * 10) / 10}h).`,
         'info',
@@ -3778,7 +4110,7 @@ function completeMarketingActivity(
         : c
     );
     const summaryMsg =
-      state.locale === 'vi'
+      isVietnameseLocale(state.locale)
         ? `${campTitle} (${studioProd.title}): +${mkt.visitorsAdded} lượt truy cập, +${mkt.awarenessGain}% nhận diện (${mkt.outcomeRating})${lvNote}.`
         : `${campTitle} (${studioProd.title}): +${mkt.visitorsAdded} visitors, +${mkt.awarenessGain}% awareness (${mkt.outcomeRating})${lvNote}.`;
     return {
@@ -3889,7 +4221,7 @@ export function shipProductUpdate(
       uxBoost: 3,
       fitBoost: 2,
       bugClear: 2,
-      label: state.locale === 'vi' ? 'Sửa lỗi & Tối ưu độ ổn định' : 'Bug Fixes & Stability',
+      label: isVietnameseLocale(state.locale) ? 'Sửa lỗi & Tối ưu độ ổn định' : 'Bug Fixes & Stability',
     },
     v1_2_feature: {
       version: 'v1.2',
@@ -3901,7 +4233,7 @@ export function shipProductUpdate(
       uxBoost: 6,
       fitBoost: 7,
       bugClear: 0,
-      label: state.locale === 'vi' ? 'Bổ sung tính năng mới' : 'Feature Addition',
+      label: isVietnameseLocale(state.locale) ? 'Bổ sung tính năng mới' : 'Feature Addition',
     },
     v2_0_redesign: {
       version: 'v2.0',
@@ -3913,7 +4245,7 @@ export function shipProductUpdate(
       uxBoost: 12,
       fitBoost: 11,
       bugClear: 3,
-      label: state.locale === 'vi' ? 'Thiết kế lại & Nâng cấp lớn v2.0' : 'Major Redesign v2.0',
+      label: isVietnameseLocale(state.locale) ? 'Thiết kế lại & Nâng cấp lớn v2.0' : 'Major Redesign v2.0',
     },
   }[updateType];
 
@@ -4070,7 +4402,7 @@ export function retireProduct(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đã ngừng vận hành "${product.name}".`
           : `Retired "${product.name}".`,
         'info',
@@ -4128,7 +4460,7 @@ export function enrollCourse(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đăng ký khóa học "${courseTitle}" (-${formatCurrency(course.cost, state.locale)}).`
           : `Enrolled in "${courseTitle}" (-${formatCurrency(course.cost, state.locale)}).`,
         'info',
@@ -4187,7 +4519,7 @@ function completeStudyActivity(
         ...nextBase,
         activityLog: appendLog(
           nextBase,
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? `Học xong học phần ${nextModules}/${course.modulesTotal} — ${courseTitle}.${lvNote}`
             : `Completed module ${nextModules}/${course.modulesTotal} — ${courseTitle}.${lvNote}`,
           'info',
@@ -4229,7 +4561,7 @@ function completeStudyActivity(
       ...nextBase,
       activityLog: appendLog(
         nextBase,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Tốt nghiệp khóa "${courseTitle}"!${lvNote}`
           : `Graduated "${courseTitle}"!${lvNote}`,
         'success',
@@ -4262,7 +4594,7 @@ export function studyCourseModule(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Bạn đang có một hoạt động học tập đang diễn ra trên đồng hồ mô phỏng.'
           : 'A scheduled study activity is already in progress on GameClock.',
     };
@@ -4287,7 +4619,7 @@ export function studyCourseModule(
   const isFinalAssignment =
     state.activeCourse.modulesCompleted >= state.activeCourse.modulesTotal;
   const label = isFinalAssignment
-    ? `${courseTitle} (${state.locale === 'vi' ? 'Bài tập cuối' : 'Final'})`
+    ? `${courseTitle} (${isVietnameseLocale(state.locale) ? 'Bài tập cuối' : 'Final'})`
     : `${courseTitle} (${state.activeCourse.modulesCompleted + 1}/${course.modulesTotal})`;
 
   const sched = scheduleActivity(state.gameClock, {
@@ -4317,7 +4649,7 @@ export function studyCourseModule(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Bắt đầu học (${formatHours(course.hoursPerModule, state.locale)}): ${label} — sẽ hoàn tất theo tiến trình đồng hồ.`
           : `Started study (${formatHours(course.hoursPerModule, state.locale)}): ${label} — progresses on GameClock.`,
         'info',
@@ -4326,7 +4658,7 @@ export function studyCourseModule(
     },
     toast: {
       id: `toast_study_start_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã lên lịch học tập' : 'Study Scheduled',
+      title: isVietnameseLocale(state.locale) ? 'Đã lên lịch học tập' : 'Study Scheduled',
       detail: `${label} (${formatHours(course.hoursPerModule, state.locale)})`,
       tone: 'info',
     },
@@ -4376,7 +4708,7 @@ export function buyUpgrade(
       return {
         state,
         error:
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? `Cần mở rộng quy mô lên "${reqStage.nameVi}" trước khi mua nâng cấp này.`
             : `Requires expanding workspace to "${reqStage.nameEn}" first.`,
       };
@@ -4462,16 +4794,22 @@ export function upgradeWorldStageAction(
   targetStageId: WorldStageId,
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition() && !isDemoWorldStageAllowed(targetStageId)) {
+    return {
+      state,
+      error: `${targetStageId}: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const evalRes = evaluateWorldStageUnlock(state, targetStageId);
   if (evalRes.alreadyUnlocked) {
     return {
       state,
-      error: state.locale === 'vi' ? 'Đã mở khóa giai đoạn này.' : 'Stage already unlocked.',
+      error: isVietnameseLocale(state.locale) ? 'Đã mở khóa giai đoạn này.' : 'Stage already unlocked.',
     };
   }
   if (!evalRes.canUnlock) {
     const reasons =
-      state.locale === 'vi' ? evalRes.unmetReasonsVi : evalRes.unmetReasonsEn;
+      isVietnameseLocale(state.locale) ? evalRes.unmetReasonsVi : evalRes.unmetReasonsEn;
     return {
       state,
       error: reasons[0] ?? 'Prerequisites not met.',
@@ -4496,9 +4834,9 @@ export function upgradeWorldStageAction(
         }
       : state.aiCore;
 
-  const title = state.locale === 'vi' ? targetSpec.nameVi : targetSpec.nameEn;
+  const title = isVietnameseLocale(state.locale) ? targetSpec.nameVi : targetSpec.nameEn;
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Mở rộng cơ sở lên ${targetSpec.nameVi} (Tối đa ${targetSpec.maxConcurrentProjects} dự án song song, +${slotDelta} slot tài khoản AI).`
       : `Expanded facility to ${targetSpec.nameEn} (up to ${targetSpec.maxConcurrentProjects} concurrent projects, +${slotDelta} AI account slots).`;
 
@@ -4587,21 +4925,21 @@ export function upgradeVirtualStudioStageAction(
   if (evalRes.alreadyUnlocked) {
     return {
       state,
-      error: state.locale === 'vi' ? 'Đã mở khóa giai đoạn Xưởng ảo này.' : 'Virtual stage already unlocked.',
+      error: isVietnameseLocale(state.locale) ? 'Đã mở khóa giai đoạn Xưởng ảo này.' : 'Virtual stage already unlocked.',
     };
   }
   if (!evalRes.canUnlock) {
     const reasons =
-      state.locale === 'vi' ? evalRes.unmetReasonsVi : evalRes.unmetReasonsEn;
+      isVietnameseLocale(state.locale) ? evalRes.unmetReasonsVi : evalRes.unmetReasonsEn;
     return {
       state,
       error: reasons[0] ?? 'Prerequisites not met.',
     };
   }
   const spec = getVirtualStageSpec(targetStageId);
-  const title = state.locale === 'vi' ? spec.nameVi : spec.nameEn;
+  const title = isVietnameseLocale(state.locale) ? spec.nameVi : spec.nameEn;
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Mở rộng Xưởng Ảo AI lên ${spec.nameVi} (${spec.departments.length} phân khu tổ chức).`
       : `Expanded Virtual Studio to ${spec.nameEn} (${spec.departments.length} active org departments).`;
 
@@ -4636,11 +4974,23 @@ export function upgradeVirtualStudioStageAction(
  * intermediate scheduled completion, day rollover, and week rollover in chronological
  * order. NEVER alters real-world 5h or weekly AI quota timers (reconciled only vs `realNowMs`).
  */
-export function fastForwardGameSimulation(
+export type GameTimeAdvanceReason = 'tick' | 'fast_forward' | 'sleep';
+
+/**
+ * Single authoritative simulation time-advancement entrypoint (`tick`, `fast_forward`, `sleep`).
+ * Advances `simEpochMs` chronologically across all intermediate scheduled completions,
+ * 00:00 day rollovers, 08:00 daily morning recoveries, subscription billing renewals,
+ * and quota reset boundaries, using an exact `targetSimEpochMs` to avoid sub-chunk drift.
+ */
+export function advanceGameTime(
   state: GameState,
-  deltaSimMinutes: number,
+  simulatedMinutes: number,
+  _reason: GameTimeAdvanceReason = 'fast_forward',
   realNowMs = Date.now()
 ): ActionResult {
+  if (!Number.isFinite(simulatedMinutes) || simulatedMinutes <= 0) {
+    return { state };
+  }
   const startQuotaNow = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -4651,13 +5001,19 @@ export function fastForwardGameSimulation(
     ...state,
     aiCore: reconciledAiCore,
   };
-  let remainingMin = Math.max(0, deltaSimMinutes);
+  const targetSimEpochMs =
+    state.gameClock.simEpochMs + Math.round(simulatedMinutes * 60_000);
   let lastToast: ToastMessage | undefined;
 
   let safety = 0;
-  while (remainingMin > 0.001 && safety < 400) {
+  while (cur.gameClock.simEpochMs < targetSimEpochMs && safety < 400) {
     safety += 1;
     const prevView = simClockToCalendarView(cur.gameClock.simEpochMs);
+    const remainingMin = Math.max(
+      0,
+      (targetSimEpochMs - cur.gameClock.simEpochMs) / 60_000
+    );
+    if (remainingMin <= 0.0001) break;
 
     let chunkMin = remainingMin;
     for (const act of cur.gameClock.scheduledActivities) {
@@ -4713,7 +5069,6 @@ export function fastForwardGameSimulation(
     }
 
     const step = stepGameClockChronologically(cur.gameClock, chunkMin, realNowMs);
-    remainingMin = Math.max(0, remainingMin - chunkMin);
     const nextView = simClockToCalendarView(step.nextClock.simEpochMs);
     const stepQuotaNow = step.nextClock.simEpochMs;
     const reconciledStepCore = reconcileAllPools(cur.aiCore, stepQuotaNow);
@@ -4734,6 +5089,7 @@ export function fastForwardGameSimulation(
       clock: resumedOnReset.nextClock,
       quotaNowMs: stepQuotaNow,
       skills: cur.skills,
+      walletBalanceUsd: roundUsd(cur.money),
     });
     const syncedLiveProjects = syncLiveProjectWorkspaceActivity(
       streamedStep.nextProjects,
@@ -4780,30 +5136,38 @@ export function fastForwardGameSimulation(
       stepMoney = renewEv.nextMoneyUsd;
       stepLedger = renewEv.nextLedger;
     }
-    const paygDeltaUsd = roundUsd(streamedStep.paygCostDeltaUsd);
-    if (paygDeltaUsd > 0.005) {
-      const paygEv = recordCanonicalFinancialEvent({
+    // CRITICAL FIX: NEVER double-charge purchased AI credit consumption against the player wallet!
+    // Only the overage portion strictly exceeding purchased credits (when Enable AI credit overages is ON)
+    // may be charged to the player's designated wallet.
+    const overageDeltaUsd = roundUsd(streamedStep.overageCostDeltaUsd ?? 0);
+    if (overageDeltaUsd > 0.005) {
+      const overageEv = recordCanonicalFinancialEvent({
         moneyUsd: stepMoney,
         ledger: stepLedger,
-        eventKey: `ai_payg_stream_${stepDayKey}_${Math.floor(stepQuotaNow / 1000)}`,
+        eventKey: `ai_credit_overage_${stepDayKey}_${Math.floor(stepQuotaNow / 1000)}`,
         timestampSimMs: step.nextClock.simEpochMs,
         dayKey: stepDayKey,
         type: 'expense',
         category: 'ai_api_usage',
-        amountUsd: paygDeltaUsd,
-        descriptionEn: 'AI pay-as-you-go API usage charge',
-        descriptionVi: 'Phí sử dụng API AI theo thực tế',
+        amountUsd: overageDeltaUsd,
+        descriptionEn: 'AI credit overage charge (wallet)',
+        descriptionVi: 'Phí vượt mức tín dụng AI (trừ ví)',
         source: 'system_billing',
-        allowOverdraft: true,
+        allowOverdraft: false,
       });
-      stepMoney = paygEv.nextMoneyUsd;
-      stepLedger = paygEv.nextLedger;
+      stepMoney = overageEv.nextMoneyUsd;
+      stepLedger = overageEv.nextLedger;
     }
 
     cur = {
       ...cur,
-      money: Math.max(0, stepMoney),
+      money: roundUsd(stepMoney),
       financialLedger: stepLedger,
+      financialDistress: reconcileFinancialDistress(
+        cur.financialDistress,
+        roundUsd(stepMoney),
+        streamedStep.nextClock.simEpochMs
+      ),
       gameClock: streamedStep.nextClock,
       studioProjects: syncedLiveProjects,
       marketingCampaigns: updatedCampaigns,
@@ -4820,7 +5184,7 @@ export function fastForwardGameSimulation(
       ...streamedStep.routerSwitchEvents,
     ];
     for (const sw of stepRouterSwitches) {
-      const msg = cur.locale === 'vi' ? sw.messageVi : sw.messageEn;
+      const msg = isVietnameseLocale(cur.locale) ? sw.messageVi : sw.messageEn;
       cur = {
         ...cur,
         nextIdCounter: cur.nextIdCounter + 1,
@@ -4830,7 +5194,7 @@ export function fastForwardGameSimulation(
         lastToast = {
           id: `toast_router_switch_${realNowMs}_${cur.nextIdCounter}`,
           title:
-            cur.locale === 'vi'
+            isVietnameseLocale(cur.locale)
               ? 'Router đã tự động chuyển tài khoản'
               : 'Router Switched Account',
           detail: msg,
@@ -4841,14 +5205,14 @@ export function fastForwardGameSimulation(
     for (const ev of billingRes.events) {
       const msg =
         ev.outcome === 'renewed'
-          ? cur.locale === 'vi'
+          ? isVietnameseLocale(cur.locale)
             ? `Gia hạn hàng tháng "${ev.accountName}" (-${formatCurrency(ev.amount, cur.locale)}).`
             : `Monthly subscription renewed: "${ev.accountName}" (-${formatCurrency(ev.amount, cur.locale)}).`
           : ev.outcome === 'expired_auto_renew_off'
-          ? cur.locale === 'vi'
+          ? isVietnameseLocale(cur.locale)
             ? `Gói tháng "${ev.accountName}" đã hết hạn (đã tắt tự động gia hạn).`
             : `Monthly subscription "${ev.accountName}" expired (auto-renew disabled).`
-          : cur.locale === 'vi'
+          : isVietnameseLocale(cur.locale)
           ? `Gia hạn tháng "${ev.accountName}" thất bại — không đủ ${formatCurrency(ev.amount, cur.locale)}. Gói đã chuyển sang trạng thái Cần gia hạn.`
           : `Monthly renewal failed for "${ev.accountName}" — insufficient funds (${formatCurrency(ev.amount, cur.locale)}). Plan requires renewal.`;
       cur = {
@@ -4865,10 +5229,10 @@ export function fastForwardGameSimulation(
         id: `toast_subbill_${stepQuotaNow}_${ev.subscriptionId}`,
         title:
           ev.outcome === 'renewed'
-            ? cur.locale === 'vi'
+            ? isVietnameseLocale(cur.locale)
               ? 'Gia hạn Gói AI Hàng tháng'
               : 'Monthly AI Plan Renewed'
-            : cur.locale === 'vi'
+            : isVietnameseLocale(cur.locale)
             ? 'Gói AI Hết hạn / Cần Gia hạn'
             : 'AI Subscription Expired / Renewal Required',
         detail: msg,
@@ -4877,18 +5241,20 @@ export function fastForwardGameSimulation(
     }
     if (resumedOnReset.resumedProjectIds.length > 0) {
       const resumeMsg =
-        cur.locale === 'vi'
+        isVietnameseLocale(cur.locale)
           ? `${resumedOnReset.resumedProjectIds.length} dự án chờ hạn mức đã tự động tiếp tục từ checkpoint.`
           : `${resumedOnReset.resumedProjectIds.length} quota-paused project(s) automatically resumed from checkpoint.`;
+      const dedupeKey = [...resumedOnReset.resumedProjectIds].sort().join(',');
+      const simMinuteBucket = Math.floor(stepQuotaNow / (5 * 60_000));
       cur = {
         ...cur,
         nextIdCounter: cur.nextIdCounter + 1,
         activityLog: appendLog(cur, resumeMsg, 'info', realNowMs),
       };
       lastToast = {
-        id: `toast_resume_${realNowMs}_${cur.nextIdCounter}`,
+        id: `toast_resume_${dedupeKey}_${simMinuteBucket}`,
         title:
-          cur.locale === 'vi'
+          isVietnameseLocale(cur.locale)
             ? 'Đã hồi Hạn mức AI — Tiếp tục Dự án!'
             : 'AI Quota Reset — Project Resumed!',
         detail: resumeMsg,
@@ -4940,6 +5306,136 @@ export function fastForwardGameSimulation(
         const marketed = completeMarketingActivity(cur, act, realNowMs);
         cur = marketed.nextState;
         if (marketed.toast) lastToast = marketed.toast;
+      } else if (act.type === 'research' && act.payload?.reportId) {
+        const econ = normalizeWorldEconomyOnLoad(
+          cur.economy,
+          normalizeDifficulty(cur.difficulty),
+          cur.calendar.totalDaysElapsed
+        );
+        const reportId = String(act.payload.reportId);
+        const existingRec = econ.researchReports.find((r) => r.id === reportId);
+        if (existingRec?.status === 'cancelled') {
+          continue;
+        }
+        const productCategoryId = String(
+          act.payload.productCategoryId ?? existingRec?.productCategoryId ?? 'website'
+        ) as import('../core/projects/ideaCatalog').StudioIdeaCategory;
+        const industryId = String(act.payload.industryId ?? 'website_dev_services');
+        const regionId = String(act.payload.regionId ?? 'local_area');
+        const segmentId = String(act.payload.segmentId ?? 'small_businesses');
+        const depth = (String(act.payload.depth ?? 'standard') as MarketResearchDepth);
+        const costUsd = Number(act.payload.costUsd ?? 0);
+        const activeDiff = normalizeDifficulty(cur.difficulty);
+        let report: import('../core/economy/types').MarketResearchReport;
+        let validation: { valid: boolean; reasons: string[] };
+        try {
+          report = buildCompletedMarketResearchReport({
+            id: reportId,
+            economy: econ,
+            productCategoryId,
+            industryId,
+            regionId,
+            segmentId,
+            depth,
+            difficulty: activeDiff,
+            startedAtSimMs: act.startedAtSimMs,
+            completedAtSimMs: act.completesAtSimMs,
+            costUsd,
+            durationSimMinutes: act.durationSimMinutes,
+            reputation: cur.reputation,
+            taxonomySelection: act.payload?.taxonomySelection as import('../core/economy/types').MarketTaxonomySelection | undefined,
+            gameComplexity: act.payload?.gameComplexity as import('../core/economy/types').GameComplexityAssessment | undefined,
+          });
+          validation = validateResearchReportIntegrity(report, activeDiff, undefined, {
+            requireDifficultyDepth: false,
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          const failedRec: import('../core/economy/types').MarketResearchReport = {
+            ...(existingRec ?? {
+              id: reportId,
+              productCategoryId,
+              industryId,
+              regionId,
+              segmentId,
+              marketId: makeMarketId(industryId, regionId, segmentId),
+              depth,
+              startedAtSimMs: act.startedAtSimMs,
+              costUsd,
+              durationSimMinutes: act.durationSimMinutes,
+              tam: 0,
+              sam: 0,
+              estimatedSom: 0,
+              activeDemandIndex: 0,
+              growthTrend: 0,
+              competitorSummary: [],
+              pricingRangeUsd: { min: 0, median: 0, max: 0 },
+              requirementsEn: [],
+              requirementsVi: [],
+              barriersEn: [],
+              barriersVi: [],
+              risksEn: [],
+              risksVi: [],
+              confidencePct: 0,
+              economicEventVersion: econ.news.economicEventVersion,
+              stale: false,
+              estimatedPmfScore: 0,
+            }),
+            status: 'failed',
+            completedAtSimMs: act.completesAtSimMs,
+            failureReasonEn: `Report generation failed: ${msg}`,
+            failureReasonVi: `Tạo báo cáo thất bại: ${msg}`,
+          };
+          cur = {
+            ...cur,
+            economy: {
+              ...econ,
+              researchReports: [failedRec, ...econ.researchReports.filter((r) => r.id !== reportId)],
+            },
+          };
+          continue;
+        }
+        if (!validation.valid) {
+          report = {
+            ...report,
+            status: 'failed',
+            failureReasonEn: `Report validation failed: ${validation.reasons.join(', ')}`,
+            failureReasonVi: `Xác thực báo cáo thất bại: ${validation.reasons.join(', ')}`,
+          };
+        }
+        const nextReports = [
+          report,
+          ...econ.researchReports.filter((r) => r.id !== reportId),
+        ];
+        const meetsObj3 = validation.valid && meetsResearchDepthRequirement(report.depth, activeDiff);
+        cur = {
+          ...cur,
+          economy: {
+            ...econ,
+            researchReports: nextReports,
+            objective3CompletedAtSimMs:
+              econ.objective3CompletedAtSimMs ?? (meetsObj3 ? act.completesAtSimMs : null),
+          },
+          nextIdCounter: cur.nextIdCounter + 1,
+          activityLog: appendLog(
+            cur,
+            isVietnameseLocale(cur.locale)
+              ? `Hoàn thành báo cáo Nghiên cứu thị trường (${depth}) — Ước tính PMF: ${report.estimatedPmfScore}/100.`
+              : `Completed ${depth} Market Research report — Est. PMF: ${report.estimatedPmfScore}/100.`,
+            'success',
+            realNowMs
+          ),
+        };
+        lastToast = {
+          id: `toast_research_${reportId}`,
+          title: isVietnameseLocale(cur.locale)
+            ? 'Hoàn thành Nghiên cứu thị trường'
+            : 'Market Research Complete',
+          detail: isVietnameseLocale(cur.locale)
+            ? `TAM: ${report.tam.toLocaleString()} · PMF ước tính: ${report.estimatedPmfScore}/100`
+            : `TAM: ${report.tam.toLocaleString()} · Est. PMF: ${report.estimatedPmfScore}/100`,
+          tone: 'success',
+        };
       } else if (act.type === 'ops_task' && act.payload?.opsTaskId) {
         const opsDone = completeOperationalTask({
           opsState: cur.productOperations ?? createInitialProductOperationsState(),
@@ -5018,6 +5514,7 @@ export function fastForwardGameSimulation(
           quotaNowMs: stepQuotaNow,
           skills: cur.skills,
           academy: computeAcademyGameplayModifiers(cur.academy, cur.skills),
+          academyState: cur.academy,
         });
         if (projStep.handled) {
           let nextAcademy = cur.academy ?? createInitialAcademyState();
@@ -5121,7 +5618,7 @@ export function fastForwardGameSimulation(
             }
           }
           for (const sw of projStep.routerSwitchEvents ?? []) {
-            const msg = cur.locale === 'vi' ? sw.messageVi : sw.messageEn;
+            const msg = isVietnameseLocale(cur.locale) ? sw.messageVi : sw.messageEn;
             cur = {
               ...cur,
               nextIdCounter: cur.nextIdCounter + 1,
@@ -5131,7 +5628,7 @@ export function fastForwardGameSimulation(
               lastToast = {
                 id: `toast_router_switch_${realNowMs}_${cur.nextIdCounter}`,
                 title:
-                  cur.locale === 'vi'
+                  isVietnameseLocale(cur.locale)
                     ? 'Router đã tự động chuyển tài khoản'
                     : 'Router Switched Account',
                 detail: msg,
@@ -5195,7 +5692,7 @@ export function fastForwardGameSimulation(
               cur.locale
             );
             const summaryMsg =
-              cur.locale === 'vi'
+              isVietnameseLocale(cur.locale)
                 ? `Hợp đồng AI "${rew.title}" hoàn tất! Doanh thu +${formatCurrency(rew.rewardMoney, cur.locale)}${contractXpNote ? ` • ${contractXpNote}` : ''}`
                 : `AI Contract "${rew.title}" completed! Revenue +${formatCurrency(rew.rewardMoney, cur.locale)}${contractXpNote ? ` • ${contractXpNote}` : ''}`;
             cur = {
@@ -5210,7 +5707,7 @@ export function fastForwardGameSimulation(
             };
             lastToast = {
               id: `toast_contract_${realNowMs}_${cur.nextIdCounter}`,
-              title: cur.locale === 'vi' ? 'Hoàn thành Hợp đồng Vibe Studio!' : 'AI Contract Delivered!',
+              title: isVietnameseLocale(cur.locale) ? 'Hoàn thành Hợp đồng Vibe Studio!' : 'AI Contract Delivered!',
               detail: summaryMsg,
               tone: 'success',
             };
@@ -5228,15 +5725,48 @@ export function fastForwardGameSimulation(
     cur = syncCompanyChatWithSimulation(cur);
   }
 
+  const reconciledDistress = reconcileFinancialDistress(
+    cur.financialDistress,
+    cur.money,
+    cur.gameClock.simEpochMs
+  );
+  if (reconciledDistress !== cur.financialDistress) {
+    cur = {
+      ...cur,
+      financialDistress: reconciledDistress,
+    };
+  }
+
   return { state: cur, toast: lastToast };
+}
+
+export function dismissFinancialDistressWarningAction(state: GameState): GameState {
+  return {
+    ...state,
+    financialDistress: dismissFinancialDistressWarningForToday(
+      state.financialDistress,
+      state.gameClock.simEpochMs
+    ),
+  };
+}
+
+/**
+ * Compatibility alias delegating directly to the authoritative `advanceGameTime` engine.
+ */
+export function fastForwardGameSimulation(
+  state: GameState,
+  deltaSimMinutes: number,
+  realNowMs = Date.now()
+): ActionResult {
+  return advanceGameTime(state, deltaSimMinutes, 'fast_forward', realNowMs);
 }
 
 export function tickGameSimulation(
   state: GameState,
   realNowMs = Date.now()
 ): ActionResult {
-  const deltaMin = computeRealDeltaSimMinutes(state.gameClock, realNowMs);
-  if (deltaMin <= 0.01) {
+  const deltaSimMs = computeRealDeltaSimMs(state.gameClock, realNowMs);
+  if (deltaSimMs <= 0) {
     if (state.gameClock.paused) {
       return { state };
     }
@@ -5322,7 +5852,7 @@ export function tickGameSimulation(
     };
     let switchToast: ToastMessage | undefined;
     for (const sw of resumed.routerSwitchEvents) {
-      const msg = nextState.locale === 'vi' ? sw.messageVi : sw.messageEn;
+      const msg = isVietnameseLocale(nextState.locale) ? sw.messageVi : sw.messageEn;
       nextState = {
         ...nextState,
         nextIdCounter: nextState.nextIdCounter + 1,
@@ -5331,7 +5861,7 @@ export function tickGameSimulation(
       switchToast = {
         id: `toast_router_switch_${realNowMs}_${nextState.nextIdCounter}`,
         title:
-          nextState.locale === 'vi'
+          isVietnameseLocale(nextState.locale)
             ? 'Router đã tự động chuyển tài khoản'
             : 'Router Switched Account',
         detail: msg,
@@ -5344,7 +5874,7 @@ export function tickGameSimulation(
       toast: switchToast,
     };
   }
-  return fastForwardGameSimulation(state, deltaMin, realNowMs);
+  return advanceGameTime(state, deltaSimMs / ONE_MINUTE_MS, 'tick', realNowMs);
 }
 
 export function setGameClockSpeed(
@@ -5352,9 +5882,17 @@ export function setGameClockSpeed(
   speed: GameSpeedMultiplier,
   realNowMs = Date.now()
 ): GameState {
+  // Flush accumulated elapsed simulated time at the previous speed before switching,
+  // preserving fractional simulated time with zero discontinuities.
+  const flushed =
+    !state.gameClock.paused &&
+    state.gameClock.speedMultiplier > 0 &&
+    realNowMs > state.gameClock.lastRealTickMs
+      ? tickGameSimulation(state, realNowMs).state
+      : state;
   return {
-    ...state,
-    gameClock: setClockSpeed(state.gameClock, speed, realNowMs),
+    ...flushed,
+    gameClock: setClockSpeed(flushed.gameClock, speed, realNowMs),
   };
 }
 
@@ -5362,9 +5900,15 @@ export function toggleGamePause(
   state: GameState,
   realNowMs = Date.now()
 ): GameState {
+  const isCurrentlyPaused = state.gameClock.paused || state.gameClock.speedMultiplier === 0;
+  // Flush elapsed simulated time up to the exact pause instant so zero fractional time is lost.
+  const flushed =
+    !isCurrentlyPaused && realNowMs > state.gameClock.lastRealTickMs
+      ? tickGameSimulation(state, realNowMs).state
+      : state;
   return {
-    ...state,
-    gameClock: toggleClockPause(state.gameClock, realNowMs),
+    ...flushed,
+    gameClock: toggleClockPause(flushed.gameClock, realNowMs),
   };
 }
 
@@ -5377,7 +5921,7 @@ export function buyAccountSlotUpgrade(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Đã đạt số lượng khe tài khoản AI tối đa.'
           : 'Maximum AI account slots reached.',
     };
@@ -5386,13 +5930,13 @@ export function buyAccountSlotUpgrade(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(res.cost, state.locale)} để mở rộng lên ${res.newCapacity} khe tài khoản AI.`
           : `Need ${formatCurrency(res.cost, state.locale)} to expand to ${res.newCapacity} AI account slots.`,
     };
   }
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Mở rộng sức chứa Quản lý tài khoản AI lên ${res.newCapacity} tài khoản (-${formatCurrency(res.cost, state.locale)}).`
       : `Expanded AI Account Manager capacity to ${res.newCapacity} accounts (-${formatCurrency(res.cost, state.locale)}).`;
   return {
@@ -5405,7 +5949,7 @@ export function buyAccountSlotUpgrade(
     },
     toast: {
       id: `toast_slots_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? `Đã mở ${res.newCapacity} khe Tài khoản AI` : `${res.newCapacity} Account Slots Unlocked`,
+      title: isVietnameseLocale(state.locale) ? `Đã mở ${res.newCapacity} khe Tài khoản AI` : `${res.newCapacity} Account Slots Unlocked`,
       detail: msg,
       tone: 'success',
     },
@@ -5423,6 +5967,16 @@ export function buyAiMarketplaceAccount(
   },
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const planDef = SUBSCRIPTION_PLAN_REGISTRY[planKey];
+    const providerId = planDef?.providerId ?? planKey.split('_')[0] ?? '';
+    if (providerId && !isDemoProviderAllowed(providerId)) {
+      return {
+        state,
+        error: `${providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -5434,7 +5988,7 @@ export function buyAiMarketplaceAccount(
       state,
       error:
         attempt.reason === 'account_capacity_full'
-          ? state.locale === 'vi'
+          ? isVietnameseLocale(state.locale)
             ? 'Hết khe chứa tài khoản AI! Hãy nâng cấp thêm khe trước.'
             : 'Account slot capacity full! Upgrade account slots first.'
           : attempt.reason,
@@ -5444,13 +5998,13 @@ export function buyAiMarketplaceAccount(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(attempt.cost, state.locale)} để mua tài khoản này.`
           : `Need ${formatCurrency(attempt.cost, state.locale)} to purchase this AI account.`,
     };
   }
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã kết nối tài khoản mới: ${attempt.account.displayName} (-${formatCurrency(attempt.cost, state.locale)}).`
       : `Connected new AI account: ${attempt.account.displayName} (-${formatCurrency(attempt.cost, state.locale)}).`;
   return {
@@ -5602,7 +6156,7 @@ export function deleteAiAccountWithReassignmentAction(
   resolution: AccountDeletionResolution,
   now = Date.now()
 ): ActionResult {
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
   const acct = state.aiCore.accounts[accountId];
   if (!acct || acct.removedAt) {
     return {
@@ -5622,11 +6176,42 @@ export function deleteAiAccountWithReassignmentAction(
   const subId = acct.subscriptionInstanceId ?? null;
   let nextStudioProjects = state.studioProjects;
   let nextProductOperations = state.productOperations;
+  let nextClock = state.gameClock;
+  let nextAiCoreForAbort = state.aiCore;
+
+  // Cancel any in-flight scheduled activities tied to the removed account so phantom completions never fire
+  const affectedProjectIds = new Set(
+    state.studioProjects
+      .filter(
+        (p) =>
+          (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
+          p.state !== 'completed' &&
+          p.state !== 'cancelled' &&
+          p.state !== 'failed'
+      )
+      .map((p) => p.id)
+  );
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    now
+  );
+  for (const pid of affectedProjectIds) {
+    const interrupted = interruptActiveStreamsForProject({
+      projects: nextStudioProjects,
+      aiCore: nextAiCoreForAbort,
+      clock: nextClock,
+      projectId: pid,
+      quotaNowMs,
+    });
+    nextStudioProjects = interrupted.nextProjects;
+    nextAiCoreForAbort = interrupted.nextAiCore;
+  }
 
   if (resolution.mode === 'transfer') {
-    const targetAcct = state.aiCore.accounts[resolution.targetAccountId];
+    const targetAcct = nextAiCoreForAbort.accounts[resolution.targetAccountId];
     const targetSub = targetAcct?.subscriptionInstanceId
-      ? state.aiCore.subscriptions?.[targetAcct.subscriptionInstanceId]
+      ? nextAiCoreForAbort.subscriptions?.[targetAcct.subscriptionInstanceId]
       : undefined;
     if (
       !targetAcct ||
@@ -5642,7 +6227,13 @@ export function deleteAiAccountWithReassignmentAction(
           : 'Selected replacement account is not active.',
       };
     }
-    const targetModels = getSelectableModelsForSubscription(state.aiCore, targetSub.id);
+    if (isDemoEdition() && !isDemoProviderAllowed(targetAcct.providerId)) {
+      return {
+        state,
+        error: `${targetAcct.providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+    const targetModels = getSelectableModelsForSubscription(nextAiCoreForAbort, targetSub.id);
     const resolvedModelId =
       resolution.targetModelId &&
       targetModels.some((m) => m.id === resolution.targetModelId)
@@ -5658,23 +6249,70 @@ export function deleteAiAccountWithReassignmentAction(
       };
     }
 
-    nextStudioProjects = state.studioProjects.map((p) => {
-      const isMatch =
-        (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
-        p.state !== 'completed' &&
-        p.state !== 'cancelled' &&
-        p.state !== 'failed';
-      if (!isMatch) return p;
-      return {
-        ...p,
-        providerId: targetSub.providerId,
-        accountId: targetAcct.id,
-        subscriptionInstanceId: targetSub.id,
-        mainModelId: resolvedModelId,
-        pauseInfo:
-          p.pauseInfo && p.pauseInfo.accountId === accountId ? null : p.pauseInfo,
-      };
-    });
+    // Cancel stale in-flight activities on the old account before switching each project cleanly
+    nextClock = {
+      ...nextClock,
+      scheduledActivities: nextClock.scheduledActivities.map((a) =>
+        a.status === 'in_progress' &&
+        (String(a.payload?.accountId ?? '') === accountId ||
+          (subId && String(a.payload?.subscriptionInstanceId ?? '') === subId) ||
+          affectedProjectIds.has(String(a.payload?.studioProjectId ?? '')))
+          ? { ...a, status: 'cancelled' as const }
+          : a
+      ),
+    };
+
+    for (const pid of affectedProjectIds) {
+      const switched = switchProjectAccount({
+        projects: nextStudioProjects,
+        aiCore: nextAiCoreForAbort,
+        clock: nextClock,
+        projectId: pid,
+        targetAccountId: targetAcct.id,
+        newModelId: resolvedModelId,
+        quotaNowMs,
+      });
+      if (switched.ok) {
+        nextStudioProjects = switched.nextProjects;
+        nextClock = switched.nextClock;
+      } else {
+        // Fallback: reassign reference safely while keeping project recoverable
+        const proj = nextStudioProjects.find((p) => p.id === pid);
+        if (proj) {
+          const prevSnap = createProviderAssignmentSnapshot(
+            nextAiCoreForAbort,
+            proj,
+            quotaNowMs,
+            'detached_deleted'
+          );
+          const nextProj = {
+            ...proj,
+            providerId: targetSub.providerId,
+            accountId: targetAcct.id,
+            subscriptionInstanceId: targetSub.id,
+            mainModelId: resolvedModelId,
+            originalProviderSnapshot: proj.originalProviderSnapshot ?? prevSnap,
+            providerHistory: [...(proj.providerHistory ?? []), prevSnap].slice(-20),
+            providerRecoveryReason: null,
+            waitingReason: 'manual_account_selection' as const,
+            pauseInfo: buildFallbackPauseInfoForProject(
+              {
+                ...proj,
+                providerId: targetSub.providerId,
+                accountId: targetAcct.id,
+                subscriptionInstanceId: targetSub.id,
+                mainModelId: resolvedModelId,
+              },
+              nextAiCoreForAbort,
+              nextClock.simEpochMs,
+              'provider_reassignment_required',
+              'Transferred to replacement account. Review and resume when ready.'
+            ),
+          };
+          nextStudioProjects = nextStudioProjects.map((p) => (p.id === pid ? nextProj : p));
+        }
+      }
+    }
 
     if (state.productOperations) {
       nextProductOperations = {
@@ -5694,18 +6332,63 @@ export function deleteAiAccountWithReassignmentAction(
       };
     }
   } else {
-    // Graceful pause_and_delete: pause dependent workloads without destroying progress
-    nextStudioProjects = state.studioProjects.map((p) => {
-      const isMatch =
-        (p.accountId === accountId || (subId && p.subscriptionInstanceId === subId)) &&
-        p.state !== 'completed' &&
-        p.state !== 'cancelled' &&
-        p.state !== 'failed';
-      if (!isMatch) return p;
+    // Safe pause_and_delete: preserve historical provider snapshot, checkpoint, tokens & cost,
+    // and transition affected projects into recoverable `waiting_for_resources` + `account_removed` state.
+    nextClock = {
+      ...nextClock,
+      scheduledActivities: nextClock.scheduledActivities.map((a) =>
+        a.status === 'in_progress' &&
+        (String(a.payload?.accountId ?? '') === accountId ||
+          (subId && String(a.payload?.subscriptionInstanceId ?? '') === subId) ||
+          affectedProjectIds.has(String(a.payload?.studioProjectId ?? '')))
+          ? { ...a, status: 'cancelled' as const }
+          : a
+      ),
+    };
+
+    nextStudioProjects = nextStudioProjects.map((p) => {
+      if (!affectedProjectIds.has(p.id)) return p;
+      const oldSnapshot = createProviderAssignmentSnapshot(
+        nextAiCoreForAbort,
+        p,
+        nextClock.simEpochMs,
+        'detached_deleted'
+      );
+      const originalSnapshot = p.originalProviderSnapshot ?? oldSnapshot;
+      const pauseInfo = buildFallbackPauseInfoForProject(
+        p,
+        nextAiCoreForAbort,
+        nextClock.simEpochMs,
+        'account_removed',
+        `AI package "${acct.displayName}" was deleted. Completed progress and billing history are preserved — choose Change AI Provider to resume.`
+      );
       return {
         ...p,
-        state: 'paused',
-        waitingReason: 'manual_account_selection',
+        state: p.activeGate ? p.state : ('waiting_for_resources' as const),
+        waitingReason: p.activeGate ? p.waitingReason : ('manual_account_selection' as const),
+        providerRecoveryReason: 'account_deleted' as const,
+        pauseInfo: p.activeGate ? p.pauseInfo : pauseInfo,
+        interruptedTask: p.interruptedTask ?? {
+          stage: pauseInfo.checkpointStage,
+          taskName: pauseInfo.checkpointTaskName,
+          agentRole: pauseInfo.checkpointAgentRole,
+          durationSimMinutes: pauseInfo.checkpointDurationSimMinutes,
+          remainingTurns: pauseInfo.checkpointRemainingTurns,
+          subtaskRemainingTurns: pauseInfo.checkpointSubtaskRemainingTurns,
+          isRevision: pauseInfo.checkpointIsRevision,
+          fixDefects: pauseInfo.checkpointFixDefects,
+          isRefactor: pauseInfo.checkpointIsRefactor,
+          isRetest: pauseInfo.checkpointIsRetest,
+          interruptedAtSimMs: nextClock.simEpochMs,
+          reason: 'account_removed',
+        },
+        originalProviderSnapshot: {
+          ...originalSnapshot,
+          status: 'detached_deleted' as const,
+        },
+        providerHistory: [...(p.providerHistory ?? []), oldSnapshot].slice(-20),
+        lastAutoResumeAttemptAtSimMs: null,
+        consecutiveImmediatePauses: 0,
       };
     });
 
@@ -5725,20 +6408,21 @@ export function deleteAiAccountWithReassignmentAction(
     }
   }
 
-  const nextCore = deactivateAndRemoveAccount(state.aiCore, accountId, now);
+  const nextCore = deactivateAndRemoveAccount(nextAiCoreForAbort, accountId, now);
   const summaryMsg =
     resolution.mode === 'transfer'
       ? isVi
-        ? `Đã chuyển toàn bộ dự án & đội vận hành sang ${getAccountDisplayName(resolution.targetAccountId, state.aiCore.accounts)} và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
-        : `Transferred all dependent projects & ops teams to ${getAccountDisplayName(resolution.targetAccountId, state.aiCore.accounts)} and removed ${acct.displayName}. Historical usage ledger preserved.`
+        ? `Đã chuyển toàn bộ dự án & đội vận hành sang ${getAccountDisplayName(resolution.targetAccountId, nextAiCoreForAbort.accounts)} và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
+        : `Transferred all dependent projects & ops teams to ${getAccountDisplayName(resolution.targetAccountId, nextAiCoreForAbort.accounts)} and removed ${acct.displayName}. Historical usage ledger preserved.`
       : isVi
-      ? `Đã tạm dừng an toàn các dự án/vận hành phụ thuộc và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
-      : `Safely paused dependent workloads and removed ${acct.displayName}. Historical usage ledger preserved.`;
+      ? `Đã tạm dừng an toàn các dự án/vận hành phụ thuộc (trạng thái Cần Nhà cung cấp AI) và gỡ tài khoản ${acct.displayName}. Lịch sử token vẫn được bảo toàn.`
+      : `Safely paused dependent workloads (AI Provider Required state) and removed ${acct.displayName}. Historical usage ledger preserved.`;
 
   return {
     state: {
       ...state,
       aiCore: nextCore,
+      gameClock: nextClock,
       studioProjects: nextStudioProjects,
       productOperations: nextProductOperations,
       activityLog: appendLog(state, summaryMsg, 'info', now),
@@ -5755,7 +6439,7 @@ export function removeAiAccountAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Không thể xóa tài khoản gốc mặc định (chỉ có thể tắt định tuyến).'
           : 'Cannot delete primary studio account (disable routing instead).',
     };
@@ -5765,7 +6449,7 @@ export function removeAiAccountAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Tài khoản đang gắn với ${deps.activeProjects.length} dự án & ${deps.opsTeams.length} đội vận hành. Hãy chuyển tài khoản thay thế hoặc tạm dừng an toàn trước khi xóa.`
           : `Account has ${deps.activeProjects.length} active project(s) & ${deps.opsTeams.length} ops team(s). Reassign or pause workloads before deleting.`,
     };
@@ -5784,6 +6468,7 @@ export function setAiRouterStrategyAction(
   options?: { manualAccountId?: string | null; manualModelId?: string | null },
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRoutingStrategy(state.aiCore, strategy, options);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -5799,7 +6484,7 @@ export function launchClientContract(
     contractId,
   });
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Khởi chạy Hợp đồng AI "${res.run.title}" với Sub-Agent & Router đa tài khoản!`
       : `Launched AI Contract "${res.run.title}" with Sub-Agents & Multi-Account Router!`;
   return {
@@ -5832,6 +6517,15 @@ export function buyProviderSubscriptionAction(
   },
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const planDef = SUBSCRIPTION_PLAN_REGISTRY[planId];
+    if (planDef && !isDemoProviderAllowed(planDef.providerId)) {
+      return {
+        state,
+        error: `${planDef.providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -5843,7 +6537,7 @@ export function buyProviderSubscriptionAction(
       state,
       error:
         res.reason === 'account_capacity_full'
-          ? state.locale === 'vi'
+          ? isVietnameseLocale(state.locale)
             ? 'Hết khe chứa tài khoản AI! Hãy nâng cấp thêm khe trước.'
             : 'Account slot capacity full! Upgrade account slots first.'
           : res.reason,
@@ -5853,7 +6547,7 @@ export function buyProviderSubscriptionAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(res.cost, state.locale)} để đăng ký gói ${getPlanDisplayName(res.subscription.planId)}.`
           : `Need ${formatCurrency(res.cost, state.locale)} to purchase ${getPlanDisplayName(res.subscription.planId)}.`,
     };
@@ -5880,7 +6574,7 @@ export function buyProviderSubscriptionAction(
     allowOverdraft: false,
   });
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã kích hoạt gói "${res.account.displayName}" (-${formatCurrency(res.cost, state.locale)}).`
       : `Activated subscription "${res.account.displayName}" (-${formatCurrency(res.cost, state.locale)}).`;
   return {
@@ -5906,6 +6600,21 @@ export function selectSubscriptionModelAction(
   subscriptionId: string,
   modelId: string
 ): ActionResult {
+  if (isDemoEdition()) {
+    const sub = state.aiCore.subscriptions?.[subscriptionId];
+    const modelSpec = state.aiCore.models[modelId];
+    const modelProviderId =
+      modelSpec?.developerId ?? modelSpec?.originId ?? sub?.providerId ?? '';
+    if (
+      (sub && !isDemoProviderAllowed(sub.providerId)) ||
+      (modelProviderId && !isDemoModelAllowed(modelId, modelProviderId))
+    ) {
+      return {
+        state,
+        error: `${modelId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const res = selectModelForSubscription(state.aiCore, subscriptionId, modelId);
   if (!res.ok) {
     return failAction(state, res.reason);
@@ -5936,6 +6645,65 @@ export function launchStudioProjectAction(
   setup: ProjectSetupConfig,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const launched = getDemoLaunchesCompleted(state);
+    if (state.demoState?.demoCompleted || launched >= DEMO_MAX_LAUNCHED_PRODUCTS) {
+      return failAction(state, {
+        code: 'demo_completed',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'agent_capacity',
+        budgetCategory: 'none',
+        entityLabel: DEMO_UNAVAILABLE_LABEL,
+        retryable: false,
+        suggestedAction: 'open_products',
+        severity: 'warning',
+      });
+    }
+    if (!isDemoCategoryAllowed(setup.category)) {
+      return failAction(state, {
+        code: 'demo_category_locked',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'model_capability',
+        budgetCategory: 'none',
+        entityLabel: `${setup.category} (${DEMO_UNAVAILABLE_LABEL})`,
+        retryable: false,
+        suggestedAction: 'open_development',
+        severity: 'error',
+      });
+    }
+    if (
+      !isDemoProviderAllowed(setup.providerId) ||
+      !isDemoModelAllowed(setup.mainModelId, setup.providerId)
+    ) {
+      return failAction(state, {
+        code: 'demo_provider_locked',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'provider_account',
+        budgetCategory: 'none',
+        entityLabel: `${setup.providerId} (${DEMO_UNAVAILABLE_LABEL})`,
+        retryable: false,
+        suggestedAction: 'switch_ai_account',
+        severity: 'error',
+      });
+    }
+    if (getDemoActiveProjectCount(state) >= DEMO_MAX_CONCURRENT_PROJECTS) {
+      return failAction(state, {
+        code: 'max_concurrent_projects_reached',
+        owningSystem: 'demo_edition',
+        resourceCategory: 'agent_capacity',
+        budgetCategory: 'none',
+        entityLabel: 'Demo (1 active project)',
+        requiredAmount: 2,
+        availableAmount: DEMO_MAX_CONCURRENT_PROJECTS,
+        shortfall: 1,
+        unit: 'slots',
+        retryable: true,
+        suggestedAction: 'open_development',
+        severity: 'warning',
+      });
+    }
+  }
+
   const worldBonuses = getWorldGameplayBonuses(state);
   const activeCount = (state.studioProjects ?? []).filter(
     (p) => p.state !== 'completed' && p.state !== 'cancelled' && p.state !== 'failed'
@@ -5947,7 +6715,7 @@ export function launchStudioProjectAction(
       resourceCategory: 'agent_capacity',
       budgetCategory: 'none',
       entityLabel:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? worldBonuses.stageSpec.nameVi
           : worldBonuses.stageSpec.nameEn,
       requiredAmount: activeCount + 1,
@@ -5958,6 +6726,39 @@ export function launchStudioProjectAction(
       suggestedAction: 'open_development',
       severity: 'warning',
     });
+  }
+  if (isDemoEdition() && !setup.upgradeMeta) {
+    const setupComp = evaluateProjectSetupCompetencies(
+      {
+        scope: setup.scope,
+        priority: setup.priority,
+        qualityTarget: setup.qualityTarget,
+        monetizationModel: setup.monetizationModel,
+        autonomyMode: setup.autonomyMode,
+      },
+      state.academy,
+      state.skills
+    );
+    if (!setupComp.ok && setupComp.missing.length > 0) {
+      const firstMiss = setupComp.missing[0];
+      return failAction(state, {
+        code: 'academy_prerequisite_incomplete',
+        owningSystem: 'academy',
+        resourceCategory: 'academy_prerequisite',
+        budgetCategory: 'none',
+        entityId: firstMiss.lessonId,
+        entityLabel: isVietnameseLocale(state.locale)
+          ? firstMiss.lessonTitleVi
+          : firstMiss.lessonTitleEn,
+        params: {
+          conceptId: firstMiss.conceptId,
+          lessonId: firstMiss.lessonId,
+        },
+        retryable: true,
+        suggestedAction: 'open_academy',
+        severity: 'error',
+      });
+    }
   }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
@@ -5972,6 +6773,7 @@ export function launchStudioProjectAction(
       ...setup,
       skills: setup.skills ?? state.skills,
       academy: setup.academy ?? computeAcademyGameplayModifiers(state.academy, state.skills),
+      academyState: setup.academyState ?? state.academy,
     },
     quotaNowMs,
   });
@@ -5984,12 +6786,22 @@ export function launchStudioProjectAction(
   }
 
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Khởi tạo dự án "${res.project.title}" qua ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`
       : `Launched studio project "${res.project.title}" via ${getProviderDisplayName(res.project.providerId)} (${getModelDisplayName(res.project.mainModelId, state.aiCore.models)}).`;
 
+  const prevDemo = state.demoState ?? createInitialDemoState();
+  const nextDemoState =
+    isDemoEdition() && !setup.upgradeMeta
+      ? {
+          ...prevDemo,
+          consumedProjectIds: Array.from(new Set([...prevDemo.consumedProjectIds, res.project.id])),
+        }
+      : state.demoState;
+
   const syncedState = syncCompanyChatWithSimulation({
     ...state,
+    ...(nextDemoState ? { demoState: nextDemoState } : {}),
     studioProjects: res.nextProjects,
     gameClock: res.nextClock,
     nextIdCounter: state.nextIdCounter + 1,
@@ -6013,14 +6825,40 @@ export function submitProjectHumanGateAction(
   decisionId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  const targetProj = (state.studioProjects ?? []).find((p) => p.id === projectId);
+  const modelCapScore = targetProj
+    ? state.aiCore.models[targetProj.mainModelId]?.capabilities?.coding ?? 82
+    : 82;
   const res = submitHumanGateDecisionOnProject({
     projects: state.studioProjects ?? [],
     clock: state.gameClock,
     projectId,
     decisionId,
+    academyState: state.academy,
+    skills: state.skills,
+    modelCapabilityScore: modelCapScore,
   });
 
   if (!res.ok) {
+    if (res.error === 'academy_prerequisite_incomplete' && res.missingCompetency) {
+      return failAction(state, {
+        code: 'academy_prerequisite_incomplete',
+        owningSystem: 'academy',
+        resourceCategory: 'academy_prerequisite',
+        budgetCategory: 'none',
+        entityId: res.missingCompetency.lessonId,
+        entityLabel: isVietnameseLocale(state.locale)
+          ? res.missingCompetency.titleVi
+          : res.missingCompetency.titleEn,
+        params: {
+          conceptId: res.missingCompetency.conceptId,
+          lessonId: res.missingCompetency.lessonId,
+        },
+        retryable: true,
+        suggestedAction: 'open_academy',
+        severity: 'error',
+      });
+    }
     return failAction(state, res.error ?? 'unknown_error');
   }
 
@@ -6032,63 +6870,173 @@ export function submitProjectHumanGateAction(
   let nextSkills = state.skills;
   let nextSkillLedger = state.skillLedger;
   let logText =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã phê duyệt cổng quyết định (${decisionId}) cho dự án.`
       : `Submitted human gate decision (${decisionId}).`;
   let toast: ToastMessage | undefined;
 
   if (res.completedProject && res.completedProject.state === 'completed') {
     const done = res.completedProject;
+    const prevProductBeforeDelivery =
+      (done.targetProductId
+        ? nextRegistry.find((p) => p.productId === done.targetProductId)
+        : undefined) ??
+      (done.upgradeMeta?.parentProductId
+        ? nextRegistry.find((p) => p.productId === done.upgradeMeta!.parentProductId)
+        : undefined);
     const reg = registerDeliveredProductFromProject({
       registry: nextRegistry,
       project: done,
       ledger: state.aiCore.ledger,
       deliveredAtSimMs: res.nextClock.simEpochMs,
+      skills: nextSkills,
     });
     if (!reg.ok) {
       return failAction(state, reg.error ?? 'qa_failed_blocking_delivery');
     }
     nextRegistry = reg.nextRegistry;
-    nextAcademy = recordPracticalConceptApplication(
-      nextAcademy,
-      [
-        'prompt_engineering',
-        'context_window',
-        'debugging_qa',
-        ...(done.scope === 'ambitious' ? ['agent_orchestration'] : []),
-      ],
-      res.nextClock.simEpochMs
-    );
+    const appliedConcepts: string[] = isDemoEdition()
+      ? []
+      : [
+          'prompt_engineering',
+          'context_window',
+          'debugging_qa',
+          ...(done.scope === 'ambitious' ? ['agent_orchestration'] : []),
+        ];
+    const compSnap = evaluatePlayerCompetencies(nextAcademy, nextSkills);
+    const appliedDecisionsSet = new Set(done.appliedDecisions ?? []);
+    const upgradeCatsSet = new Set(done.upgradeMeta?.improvementCategories ?? []);
+    if (
+      compSnap.byId.comp_design_foundations.acquired &&
+      (appliedDecisionsSet.has('design_selected') ||
+        appliedDecisionsSet.has('revise_design') ||
+        upgradeCatsSet.has('ui_ux') ||
+        done.priority === 'quality')
+    ) {
+      appliedConcepts.push('design_foundations');
+    }
+    if (
+      compSnap.byId.comp_ui_hierarchy.acquired &&
+      (appliedDecisionsSet.has('polish_hierarchy') ||
+        (upgradeCatsSet.has('ui_ux') && done.scope !== 'mvp'))
+    ) {
+      appliedConcepts.push('ui_hierarchy');
+    }
+    if (
+      compSnap.byId.comp_tech_foundations.acquired &&
+      (done.openDefects === 0 ||
+        appliedDecisionsSet.has('harden_arch') ||
+        upgradeCatsSet.has('performance') ||
+        done.priority === 'quality')
+    ) {
+      appliedConcepts.push('prog_foundations');
+    }
+    if (
+      compSnap.byId.comp_tech_web.acquired &&
+      (appliedDecisionsSet.has('refactor_code') ||
+        appliedDecisionsSet.has('deep_qa_audit') ||
+        upgradeCatsSet.has('refactoring') ||
+        upgradeCatsSet.has('security_reliability'))
+    ) {
+      appliedConcepts.push('web_dom_foundations');
+    }
+    if (
+      compSnap.byId.comp_prod_thinking.acquired &&
+      (appliedDecisionsSet.has('add_feature') ||
+        upgradeCatsSet.has('new_features') ||
+        done.scope !== 'mvp')
+    ) {
+      appliedConcepts.push('product_thinking');
+    }
+    if (
+      compSnap.byId.comp_prod_research.acquired &&
+      (done.productStrategy?.configured ||
+        (upgradeCatsSet.has('new_features') && done.scope !== 'mvp') ||
+        done.scope === 'ambitious')
+    ) {
+      appliedConcepts.push('user_research');
+    }
+    if (
+      compSnap.byId.comp_biz_foundations.acquired &&
+      (upgradeCatsSet.has('content_business') ||
+        (done.monetizationModel && done.monetizationModel !== 'none'))
+    ) {
+      appliedConcepts.push('business_foundations');
+    }
+    if (
+      compSnap.byId.comp_biz_monetization.acquired &&
+      (done.monetizationModel === 'saas' ||
+        done.monetizationModel === 'b2b_service' ||
+        (upgradeCatsSet.has('content_business') && done.scope === 'ambitious'))
+    ) {
+      appliedConcepts.push('monetization_models');
+    }
+    if (compSnap.byId.comp_ai_foundations.acquired) {
+      appliedConcepts.push('ai_foundations');
+    }
+    if (
+      compSnap.byId.comp_ai_models.acquired &&
+      (appliedDecisionsSet.has('final_polish') ||
+        done.autonomyMode === 'autonomous' ||
+        done.scope === 'ambitious')
+    ) {
+      appliedConcepts.push('understanding_models');
+    }
+    if (appliedConcepts.length > 0) {
+      nextAcademy = recordPracticalConceptApplication(
+        nextAcademy,
+        Array.from(new Set(appliedConcepts)),
+        res.nextClock.simEpochMs
+      );
+    }
 
     const isUpgrade = Boolean(done.upgradeMeta || done.targetProductId);
-    const deliveryGrants = computeStudioProjectDeliveryXp(done);
-    const deliveryXp = recordSkillXpRewards({
-      skills: nextSkills,
-      ledger: nextSkillLedger,
-      eventKeyPrefix: `proj_deliver_${done.id}`,
-      grants: deliveryGrants,
-      bucket: 'project',
-      sourceSystem: isUpgrade ? 'product_upgrade' : 'studio_project_delivery',
-      sourceActivityId: done.id,
-      projectId: done.id,
-      ...(reg.product?.productId ? { productId: reg.product.productId } : {}),
-      simEpochMs: res.nextClock.simEpochMs,
-      labelEn: isUpgrade
-        ? `Product Upgrade delivered: ${done.title} (${reg.product?.version ?? ''})`
-        : `Product delivered: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
-      labelVi: isUpgrade
-        ? `Hoàn tất Nâng cấp Sản phẩm: ${done.title} (${reg.product?.version ?? ''})`
-        : `Bàn giao Sản phẩm mới: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
-      locale: state.locale,
-    });
-    nextSkills = deliveryXp.nextSkills;
-    nextSkillLedger = deliveryXp.nextLedger;
-    const deliveryXpNote = formatSkillXpSummary(
-      deliveryXp.grantedBySkill,
-      state.locale
+    const prevQualityScore = prevProductBeforeDelivery?.qualityScore ?? 0;
+    const prevOpenBugs = (prevProductBeforeDelivery?.knownIssues ?? []).filter(
+      (d) => !d.resolved
+    ).length;
+    const nextOpenBugs = (reg.product?.knownIssues ?? []).filter((d) => !d.resolved).length;
+    const netBugsResolved = Math.max(0, prevOpenBugs - nextOpenBugs);
+    const addedFeaturesCount = Math.max(
+      0,
+      (reg.product?.featureSummary?.length ?? 0) -
+        (prevProductBeforeDelivery?.featureSummary?.length ?? 0)
     );
+    const hadMeaningfulUpgradeChange =
+      !isUpgrade ||
+      done.qualityScore - prevQualityScore > 0 ||
+      netBugsResolved > 0 ||
+      addedFeaturesCount > 0;
 
-    if (done.revenueEarned > 0.005) {
+    let deliveryXpNote = '';
+    if (hadMeaningfulUpgradeChange) {
+      const deliveryGrants = computeStudioProjectDeliveryXp(done);
+      const deliveryXp = recordSkillXpRewards({
+        skills: nextSkills,
+        ledger: nextSkillLedger,
+        eventKeyPrefix: `proj_deliver_${done.id}`,
+        grants: deliveryGrants,
+        bucket: 'project',
+        sourceSystem: isUpgrade ? 'product_upgrade' : 'studio_project_delivery',
+        sourceActivityId: done.id,
+        projectId: done.id,
+        ...(reg.product?.productId ? { productId: reg.product.productId } : {}),
+        simEpochMs: res.nextClock.simEpochMs,
+        labelEn: isUpgrade
+          ? `Product Upgrade delivered: ${done.title} (${reg.product?.version ?? ''})`
+          : `Product delivered: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
+        labelVi: isUpgrade
+          ? `Hoàn tất Nâng cấp Sản phẩm: ${done.title} (${reg.product?.version ?? ''})`
+          : `Bàn giao Sản phẩm mới: ${done.title} (${reg.product?.version ?? 'v1.0.0'})`,
+        locale: state.locale,
+      });
+      nextSkills = deliveryXp.nextSkills;
+      nextSkillLedger = deliveryXp.nextLedger;
+      deliveryXpNote = formatSkillXpSummary(deliveryXp.grantedBySkill, state.locale);
+    }
+
+    const effectiveDeliveryCash = hadMeaningfulUpgradeChange ? done.revenueEarned : 0;
+    if (effectiveDeliveryCash > 0.005) {
       const delEv = recordCanonicalFinancialEvent({
         moneyUsd: nextMoney,
         ledger: nextLedger,
@@ -6097,7 +7045,7 @@ export function submitProjectHumanGateAction(
         dayKey: getSimDayKey(res.nextClock.simEpochMs),
         type: 'income',
         category: 'product_revenue',
-        amountUsd: done.revenueEarned,
+        amountUsd: effectiveDeliveryCash,
         descriptionEn: `Project delivery milestone: ${done.title}`,
         descriptionVi: `Thưởng bàn giao dự án: ${done.title}`,
         projectId: done.id,
@@ -6107,14 +7055,16 @@ export function submitProjectHumanGateAction(
       nextMoney = delEv.nextMoneyUsd;
       nextLedger = delEv.nextLedger;
     }
-    nextRep += done.qualityScore >= 88 ? 4 : 2;
+    if (hadMeaningfulUpgradeChange) {
+      nextRep += done.qualityScore >= 88 ? 4 : 2;
+    }
     logText =
-      state.locale === 'vi'
-        ? `Bàn giao "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Chất lượng ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`
-        : `Delivered "${done.title}" (${reg.product?.version ?? 'v1.0.0'}, +${formatCurrency(done.revenueEarned, state.locale)}, Quality ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`;
+      isVietnameseLocale(state.locale)
+        ? `Bàn giao "${done.title}" (${reg.product?.version ?? 'v1.0.0'}${effectiveDeliveryCash > 0.005 ? `, +${formatCurrency(effectiveDeliveryCash, state.locale)}` : ''}, Chất lượng ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`
+        : `Delivered "${done.title}" (${reg.product?.version ?? 'v1.0.0'}${effectiveDeliveryCash > 0.005 ? `, +${formatCurrency(effectiveDeliveryCash, state.locale)}` : ''}, Quality ${done.qualityScore}/100)${deliveryXpNote ? ` • ${deliveryXpNote}` : ''}.`;
     toast = {
       id: `toast_done_proj_${realNowMs}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Hoàn thành & Bàn giao Dự án!' : 'Project Delivered!',
+      title: isVietnameseLocale(state.locale) ? 'Hoàn thành & Bàn giao Dự án!' : 'Project Delivered!',
       detail: logText,
       tone: 'success',
     };
@@ -6166,9 +7116,43 @@ export function submitProjectHumanGateAction(
     }
   }
 
+  let nextDemoState = state.demoState;
+  if (
+    isDemoEdition() &&
+    res.completedProject &&
+    res.completedProject.state === 'completed' &&
+    !res.completedProject.upgradeMeta &&
+    !res.completedProject.targetProductId
+  ) {
+    const deliveredProd = nextRegistry.find(
+      (p) => p.sourceProjectId === res.completedProject!.id
+    );
+    if (deliveredProd) {
+      const prevDemo = nextDemoState ?? createInitialDemoState();
+      const launchedProductIds = Array.from(
+        new Set([...prevDemo.launchedProductIds, deliveredProd.productId])
+      );
+      const reachedDemoEnd = launchedProductIds.length >= DEMO_MAX_LAUNCHED_PRODUCTS;
+      nextDemoState = {
+        ...prevDemo,
+        slotsConsumed: Math.max(prevDemo.slotsConsumed, launchedProductIds.length),
+        launchedProductIds,
+        demoCompleted: prevDemo.demoCompleted || reachedDemoEnd,
+        completedAtSimMs:
+          prevDemo.completedAtSimMs ??
+          (reachedDemoEnd ? res.nextClock.simEpochMs : null),
+        endingModalDismissed:
+          reachedDemoEnd && !prevDemo.demoCompleted
+            ? false
+            : prevDemo.endingModalDismissed,
+      };
+    }
+  }
+
   return {
     state: syncCompanyChatWithSimulation({
       ...state,
+      ...(nextDemoState ? { demoState: nextDemoState } : {}),
       money: nextOpsMoney,
       financialLedger: nextLedger,
       reputation: nextRep,
@@ -6226,14 +7210,14 @@ export function topUpApiAccountCreditsAction(
   if (amt <= 0) {
     return {
       state,
-      error: state.locale === 'vi' ? 'Số tiền nạp không hợp lệ.' : 'Invalid top-up amount.',
+      error: isVietnameseLocale(state.locale) ? 'Số tiền nạp không hợp lệ.' : 'Invalid top-up amount.',
     };
   }
   if (state.money < amt) {
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(amt, state.locale)} để nạp API Prepaid Credit.`
           : `Need ${formatCurrency(amt, state.locale)} to top up API Prepaid Credits.`,
     };
@@ -6263,13 +7247,13 @@ export function topUpApiAccountCreditsAction(
   const newBal = acct?.budget.prepaidCreditBalanceUsd ?? amt;
   const resumedNote =
     recovered.resumedProjectIds.length > 0
-      ? state.locale === 'vi'
+      ? isVietnameseLocale(state.locale)
         ? ` Đã tự động tiếp tục ${recovered.resumedProjectIds.length} dự án đang chờ.`
         : ` Automatically resumed ${recovered.resumedProjectIds.length} paused project(s).`
       : canonical.blockingReason === 'monthly_spending_cap_reached'
-      ? state.locale === 'vi'
-        ? ` Lưu ý: Tài khoản vẫn đang chạm Trần chi tiêu tháng ($${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${(canonical.restrictions.monthlySpendingCapUsd ?? 0).toFixed(0)}) — hãy nâng hoặc bỏ trần chi tiêu để tiếp tục.`
-        : ` Note: Monthly Spending Cap is still reached ($${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${(canonical.restrictions.monthlySpendingCapUsd ?? 0).toFixed(0)}) — raise or remove cap to resume.`
+      ? isVietnameseLocale(state.locale)
+        ? ` Lưu ý: Tài khoản vẫn đang chạm Trần chi tiêu tháng (${formatCurrency(canonical.restrictions.spentThisPeriodUsd, state.locale)}/${formatCurrency(canonical.restrictions.monthlySpendingCapUsd ?? 0, state.locale)}) — hãy nâng hoặc bỏ trần chi tiêu để tiếp tục.`
+        : ` Note: Monthly Spending Cap is still reached (${formatCurrency(canonical.restrictions.spentThisPeriodUsd, state.locale)}/${formatCurrency(canonical.restrictions.monthlySpendingCapUsd ?? 0, state.locale)}) — raise or remove cap to resume.`
       : '';
 
   const topupCharge = recordCanonicalFinancialEvent({
@@ -6288,10 +7272,18 @@ export function topUpApiAccountCreditsAction(
     allowOverdraft: false,
   });
 
+  const netCredited = topped.netCreditsUsd ?? topped.addedUsd;
+  const feeUsd = topped.feeUsd ?? 0;
+  const feeNote =
+    feeUsd > 0
+      ? isVietnameseLocale(state.locale)
+        ? ` (phí nền tảng ${formatCurrency(feeUsd, state.locale)})`
+        : ` (platform fee ${formatCurrency(feeUsd, state.locale)})`
+      : '';
   const msg =
-    state.locale === 'vi'
-      ? `Đã nạp +${formatCurrency(amt, state.locale)} vào ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Số dư API: ${formatCurrency(newBal, state.locale)}).${resumedNote}`
-      : `Added +${formatCurrency(amt, state.locale)} prepaid API credits to ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Balance: ${formatCurrency(newBal, state.locale)}).${resumedNote}`;
+    isVietnameseLocale(state.locale)
+      ? `Đã nạp +${formatCurrency(netCredited, state.locale)}${feeNote} vào ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Số dư API: ${formatCurrency(newBal, state.locale)}).${resumedNote}`
+      : `Added +${formatCurrency(netCredited, state.locale)}${feeNote} API credits to ${getAccountDisplayName(accountId, state.aiCore.accounts)} (Balance: ${formatCurrency(newBal, state.locale)}).${resumedNote}`;
   return {
     state: {
       ...state,
@@ -6305,10 +7297,147 @@ export function topUpApiAccountCreditsAction(
     },
     toast: {
       id: `toast_topup_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Nạp tín dụng API thành công' : 'API Credits Added',
+      title: isVietnameseLocale(state.locale) ? 'Nạp tín dụng API thành công' : 'API Credits Added',
       detail: msg,
       tone: canonical.blockingReason === 'monthly_spending_cap_reached' ? 'warning' : 'success',
     },
+  };
+}
+
+/**
+ * Idempotent two-source settlement for a single API operation:
+ * 1) Consumes purchased AI credits first (NO wallet debit).
+ * 2) Charges only the excess beyond remaining credits to `state.money` when `creditOveragesEnabled === true`.
+ * 3) Rejects duplicate `operationId` settlement (prevents double billing on retries/reloads).
+ */
+export function settleApiOperationWithOverageAction(
+  state: GameState,
+  accountId: string,
+  operationId: string,
+  costUsd: number,
+  options?: { modelId?: string; nowMs?: number }
+): ActionResult & { creditUsedUsd: number; overageUsd: number; duplicate?: boolean } {
+  const nowMs = options?.nowMs ?? Date.now();
+  const acct = state.aiCore.accounts[accountId];
+  if (!acct) {
+    return { state, error: 'account_not_found', creditUsedUsd: 0, overageUsd: 0 };
+  }
+  const opId = operationId.trim();
+  if (!opId) {
+    return { state, error: 'invalid_operation_id', creditUsedUsd: 0, overageUsd: 0 };
+  }
+  // Idempotency guard: already settled operation ID must never charge again
+  if (state.aiCore.recordedRequestIds.includes(opId)) {
+    return { state, creditUsedUsd: 0, overageUsd: 0, duplicate: true };
+  }
+
+  const split = splitCreditAndOverage({
+    costUsd,
+    prepaidCreditBalanceUsd: acct.budget.prepaidCreditBalanceUsd ?? 0,
+    creditOveragesEnabled: Boolean(acct.budget.creditOveragesEnabled),
+    walletBalanceUsd: state.money,
+  });
+
+  if (!split.authorized) {
+    return {
+      state,
+      error: split.reason ?? 'insufficient_prepaid_credits',
+      creditUsedUsd: 0,
+      overageUsd: 0,
+    };
+  }
+
+  const clockMs = state.gameClock.simEpochMs;
+  const prevTx = acct.billingTransactions ?? [];
+  const addedTxs = [];
+  if (split.creditUsedUsd > 0) {
+    addedTxs.push({
+      id: `tx_usage_${opId}`,
+      timestampSimMs: clockMs,
+      type: 'api_usage_charge' as const,
+      accountId,
+      providerId: acct.providerId,
+      requestId: opId,
+      modelId: options?.modelId ?? null,
+      amountUsd: split.creditUsedUsd,
+      balanceAfterUsd: split.creditBalanceAfterUsd,
+      noteEn: `Purchased credit usage ($${split.creditUsedUsd.toFixed(2)})`,
+      noteVi: `Tiêu thụ tín dụng đã mua ($${split.creditUsedUsd.toFixed(2)})`,
+    });
+  }
+  if (split.overageUsd > 0) {
+    addedTxs.push({
+      id: `tx_overage_${opId}`,
+      timestampSimMs: clockMs,
+      type: 'api_credit_overage' as const,
+      accountId,
+      providerId: acct.providerId,
+      requestId: opId,
+      modelId: options?.modelId ?? null,
+      amountUsd: split.overageUsd,
+      balanceAfterUsd: split.creditBalanceAfterUsd,
+      noteEn: `AI credit overage billed to wallet ($${split.overageUsd.toFixed(2)})`,
+      noteVi: `Phí vượt mức tín dụng AI trừ ví ($${split.overageUsd.toFixed(2)})`,
+    });
+  }
+
+  let nextMoney = state.money;
+  let nextLedger = state.financialLedger;
+  if (split.overageUsd > 0) {
+    const overageEv = recordCanonicalFinancialEvent({
+      moneyUsd: state.money,
+      ledger: state.financialLedger,
+      eventKey: `ai_credit_overage_op_${accountId}_${opId}`,
+      timestampSimMs: clockMs,
+      dayKey: getSimDayKey(clockMs),
+      type: 'expense',
+      category: 'ai_api_usage',
+      amountUsd: split.overageUsd,
+      descriptionEn: `AI credit overage charge: ${acct.displayName} (${opId})`,
+      descriptionVi: `Phí vượt mức tín dụng AI: ${acct.displayName} (${opId})`,
+      accountId,
+      source: 'system_billing',
+      allowOverdraft: false,
+    });
+    nextMoney = overageEv.nextMoneyUsd;
+    nextLedger = overageEv.nextLedger;
+  }
+
+  const nextCore: AiCoreState = {
+    ...state.aiCore,
+    recordedRequestIds: [...state.aiCore.recordedRequestIds, opId].slice(-600),
+    accounts: {
+      ...state.aiCore.accounts,
+      [accountId]: {
+        ...acct,
+        billingTransactions: [...addedTxs, ...prevTx].slice(0, 120),
+        budget: {
+          ...acct.budget,
+          prepaidCreditBalanceUsd: split.creditBalanceAfterUsd,
+          spentThisPeriodUsd:
+            Math.round((acct.budget.spentThisPeriodUsd + split.creditUsedUsd + split.overageUsd) * 1_000_000) /
+            1_000_000,
+          totalApiSpendUsd:
+            Math.round(((acct.budget.totalApiSpendUsd ?? 0) + split.creditUsedUsd + split.overageUsd) * 1_000_000) /
+            1_000_000,
+          totalOverageSpendUsd:
+            Math.round(((acct.budget.totalOverageSpendUsd ?? 0) + split.overageUsd) * 1_000_000) /
+            1_000_000,
+        },
+      },
+    },
+  };
+
+  return {
+    state: {
+      ...state,
+      money: nextMoney,
+      financialLedger: nextLedger,
+      aiCore: nextCore,
+      lastSavedAt: nowMs,
+    },
+    creditUsedUsd: split.creditUsedUsd,
+    overageUsd: split.overageUsd,
   };
 }
 
@@ -6317,6 +7446,7 @@ export function updateApiBillingSettingsAction(
   accountId: string,
   settings: {
     monthlyBudgetUsd?: number | null;
+    creditOveragesEnabled?: boolean;
     autoRechargeEnabled?: boolean;
     autoRechargeThresholdUsd?: number;
     autoRechargeAmountUsd?: number;
@@ -6376,7 +7506,7 @@ export function refreshAiAccountStatusAction(
     autoResumeEligible: true,
   });
   const canonical = getAccountCanonicalStatus(recovered.nextAiCore, accountId, quotaNowMs);
-  const isVi = state.locale === 'vi';
+  const isVi = isVietnameseLocale(state.locale);
 
   const summary =
     recovered.resumedProjectIds.length > 0
@@ -6440,7 +7570,7 @@ export function renewOrUpgradeSubscriptionAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(res.cost, state.locale)} để gia hạn/nâng cấp gói.`
           : `Need ${formatCurrency(res.cost, state.locale)} to renew or change plan.`,
     };
@@ -6455,7 +7585,7 @@ export function renewOrUpgradeSubscriptionAction(
     autoResumeEligible: true,
   });
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã cập nhật gói ${getPlanDisplayName(newPlanId)} (-${formatCurrency(res.cost, state.locale)}).`
       : `Updated subscription plan to ${getPlanDisplayName(newPlanId)} (-${formatCurrency(res.cost, state.locale)}).`;
   return {
@@ -6484,6 +7614,19 @@ export function switchProjectAccountAction(
   newModelId?: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    const targetAcctCheck = state.aiCore.accounts[targetAccountId];
+    if (
+      targetAcctCheck &&
+      (!isDemoProviderAllowed(targetAcctCheck.providerId) ||
+        (newModelId && !isDemoModelAllowed(newModelId, targetAcctCheck.providerId)))
+    ) {
+      return {
+        state,
+        error: `${targetAcctCheck.providerId}: ${DEMO_UNAVAILABLE_LABEL}`,
+      };
+    }
+  }
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
     state.gameClock.simEpochMs,
@@ -6504,6 +7647,7 @@ export function switchProjectAccountAction(
     targetAccountId,
     newModelId,
     quotaNowMs,
+    walletBalanceUsd: state.money,
   });
 
   if (!res.ok) {
@@ -6520,11 +7664,12 @@ export function switchProjectAccountAction(
     );
   }
 
-  const targetAcct = interrupted.nextAiCore.accounts[targetAccountId];
-  const msg =
-    state.locale === 'vi'
-      ? `Đã chuyển dự án sang ${getAccountDisplayName(targetAccountId, state.aiCore.accounts)} và tiếp tục chạy.`
-      : `Switched project to ${getAccountDisplayName(targetAccountId, state.aiCore.accounts)} and resumed execution.`;
+  const copy = getProviderRecoveryCopy(state.locale);
+  const switchedProj = res.nextProjects.find((p) => p.id === projectId);
+  const acctLabel = getAccountDisplayName(targetAccountId, state.aiCore.accounts);
+  const msg = copy.toastReassignedDetail
+    .replace('{title}', switchedProj?.title ?? '')
+    .replace('{account}', acctLabel);
 
   return {
     state: {
@@ -6536,10 +7681,62 @@ export function switchProjectAccountAction(
       activityLog: appendLog(state, msg, 'success', realNowMs),
     },
     toast: {
-      id: `toast_switch_acct_${realNowMs}_${state.nextIdCounter}`,
-      title: targetAcct?.displayName ?? targetAccountId,
+      id: `toast_switch_${projectId}_${targetAccountId}`,
+      title: copy.toastReassignedTitle,
       detail: msg,
       tone: 'success',
+    },
+  };
+}
+
+export function cancelStudioProjectAction(
+  state: GameState,
+  projectId: string,
+  realNowMs = Date.now()
+): ActionResult {
+  const copy = getProviderRecoveryCopy(state.locale);
+  const quotaNowMs = getEffectiveQuotaClockMs(
+    state.aiCore,
+    state.gameClock.simEpochMs,
+    realNowMs
+  );
+  const interrupted = interruptActiveStreamsForProject({
+    projects: state.studioProjects ?? [],
+    aiCore: state.aiCore,
+    clock: state.gameClock,
+    projectId,
+    quotaNowMs,
+  });
+  const res = cancelStudioProject(
+    interrupted.nextProjects,
+    state.gameClock,
+    projectId,
+    copy.toastCancelledDetail.replace(
+      '{title}',
+      state.studioProjects.find((p) => p.id === projectId)?.title ?? ''
+    )
+  );
+  if (!res.ok) {
+    return { state, error: 'project_not_cancellable' };
+  }
+  const msg = copy.toastCancelledDetail.replace(
+    '{title}',
+    res.cancelledProject?.title ?? ''
+  );
+  return {
+    state: {
+      ...state,
+      aiCore: interrupted.nextAiCore,
+      studioProjects: res.nextProjects,
+      gameClock: res.nextClock,
+      nextIdCounter: state.nextIdCounter + 1,
+      activityLog: appendLog(state, msg, 'info', realNowMs),
+    },
+    toast: {
+      id: `toast_cancel_${projectId}`,
+      title: copy.toastCancelledTitle,
+      detail: msg,
+      tone: 'info',
     },
   };
 }
@@ -6557,7 +7754,7 @@ export function waitProjectForQuotaResetAction(
     return failAction(state, res.error ?? 'unknown_error');
   }
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? 'Dự án giữ nguyên tài khoản hiện tại và sẽ tự động tiếp tục khi hạn mức reset.'
       : 'Project will wait on its assigned account and resume automatically at quota reset.';
   return {
@@ -6569,7 +7766,7 @@ export function waitProjectForQuotaResetAction(
     },
     toast: {
       id: `toast_wait_reset_${realNowMs}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đang chờ Reset Quota' : 'Waiting for Quota Reset',
+      title: isVietnameseLocale(state.locale) ? 'Đang chờ Reset Quota' : 'Waiting for Quota Reset',
       detail: msg,
       tone: 'info',
     },
@@ -6646,7 +7843,7 @@ function applyRouterStateAndRecoverProjects(
   };
 
   for (const sw of routerSwitchEvents) {
-    const msg = outState.locale === 'vi' ? sw.messageVi : sw.messageEn;
+    const msg = isVietnameseLocale(outState.locale) ? sw.messageVi : sw.messageEn;
     outState = {
       ...outState,
       nextIdCounter: outState.nextIdCounter + 1,
@@ -6684,10 +7881,10 @@ export function setProjectManualAccountOverrideAction(
     ? applyRouterStateAndRecoverProjects(baseState, baseState.aiCore, now).state
     : baseState;
   const msg = manualOverride
-    ? state.locale === 'vi'
+    ? isVietnameseLocale(state.locale)
       ? `Đã khóa thủ công tài khoản cho "${target.title}" (tắt tự động chuyển Router cho dự án này).`
       : `Enabled manual account lock for "${target.title}" (Router failover disabled for this project).`
-    : state.locale === 'vi'
+    : isVietnameseLocale(state.locale)
     ? `Đã bật lại tự động chuyển tài khoản AI Router cho "${target.title}".`
     : `Enabled automatic AI Router failover for "${target.title}".`;
   return {
@@ -6699,10 +7896,10 @@ export function setProjectManualAccountOverrideAction(
     toast: {
       id: `toast_proj_router_override_${now}_${recovered.nextIdCounter}`,
       title: manualOverride
-        ? state.locale === 'vi'
+        ? isVietnameseLocale(state.locale)
           ? 'Khóa Tài khoản Thủ công'
           : 'Manual Account Lock'
-        : state.locale === 'vi'
+        : isVietnameseLocale(state.locale)
         ? 'AI Router Tự động'
         : 'AI Router Automatic',
       detail: msg,
@@ -6715,6 +7912,12 @@ export function unlockAiRouterAction(
   state: GameState,
   now = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `AI Router: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   if (state.aiCore.router?.unlocked) {
     return { state };
   }
@@ -6722,7 +7925,7 @@ export function unlockAiRouterAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cần ${formatCurrency(ROUTER_UNLOCK_COST, state.locale)} để mở khóa AI Router tự động.`
           : `Need ${formatCurrency(ROUTER_UNLOCK_COST, state.locale)} to unlock AI Router automation.`,
     };
@@ -6742,7 +7945,7 @@ export function unlockAiRouterAction(
     allowOverdraft: false,
   });
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã mở khóa Bộ định tuyến AI Router (-${formatCurrency(ROUTER_UNLOCK_COST, state.locale)}).`
       : `Unlocked Automatic AI Router (-${formatCurrency(ROUTER_UNLOCK_COST, state.locale)}).`;
   const unlockedCore = unlockRouter(state.aiCore);
@@ -6762,7 +7965,7 @@ export function unlockAiRouterAction(
       title: 'AI Router Unlocked',
       detail:
         applied.routerSwitchEvents.length > 0
-          ? state.locale === 'vi'
+          ? isVietnameseLocale(state.locale)
             ? `${msg} Tự động chuyển ${applied.routerSwitchEvents.length} dự án sang tài khoản khả dụng.`
             : `${msg} Automatically switched ${applied.routerSwitchEvents.length} paused project(s) to available accounts.`
           : msg,
@@ -6776,6 +7979,7 @@ export function setAiRouterEnabledAction(
   enabled: boolean,
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterEnabled(state.aiCore, enabled);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -6785,6 +7989,7 @@ export function setAiRouterFallbackOrderAction(
   fallbackOrder: string[],
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterFallbackOrder(state.aiCore, fallbackOrder);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -6794,6 +7999,7 @@ export function setAiRouterPreferSameProviderAction(
   prefer: boolean,
   now = Date.now()
 ): GameState {
+  if (isDemoEdition()) return state;
   const nextAiCore = setRouterPreferSameProvider(state.aiCore, prefer);
   return applyRouterStateAndRecoverProjects(state, nextAiCore, now).state;
 }
@@ -6824,6 +8030,7 @@ export interface UpgradeEligibilityCheckItem {
   id:
     | 'product_available'
     | 'academy_prerequisites'
+    | 'meaningful_change'
     | 'development_capacity'
     | 'provider_account'
     | 'api_credit'
@@ -6965,16 +8172,53 @@ export function evaluateProductUpgradeEligibility(
     });
   }
 
-  // 2. Academy prerequisites (only when explicitly required by the upgrade spec)
-  const requiredLessons = setupOverrides.requiredLessonIds ?? [];
+  const improvementCategories: UpgradeImprovementCategory[] =
+    setupOverrides.improvementCategories && setupOverrides.improvementCategories.length > 0
+      ? setupOverrides.improvementCategories
+      : product.knownIssues.length > 0
+      ? ['bug_fixes']
+      : ['new_features', 'ui_ux'];
+  const scope = setupOverrides.scope ?? 'mvp';
+  const isBasicBugFixOnly =
+    improvementCategories.length === 1 &&
+    improvementCategories[0] === 'bug_fixes' &&
+    scope === 'mvp';
+  const effectiveQualityTarget =
+    setupOverrides.qualityTarget ??
+    (isBasicBugFixOnly
+      ? Math.min(82, Math.max(75, product.qualityScore + 4))
+      : Math.min(98, Math.max(82, product.qualityScore + 5)));
+
+  // 2. Academy & Competency prerequisites
+  const demoUpgradeComp = isDemoEdition()
+    ? evaluateUpgradeCompetencies(
+        {
+          categories: improvementCategories,
+          scope,
+          qualityTarget: effectiveQualityTarget,
+        },
+        state.academy,
+        state.skills
+      )
+    : null;
+  const requiredLessons = Array.from(
+    new Set([
+      ...(setupOverrides.requiredLessonIds ?? []),
+      ...(demoUpgradeComp ? demoUpgradeComp.requiredLessonIds : []),
+    ])
+  );
   if (requiredLessons.length === 0) {
     checks.push({
       id: 'academy_prerequisites',
-      status: 'not_required',
-      labelEn: 'Skills / Academy lessons',
-      labelVi: 'Kỹ năng / Học viện AI',
-      detailEn: 'No mandatory Academy lessons required for this upgrade.',
-      detailVi: 'Bản nâng cấp này không bắt buộc hoàn thành bài học Học viện.',
+      status: isDemoEdition() ? 'ready' : 'not_required',
+      labelEn: 'Skills / Academy competencies',
+      labelVi: 'Năng lực / Học viện AI',
+      detailEn: isDemoEdition()
+        ? 'Basic Bug-Fix Patch unlocked — complete Design, Technical, or Product lessons to unlock UI/UX, Feature, Performance & Major v2.0 upgrades.'
+        : 'No mandatory Academy lessons required for this upgrade.',
+      detailVi: isDemoEdition()
+        ? 'Đã mở khóa Bản vá lỗi cơ bản — hoàn thành bài học Thiết kế, Kỹ thuật hoặc Sản phẩm để mở nâng cấp UI/UX, Tính năng, Hiệu năng & v2.0.'
+        : 'Bản nâng cấp này không bắt buộc hoàn thành bài học Học viện.',
     });
   } else {
     const missingLessonIds = requiredLessons.filter((lessonId) => {
@@ -6987,7 +8231,7 @@ export function evaluateProductUpgradeEligibility(
       const academyLesson = ACADEMY_LESSONS.find((l) => l.id === firstId);
       const legacyCourse = COURSES_BY_ID[firstId];
       const lessonLabel =
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? academyLesson?.titleVi ?? legacyCourse?.title ?? firstId
           : academyLesson?.titleEn ?? legacyCourse?.title ?? firstId;
       const issue: StructuredValidationIssue = {
@@ -6997,6 +8241,11 @@ export function evaluateProductUpgradeEligibility(
         budgetCategory: 'none',
         entityId: firstId,
         entityLabel: lessonLabel,
+        params: {
+          conceptId: academyLesson?.conceptId ?? '',
+          lessonId: firstId,
+          missingCount: missingLessonIds.length,
+        },
         retryable: true,
         suggestedAction: 'open_academy',
         severity: 'error',
@@ -7005,22 +8254,65 @@ export function evaluateProductUpgradeEligibility(
       checks.push({
         id: 'academy_prerequisites',
         status: 'blocked',
-        labelEn: 'Skills / Academy lessons',
-        labelVi: 'Kỹ năng / Học viện AI',
-        detailEn: `Required lesson not completed: ${lessonLabel}.`,
-        detailVi: `Chưa hoàn thành bài học bắt buộc: ${lessonLabel}.`,
+        labelEn: 'Skills / Academy competencies',
+        labelVi: 'Năng lực / Học viện AI',
+        detailEn:
+          missingLessonIds.length > 1
+            ? `Missing ${missingLessonIds.length} required lessons (start with: ${lessonLabel}).`
+            : `Required lesson not completed: ${lessonLabel}.`,
+        detailVi:
+          missingLessonIds.length > 1
+            ? `Thiếu ${missingLessonIds.length} bài học bắt buộc (bắt đầu với: ${lessonLabel}).`
+            : `Chưa hoàn thành bài học bắt buộc: ${lessonLabel}.`,
         issue,
       });
     } else {
       checks.push({
         id: 'academy_prerequisites',
         status: 'ready',
-        labelEn: 'Skills / Academy lessons',
-        labelVi: 'Kỹ năng / Học viện AI',
-        detailEn: 'All required Academy lessons are complete.',
-        detailVi: 'Đã hoàn thành đầy đủ bài học Học viện bắt buộc.',
+        labelEn: 'Skills / Academy competencies',
+        labelVi: 'Năng lực / Học viện AI',
+        detailEn: `All ${requiredLessons.length} required Academy competencies verified.`,
+        detailVi: `Đã xác nhận đầy đủ ${requiredLessons.length} năng lực Học viện bắt buộc.`,
       });
     }
+  }
+
+  // 2b. Meaningful change guard (blocks empty repeat upgrade farming)
+  const redundantCheck = evaluateRedundantUpgradeGuard({
+    product,
+    improvementCategories,
+    scope,
+    newFeaturesToAdd: setupOverrides.newFeaturesToAdd,
+    academy: state.academy,
+    skills: state.skills,
+  });
+  if (redundantCheck.redundant) {
+    const redundantIssue: StructuredValidationIssue = {
+      code: 'redundant_upgrade_no_change',
+      owningSystem: 'products.upgrade',
+      resourceCategory: 'product_state',
+      budgetCategory: 'none',
+      entityId: product.productId,
+      entityLabel: product.title,
+      retryable: true,
+      suggestedAction: 'review_upgrade_scope',
+      severity: 'error',
+    };
+    issues.push(redundantIssue);
+    checks.push({
+      id: 'meaningful_change',
+      status: 'blocked',
+      labelEn: 'Meaningful product improvement',
+      labelVi: 'Cải tiến sản phẩm thực tế',
+      detailEn:
+        redundantCheck.reasonEn ??
+        'Select a new improvement area, add a feature, or learn a new Academy skill before updating again.',
+      detailVi:
+        redundantCheck.reasonVi ??
+        'Chọn hạng mục cải tiến khác, thêm tính năng mới hoặc học bài học mới trước khi cập nhật lại.',
+      issue: redundantIssue,
+    });
   }
 
   const prevProject = (state.studioProjects ?? []).find(
@@ -7033,12 +8325,6 @@ export function evaluateProductUpgradeEligibility(
     activeSubs.find((s) => s.id === prevProject?.subscriptionInstanceId) ??
     activeSubs[0];
 
-  const improvementCategories: UpgradeImprovementCategory[] =
-    setupOverrides.improvementCategories && setupOverrides.improvementCategories.length > 0
-      ? setupOverrides.improvementCategories
-      : product.knownIssues.length > 0
-      ? ['bug_fixes']
-      : ['new_features', 'ui_ux'];
   const improvementDescription =
     setupOverrides.improvementDescription?.trim() ||
     setupOverrides.mainProblem ||
@@ -7053,7 +8339,6 @@ export function evaluateProductUpgradeEligibility(
     ])
   );
 
-  const scope = setupOverrides.scope ?? 'mvp';
   const teamRoles =
     setupOverrides.teamRoles ??
     prevProject?.teamRoles ?? ['planner', 'designer', 'coder', 'qa'];
@@ -7082,7 +8367,7 @@ export function evaluateProductUpgradeEligibility(
       resourceCategory: 'agent_capacity',
       budgetCategory: 'none',
       entityLabel:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? worldBonuses.stageSpec.nameVi
           : worldBonuses.stageSpec.nameEn,
       requiredAmount: activeProjectsCount + 1,
@@ -7199,8 +8484,7 @@ export function evaluateProductUpgradeEligibility(
     visualDirection: setupOverrides.visualDirection ?? product.visualDirection,
     priority: setupOverrides.priority ?? 'balanced',
     scope,
-    qualityTarget:
-      setupOverrides.qualityTarget ?? Math.min(98, Math.max(82, product.qualityScore + 5)),
+    qualityTarget: effectiveQualityTarget,
     deadlineDays: setupOverrides.deadlineDays ?? 6,
     budgetUsd: setupOverrides.budgetUsd ?? 0,
     requiredDevelopmentBudgetUsd: setupOverrides.requiredDevelopmentBudgetUsd,
@@ -7226,6 +8510,8 @@ export function evaluateProductUpgradeEligibility(
     contextFocusMode: setupOverrides.contextFocusMode ?? 'focused',
     skills: state.skills,
     academy: academyMods,
+    academyState: state.academy,
+    previousQualityScore: product.qualityScore,
   };
 
   const quotaNowMs = getEffectiveQuotaClockMs(
@@ -7296,11 +8582,11 @@ export function evaluateProductUpgradeEligibility(
       labelEn: 'API Prepaid Credit',
       labelVi: 'Số dư API Prepaid Credit',
       detailEn: creditBlocker
-        ? resolvePlayerFacingError(creditBlocker, 'en').reason
-        : `Verified $${bal.toFixed(2)} available on ${acctLabel} (est. $${preflight.estimatedCostUsd.toFixed(2)}).`,
+        ? resolvePlayerFacingError(creditBlocker, state.locale).reason
+        : `Verified ${formatCurrency(bal, state.locale, { preserveCents: true })} available on ${acctLabel} (est. ${formatCurrency(preflight.estimatedCostUsd, state.locale, { preserveCents: true })}).`,
       detailVi: creditBlocker
-        ? resolvePlayerFacingError(creditBlocker, 'vi').reason
-        : `Đã xác minh $${bal.toFixed(2)} trên ${acctLabel} (ước tính $${preflight.estimatedCostUsd.toFixed(2)}).`,
+        ? resolvePlayerFacingError(creditBlocker, state.locale).reason
+        : `Đã xác minh ${formatCurrency(bal, state.locale, { preserveCents: true })} trên ${acctLabel} (ước tính ${formatCurrency(preflight.estimatedCostUsd, state.locale, { preserveCents: true })}).`,
       issue: creditBlocker,
     });
   } else {
@@ -7381,6 +8667,18 @@ export function startProductVersionProjectAction(
   setupOverrides: Partial<ProjectSetupConfig> & Partial<ProductUpgradeLaunchOptions> = {},
   realNowMs = Date.now()
 ): ActionResult & { product?: ProductRecord } {
+  if (isDemoEdition() && state.demoState?.demoCompleted) {
+    return failAction(state, {
+      code: 'demo_completed',
+      owningSystem: 'demo_edition',
+      resourceCategory: 'agent_capacity',
+      budgetCategory: 'none',
+      entityLabel: DEMO_UNAVAILABLE_LABEL,
+      retryable: false,
+      suggestedAction: 'open_products',
+      severity: 'warning',
+    });
+  }
   const eligibility = evaluateProductUpgradeEligibility(
     state,
     productId,
@@ -7432,14 +8730,14 @@ export function rollbackProductVersionAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Không tìm thấy phiên bản cần khôi phục.'
           : 'Target version snapshot not found for rollback.',
     };
   }
   const prod = res.nextRegistry.find((p) => p.productId === productId);
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã khôi phục "${prod?.title ?? productId}" về phiên bản ${res.targetVersion}.`
       : `Rolled back "${prod?.title ?? productId}" to version ${res.targetVersion}.`;
   return {
@@ -7466,7 +8764,7 @@ export function archiveProductRecordAction(
   const nextRegistry = archiveProductInRegistry(state.productRegistry ?? [], productId);
   const target = nextRegistry.find((p) => p.productId === productId);
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã lưu trữ sản phẩm "${target?.title ?? productId}".`
       : `Archived product "${target?.title ?? productId}".`;
   return {
@@ -7478,7 +8776,7 @@ export function archiveProductRecordAction(
     },
     toast: {
       id: `toast_arch_${realNowMs}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã lưu trữ sản phẩm' : 'Product Archived',
+      title: isVietnameseLocale(state.locale) ? 'Đã lưu trữ sản phẩm' : 'Product Archived',
       detail: msg,
       tone: 'info',
     },
@@ -7496,6 +8794,26 @@ export function submitAcademyQuizAnswerAction(
   lessonJustCompleted?: boolean;
   trackJustCompleted?: boolean;
 } {
+  if (isDemoEdition()) {
+    const q = ACADEMY_QUESTIONS.find((item) => item.questionId === questionId);
+    if (q && !isDemoLessonAllowed(q.lessonId)) {
+      return {
+        state,
+        error: `${q.lessonId}: ${DEMO_UNAVAILABLE_LABEL}`,
+        evaluation: {
+          questionId,
+          isCorrect: false,
+          correctAnswer: q.correctAnswer,
+          explanationVi: DEMO_UNAVAILABLE_LABEL,
+          explanationEn: DEMO_UNAVAILABLE_LABEL,
+          gameplayTipVi: '',
+          gameplayTipEn: '',
+          alternativeQuestionId: null,
+        },
+        xpAwarded: 0,
+      };
+    }
+  }
   const res = submitAcademyAnswer({
     academy: state.academy ?? createInitialAcademyState(),
     skills: state.skills,
@@ -7510,22 +8828,22 @@ export function submitAcademyQuizAnswerAction(
   const xpDisplay = xpBreakdown || `+${res.xpAwarded} XP`;
 
   const msg = res.trackJustCompleted
-    ? state.locale === 'vi'
+    ? isVietnameseLocale(state.locale)
       ? `Chúc mừng! Bạn đã hoàn thành 100% khóa học và nhận Chứng nhận (${xpDisplay}).`
       : `Congratulations! Course 100% completed & Certificate awarded (${xpDisplay}).`
     : res.lessonJustCompleted
-    ? state.locale === 'vi'
+    ? isVietnameseLocale(state.locale)
       ? `Hoàn thành bài học & nhận thưởng kỹ năng (${xpDisplay})!`
       : `Lesson completed & skill reward granted (${xpDisplay})!`
     : res.evaluation.isCorrect
-    ? state.locale === 'vi'
+    ? isVietnameseLocale(state.locale)
       ? res.xpAwarded > 0
         ? `Trả lời đúng câu hỏi Học viện (${xpDisplay}).`
         : 'Trả lời đúng! (Đã ghi nhận thưởng trước đó).'
       : res.xpAwarded > 0
       ? `Answered Academy challenge correctly (${xpDisplay}).`
       : 'Correct! (Reward already claimed previously).'
-    : state.locale === 'vi'
+    : isVietnameseLocale(state.locale)
     ? res.xpAwarded > 0
       ? `Chưa chính xác (+${res.xpAwarded} XP ôn tập). Xem giải thích và thử lại nhé!`
       : 'Chưa chính xác. Xem giải thích và thử lại nhé!'
@@ -7554,18 +8872,18 @@ export function submitAcademyQuizAnswerAction(
     toast: {
       id: `toast_acad_${realNowMs}_${state.nextIdCounter}`,
       title: res.trackJustCompleted
-        ? state.locale === 'vi'
+        ? isVietnameseLocale(state.locale)
           ? 'Cấp Chứng nhận Khóa học!'
           : 'Course Certificate Awarded!'
         : res.lessonJustCompleted
-        ? state.locale === 'vi'
+        ? isVietnameseLocale(state.locale)
           ? 'Hoàn thành Bài học!'
           : 'Lesson Completed!'
         : res.evaluation.isCorrect
-        ? state.locale === 'vi'
+        ? isVietnameseLocale(state.locale)
           ? 'Chính xác!'
           : 'Correct!'
-        : state.locale === 'vi'
+        : isVietnameseLocale(state.locale)
         ? 'Chưa đúng — Thử lại nhé'
         : 'Try Again',
       detail: msg,
@@ -7595,6 +8913,9 @@ export function saveAcademyLessonStepAction(
   lessonId: string,
   step: number
 ): GameState {
+  if (isDemoEdition() && !isDemoLessonAllowed(lessonId)) {
+    return state;
+  }
   const curAcademy = state.academy ?? createInitialAcademyState();
   return {
     ...state,
@@ -7612,6 +8933,12 @@ export function completeAcademyLessonWithResultAction(
   lessonId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition() && !isDemoLessonAllowed(lessonId)) {
+    return {
+      state,
+      error: `${lessonId}: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curAcademy = state.academy ?? createInitialAcademyState();
   const res = completeAcademyLesson(
     curAcademy,
@@ -7639,7 +8966,7 @@ export function completeAcademyLessonWithResultAction(
           nextIdCounter: state.nextIdCounter + 1,
           activityLog: appendLog(
             state,
-            state.locale === 'vi'
+            isVietnameseLocale(state.locale)
               ? `Hoàn thành bài học Học viện${xpSummary ? ` (${xpSummary})` : ''}.`
               : `Completed Academy lesson${xpSummary ? ` (${xpSummary})` : ''}.`,
             'success',
@@ -7655,10 +8982,10 @@ export function completeAcademyLessonWithResultAction(
           toast: {
             id: `toast_acad_done_${realNowMs}_${state.nextIdCounter}`,
             title: res.trackJustCompleted
-              ? state.locale === 'vi'
+              ? isVietnameseLocale(state.locale)
                 ? 'Hoàn thành 100% Học viện!'
                 : 'Academy Track Completed!'
-              : state.locale === 'vi'
+              : isVietnameseLocale(state.locale)
               ? 'Hoàn thành Bài học!'
               : 'Lesson Completed!',
             detail: xpSummary || `+${res.xpAwarded} XP`,
@@ -7711,6 +9038,12 @@ export function activateProductOperationsAction(
   config: ActivateOperationsTeamConfig,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const product = (state.productRegistry ?? []).find((p) => p.productId === config.productId);
   const act = activateProductOperationsTeam({
     opsState: state.productOperations ?? createInitialProductOperationsState(),
@@ -7754,7 +9087,7 @@ export function activateProductOperationsAction(
   );
 
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã kích hoạt Đội Vận hành AI cho "${product!.title}" (${config.autonomyMode}).`
       : `Activated AI Operations Team for "${product!.title}" (${config.autonomyMode}).`;
 
@@ -7772,7 +9105,7 @@ export function activateProductOperationsAction(
     },
     toast: {
       id: `toast_ops_init_${realNowMs}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã bật Vận hành Sản phẩm AI' : 'Product Operations Active',
+      title: isVietnameseLocale(state.locale) ? 'Đã bật Vận hành Sản phẩm AI' : 'Product Operations Active',
       detail: msg,
       tone: 'success',
     },
@@ -7800,6 +9133,12 @@ export function updateProductOperationsAction(
   >,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const nextOps = updateProductOperationsConfig(curOps, teamId, patch);
   const team = nextOps.teams.find((t) => t.operationsTeamId === teamId);
@@ -7849,7 +9188,7 @@ export function updateProductOperationsAction(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Cập nhật cấu hình Vận hành AI (${team.status}, ${team.autonomyMode}).`
           : `Updated Product Operations config (${team.status}, ${team.autonomyMode}).`,
         'info',
@@ -7888,6 +9227,12 @@ export function triggerOperationsCycleAction(
     | 'manual_trigger' = 'manual_trigger',
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const team = curOps.teams.find((t) => t.operationsTeamId === teamId);
   if (!team) return failAction(state, 'operations_team_not_found');
@@ -7935,7 +9280,7 @@ export function triggerOperationsCycleAction(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Operations Manager đã lập kế hoạch chu kỳ mới cho "${product.title}" (${planned.plannedTaskIds.length} tác vụ).`
           : `Operations Manager planned cycle for "${product.title}" (${planned.plannedTaskIds.length} tasks).`,
         'info',
@@ -7950,6 +9295,12 @@ export function approveOperationalTaskAction(
   taskId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const target = curOps.tasks.find((t) => t.taskId === taskId);
   if (!target) return failAction(state, 'ops_task_not_found');
@@ -8001,14 +9352,14 @@ export function approveOperationalTaskAction(
       updatedTask.blockerIssue ?? updatedTask.blockerReason ?? 'unknown_error',
       state.locale
     );
-    const taskTitle = state.locale === 'vi' ? target.titleVi : target.titleEn;
+    const taskTitle = isVietnameseLocale(state.locale) ? target.titleVi : target.titleEn;
     return failAction(
       {
         ...state,
         productOperations: dispatched.opsState,
         activityLog: appendLog(
           state,
-          state.locale === 'vi'
+          isVietnameseLocale(state.locale)
             ? `Tác vụ "${taskTitle}" bị tạm dừng: ${formatted.fullMessage}`
             : `Approved task "${taskTitle}" paused: ${formatted.fullMessage}`,
           'warning',
@@ -8031,7 +9382,7 @@ export function approveOperationalTaskAction(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đã phê duyệt tác vụ Vận hành: "${target.titleVi}".`
           : `Approved Operations task: "${target.titleEn}".`,
         'success',
@@ -8046,6 +9397,12 @@ export function rejectOperationalTaskAction(
   taskId: string,
   realNowMs = Date.now()
 ): ActionResult {
+  if (isDemoEdition()) {
+    return {
+      state,
+      error: `Product Operations Center: ${DEMO_UNAVAILABLE_LABEL}`,
+    };
+  }
   const curOps = state.productOperations ?? createInitialProductOperationsState();
   const target = curOps.tasks.find((t) => t.taskId === taskId);
   if (!target) return { state };
@@ -8062,7 +9419,7 @@ export function rejectOperationalTaskAction(
       nextIdCounter: state.nextIdCounter + 1,
       activityLog: appendLog(
         state,
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? `Đã từ chối đề xuất Vận hành: "${target.titleVi}".`
           : `Rejected Operations proposal: "${target.titleEn}".`,
         'info',
@@ -8077,7 +9434,7 @@ export function rejectOperationalTaskAction(
 // ---------------------------------------------------------------------------
 
 function translateOfficeError(error: string, locale: Locale): string {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const map: Record<string, string> = {
     min_room_size_3x3: isVi ? 'Phòng tối thiểu phải rộng từ 3×3 ô.' : 'Minimum room size is 3×3 tiles.',
     outside_unlocked_plot: isVi ? 'Vượt ra ngoài phạm vi đất đã mở khóa.' : 'Outside unlocked buildable plot.',
@@ -8284,9 +9641,9 @@ export function createFreeformRoomAction(
   if (!res.ok) return { state, error: translateOfficeError(res.error, state.locale) };
 
   const req = DEPARTMENT_REQUIREMENTS_BY_ID[res.room.departmentId];
-  const deptName = state.locale === 'vi' ? req?.nameVi : req?.nameEn;
+  const deptName = isVietnameseLocale(state.locale) ? req?.nameVi : req?.nameEn;
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Xây phòng mới (${res.room.width}×${res.room.height} • ${deptName ?? res.room.departmentId}) (-$${res.costPaid}).`
       : `Built new ${res.room.width}×${res.room.height} room (${deptName ?? res.room.departmentId}) (-$${res.costPaid}).`;
 
@@ -8326,7 +9683,7 @@ export function resizeFreeformRoomAction(
     },
     toast: {
       id: `toast_rresize_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã chỉnh kích thước phòng' : 'Room Resized',
+      title: isVietnameseLocale(state.locale) ? 'Đã chỉnh kích thước phòng' : 'Room Resized',
       detail: `${nextRect.width}×${nextRect.height}`,
       tone: 'info',
     },
@@ -8470,9 +9827,9 @@ export function placeOfficeObjectAction(
   if (!res.ok) return { state, error: translateOfficeError(res.error, state.locale) };
 
   const spec = OFFICE_ITEMS_BY_ID[params.itemId];
-  const itemName = spec ? (state.locale === 'vi' ? spec.nameVi : spec.nameEn) : params.itemId;
+  const itemName = spec ? (isVietnameseLocale(state.locale) ? spec.nameVi : spec.nameEn) : params.itemId;
   const msg =
-    state.locale === 'vi'
+    isVietnameseLocale(state.locale)
       ? `Đã đặt "${itemName}" tại (${params.gridX},${params.gridY}) (-$${res.costPaid}).`
       : `Placed "${itemName}" at (${params.gridX},${params.gridY}) (-$${res.costPaid}).`;
 
@@ -8540,7 +9897,7 @@ export function applyOfficeTemplateAction(
     },
     toast: {
       id: `toast_tpl_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Đã dựng mẫu phòng' : 'Room Template Built',
+      title: isVietnameseLocale(state.locale) ? 'Đã dựng mẫu phòng' : 'Room Template Built',
       detail: `${res.room.width}×${res.room.height} (-$${res.costPaid})`,
       tone: 'success',
     },
@@ -8564,7 +9921,7 @@ export function expandBuildablePlotAction(
     },
     toast: {
       id: `toast_plot_${now}_${state.nextIdCounter}`,
-      title: state.locale === 'vi' ? 'Mở rộng khuôn viên HQ' : 'HQ Plot Expanded',
+      title: isVietnameseLocale(state.locale) ? 'Mở rộng khuôn viên HQ' : 'HQ Plot Expanded',
       detail: `-$${res.costPaid}`,
       tone: 'success',
     },
@@ -8635,7 +9992,7 @@ export function assignProductWorkAreaAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Không tìm thấy Sản phẩm hoặc Dự án hợp lệ để gắn khu làm việc.'
           : 'Canonical product or project not found.',
     };
@@ -8759,7 +10116,7 @@ export function submitBossChatInstructionAction(
     return {
       state,
       error:
-        state.locale === 'vi'
+        isVietnameseLocale(state.locale)
           ? 'Hãy nhập chỉ thị trước khi gửi cho đội ngũ.'
           : 'Please enter an instruction before sending.',
     };
@@ -8771,7 +10128,7 @@ export function submitBossChatInstructionAction(
   };
   const simMs = curState.gameClock.simEpochMs;
   const groupId = getChatGroupIdForProduct(params.productId);
-  const isVi = curState.locale === 'vi';
+  const isVi = isVietnameseLocale(curState.locale);
 
   const bossMsg = createBossChatMessage(
     curState,
@@ -9157,5 +10514,588 @@ export function submitBossChatInstructionAction(
     },
   };
 }
+
+export function setDemoEndingModalDismissedAction(
+  state: GameState,
+  dismissed: boolean
+): GameState {
+  if (!isDemoEdition()) return state;
+  const prev = state.demoState ?? createInitialDemoState();
+  return {
+    ...state,
+    demoState: {
+      ...prev,
+      endingModalDismissed: dismissed,
+    },
+  };
+}
+
+// ============================================================================
+// DYNAMIC ECONOMY, MARKET RESEARCH, TAXATION, BANKING & HARD-MODE ACADEMY ACTIONS
+// ============================================================================
+
+export function startMarketResearchAction(
+  state: GameState,
+  params: {
+    productCategoryId?: import('../core/projects/ideaCatalog').StudioIdeaCategory;
+    industryId: string;
+    regionId: string;
+    segmentId: string;
+    depth: MarketResearchDepth;
+    taxonomySelection?: import('../core/economy/types').MarketTaxonomySelection;
+    gameComplexity?: import('../core/economy/types').GameComplexityAssessment;
+  },
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; error?: string; reportId?: string } {
+  const diff = normalizeDifficulty(state.difficulty);
+  if (diff === 'hard' && params.depth === 'deep') {
+    const gate = evaluateHardModeGate(diff, state.academy, 'deep_research_interpretation');
+    if (!gate.allowed) {
+      return { state, ok: false, error: 'hard_academy_prerequisite_unmet' };
+    }
+  }
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    diff,
+    state.calendar.totalDaysElapsed
+  );
+  const categoryId = params.productCategoryId ?? 'website';
+  const quote = calculateResearchCostAndDuration({
+    industryId: params.industryId,
+    regionId: params.regionId,
+    segmentId: params.segmentId,
+    depth: params.depth,
+    difficulty: diff,
+    economy: econ,
+  });
+
+  const payRes = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'market_research',
+    amountUsd: quote.costUsd,
+    descriptionEn: `Market Research (${categoryId} · ${params.depth}): ${params.industryId} / ${params.regionId}`,
+    descriptionVi: `Nghiên cứu thị trường (${categoryId} · ${params.depth}): ${params.industryId} / ${params.regionId}`,
+    source: 'manual',
+    accountingClass: 'actual',
+  });
+  if (!payRes.ok) {
+    return { state, ok: false, error: payRes.error ?? 'insufficient_funds' };
+  }
+
+  const reportId = `res_${econ.nextReportSeq}_${categoryId}_${params.industryId}_${params.regionId}`;
+  const sched = scheduleActivity(state.gameClock, {
+    id: `act_research_${reportId}`,
+    type: 'research',
+    lane: 'background',
+    title: `Market Research (${categoryId} · ${params.depth})`,
+    durationSimMinutes: quote.durationSimMinutes,
+    payload: {
+      reportId,
+      productCategoryId: categoryId,
+      industryId: params.industryId,
+      regionId: params.regionId,
+      segmentId: params.segmentId,
+      depth: params.depth,
+      costUsd: quote.costUsd,
+      taxonomySelection: params.taxonomySelection,
+      gameComplexity: params.gameComplexity,
+    },
+  });
+  if (!sched.ok) {
+    return { state, ok: false, error: sched.reason };
+  }
+
+  const marketId = makeMarketId(params.industryId, params.regionId, params.segmentId);
+  const taxMods = resolveTaxonomyMarketModifiers(categoryId, params.taxonomySelection);
+  const pendingReport = {
+    id: reportId,
+    productCategoryId: categoryId,
+    industryId: params.industryId,
+    regionId: params.regionId,
+    segmentId: params.segmentId,
+    marketId,
+    depth: params.depth,
+    status: 'in_progress' as const,
+    startedAtSimMs: state.gameClock.simEpochMs,
+    completedAtSimMs: null,
+    costUsd: quote.costUsd,
+    durationSimMinutes: quote.durationSimMinutes,
+    tam: 0,
+    sam: 0,
+    estimatedSom: 0,
+    activeDemandIndex: 0,
+    growthTrend: 0,
+    competitorSummary: [],
+    pricingRangeUsd: { min: 0, median: 0, max: 0 },
+    requirementsEn: [],
+    requirementsVi: [],
+    barriersEn: [],
+    barriersVi: [],
+    risksEn: [],
+    risksVi: [],
+    confidencePct: quote.confidencePct,
+    economicEventVersion: econ.news.economicEventVersion,
+    stale: false,
+    estimatedPmfScore: 0,
+    taxonomySelection: params.taxonomySelection,
+    taxonomyScopedKey: taxMods.scopedKey,
+    taxonomyPathEn: taxMods.pathEn || undefined,
+    taxonomyPathVi: taxMods.pathVi || undefined,
+    gameComplexity: params.gameComplexity,
+  };
+
+  return {
+    ok: true,
+    reportId,
+    state: {
+      ...state,
+      money: payRes.nextMoneyUsd,
+      financialLedger: payRes.nextLedger,
+      gameClock: sched.clock,
+      economy: {
+        ...econ,
+        nextReportSeq: econ.nextReportSeq + 1,
+        researchReports: [pendingReport, ...econ.researchReports],
+      },
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Bắt đầu nghiên cứu thị trường (${categoryId} · ${params.depth}) — Chi phí $${quote.costUsd}.`
+          : `Started ${params.depth} Market Research (${categoryId}) — Cost $${quote.costUsd}.`,
+        'info',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function cancelMarketResearchAction(
+  state: GameState,
+  reportId: string,
+  realNowMs = Date.now()
+): GameState {
+  if (!state.economy) return state;
+  const target = state.economy.researchReports.find((r) => r.id === reportId);
+  if (!target || target.status !== 'in_progress') return state;
+  return {
+    ...state,
+    gameClock: {
+      ...state.gameClock,
+      scheduledActivities: state.gameClock.scheduledActivities.filter(
+        (a) => !(a.type === 'research' && String(a.payload?.reportId ?? '') === reportId)
+      ),
+    },
+    economy: {
+      ...state.economy,
+      researchReports: state.economy.researchReports.map((r) =>
+        r.id === reportId ? { ...r, status: 'cancelled' as const } : r
+      ),
+    },
+    activityLog: appendLog(
+      state,
+      isVietnameseLocale(state.locale)
+        ? 'Đã hủy nghiên cứu thị trường đang chạy.'
+        : 'Cancelled active Market Research operation.',
+      'warning',
+      realNowMs
+    ),
+  };
+}
+
+export function confirmResearchProductNameAction(
+  state: GameState,
+  reportId: string,
+  productName: string
+): { state: GameState; ok: boolean; error?: string } {
+  if (!state.economy) return { state, ok: false, error: 'no_economy' };
+  const clean = productName.trim();
+  if (!clean) return { state, ok: false, error: 'empty_product_name' };
+  const target = state.economy.researchReports.find((r) => r.id === reportId);
+  if (!target || target.status !== 'completed') {
+    return { state, ok: false, error: 'report_not_completed' };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      economy: {
+        ...state.economy,
+        researchReports: state.economy.researchReports.map((r) =>
+          r.id === reportId ? { ...r, confirmedProductName: clean } : r
+        ),
+      },
+    },
+  };
+}
+
+export function investInMarketDevelopmentAction(
+  state: GameState,
+  marketId: string,
+  budgetUsd: number,
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; error?: string; addedPotentialCustomers: number } {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  const payRes = recordCanonicalFinancialEvent({
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    timestampSimMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+    type: 'expense',
+    category: 'market_development',
+    amountUsd: budgetUsd,
+    descriptionEn: `Market development investment (${marketId})`,
+    descriptionVi: `Đầu tư phát triển thị trường (${marketId})`,
+    source: 'manual',
+    accountingClass: 'actual',
+  });
+  if (!payRes.ok) {
+    return {
+      state,
+      ok: false,
+      error: payRes.error ?? 'insufficient_funds',
+      addedPotentialCustomers: 0,
+    };
+  }
+  const devRes = investInMarketDevelopment({
+    economy: econ,
+    marketId,
+    budgetUsd,
+    currentDay: state.calendar.totalDaysElapsed,
+  });
+  if (!devRes.ok) {
+    return {
+      state,
+      ok: false,
+      error: devRes.error,
+      addedPotentialCustomers: 0,
+    };
+  }
+  return {
+    ok: true,
+    addedPotentialCustomers: devRes.addedPotentialCustomers,
+    state: {
+      ...state,
+      money: payRes.nextMoneyUsd,
+      financialLedger: payRes.nextLedger,
+      economy: devRes.nextEconomy,
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Đầu tư phát triển thị trường (+${devRes.addedPotentialCustomers.toLocaleString()} khách tiềm năng).`
+          : `Invested in market development (+${devRes.addedPotentialCustomers.toLocaleString()} potential buyers).`,
+        'success',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function setAutoTaxReserveAction(state: GameState, enabled: boolean): GameState {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  return {
+    ...state,
+    economy: {
+      ...econ,
+      tax: {
+        ...econ.tax,
+        autoReserveEnabled: Boolean(enabled),
+      },
+    },
+  };
+}
+
+export function applyForBankLoanAction(
+  state: GameState,
+  params: {
+    bankId: BankTierId;
+    productType: LoanProductType;
+    principalUsd: number;
+    rateType: InterestRateType;
+    termMonths: number;
+    collateralAssetIds?: string[];
+  },
+  realNowMs = Date.now()
+): { state: GameState; ok: boolean; reasonEn: string; reasonVi: string; loanId?: string } {
+  const diff = normalizeDifficulty(state.difficulty);
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    diff,
+    state.calendar.totalDaysElapsed
+  );
+  const worldStageIndex = WORLD_STAGES.findIndex((s) => s.id === state.worldStage);
+  const monthlyRevenueUsd = (state.productRegistry ?? []).reduce(
+    (sum, p) => sum + (p.businessMetrics?.mrrUsd ?? (p.businessMetrics?.dailyRevenue ?? 0) * 30),
+    0
+  );
+  const decision = evaluateLoanUnderwriting({
+    banking: econ.banking,
+    bankId: params.bankId,
+    productType: params.productType,
+    requestedPrincipalUsd: params.principalUsd,
+    rateType: params.rateType,
+    difficulty: diff,
+    worldStageIndex: Math.max(0, worldStageIndex),
+    reputation: state.reputation,
+    moneyUsd: state.money,
+    monthlyRevenueUsd,
+    taxArrearsUsd: econ.tax.outstandingTaxPayableUsd,
+    collateralAssetIds: params.collateralAssetIds,
+    products: state.productRegistry,
+    currentDay: state.calendar.totalDaysElapsed,
+  });
+
+  if (!decision.approved) {
+    return {
+      state,
+      ok: false,
+      reasonEn: decision.reasonEn,
+      reasonVi: decision.reasonVi,
+    };
+  }
+
+  const orig = originateLoan({
+    banking: econ.banking,
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    bankId: params.bankId,
+    productType: params.productType,
+    principalUsd: params.principalUsd,
+    rateType: params.rateType,
+    termMonths: params.termMonths,
+    annualInterestRate: decision.offeredAnnualRate,
+    bankSpreadBps: decision.bankSpreadBps,
+    borrowerRiskPremiumBps: decision.borrowerRiskPremiumBps,
+    collateralAssetIds: params.collateralAssetIds,
+    products: state.productRegistry,
+    currentDay: state.calendar.totalDaysElapsed,
+    simEpochMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+  });
+
+  if (!orig.ok || !orig.loan) {
+    return {
+      state,
+      ok: false,
+      reasonEn: decision.reasonEn,
+      reasonVi: decision.reasonVi,
+    };
+  }
+
+  return {
+    ok: true,
+    loanId: orig.loan.id,
+    reasonEn: decision.reasonEn,
+    reasonVi: decision.reasonVi,
+    state: {
+      ...state,
+      money: orig.nextMoneyUsd,
+      financialLedger: orig.nextLedger,
+      economy: { ...econ, banking: orig.nextBanking },
+      activityLog: appendLog(
+        state,
+        isVietnameseLocale(state.locale)
+          ? `Giải ngân khoản vay $${params.principalUsd.toLocaleString()} (${params.rateType}).`
+          : `Loan disbursed: $${params.principalUsd.toLocaleString()} (${params.rateType}).`,
+        'success',
+        realNowMs
+      ),
+    },
+  };
+}
+
+export function repayBankLoanAction(
+  state: GameState,
+  loanId: string,
+  paymentAmountUsd: number
+): { state: GameState; ok: boolean; error?: string } {
+  const econ = normalizeWorldEconomyOnLoad(
+    state.economy,
+    normalizeDifficulty(state.difficulty),
+    state.calendar.totalDaysElapsed
+  );
+  const res = repayLoanPrincipal({
+    banking: econ.banking,
+    moneyUsd: state.money,
+    ledger: state.financialLedger,
+    loanId,
+    paymentAmountUsd,
+    currentDay: state.calendar.totalDaysElapsed,
+    simEpochMs: state.gameClock.simEpochMs,
+    dayKey: getSimDayKey(state.gameClock.simEpochMs),
+  });
+  if (!res.ok) {
+    return { state, ok: false, error: res.error };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      money: res.nextMoneyUsd,
+      financialLedger: res.nextLedger,
+      economy: { ...econ, banking: res.nextBanking },
+    },
+  };
+}
+
+export function recordAcademyVideoProgressAction(
+  state: GameState,
+  lessonId: string,
+  watchedPct: number,
+  completed: boolean
+): GameState {
+  const prev = state.academy.lessonProgress[lessonId];
+  const clamped = Math.max(0, Math.min(1, watchedPct));
+  const nextPct = Math.max(prev?.videoWatchedPct ?? 0, clamped);
+  const isNowDone = completed || nextPct >= 0.85 || prev?.videoCompletedAtSimMs != null;
+  return {
+    ...state,
+    academy: {
+      ...state.academy,
+      lessonProgress: {
+        ...state.academy.lessonProgress,
+        [lessonId]: {
+          lessonId,
+          viewedAtSimMs: prev?.viewedAtSimMs ?? state.gameClock.simEpochMs,
+          completedAtSimMs: prev?.completedAtSimMs ?? null,
+          bestScorePct: prev?.bestScorePct ?? 0,
+          videoWatchedPct: nextPct,
+          videoCompletedAtSimMs:
+            prev?.videoCompletedAtSimMs ?? (isNowDone ? state.gameClock.simEpochMs : null),
+        },
+      },
+    },
+  };
+}
+
+export function recordGlossaryVideoWatchedAction(
+  state: GameState,
+  conceptKey: string
+): GameState {
+  const prev = state.academy.watchedGlossaryVideoIds ?? [];
+  if (prev.includes(conceptKey)) return state;
+  return {
+    ...state,
+    academy: {
+      ...state.academy,
+      watchedGlossaryVideoIds: [...prev, conceptKey],
+    },
+  };
+}
+
+export function markNewsEventReadAction(state: GameState, eventId: string): GameState {
+  if (!state.economy) return state;
+  const prev = state.economy.news.readEventIds ?? [];
+  if (prev.includes(eventId)) return state;
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        readEventIds: [...prev, eventId],
+        lastViewedNewsCenterAtSimMs: state.gameClock.simEpochMs,
+      },
+    },
+  };
+}
+
+export function markAllNewsReadAction(state: GameState): GameState {
+  if (!state.economy) return state;
+  const allIds = state.economy.news.publishedEvents.map((e) => e.id);
+  const merged = Array.from(new Set([...(state.economy.news.readEventIds ?? []), ...allIds]));
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        readEventIds: merged,
+        lastViewedNewsCenterAtSimMs: state.gameClock.simEpochMs,
+      },
+    },
+  };
+}
+
+export function dismissNewsNotificationAction(state: GameState, eventId: string): GameState {
+  if (!state.economy) return state;
+  const prev = state.economy.news.dismissedNotificationIds ?? [];
+  if (prev.includes(eventId)) return state;
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        dismissedNotificationIds: [...prev, eventId],
+      },
+    },
+  };
+}
+
+export function dismissAllNewsNotificationsAction(state: GameState): GameState {
+  if (!state.economy) return state;
+  const allIds = state.economy.news.publishedEvents.map((e) => e.id);
+  const merged = Array.from(
+    new Set([...(state.economy.news.dismissedNotificationIds ?? []), ...allIds])
+  );
+  return {
+    ...state,
+    economy: {
+      ...state.economy,
+      news: {
+        ...state.economy.news,
+        dismissedNotificationIds: merged,
+      },
+    },
+  };
+}
+
+export function archiveAiModelAction(
+  state: GameState,
+  modelId: string,
+  reasonEn?: string,
+  reasonVi?: string
+): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: archiveModelInCore(
+      state.aiCore,
+      modelId,
+      state.calendar?.totalDaysElapsed ?? 0,
+      reasonEn,
+      reasonVi
+    ),
+  };
+}
+
+export function restoreAiModelAction(state: GameState, modelId: string): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: restoreModelInCore(state.aiCore, modelId, state.calendar?.totalDaysElapsed ?? 0),
+  };
+}
+
+export function keepDeprecatedAiModelAction(state: GameState, modelId: string): GameState {
+  if (!state.aiCore?.models?.[modelId]) return state;
+  return {
+    ...state,
+    aiCore: keepDeprecatedModelInCore(state.aiCore, modelId),
+  };
+}
+
 
 

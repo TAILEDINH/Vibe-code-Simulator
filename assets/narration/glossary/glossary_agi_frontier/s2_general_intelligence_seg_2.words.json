@@ -1,0 +1,64 @@
+{
+  "segmentId": "s2_general_intelligence_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "e2c85b36f0378106",
+  "text": "It demands breakthroughs in world models, memory, safety alignment, and verification.",
+  "durationSec": 6.384,
+  "words": [
+    {
+      "text": "It",
+      "offset_s": 0.1,
+      "dur_s": 0.15
+    },
+    {
+      "text": "demands",
+      "offset_s": 0.2625,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "breakthroughs",
+      "offset_s": 0.7375,
+      "dur_s": 0.575
+    },
+    {
+      "text": "in",
+      "offset_s": 1.325,
+      "dur_s": 0.125
+    },
+    {
+      "text": "world",
+      "offset_s": 1.4625,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "models",
+      "offset_s": 1.7625,
+      "dur_s": 0.5125
+    },
+    {
+      "text": "memory",
+      "offset_s": 2.4875,
+      "dur_s": 0.5
+    },
+    {
+      "text": "safety",
+      "offset_s": 3.25,
+      "dur_s": 0.4
+    },
+    {
+      "text": "alignment",
+      "offset_s": 3.6625,
+      "dur_s": 0.575
+    },
+    {
+      "text": "and",
+      "offset_s": 4.4625,
+      "dur_s": 0.125
+    },
+    {
+      "text": "verification",
+      "offset_s": 4.6,
+      "dur_s": 0.9
+    }
+  ]
+}

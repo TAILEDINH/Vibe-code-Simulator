@@ -1,0 +1,74 @@
+{
+  "segmentId": "s2_prevent_drift_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "5a656ea9981c52f0",
+  "text": "Financial actions like ad campaigns stay strictly idle until explicitly approved by you.",
+  "durationSec": 6.168,
+  "words": [
+    {
+      "text": "Financial",
+      "offset_s": 0.1,
+      "dur_s": 0.625
+    },
+    {
+      "text": "actions",
+      "offset_s": 0.7375,
+      "dur_s": 0.5
+    },
+    {
+      "text": "like",
+      "offset_s": 1.25,
+      "dur_s": 0.1875
+    },
+    {
+      "text": "ad",
+      "offset_s": 1.45,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "campaigns",
+      "offset_s": 1.725,
+      "dur_s": 0.5875
+    },
+    {
+      "text": "stay",
+      "offset_s": 2.325,
+      "dur_s": 0.225
+    },
+    {
+      "text": "strictly",
+      "offset_s": 2.5625,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "idle",
+      "offset_s": 3.0375,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "until",
+      "offset_s": 3.4375,
+      "dur_s": 0.2625
+    },
+    {
+      "text": "explicitly",
+      "offset_s": 3.7125,
+      "dur_s": 0.6
+    },
+    {
+      "text": "approved",
+      "offset_s": 4.325,
+      "dur_s": 0.45
+    },
+    {
+      "text": "by",
+      "offset_s": 4.7875,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "you",
+      "offset_s": 4.9375,
+      "dur_s": 0.35
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_router_node",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 42.167,
+  "masterWavDurationSec": 42.167,
+  "scenes": [
+    {
+      "id": "scene_1_s1_central_switch_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 7.125,
+      "frames": 171,
+      "segment": {
+        "id": "s1_central_switch_seg_1",
+        "startSec": 0.25,
+        "endSec": 6.466,
+        "enText": "An AI Routing Hub sits between your studio workflows and every connected provider account."
+      }
+    },
+    {
+      "id": "scene_2_s1_central_switch_seg_2",
+      "sceneNumber": 2,
+      "startSec": 7.125,
+      "endSec": 14.792,
+      "frames": 184,
+      "segment": {
+        "id": "s1_central_switch_seg_2",
+        "startSec": 7.375,
+        "endSec": 14.143,
+        "enText": "Before dispatching a prompt, it verifies quota health, concurrency slots, and credit limits."
+      }
+    },
+    {
+      "id": "scene_3_s2_smart_failover_seg_1",
+      "sceneNumber": 3,
+      "startSec": 14.792,
+      "endSec": 21.917,
+      "frames": 171,
+      "segment": {
+        "id": "s2_smart_failover_seg_1",
+        "startSec": 15.042,
+        "endSec": 21.282,
+        "enText": "When one account hits a rate limit or runs dry, an authorized router diverts calls cleanly."
+      }
+    },
+    {
+      "id": "scene_4_s2_smart_failover_seg_2",
+      "sceneNumber": 4,
+      "startSec": 21.917,
+      "endSec": 28.5,
+      "frames": 158,
+      "segment": {
+        "id": "s2_smart_failover_seg_2",
+        "startSec": 22.167,
+        "endSec": 27.831,
+        "enText": "If you pin a project to a specific account, the router honors your lock instead of guessing."
+      }
+    },
+    {
+      "id": "scene_5_s3_zero_downtime_seg_1",
+      "sceneNumber": 5,
+      "startSec": 28.5,
+      "endSec": 35.625,
+      "frames": 171,
+      "segment": {
+        "id": "s3_zero_downtime_seg_1",
+        "startSec": 28.75,
+        "endSec": 34.966,
+        "enText": "With clear routing policies and backup capacity, parallel projects keep shipping smoothly."
+      }
+    },
+    {
+      "id": "scene_6_s3_zero_downtime_seg_2",
+      "sceneNumber": 6,
+      "startSec": 35.625,
+      "endSec": 42.167,
+      "frames": 157,
+      "segment": {
+        "id": "s3_zero_downtime_seg_2",
+        "startSec": 35.875,
+        "endSec": 41.515,
+        "enText": "Think of the Router as air-traffic control keeping every AI call fast and accountable."
+      }
+    }
+  ]
+}

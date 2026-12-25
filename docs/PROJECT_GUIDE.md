@@ -6,12 +6,12 @@ This guide documents the actual implemented architecture, modules, source-of-tru
 
 ## A. Architecture Overview
 
-Vibe Code Simulator is a client-side React + TypeScript desktop simulation game packaged with Electron. All simulation state, AI provider routing, token accounting, and asset loading run deterministically offline.
+Vibe Code Simulator is a client-side React + TypeScript desktop simulation game packaged with **Tauri v2 + Rust** (Microsoft Edge WebView2 on Windows). All simulation state, AI provider routing, token accounting, and asset loading run deterministically offline.
 
 ### Main Entry Points
 - **Web / Renderer Entry:** [index.html](file:///d:/Vibe%20code%20Simulator/index.html) → [src/main.tsx](file:///d:/Vibe%20code%20Simulator/src/main.tsx) → [src/App.tsx](file:///d:/Vibe%20code%20Simulator/src/App.tsx)
-- **Desktop Shell Entry:** [electron/main.cjs](file:///d:/Vibe%20code%20Simulator/electron/main.cjs) (registers `app://aifactory/` custom protocol, manages `BrowserWindow`, IPC file-based atomic saves, and legacy `userData` migration)
-- **Preload Bridge:** [electron/preload.cjs](file:///d:/Vibe%20code%20Simulator/electron/preload.cjs) (exposes `window.desktopStorage`, `window.desktopSlots`, `window.desktopSettings`, `window.desktopInfo`)
+- **Tauri Rust Backend:** [src-tauri/src/lib.rs](file:///d:/Vibe%20code%20Simulator/src-tauri/src/lib.rs) ([storage.rs](file:///d:/Vibe%20code%20Simulator/src-tauri/src/storage.rs), [window_ops.rs](file:///d:/Vibe%20code%20Simulator/src-tauri/src/window_ops.rs), [steam.rs](file:///d:/Vibe%20code%20Simulator/src-tauri/src/steam.rs))
+- **Platform Bridge Adapter:** [src/platform/tauriAdapter.ts](file:///d:/Vibe%20code%20Simulator/src/platform/tauriAdapter.ts) & [src/platform/index.ts](file:///d:/Vibe%20code%20Simulator/src/platform/index.ts) (hydrates storage cache before React mount and exposes `window.desktopStorage`, `window.desktopSaveSlots`, `window.desktopSettings`, `window.desktopInfo`, and `window.desktopSteam`)
 
 ### High-Level Layering
 1. **UI Layer (`src/components/`, `src/theme/`, `src/i18n/`):** 59 React `.tsx` components, CSS design tokens (`Light Mode` + `Dark Mode`), and bilingual `EN`/`VI` dictionaries.
@@ -64,10 +64,10 @@ Vibe Code Simulator is a client-side React + TypeScript desktop simulation game 
 ### 11. Five Practical Skill Academies (`src/core/academy/`)
 - 5 tracks (`design`, `technical`, `product`, `business`, `ai`), 42 modules (`curriculum.ts` + `curricula/*.ts`), `quizEngine.ts`, 6 interactive labs (`InteractiveAiLabs.tsx`), and 15 offline MP4 explainer videos (`videoCatalog.ts`, `glossaryVideoCatalog.ts`, `public/academy/videos/`).
 
-### 12. Save/Load & Persistence (`src/engine/storage.ts`, `src/engine/saveManager.ts`, `electron/main.cjs`)
-- Multi-slot atomic saves (`save_v2.json` + `.bak` + FNV-1a checksums) stored in Electron `userData/saves/` (with `localStorage` fallback in web dev/preview).
-- Portable `.aifs.json` export/import.
-- Automatic startup migration in `electron/main.cjs` copies legacy saves from `%APPDATA%\AI Factory Simulator` to `%APPDATA%\Vibe Code Simulator` without deleting the original files, and `storage.ts` / `accountManager.ts` sanitize legacy brand/model strings on load.
+### 12. Save/Load & Persistence (`src/engine/storage.ts`, `src/engine/saveManager.ts`, `src-tauri/src/storage.rs`)
+- Multi-slot atomic saves (`save_v2.json` + `.bak` + FNV-1a checksums) stored in `%APPDATA%\com.aifactory.simulator\saves\` (with `localStorage` fallback in web dev/preview).
+- Portable `.aifs.json` export/import via native Win32 dialogs (`rfd::AsyncFileDialog`).
+- Automatic non-destructive startup migration in `src-tauri/src/storage.rs` imports legacy Electron saves from `%APPDATA%\Vibe Code Simulator` or `%APPDATA%\AI Factory Simulator` on first Tauri launch (with `.electron_migration_v1.json` marker and backup snapshot), and `storage.ts` / `accountManager.ts` sanitize legacy brand/model strings on load.
 
 ---
 
@@ -86,7 +86,7 @@ Vibe Code Simulator is a client-side React + TypeScript desktop simulation game 
 | **2.5D World & Build Studio** | [officeBuilder.ts](file:///d:/Vibe%20code%20Simulator/src/core/office/officeBuilder.ts), [factoryHierarchy.ts](file:///d:/Vibe%20code%20Simulator/src/core/office/factoryHierarchy.ts), [physicalAmbientSim.ts](file:///d:/Vibe%20code%20Simulator/src/office25d/physicalAmbientSim.ts) | [officeCatalog.ts](file:///d:/Vibe%20code%20Simulator/src/core/office/officeCatalog.ts), [worldProgression.ts](file:///d:/Vibe%20code%20Simulator/src/data/worldProgression.ts) | [PhysicalSpaceCanvas25D.tsx](file:///d:/Vibe%20code%20Simulator/src/office25d/PhysicalSpaceCanvas25D.tsx), [VirtualOfficeCanvas25D.tsx](file:///d:/Vibe%20code%20Simulator/src/office25d/VirtualOfficeCanvas25D.tsx), [OfficeBuildToolbar.tsx](file:///d:/Vibe%20code%20Simulator/src/components/OfficeBuildToolbar.tsx) |
 | **Finance & Ledger** | [accountingService.ts](file:///d:/Vibe%20code%20Simulator/src/core/finance/accountingService.ts) | — | [FinancialLedgerModal.tsx](file:///d:/Vibe%20code%20Simulator/src/components/FinancialLedgerModal.tsx) |
 | **Academy & Skills** | [curriculum.ts](file:///d:/Vibe%20code%20Simulator/src/core/academy/curriculum.ts), [quizEngine.ts](file:///d:/Vibe%20code%20Simulator/src/core/academy/quizEngine.ts), [skillProgression.ts](file:///d:/Vibe%20code%20Simulator/src/core/skills/skillProgression.ts) | `src/core/academy/curricula/*.ts`, [skills.ts](file:///d:/Vibe%20code%20Simulator/src/data/skills.ts) | [SkillAcademy.tsx](file:///d:/Vibe%20code%20Simulator/src/components/SkillAcademy.tsx), [AcademyVideoPlayer.tsx](file:///d:/Vibe%20code%20Simulator/src/components/AcademyVideoPlayer.tsx) |
-| **Persistence & Electron** | [storage.ts](file:///d:/Vibe%20code%20Simulator/src/engine/storage.ts), [saveManager.ts](file:///d:/Vibe%20code%20Simulator/src/engine/saveManager.ts) | [main.cjs](file:///d:/Vibe%20code%20Simulator/electron/main.cjs), [preload.cjs](file:///d:/Vibe%20code%20Simulator/electron/preload.cjs) | [SaveManagerModal.tsx](file:///d:/Vibe%20code%20Simulator/src/components/SaveManagerModal.tsx) |
+| **Persistence & Desktop Runtime** | [storage.ts](file:///d:/Vibe%20code%20Simulator/src/engine/storage.ts), [saveManager.ts](file:///d:/Vibe%20code%20Simulator/src/engine/saveManager.ts) | [storage.rs](file:///d:/Vibe%20code%20Simulator/src-tauri/src/storage.rs), [tauriAdapter.ts](file:///d:/Vibe%20code%20Simulator/src/platform/tauriAdapter.ts) | [SaveManagerModal.tsx](file:///d:/Vibe%20code%20Simulator/src/components/SaveManagerModal.tsx) |
 | **Localization & Errors** | [errorCatalog.ts](file:///d:/Vibe%20code%20Simulator/src/core/errors/errorCatalog.ts) | [en.ts](file:///d:/Vibe%20code%20Simulator/src/i18n/en.ts), [vi.ts](file:///d:/Vibe%20code%20Simulator/src/i18n/vi.ts) | [MainMenuScreen.tsx](file:///d:/Vibe%20code%20Simulator/src/components/MainMenuScreen.tsx), [SettingsModal.tsx](file:///d:/Vibe%20code%20Simulator/src/components/SettingsModal.tsx) |
 
 ---
@@ -129,7 +129,7 @@ Completed Project ──▶ createDeliveredProductRecord() (productRegistry.ts)
 ### 5. GameState → Save → Load & Legacy Migration
 ```text
 GameState (v14)
-  ├─▶ Electron: window.desktopStorage / desktopSlots (userData/saves/*.json + .bak + FNV-1a)
+  ├─▶ Tauri Desktop: window.desktopStorage / desktopSaveSlots (%APPDATA%\com.aifactory.simulator\saves\*.json + .bak + FNV-1a)
   └─▶ Web: localStorage (ivcs_life_sim_save_v2 + ai_factory_save_index_v1)
         └─▶ Load: parseAndApplyOffline() (storage.ts)
               ├─▶ migrateAndDeduplicateAiCore() + rebrandLegacyAccountDisplayName()
@@ -142,27 +142,31 @@ GameState (v14)
 ## E. Build, Test, and Audit Instructions
 
 ### Environment
-- **Node.js & npm** (for Vite, TypeScript, Vitest, Electron, electron-builder)
-- **Windows x64** (required for packaging `portable` and `nsis` `.exe` installers via `electron-builder`)
+- **Node.js & npm** (for Vite, TypeScript, Vitest, Tauri CLI)
+- **Rust (`x86_64-pc-windows-msvc`) & Visual Studio C++ Build Tools** (for compiling `src-tauri/` and Steamworks FFI)
+- **Windows x64** with Microsoft Edge WebView2 Runtime (embedded bootstrapper bundled in NSIS installer)
 - *(Optional, media regeneration only)* **Python 3.10+**, `Pillow`, and `imageio-ffmpeg` for `scripts/generate_*.py`
 
 ### Commands
 ```bash
 npm install                              # Install dependencies
-npm run dev                              # Start Vite dev server (localhost:3000)
+npm run dev                              # Start Vite dev server (localhost:5173)
+npm run tauri:dev                        # Launch Tauri v2 desktop app against Vite dev server
 npm run build                            # TypeScript project build + Vite production bundle (dist/)
 npm run preview                          # Preview dist/ locally
-npm test                                 # Run Vitest suite (38 test files across src/)
+npm test                                 # Run Vitest suite
+npm run test:rust                        # Run Rust storage & Steamworks unit tests
 npm run audit:branding                   # Automated check for real-world brand & raw-ID leaks
 npm run audit:branding -- --check-dist   # Same check including built dist/ HTML/JSON/VTT assets
-npm run electron:start                   # Build dist/ and launch Electron shell
-npm run dist:win                         # Build dist/ + package Windows x64 EXEs
+npm run tauri:build                      # Build Windows x64 Full Game EXE & NSIS Setup
+npm run build:demo                       # Build Demo Edition frontend (dist-demo/)
+npm run tauri:build:demo                 # Build Windows x64 Demo Edition EXE & NSIS Setup
 ```
 
 ### Windows Release Output
-Running `npm run dist:win` outputs to `release/Vibe-Code-Simulator-Windows/`:
-- `Vibe-Code-Simulator-Portable.exe`
-- `Vibe-Code-Simulator-Setup.exe`
+- **Full Game (`migration/tauri-v2`):** `release/Vibe-Code-Simulator-Tauri-Windows/` (`steam-depot/Vibe Code Simulator.exe` and `Vibe-Code-Simulator-Tauri-Setup.exe`, identifier `com.aifactory.simulator`).
+- **Demo Edition (`demo/final-edition`):** `release/Vibe-Code-Simulator-Demo-Windows/` (`steam-depot/Vibe Code Simulator Demo.exe` and `Vibe-Code-Simulator-Demo-Setup.exe`, identifier `com.aifactory.simulator.demo`, `VITE_APP_EDITION=demo`, `src-tauri/tauri.demo.conf.json`).
+- **Demo Isolation:** `src/core/demo/demoConfig.ts` gates all Demo rules, `storage.ts` / `saveManager.ts` prefix web keys with `demo_`, and `src-tauri/src/storage.rs` skips Electron save auto-migration whenever the identifier ends with `.demo`.
 
 ### Known Limitations & Technical Notes
 - **Internal IDs vs. Display Names:** Internal technical keys (`openai`, `anthropic`, `openai/gpt-5`, `appId: com.aifactory.simulator`, `app://aifactory/`, `save_v2.json`) are intentionally retained internally to preserve backward save compatibility and router behavior; never render raw internal IDs directly in UI components—always use `displayFormat.ts`.

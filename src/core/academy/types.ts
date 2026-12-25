@@ -295,6 +295,10 @@ export interface PlayerLessonProgress {
   viewedAtSimMs: number;
   completedAtSimMs: number | null;
   bestScorePct: number;
+  /** Monotonic maximum video playback ratio [0..1] captured from actual media playback */
+  videoWatchedPct?: number;
+  /** Simulated timestamp when actual video playback completed (>=85% or ended) */
+  videoCompletedAtSimMs?: number | null;
 }
 
 export interface PlayerLessonDraft {
@@ -331,6 +335,7 @@ export interface PlayerAcademyState {
   lessonProgress: Record<string, PlayerLessonProgress>;
   lessonDrafts?: Record<string, PlayerLessonDraft>;
   unlockedAiLevels?: number[];
+  watchedGlossaryVideoIds?: string[];
   recommendations: LearningRecommendation[];
   totalQuestionsAnswered: number;
   totalCorrectAnswers: number;

@@ -1,0 +1,79 @@
+{
+  "segmentId": "s2_prepaid_and_cap_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "5d04d3bbeb63ae5a",
+  "text": "Pay-As-You-Go APIs also check two billing gates: prepaid credit balance and monthly spending cap.",
+  "durationSec": 7.056,
+  "words": [
+    {
+      "text": "Pay-As-You-Go",
+      "offset_s": 0.1,
+      "dur_s": 0.7625
+    },
+    {
+      "text": "APIs",
+      "offset_s": 0.875,
+      "dur_s": 0.6625
+    },
+    {
+      "text": "also",
+      "offset_s": 1.55,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "check",
+      "offset_s": 1.9,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "two",
+      "offset_s": 2.25,
+      "dur_s": 0.2125
+    },
+    {
+      "text": "billing",
+      "offset_s": 2.475,
+      "dur_s": 0.325
+    },
+    {
+      "text": "gates",
+      "offset_s": 2.8125,
+      "dur_s": 0.4375
+    },
+    {
+      "text": "prepaid",
+      "offset_s": 3.55,
+      "dur_s": 0.475
+    },
+    {
+      "text": "credit",
+      "offset_s": 4.0375,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "balance",
+      "offset_s": 4.3875,
+      "dur_s": 0.425
+    },
+    {
+      "text": "and",
+      "offset_s": 4.825,
+      "dur_s": 0.1625
+    },
+    {
+      "text": "monthly",
+      "offset_s": 5.0,
+      "dur_s": 0.35
+    },
+    {
+      "text": "spending",
+      "offset_s": 5.3625,
+      "dur_s": 0.4125
+    },
+    {
+      "text": "cap",
+      "offset_s": 5.7875,
+      "dur_s": 0.4
+    }
+  ]
+}

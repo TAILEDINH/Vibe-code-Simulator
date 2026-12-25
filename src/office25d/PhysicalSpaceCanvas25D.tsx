@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../i18n/locales';
+import type { Locale } from '../i18n/types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getWorldStageSpec } from '../data/worldProgression';
 import { OFFICE_ITEMS_BY_ID } from '../core/office/officeCatalog';
@@ -38,7 +40,12 @@ import {
   drawIsoWallEdge,
   findSupportingFloorItem,
 } from './spriteAtlas';
-import { gameClockScheduler } from '../core/clock';
+import {
+  advanceWorldAnimTime,
+  drawWorldDayNightOverlay,
+  gameClockScheduler,
+  worldTimeBus,
+} from '../core/clock';
 import {
   getAmbientPopulationForDensity,
   getAppSettings,
@@ -65,10 +72,11 @@ import {
   getOrCreatePhysicalAmbientSim,
 } from './physicalAmbientSim';
 import { audioManager } from '../core/audio/audioManager';
+import { shortcutManager } from '../core/shortcuts';
 
 export interface PhysicalSpaceCanvas25DProps {
   sceneState: StudioSceneState;
-  locale: 'en' | 'vi';
+  locale: Locale;
   modalOpen: boolean;
   debugOverlay?: boolean;
   outdoorDebugMode?: PhysicalOutdoorDebugMode;
@@ -339,7 +347,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
   onHoverZone,
   onSelectZone,
 }) => {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const zoomLabelRef = useRef<HTMLButtonElement | null>(null);
@@ -733,16 +741,88 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     return () => canvas.removeEventListener('wheel', onNativeWheel);
   }, [getPhysicalCenterGrid]);
 
-  // Subscribe once to the single authoritative GameClock 1-second scheduler for macro ambient spawn/despawn ticks
+  // Centralized World Navigation & Camera shortcuts (WASD pan, +/- zoom, 0 reset)
+  useEffect(() => {
+    const panBy = (dx: number, dy: number) => {
+      const sens = appSettingsRef.current.cameraSensitivity || 1;
+      const step = Math.round(78 * sens);
+      const t = cameraTargetRef.current;
+      const maxPan = 920 * Math.max(1, t.zoom);
+      cameraTargetRef.current = {
+        ...t,
+        panX: Math.max(-maxPan, Math.min(maxPan, t.panX + dx * step)),
+        panY: Math.max(-maxPan, Math.min(maxPan, t.panY + dy * step)),
+        anchorGX: null,
+        anchorGY: null,
+      };
+      return true;
+    };
+
+    const zoomByFactor = (factor: number) => {
+      const vp = viewportRef.current;
+      if (vp.width < 10 || vp.height < 10) return false;
+      const { centerGX, centerGY } = getPhysicalCenterGrid(latestRef.current.layout);
+      cameraTargetRef.current = applyPointerCenteredZoom({
+        widthPx: vp.width,
+        heightPx: vp.height,
+        centerGX,
+        centerGY,
+        yBiasPx: 0,
+        pointerX: vp.width * 0.5,
+        pointerY: vp.height * 0.5,
+        currentCam: cameraRef.current,
+        targetZoom: cameraTargetRef.current.zoom * factor,
+        minZoom: 0.48,
+        maxZoom: 1.9,
+        zoomToCursor: false,
+      });
+      return true;
+    };
+
+    const resetCam = () => {
+      cameraTargetRef.current = {
+        panX: 0,
+        panY: 0,
+        zoom: 0.98,
+        anchorGX: null,
+        anchorGY: null,
+        pointerX: 0,
+        pointerY: 0,
+        zoomVelocity: 0,
+      };
+      return true;
+    };
+
+    const unsubs = [
+      shortcutManager.registerHandler('camera.pan_up', () => panBy(0, 1)),
+      shortcutManager.registerHandler('camera.pan_down', () => panBy(0, -1)),
+      shortcutManager.registerHandler('camera.pan_left', () => panBy(1, 0)),
+      shortcutManager.registerHandler('camera.pan_right', () => panBy(-1, 0)),
+      shortcutManager.registerHandler('camera.zoom_in', () => zoomByFactor(1.14)),
+      shortcutManager.registerHandler('camera.zoom_out', () => zoomByFactor(1 / 1.14)),
+      shortcutManager.registerHandler('camera.reset', () => resetCam()),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [getPhysicalCenterGrid]);
+
+  // Subscribe once to the single authoritative GameClock scheduler's 1 Hz macro hook for ambient spawn/despawn ticks
   // Keep updating even when modals (like SleepConfirmModal) open so sleep/day-rollover morning recovery runs immediately
   useEffect(() => {
-    return gameClockScheduler.subscribe(() => {
+    return gameClockScheduler.subscribeMacro1Hz(() => {
       if (document.hidden) return;
       const { layout: curLyt, sceneState: st, effIndex: curStageIdx } = latestRef.current;
+      const liveWorld = worldTimeBus.sampleFrame();
       const isHighRiseStage = curStageIdx >= 3;
       const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
       const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
-      ambientSim.onClockTick(st.simSpeed, Boolean(st.isPaused), st.simEpochMs);
+      ambientSim.onClockTick(
+        st.simSpeed,
+        Boolean(st.isPaused),
+        liveWorld.visualSimEpochMs ?? st.simEpochMs,
+        liveWorld.worldTime.isAccelerating
+      );
     });
   }, []);
 
@@ -751,6 +831,8 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
     let lastFrameMs = 0;
     let lastRenderMs = 0;
     let lastAudioSyncMs = 0;
+    let worldAnimTimeSec = 0;
+    let lastAccelPopBucket = -1;
     const render = (now: number) => {
       rafId = requestAnimationFrame(render);
       const settings = appSettingsRef.current;
@@ -761,7 +843,10 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       lastRenderMs = now;
       const frameDtSec = lastFrameMs > 0 ? Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000)) : 0;
       lastFrameMs = now;
-      if (document.hidden || modalOpen) return;
+      const liveWorld = worldTimeBus.sampleFrame(now);
+      const isAccelerating =
+        liveWorld.worldTime.isAccelerating || Boolean(latestRef.current.sceneState.isAccelerating);
+      if (document.hidden || (modalOpen && !isAccelerating)) return;
 
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -812,17 +897,36 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       }
 
       const z = cam.zoom;
-      const tSec = now / 1000;
+      worldAnimTimeSec = advanceWorldAnimTime(
+        worldAnimTimeSec,
+        frameDtSec,
+        liveWorld.worldTime.worldAnimScale
+      );
+      const tSec = worldAnimTimeSec;
       const { originX, originY } = computeOrigin(w, h, cam, curLyt);
 
-      // Step centralized ambient traffic & pedestrian simulation (respects density setting & pause)
+      // Step centralized ambient traffic & pedestrian simulation scaled by global world time
       const isHighRiseStage = curStageIdx >= 3;
       const neighLayout = getPhysicalNeighborhoodLayout(curLyt.roomW, curLyt.roomH, isHighRiseStage);
       const ambientSim = getOrCreatePhysicalAmbientSim(neighLayout);
       const targetPop = getAmbientPopulationForDensity(settings.ambientDensity);
       ambientSim.config.maxVehicles = simOverrideRef.current.maxVehicles ?? targetPop.maxVehicles;
       ambientSim.config.maxPedestrians = simOverrideRef.current.maxPedestrians ?? targetPop.maxPedestrians;
-      ambientSim.advanceFrame(frameDtSec, st.simSpeed, Boolean(st.isPaused));
+      if (isAccelerating) {
+        const popBucket = Math.floor(liveWorld.visualSimEpochMs / (15 * 60_000));
+        if (popBucket !== lastAccelPopBucket) {
+          lastAccelPopBucket = popBucket;
+          ambientSim.onClockTick(st.simSpeed, false, liveWorld.visualSimEpochMs, true);
+        }
+      } else {
+        lastAccelPopBucket = -1;
+      }
+      ambientSim.advanceFrame(frameDtSec, st.simSpeed, Boolean(st.isPaused), {
+        worldMotionScale: liveWorld.worldTime.worldMotionScale,
+        maxVehicleSubsteps: liveWorld.worldTime.substepConfig.maxVehicleSubsteps,
+        maxPedSubsteps: liveWorld.worldTime.substepConfig.maxPedSubsteps,
+        isAccelerating,
+      });
       const ambientSnapshot = ambientSim.getRenderSnapshot();
 
       // LAYER 1: Offscreen-cached Sky, Grounded Neighborhood Streets/Buildings & Back-Sorted Traffic/Pedestrians
@@ -1001,13 +1105,21 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         fa.celebrateTimerSec = 2.6;
       }
 
-      const simActive = !st.isPaused && st.simSpeed > 0;
-      const speedScale = Math.min(2.2, Math.max(0.4, st.simSpeed || 1));
-      const stepDt = simActive ? frameDtSec * speedScale : 0;
+      const simActive =
+        isAccelerating || (!st.isPaused && st.simSpeed > 0);
+      const isSleepingNow =
+        liveWorld.worldTime.isSleeping || Boolean(st.isSleeping);
+      const founderMotionScale = liveWorld.worldTime.worldMotionScale;
+      const stepDt = simActive ? frameDtSec * Math.min(6.5, founderMotionScale) : 0;
 
       if (fa.celebrateTimerSec > 0 && simActive) {
-        fa.celebrateTimerSec = Math.max(0, fa.celebrateTimerSec - frameDtSec);
+        fa.celebrateTimerSec = Math.max(0, fa.celebrateTimerSec - frameDtSec * Math.max(1, liveWorld.worldTime.worldAnimScale * 0.5));
       }
+
+      const bedProp =
+        curLyt.props.find((p) => p.zone === 'bed' || p.itemId.startsWith('phys_bed_')) ??
+        curLyt.props.find((p) => p.itemId === 'sofa_studio') ??
+        null;
 
       let desiredTile = st.isTraining
         ? curLyt.founderStudyTile
@@ -1015,9 +1127,9 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         ? curLyt.founderDeskTile
         : curLyt.founderIdleTile;
 
-      // Subtle natural idle room circulation between clear floor tiles when unpaused & idle
-      if (!st.isTraining && !st.isBuilding && !fa.overrideMode && simActive) {
-        fa.idleWanderTimerSec -= frameDtSec;
+      // Subtle natural idle room circulation between clear floor tiles when unpaused & idle (disabled while sleeping)
+      if (!isSleepingNow && !st.isTraining && !st.isBuilding && !fa.overrideMode && simActive) {
+        fa.idleWanderTimerSec -= frameDtSec * Math.max(0.5, founderMotionScale);
         if (fa.idleWanderTimerSec <= 0) {
           fa.idleWanderTimerSec = 6.5 + ((Math.floor(now / 997) % 5) * 0.9);
           const safeSpots = [
@@ -1030,7 +1142,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           fa.wanderTarget = pick;
         }
         if (fa.wanderTarget) desiredTile = fa.wanderTarget;
-      } else if (st.isTraining || st.isBuilding) {
+      } else if (st.isTraining || st.isBuilding || isSleepingNow) {
         fa.wanderTarget = null;
       }
 
@@ -1039,7 +1151,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const dist = Math.hypot(dx, dy);
       let isWalking = false;
 
-      if (dist > 0.04 && stepDt > 0 && !fa.overrideMode) {
+      if (!isSleepingNow && dist > 0.04 && stepDt > 0 && !fa.overrideMode) {
         isWalking = true;
         const walkSpeedTiles = 2.15;
         const move = Math.min(dist, walkSpeedTiles * stepDt);
@@ -1049,7 +1161,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         fa.gy += my;
         fa.facing = velocityToFacing4(mx, my, fa.facing);
         fa.walkPhase = (fa.walkPhase + move * 7.8) % (Math.PI * 2);
-      } else if (dist <= 0.04 && !fa.overrideMode) {
+      } else if (!isSleepingNow && dist <= 0.04 && !fa.overrideMode) {
         fa.gx = desiredTile.x;
         fa.gy = desiredTile.y;
         if (st.isBuilding) {
@@ -1066,19 +1178,23 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const roundedGx = Math.round(fa.gx);
       const roundedGy = Math.round(fa.gy);
       const isFounderSeated =
+        !isSleepingNow &&
         !isWalking &&
         fa.celebrateTimerSec <= 0 &&
         (fa.overrideMode ? fa.overrideMode === 'working' || fa.overrideMode === 'sitting' : true) &&
         curPrep.chairTileKeys.has(`${roundedGx},${roundedGy}`);
 
       const outdoorWorkMode =
-        st.activeWorkShift?.locationMode === 'cafe' ||
-        st.activeWorkShift?.locationMode === 'delivery'
+        !isSleepingNow &&
+        (st.activeWorkShift?.locationMode === 'cafe' ||
+          st.activeWorkShift?.locationMode === 'delivery')
           ? st.activeWorkShift.locationMode
           : null;
-      const isHomeWorkShift = st.activeWorkShift?.locationMode === 'home';
+      const isHomeWorkShift = !isSleepingNow && st.activeWorkShift?.locationMode === 'home';
 
-      const founderMode: FounderAnimMode = fa.overrideMode
+      const founderMode: FounderAnimMode = isSleepingNow
+        ? 'sleeping'
+        : fa.overrideMode
         ? fa.overrideMode
         : fa.celebrateTimerSec > 0
         ? 'celebrating'
@@ -1094,11 +1210,23 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
       const founderFacing: CharacterFacing4 = fa.overrideFacing ?? fa.facing;
 
       if (!outdoorWorkMode) {
+        const sleepAnchorX = bedProp ? bedProp.gx + bedProp.w * 0.5 : fa.gx + 0.5;
+        const sleepAnchorY = bedProp ? bedProp.gy + bedProp.h * 0.52 : fa.gy + 0.5;
+        const founderDepth =
+          isSleepingNow && bedProp
+            ? bedProp.gx + bedProp.w + bedProp.gy + bedProp.h + 0.2
+            : fa.gx + 0.5 + (fa.gy + 0.5) + 0.05;
         ops.push({
-          depth: fa.gx + 0.5 + (fa.gy + 0.5) + 0.05,
+          depth: founderDepth,
           tie: 5,
           draw: () => {
-            const pt = gridToScreen(fa.gx + 0.5, fa.gy + 0.5, originX, originY, z);
+            const pt = gridToScreen(
+              isSleepingNow ? sleepAnchorX : fa.gx + 0.5,
+              isSleepingNow ? sleepAnchorY : fa.gy + 0.5,
+              originX,
+              originY,
+              z
+            );
             drawIsoFounder(ctx, {
               variant: curLyt.founderVariant,
               mode: founderMode,
@@ -1242,7 +1370,7 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
 
         // Crisp floating status badge above outdoor Founder
         const badgeText =
-          st.locale === 'en' ? ow.destinationLabelEn : ow.destinationLabelVi;
+          !isVietnameseLocale(st.locale) ? ow.destinationLabelEn : ow.destinationLabelVi;
         ctx.save();
         ctx.font = `700 ${Math.max(9.5, 10.5 * Math.min(1.2, z))}px system-ui, -apple-system, sans-serif`;
         const twText = ctx.measureText(badgeText).width;
@@ -1264,8 +1392,77 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
         ctx.restore();
       }
 
+      // LAYER 11C: Continuous 24-Hour Day/Night Atmospheric Lighting, Vehicle Headlights & Warm Interior Glow
+      if (liveWorld.atmosphere.streetLampAlpha > 0.14) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (const v of ambientSnapshot.vehicles) {
+          const vp = gridToScreen(v.x, v.y, originX, originY, z);
+          const vx = Math.cos(v.headingRad);
+          const vy = Math.sin(v.headingRad);
+          const sdx = (vx - vy) * 0.5;
+          const sdy = (vx + vy) * 0.25;
+          const len = Math.hypot(sdx, sdy) || 1;
+          const ux = sdx / len;
+          const uy = sdy / len;
+          const beamX = vp.sx + ux * 16 * z;
+          const beamY = vp.sy + uy * 16 * z;
+          const grad = ctx.createRadialGradient(
+            vp.sx + ux * 6 * z,
+            vp.sy + uy * 6 * z,
+            1.5 * z,
+            beamX,
+            beamY,
+            18 * z
+          );
+          grad.addColorStop(
+            0,
+            `rgba(254, 243, 199, ${(0.42 * liveWorld.atmosphere.streetLampAlpha).toFixed(3)})`
+          );
+          grad.addColorStop(1, 'rgba(254, 243, 199, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(beamX, beamY, 18 * z, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      const aptCenterPt = gridToScreen(
+        curLyt.roomW * 0.5,
+        curLyt.roomH * 0.5,
+        originX,
+        originY,
+        z
+      );
+      const bedGlowPt =
+        isSleepingNow && bedProp
+          ? gridToScreen(
+              bedProp.gx + bedProp.w * 0.5,
+              bedProp.gy + bedProp.h * 0.5,
+              originX,
+              originY,
+              z
+            )
+          : null;
+      drawWorldDayNightOverlay({
+        ctx,
+        viewportW: w,
+        viewportH: h,
+        atmosphere: liveWorld.atmosphere,
+        interiorFocus: {
+          sx: aptCenterPt.sx,
+          sy: aptCenterPt.sy - 10 * z,
+          radiusPx: Math.max(curLyt.roomW, curLyt.roomH) * 34 * z,
+        },
+        bedGlowFocus: bedGlowPt
+          ? { sx: bedGlowPt.sx, sy: bedGlowPt.sy - 8 * z, radiusPx: 72 * z }
+          : null,
+        worldAnimTimeSec: tSec,
+      });
+
       // Live spatial audio sync strictly driven by moving vehicles, walking pedestrians & Founder animation (10 Hz throttle)
-      if (!st.isPaused && now - lastAudioSyncMs >= 100) {
+      if ((isAccelerating || !st.isPaused) && now - lastAudioSyncMs >= 100) {
         lastAudioSyncMs = now;
         const fPt = gridToScreen(fa.gx + 0.5, fa.gy + 0.5, originX, originY, z);
         audioManager.updatePhysicalWorldAudio({
@@ -1283,21 +1480,32 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
             isWorking: founderMode === 'working',
             isSeated: isFounderSeated,
           },
-          vehicles: ambientSnapshot.vehicles.map((v) => {
-            const vp = gridToScreen(v.x, v.y, originX, originY, z);
-            return {
-              id: v.id,
-              kind:
-                v.style.archetype === 'compact_hatch'
+          vehicles: ambientSnapshot.vehicles
+            .filter((v) => v.style.archetype !== 'bicycle')
+            .map((v) => {
+              const vp = gridToScreen(v.x, v.y, originX, originY, z);
+              const audioKind: 'compact' | 'sedan' | 'delivery_van' | 'scooter' | 'hatchback' | 'suv' =
+                v.style.archetype === 'compact_car'
+                  ? 'compact'
+                  : v.style.archetype === 'compact_hatch'
                   ? 'hatchback'
                   : v.style.archetype === 'small_suv'
                   ? 'suv'
-                  : v.style.archetype,
-              screenX: vp.sx,
-              screenY: vp.sy,
-              speed: v.speed,
-            };
-          }),
+                  : v.style.archetype === 'motorcycle'
+                  ? 'scooter'
+                  : v.style.archetype === 'delivery_van'
+                  ? 'delivery_van'
+                  : v.style.archetype === 'scooter'
+                  ? 'scooter'
+                  : 'sedan';
+              return {
+                id: v.id,
+                kind: audioKind,
+                screenX: vp.sx,
+                screenY: vp.sy,
+                speed: v.speed,
+              };
+            }),
           pedestrians: ambientSnapshot.pedestrians.map((p) => {
             const pp = gridToScreen(p.x, p.y, originX, originY, z);
             return {
@@ -1440,80 +1648,6 @@ export const PhysicalSpaceCanvas25D: React.FC<PhysicalSpaceCanvas25DProps> = ({
           }
         }}
       />
-
-      {/* Physical Space 2.5D Zoom Controls */}
-      <div className="office25d-zoom-hud">
-        <button
-          type="button"
-          onClick={() => {
-            const vp = viewportRef.current;
-            const { centerGX, centerGY } = getPhysicalCenterGrid(layout);
-            cameraTargetRef.current = applyPointerCenteredZoom({
-              widthPx: vp.width,
-              heightPx: vp.height,
-              centerGX,
-              centerGY,
-              yBiasPx: 0,
-              pointerX: vp.width * 0.5,
-              pointerY: vp.height * 0.5,
-              currentCam: cameraRef.current,
-              targetZoom: cameraTargetRef.current.zoom - 0.14,
-              minZoom: 0.48,
-              maxZoom: 1.9,
-            });
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Thu nhỏ' : 'Zoom Out'}
-        >
-          -
-        </button>
-        <button
-          ref={zoomLabelRef}
-          type="button"
-          onClick={() => {
-            cameraTargetRef.current = {
-              panX: 0,
-              panY: 0,
-              zoom: 0.98,
-              anchorGX: null,
-              anchorGY: null,
-              pointerX: 0,
-              pointerY: 0,
-            };
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Đặt lại góc nhìn' : 'Reset Camera'}
-        >
-          {Math.round(cameraRef.current.zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const vp = viewportRef.current;
-            const { centerGX, centerGY } = getPhysicalCenterGrid(layout);
-            cameraTargetRef.current = applyPointerCenteredZoom({
-              widthPx: vp.width,
-              heightPx: vp.height,
-              centerGX,
-              centerGY,
-              yBiasPx: 0,
-              pointerX: vp.width * 0.5,
-              pointerY: vp.height * 0.5,
-              currentCam: cameraRef.current,
-              targetZoom: cameraTargetRef.current.zoom + 0.14,
-              minZoom: 0.48,
-              maxZoom: 1.9,
-            });
-          }}
-          className="office-action-btn"
-          style={{ padding: '2px 7px' }}
-          title={isVi ? 'Phóng to' : 'Zoom In'}
-        >
-          +
-        </button>
-      </div>
     </div>
   );
 };

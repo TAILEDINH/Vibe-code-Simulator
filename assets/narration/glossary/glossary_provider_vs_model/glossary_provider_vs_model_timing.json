@@ -1,0 +1,88 @@
+{
+  "slug": "glossary_provider_vs_model",
+  "voice": "en-US-ChristopherNeural",
+  "sampleRate": 48000,
+  "channels": 2,
+  "totalDurationSec": 41.042,
+  "masterWavDurationSec": 41.042,
+  "scenes": [
+    {
+      "id": "scene_1_s1_provider_platform_seg_1",
+      "sceneNumber": 1,
+      "startSec": 0.0,
+      "endSec": 6.917,
+      "frames": 166,
+      "segment": {
+        "id": "s1_provider_platform_seg_1",
+        "startSec": 0.25,
+        "endSec": 6.25,
+        "enText": "A Provider is the cloud platform managing your account, billing plan, and rate limits."
+      }
+    },
+    {
+      "id": "scene_2_s1_provider_platform_seg_2",
+      "sceneNumber": 2,
+      "startSec": 6.917,
+      "endSec": 13.458,
+      "frames": 157,
+      "segment": {
+        "id": "s1_provider_platform_seg_2",
+        "startSec": 7.167,
+        "endSec": 12.807,
+        "enText": "One provider account can power multiple studio projects within its concurrency budget."
+      }
+    },
+    {
+      "id": "scene_3_s2_specialized_models_seg_1",
+      "sceneNumber": 3,
+      "startSec": 13.458,
+      "endSec": 20.667,
+      "frames": 173,
+      "segment": {
+        "id": "s2_specialized_models_seg_1",
+        "startSec": 13.708,
+        "endSec": 20.02,
+        "enText": "Inside each provider live distinct Models tuned for speed, coding, or deep reasoning."
+      }
+    },
+    {
+      "id": "scene_4_s2_specialized_models_seg_2",
+      "sceneNumber": 4,
+      "startSec": 20.667,
+      "endSec": 27.375,
+      "frames": 161,
+      "segment": {
+        "id": "s2_specialized_models_seg_2",
+        "startSec": 20.917,
+        "endSec": 26.725,
+        "enText": "Switching models changes intelligence and token cost without changing your provider account."
+      }
+    },
+    {
+      "id": "scene_5_s3_studio_rule_seg_1",
+      "sceneNumber": 5,
+      "startSec": 27.375,
+      "endSec": 34.458,
+      "frames": 170,
+      "segment": {
+        "id": "s3_studio_rule_seg_1",
+        "startSec": 27.625,
+        "endSec": 33.793,
+        "enText": "Match fast models to lightweight drafts and reserve frontier engines for complex architecture."
+      }
+    },
+    {
+      "id": "scene_6_s3_studio_rule_seg_2",
+      "sceneNumber": 6,
+      "startSec": 34.458,
+      "endSec": 41.042,
+      "frames": 158,
+      "segment": {
+        "id": "s3_studio_rule_seg_2",
+        "startSec": 34.708,
+        "endSec": 40.396,
+        "enText": "Separating Provider from Model gives your Vibe Studio full cost and quality control."
+      }
+    }
+  ]
+}

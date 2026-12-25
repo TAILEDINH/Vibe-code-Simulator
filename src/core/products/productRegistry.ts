@@ -1,3 +1,4 @@
+import type { Locale } from '../../i18n/types';
 import { getModelDisplayName, getProviderDisplayName } from '../ai/displayFormat';
 import { UsageRecord } from '../ai/types';
 import { StudioIdeaCategory } from '../projects/ideaCatalog';
@@ -20,8 +21,33 @@ import {
   type ProductStrategyConfig,
   evaluateProductMarketFit,
 } from './productStrategy';
+import type { ProjectQualityBreakdown } from '../academy/competencySystem';
+import type { SkillId, SkillState } from '../../types/game';
 
 export type ProductLifecycleStatus = 'delivered' | 'updating' | 'archived';
+
+export interface ProductVersionBusinessSnapshot {
+  activeUsers: number;
+  payingCustomers: number;
+  retentionRate: number;
+  churnRate: number;
+  dailyRevenue: number;
+  lifetimeRevenue: number;
+  publicUserRating: number | null;
+  totalReviewCount: number;
+}
+
+export interface ProductPreUpgradeBaseline {
+  qualityScore: number;
+  qualityBreakdown?: ProjectQualityBreakdown;
+  experienceDimensions: ExperienceDimensions;
+  knownIssuesCount: number;
+  retentionRate: number;
+  activeUsers: number;
+  dailyRevenue: number;
+  publicUserRating: number | null;
+  totalReviewCount: number;
+}
 
 export interface ProductVersionSnapshot {
   versionId: string;
@@ -32,6 +58,12 @@ export interface ProductVersionSnapshot {
   previousVersionId?: string | null;
   deliveredAtSimMs: number;
   qualityScore: number;
+  qualityBreakdown?: ProjectQualityBreakdown;
+  improvementCategories?: import('./userReviews').UpgradeImprovementCategory[];
+  experienceDimensions?: ExperienceDimensions;
+  appliedCompetencies?: string[];
+  businessSnapshot?: ProductVersionBusinessSnapshot;
+  preUpgradeSnapshot?: ProductPreUpgradeBaseline;
   featureSummary: string[];
   featureChanges?: string[];
   bugFixes?: string[];
@@ -59,8 +91,25 @@ export interface ProductRecord {
   /** Authoritative internal AI / Technical Quality Assessment (0..100). Separate from customer reviews! */
   qualityScore: number;
   technicalQualityScore: number;
+  qualityBreakdown?: ProjectQualityBreakdown;
   /** Public Customer Rating (1.0..5.0) computed strictly from UserReview cohort; null until reviewed. */
   publicUserRating: number | null;
+  researchReportId?: string | null;
+  targetMarketId?: string | null;
+  targetIndustryId?: string | null;
+  targetRegionId?: string | null;
+  targetSegmentId?: string | null;
+  targetSegmentIds?: string[];
+  segmentPerformance?: Record<
+    string,
+    {
+      marketId: string;
+      segmentId: string;
+      buyerUnit: import('../economy/marketUnits').BuyerUnitKind;
+      payingCustomers: number;
+      periodRevenueUsd: number;
+    }
+  >;
   totalReviewCount: number;
   activeUsers: number;
   experienceDimensions: ExperienceDimensions;
@@ -124,13 +173,14 @@ export function registerDeliveredProductFromProject(params: {
   project: StudioProject;
   ledger: UsageRecord[];
   deliveredAtSimMs: number;
+  skills?: Record<SkillId, SkillState>;
 }): {
   ok: boolean;
   nextRegistry: ProductRecord[];
   product?: ProductRecord;
   error?: string;
 } {
-  const { registry, project, ledger, deliveredAtSimMs } = params;
+  const { registry, project, ledger, deliveredAtSimMs, skills } = params;
 
   if (project.state !== 'completed') {
     return { ok: false, nextRegistry: registry, error: 'project_not_completed' };
@@ -209,6 +259,106 @@ export function registerDeliveredProductFromProject(params: {
         ? [project.upgradeMeta.improvementDescription]
         : [`${nextVersion} targeted improvements`];
 
+    const prevExp =
+      targetExisting.experienceDimensions ??
+      buildInitialExperienceDimensions({
+        category: targetExisting.category,
+        qualityScore: targetExisting.qualityScore,
+        knownIssues: targetExisting.knownIssues,
+      });
+
+    const groundedUpgradeTarget = project.qualityBreakdown
+      ? buildInitialExperienceDimensions({
+          category: targetExisting.category,
+          qualityScore: project.qualityScore,
+          knownIssues: unresolvedIssues,
+          designSkillLevel: skills?.design?.level,
+          productSkillLevel: skills?.product?.level,
+          monetizationModel:
+            project.monetizationModel ?? targetExisting.businessMetrics?.monetizationModel,
+          pricingUsd: targetExisting.businessMetrics?.pricingUsd,
+          scope: project.scope,
+          qualityBreakdown: project.qualityBreakdown,
+          seed: deliveredAtSimMs,
+        })
+      : undefined;
+
+    const nextExp = applyUpgradeEffectToExperienceDimensions(
+      prevExp,
+      project.upgradeMeta?.improvementCategories ?? ['ui_ux'],
+      resolvedFixes.length,
+      project.upgradeMeta?.improvementDescription ?? project.mainProblem,
+      project.qualityScore,
+      groundedUpgradeTarget
+    );
+    const revSummary = summarizeProductReviews(targetExisting.reviews, nextExp);
+
+    // Quality-grounded retention recalculation: NEVER award an unconditional flat +4% boost
+    // when quality did not improve or defects remain unresolved.
+    const qualityDelta = project.qualityScore - targetExisting.qualityScore;
+    const prevKnownCount = (targetExisting.knownIssues ?? []).filter((d) => !d.resolved).length;
+    const bugsNetResolved = Math.max(0, prevKnownCount - unresolvedIssues.length);
+    const nextBusinessMetrics = targetExisting.businessMetrics
+      ? (() => {
+          const prevBm = targetExisting.businessMetrics!;
+          const targetRetention = Math.max(
+            0.45,
+            Math.min(
+              0.96,
+              0.56 +
+                (project.qualityScore / 100) * 0.36 -
+                Math.min(0.28, unresolvedIssues.length * 0.08)
+            )
+          );
+          const meaningfulQualityLift = qualityDelta > 0 || bugsNetResolved > 0;
+          const retentionLift = meaningfulQualityLift
+            ? Math.min(
+                0.08,
+                Math.max(0, qualityDelta * 0.004) + bugsNetResolved * 0.025
+              )
+            : 0;
+          const nextRetentionRaw =
+            qualityDelta < 0 || unresolvedIssues.length > prevKnownCount
+              ? Math.min(prevBm.retentionRate, targetRetention)
+              : meaningfulQualityLift
+              ? Math.min(0.96, Math.max(prevBm.retentionRate, Math.min(targetRetention + 0.03, prevBm.retentionRate + retentionLift)))
+              : prevBm.retentionRate;
+          const nextRetention = Math.round(nextRetentionRaw * 100) / 100;
+          return {
+            ...prevBm,
+            developmentAiCost:
+              Math.round(
+                (prevBm.developmentAiCost +
+                  (breakdown.actualApiCostUsd || totalCost)) *
+                  100
+              ) / 100,
+            retentionRate: nextRetention,
+            churnRate: Math.round((1 - nextRetention) * 100) / 100,
+          };
+        })()
+      : createInitialBusinessMetrics({
+          category: project.category,
+          monetizationModel: project.monetizationModel,
+          qualityScore: project.qualityScore,
+          knownIssuesCount: unresolvedIssues.length,
+          developmentAiCost: breakdown.actualApiCostUsd || totalCost,
+        });
+
+    const preUpgradeSnapshot: ProductPreUpgradeBaseline = {
+      qualityScore: targetExisting.qualityScore,
+      ...(targetExisting.qualityBreakdown
+        ? { qualityBreakdown: targetExisting.qualityBreakdown }
+        : {}),
+      experienceDimensions: prevExp,
+      knownIssuesCount: prevKnownCount,
+      retentionRate: targetExisting.businessMetrics?.retentionRate ?? 0.7,
+      activeUsers:
+        targetExisting.businessMetrics?.activeUsers ?? targetExisting.activeUsers ?? 0,
+      dailyRevenue: targetExisting.businessMetrics?.dailyRevenue ?? 0,
+      publicUserRating: targetExisting.publicUserRating,
+      totalReviewCount: targetExisting.totalReviewCount,
+    };
+
     const snapshot: ProductVersionSnapshot = {
       versionId: nextVersionId,
       productId: targetExisting.productId,
@@ -218,6 +368,27 @@ export function registerDeliveredProductFromProject(params: {
       previousVersionId: targetExisting.currentVersionId ?? targetExisting.versions[targetExisting.versions.length - 1]?.versionId ?? null,
       deliveredAtSimMs,
       qualityScore: project.qualityScore,
+      ...(project.qualityBreakdown ? { qualityBreakdown: project.qualityBreakdown } : {}),
+      improvementCategories: project.upgradeMeta?.improvementCategories
+        ? [...project.upgradeMeta.improvementCategories]
+        : undefined,
+      experienceDimensions: nextExp,
+      appliedCompetencies: project.qualityBreakdown?.appliedCompetencies
+        ? [...project.qualityBreakdown.appliedCompetencies]
+        : project.appliedCompetencies
+        ? [...project.appliedCompetencies]
+        : [],
+      businessSnapshot: {
+        activeUsers: nextBusinessMetrics.activeUsers,
+        payingCustomers: nextBusinessMetrics.payingCustomers,
+        retentionRate: nextBusinessMetrics.retentionRate,
+        churnRate: nextBusinessMetrics.churnRate,
+        dailyRevenue: nextBusinessMetrics.dailyRevenue,
+        lifetimeRevenue: nextBusinessMetrics.lifetimeRevenue,
+        publicUserRating: revSummary.rawAverageRating,
+        totalReviewCount: revSummary.totalReviewCount,
+      },
+      preUpgradeSnapshot,
       featureSummary: Array.from(new Set([...targetExisting.featureSummary, ...project.coreFeatures])),
       featureChanges,
       bugFixes: resolvedFixes,
@@ -232,20 +403,6 @@ export function registerDeliveredProductFromProject(params: {
             `Updated to ${nextVersion} (${project.coreFeatures.length} features).`,
     };
 
-    const nextExp = applyUpgradeEffectToExperienceDimensions(
-      targetExisting.experienceDimensions ??
-        buildInitialExperienceDimensions({
-          category: targetExisting.category,
-          qualityScore: targetExisting.qualityScore,
-          knownIssues: targetExisting.knownIssues,
-        }),
-      project.upgradeMeta?.improvementCategories ?? ['ui_ux'],
-      resolvedFixes.length,
-      project.upgradeMeta?.improvementDescription ?? project.mainProblem,
-      project.qualityScore
-    );
-    const revSummary = summarizeProductReviews(targetExisting.reviews, nextExp);
-
     const updated: ProductRecord = {
       ...targetExisting,
       sourceProjectId: project.id,
@@ -259,9 +416,10 @@ export function registerDeliveredProductFromProject(params: {
       currentStatus: 'delivered',
       qualityScore: project.qualityScore,
       technicalQualityScore: project.qualityScore,
+      ...(project.qualityBreakdown ? { qualityBreakdown: project.qualityBreakdown } : {}),
       publicUserRating: revSummary.rawAverageRating,
       totalReviewCount: revSummary.totalReviewCount,
-      activeUsers: targetExisting.businessMetrics?.activeUsers ?? targetExisting.activeUsers ?? 0,
+      activeUsers: nextBusinessMetrics.activeUsers,
       experienceDimensions: nextExp,
       reviews: targetExisting.reviews ?? [],
       featureSummary: Array.from(new Set([...targetExisting.featureSummary, ...project.coreFeatures])),
@@ -277,27 +435,7 @@ export function registerDeliveredProductFromProject(params: {
       totalEstimatedCost:
         Math.round((targetExisting.totalEstimatedCost + totalCost) * 1_000_000) / 1_000_000,
       deliveryNotes: snapshot.deliveryNotes,
-      businessMetrics: targetExisting.businessMetrics
-        ? {
-            ...targetExisting.businessMetrics,
-            developmentAiCost:
-              Math.round(
-                (targetExisting.businessMetrics.developmentAiCost +
-                  (breakdown.actualApiCostUsd || totalCost)) *
-                  100
-              ) / 100,
-            retentionRate: Math.min(
-              0.96,
-              Math.round((targetExisting.businessMetrics.retentionRate + 0.04) * 100) / 100
-            ),
-          }
-        : createInitialBusinessMetrics({
-            category: project.category,
-            monetizationModel: project.monetizationModel,
-            qualityScore: project.qualityScore,
-            knownIssuesCount: unresolvedIssues.length,
-            developmentAiCost: breakdown.actualApiCostUsd || totalCost,
-          }),
+      businessMetrics: nextBusinessMetrics,
       productStrategy: (() => {
         const baseStrat = project.productStrategy?.configured
           ? project.productStrategy
@@ -337,9 +475,20 @@ export function registerDeliveredProductFromProject(params: {
     category: project.category,
     qualityScore: project.qualityScore,
     knownIssues: unresolvedIssues,
+    designSkillLevel: skills?.design?.level,
+    productSkillLevel: skills?.product?.level,
     monetizationModel: project.monetizationModel,
     scope: project.scope,
+    qualityBreakdown: project.qualityBreakdown,
     seed: project.createdAtSimMs,
+  });
+
+  const initialBusinessMetrics = createInitialBusinessMetrics({
+    category: project.category,
+    monetizationModel: project.monetizationModel,
+    qualityScore: project.qualityScore,
+    knownIssuesCount: unresolvedIssues.length,
+    developmentAiCost: breakdown.actualApiCostUsd || totalCost,
   });
 
   const snapshot: ProductVersionSnapshot = {
@@ -351,6 +500,23 @@ export function registerDeliveredProductFromProject(params: {
     previousVersionId: null,
     deliveredAtSimMs,
     qualityScore: project.qualityScore,
+    ...(project.qualityBreakdown ? { qualityBreakdown: project.qualityBreakdown } : {}),
+    experienceDimensions: initialExp,
+    appliedCompetencies: project.qualityBreakdown?.appliedCompetencies
+      ? [...project.qualityBreakdown.appliedCompetencies]
+      : project.appliedCompetencies
+      ? [...project.appliedCompetencies]
+      : [],
+    businessSnapshot: {
+      activeUsers: 0,
+      payingCustomers: 0,
+      retentionRate: initialBusinessMetrics.retentionRate,
+      churnRate: initialBusinessMetrics.churnRate,
+      dailyRevenue: 0,
+      lifetimeRevenue: 0,
+      publicUserRating: null,
+      totalReviewCount: 0,
+    },
     featureSummary: [...project.coreFeatures],
     featureChanges: [...project.coreFeatures],
     bugFixes: [],
@@ -402,7 +568,13 @@ export function registerDeliveredProductFromProject(params: {
     currentStatus: 'delivered',
     qualityScore: project.qualityScore,
     technicalQualityScore: project.qualityScore,
+    ...(project.qualityBreakdown ? { qualityBreakdown: project.qualityBreakdown } : {}),
     publicUserRating: null, // No simulated users or reviews yet on initial Day-0 delivery!
+    researchReportId: project.researchReportId ?? null,
+    targetMarketId: project.targetMarketId ?? null,
+    targetIndustryId: project.targetIndustryId ?? null,
+    targetRegionId: project.targetRegionId ?? null,
+    targetSegmentId: project.targetSegmentId ?? null,
     totalReviewCount: 0,
     activeUsers: 0,
     experienceDimensions: initialExp,
@@ -417,13 +589,7 @@ export function registerDeliveredProductFromProject(params: {
     totalTokenUsage: totalTokens,
     totalEstimatedCost: totalCost,
     deliveryNotes: snapshot.deliveryNotes,
-    businessMetrics: createInitialBusinessMetrics({
-      category: project.category,
-      monetizationModel: project.monetizationModel,
-      qualityScore: project.qualityScore,
-      knownIssuesCount: unresolvedIssues.length,
-      developmentAiCost: breakdown.actualApiCostUsd || totalCost,
-    }),
+    businessMetrics: initialBusinessMetrics,
     productStrategy: deliveredStrategy,
     versions: [snapshot],
   };
@@ -468,6 +634,8 @@ export function rollbackProductVersionInRegistry(
     updatedAt: simEpochMs,
     qualityScore: snap.qualityScore,
     technicalQualityScore: snap.qualityScore,
+    ...(snap.qualityBreakdown ? { qualityBreakdown: snap.qualityBreakdown } : {}),
+    ...(snap.experienceDimensions ? { experienceDimensions: snap.experienceDimensions } : {}),
     featureSummary: [...snap.featureSummary],
     knownIssues: [...snap.knownIssues],
     relatedArtifacts: snap.artifactReferences?.length ? [...snap.artifactReferences] : prod.relatedArtifacts,
@@ -491,7 +659,7 @@ export function applyUserCohortReviewsToProduct(params: {
   acquisitionSource: ReviewAcquisitionSource;
   simEpochMs: number;
   seed: number;
-  locale: 'vi' | 'en';
+  locale: Locale;
   maxToGenerate?: number;
 }): ProductRecord {
   const norm = normalizeProductRecord(params.product);
@@ -503,38 +671,25 @@ export function applyUserCohortReviewsToProduct(params: {
         usePlannedForPreview: false,
       })
     : null;
+  const toStarScale = (factor0To100: number) =>
+    1 + (Math.max(0, Math.min(100, factor0To100)) / 100) * 4;
+  const clampStar = (val: number) =>
+    Math.round(Math.max(1, Math.min(5, val)) * 100) / 100;
+
   const effectiveDims = pmfForReviews
     ? {
         ...norm.experienceDimensions,
-        expectationFit: Math.max(
-          12,
-          Math.min(
-            98,
-            Math.round(
-              norm.experienceDimensions.expectationFit * 0.45 +
-                pmfForReviews.factors.audienceFeatureAlignment * 0.55
-            )
-          )
+        expectationFit: clampStar(
+          norm.experienceDimensions.expectationFit * 0.55 +
+            toStarScale(pmfForReviews.factors.audienceFeatureAlignment) * 0.45
         ),
-        valueForMoney: Math.max(
-          10,
-          Math.min(
-            98,
-            Math.round(
-              norm.experienceDimensions.valueForMoney * 0.45 +
-                pmfForReviews.factors.pricingFit * 0.55
-            )
-          )
+        valueForMoney: clampStar(
+          norm.experienceDimensions.valueForMoney * 0.55 +
+            toStarScale(pmfForReviews.factors.pricingFit) * 0.45
         ),
-        featureCompleteness: Math.max(
-          12,
-          Math.min(
-            98,
-            Math.round(
-              norm.experienceDimensions.featureCompleteness * 0.5 +
-                pmfForReviews.factors.deliveryCompleteness * 0.5
-            )
-          )
+        featureCompleteness: clampStar(
+          norm.experienceDimensions.featureCompleteness * 0.6 +
+            toStarScale(pmfForReviews.factors.deliveryCompleteness) * 0.4
         ),
       }
     : norm.experienceDimensions;

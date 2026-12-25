@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.200 --> 00:00:04.400
+00:00:00.250 --> 00:00:07.570
 The QA and Evaluation Bench probes every feature for logic bugs, broken layouts, and crashes.
 
 2
-00:00:04.600 --> 00:00:08.700
+00:00:08.458 --> 00:00:15.442
 AI-generated code often looks plausible at first glance, so automated verification is mandatory.
 
 3
-00:00:09.200 --> 00:00:13.500
+00:00:16.333 --> 00:00:23.605
 Every caught defect follows a strict loop: reproduce reliably, patch root cause, and re-verify.
 
 4
-00:00:13.700 --> 00:00:17.700
+00:00:24.500 --> 00:00:30.908
 Skipping QA ships silent bugs that tank user ratings and bleed paying customers overnight.
 
 5
-00:00:18.200 --> 00:00:22.500
+00:00:31.792 --> 00:00:37.672
 Strong evaluation suites turn shipping from a gamble into a repeatable engineering habit.
 
 6
-00:00:22.700 --> 00:00:26.600
+00:00:38.583 --> 00:00:44.967
 Invest in QA early to protect your product rating, retention curve, and recurring profit.

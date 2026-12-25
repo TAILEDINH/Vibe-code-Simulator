@@ -1,3 +1,4 @@
+import { isVietnameseLocale } from '../../i18n/locales';
 import { useState } from 'react';
 import { UpgradeId } from '../../types/game';
 import { Locale } from '../../i18n/types';
@@ -403,7 +404,7 @@ export function UpgradePreviewIllustration({
   upgradeId: UpgradeId;
   locale: Locale;
 }) {
-  const isVi = locale === 'vi';
+  const isVi = isVietnameseLocale(locale);
   const asset = UPGRADE_VISUAL_ASSETS[upgradeId];
   const [imgFailed, setImgFailed] = useState(false);
 

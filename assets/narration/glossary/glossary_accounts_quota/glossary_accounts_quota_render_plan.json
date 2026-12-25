@@ -1,0 +1,57 @@
+{
+  "slug": "glossary_accounts_quota",
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "totalDurationSec": 44.917,
+  "scenes": [
+    {
+      "sceneNumber": 1,
+      "id": "scene_1_s1_dual_quota_pools_seg_1",
+      "segmentId": "s1_dual_quota_pools_seg_1",
+      "startSec": 0.0,
+      "endSec": 7.708,
+      "frames": 185
+    },
+    {
+      "sceneNumber": 2,
+      "id": "scene_2_s1_dual_quota_pools_seg_2",
+      "segmentId": "s1_dual_quota_pools_seg_2",
+      "startSec": 7.708,
+      "endSec": 14.833,
+      "frames": 171
+    },
+    {
+      "sceneNumber": 3,
+      "id": "scene_3_s2_prepaid_and_cap_seg_1",
+      "segmentId": "s2_prepaid_and_cap_seg_1",
+      "startSec": 14.833,
+      "endSec": 22.792,
+      "frames": 191
+    },
+    {
+      "sceneNumber": 4,
+      "id": "scene_4_s2_prepaid_and_cap_seg_2",
+      "segmentId": "s2_prepaid_and_cap_seg_2",
+      "startSec": 22.792,
+      "endSec": 30.5,
+      "frames": 185
+    },
+    {
+      "sceneNumber": 5,
+      "id": "scene_5_s3_reconcile_recover_seg_1",
+      "segmentId": "s3_reconcile_recover_seg_1",
+      "startSec": 30.5,
+      "endSec": 38.167,
+      "frames": 184
+    },
+    {
+      "sceneNumber": 6,
+      "id": "scene_6_s3_reconcile_recover_seg_2",
+      "segmentId": "s3_reconcile_recover_seg_2",
+      "startSec": 38.167,
+      "endSec": 44.917,
+      "frames": 162
+    }
+  ]
+}

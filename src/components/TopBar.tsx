@@ -8,14 +8,25 @@ import {
   HelpCircle,
   Menu,
   Moon,
+  Newspaper,
   Sparkles,
   Star,
   Sun,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
-import { getDict } from '../i18n';
-import { formatCompactTokens, formatCurrency, formatNumber } from '../i18n/format';
+import {
+  DEMO_MAX_LAUNCHED_PRODUCTS,
+  getDemoLaunchesCompleted,
+  isDemoEdition,
+} from '../core/demo';
+import {
+  getDict,
+  getUi,
+  interpolate,
+  isVietnameseLocale,
+  normalizeLocale,
+} from '../i18n';
+import { formatCompactTokens, formatCurrency, formatExactCurrency, formatNumber } from '../i18n/format';
+import { getUnreadNewsCount } from '../core/economy/newsVisibility';
 import {
   PROVIDER_REGISTRY,
   SUBSCRIPTION_PLAN_REGISTRY,
@@ -26,8 +37,13 @@ import {
 import type { GuideTopicId } from '../core/guide/types';
 import { Locale } from '../i18n/types';
 import { GameState } from '../types/game';
+import {
+  formatComboForDisplay,
+  getEffectivePrimaryCombo,
+  shortcutManager,
+} from '../core/shortcuts';
 
-interface CashGainPopup {
+interface CashDeltaPopup {
   id: number;
   amountUsd: number;
 }
@@ -36,13 +52,17 @@ interface TopBarProps {
   state: GameState;
   selectedAccountId?: string | null;
   onSelectAccount?: (accountId: string) => void;
-  onToggleSound: () => void;
-  onToggleLocale: (locale: Locale) => void;
+  onToggleSound?: () => void;
+  onToggleLocale?: (locale: Locale) => void;
   onRequestReset?: () => void;
   onOpenAiQuota: () => void;
   onOpenFinancialLedger?: () => void;
+  onOpenFinancialDistress?: () => void;
   onOpenPauseMenu?: () => void;
   onOpenGuide?: (topicId?: GuideTopicId) => void;
+  onOpenEconomyNews?: () => void;
+  newsOpen?: boolean;
+  onReopenDemoEnding?: () => void;
   uiTheme?: 'light' | 'dark';
   onToggleTheme?: () => void;
 }
@@ -50,34 +70,59 @@ interface TopBarProps {
 export const TopBar = memo(function TopBar({
   state,
   selectedAccountId,
-  onToggleSound,
-  onToggleLocale,
   onOpenAiQuota,
   onOpenFinancialLedger,
+  onOpenFinancialDistress,
   onOpenPauseMenu,
   onOpenGuide,
+  onOpenEconomyNews,
+  newsOpen = false,
+  onReopenDemoEnding,
   uiTheme = 'light',
   onToggleTheme,
 }: TopBarProps) {
-  const d = getDict(state.locale);
-  const isVi = state.locale === 'vi';
+  const activeLocale = normalizeLocale(state.locale);
+  const d = getDict(activeLocale);
+  const ui = getUi(activeLocale);
+  const tb = ui.topBar;
+  const isVi = isVietnameseLocale(activeLocale);
   const prevMoneyRef = useRef<number>(state.money);
+  const prevTxCountRef = useRef<number>(state.financialLedger?.transactions?.length ?? 0);
   const popupSeqRef = useRef<number>(1);
-  const [cashPopups, setCashPopups] = useState<CashGainPopup[]>([]);
+  const popupTimersRef = useRef<Set<number>>(new Set());
+  const [cashPopups, setCashPopups] = useState<CashDeltaPopup[]>([]);
+
+  useEffect(() => {
+    return () => {
+      popupTimersRef.current.forEach((tid) => window.clearTimeout(tid));
+      popupTimersRef.current.clear();
+    };
+  }, []);
 
   useEffect(() => {
     const prev = prevMoneyRef.current;
+    const prevTxCount = prevTxCountRef.current;
+    const nextTxCount = state.financialLedger?.transactions?.length ?? 0;
     const delta = Math.round((state.money - prev) * 100) / 100;
     prevMoneyRef.current = state.money;
-    if (delta > 0.01) {
+    prevTxCountRef.current = nextTxCount;
+
+    // Suppress spurious delta popup when resetting to a brand-new run (ledger cleared)
+    if (nextTxCount === 0 && prevTxCount > 0) {
+      setCashPopups([]);
+      return;
+    }
+
+    if (Math.abs(delta) > 0.01) {
       const id = popupSeqRef.current++;
       setCashPopups((list) => [...list.slice(-3), { id, amountUsd: delta }]);
       const timer = window.setTimeout(() => {
+        popupTimersRef.current.delete(timer);
         setCashPopups((list) => list.filter((p) => p.id !== id));
-      }, 1450);
-      return () => window.clearTimeout(timer);
+      }, 1750);
+      popupTimersRef.current.add(timer);
     }
-  }, [state.money]);
+  }, [state.money, state.financialLedger?.transactions?.length]);
 
   const quotaNowMs = getEffectiveQuotaClockMs(
     state.aiCore,
@@ -103,48 +148,82 @@ export const TopBar = memo(function TopBar({
     ? SUBSCRIPTION_PLAN_REGISTRY[activeSub.planId]?.name ?? activeSub.planId
     : '';
 
+  const isPaygSelected = Boolean(canonical?.credit.isPaygApi);
   const sessRemaining = canonical?.quota.sessionRemainingTokens ?? 0;
   const sessTotal = canonical?.quota.sessionTotalTokens ?? 0;
   const wkRemaining = canonical?.quota.weeklyRemainingTokens ?? 0;
   const wkTotal = canonical?.quota.weeklyTotalTokens ?? 0;
-  const sessPct = sessTotal > 0 ? Math.round((sessRemaining / sessTotal) * 100) : 0;
+  const sessPct = !isPaygSelected && sessTotal > 0 ? Math.round((sessRemaining / sessTotal) * 100) : 100;
   const sessReset = canonical?.quota.sessionResetAt ?? null;
   const sessDiag =
-    sessReset && sessReset > quotaNowMs
-      ? formatResetDiagnostics(sessReset, quotaNowMs, state.locale)
+    !isPaygSelected && sessReset && sessReset > quotaNowMs
+      ? formatResetDiagnostics(sessReset, quotaNowMs, activeLocale)
       : null;
 
   const isAiBlocked = Boolean(canonical && !canonical.eligible);
   const isAiWarn = Boolean(
     canonical &&
       canonical.eligible &&
-      (sessPct <= 20 || canonical.credit.creditStatus === 'low')
+      ((!isPaygSelected && sessPct <= 20) || canonical.credit.creditStatus === 'low')
   );
+
+  const ab = ui.aiBilling;
+  const billingModelLabel = (() => {
+    switch (canonical?.billingProfile?.providerBillingModel) {
+      case 'prepaid_usage':
+        return ab.modelPrepaidUsage;
+      case 'pay_as_you_go':
+        return ab.modelPayAsYouGo;
+      case 'postpaid_invoice':
+        return ab.modelPostpaidInvoice;
+      case 'aggregator_credits':
+        return ab.modelAggregatorCredits;
+      default:
+        return ab.modelSubscription;
+    }
+  })();
 
   const aiTooltip = selectedAccount && canonical
     ? [
         `${providerName} · ${selectedAccount.displayName} (${planName})`,
-        `5h: ${formatNumber(sessRemaining, state.locale)} / ${formatNumber(sessTotal, state.locale)}${sessDiag ? ` (↻ ${sessDiag.countdownLabel})` : ''}`,
-        `Weekly: ${formatNumber(wkRemaining, state.locale)} / ${formatNumber(wkTotal, state.locale)}`,
-        canonical.credit.isPaygApi
-          ? `API Credit: $${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(2)}${
+        isPaygSelected
+          ? `${billingModelLabel}${
+              canonical.billingProfile
+                ? ` · ${isVi ? canonical.billingProfile.usageTierNameVi : canonical.billingProfile.usageTierNameEn}`
+                : ''
+            }`
+          : `5h: ${formatNumber(sessRemaining, activeLocale)} / ${formatNumber(sessTotal, activeLocale)}${sessDiag ? ` (↻ ${sessDiag.countdownLabel})` : ''}`,
+        !isPaygSelected
+          ? `${ui.common.week}: ${formatNumber(wkRemaining, activeLocale)} / ${formatNumber(wkTotal, activeLocale)}`
+          : `${tb.apiCreditLabel}: ${formatCurrency(canonical.credit.prepaidCreditBalanceUsd ?? 0, activeLocale, { preserveCents: true })}${
               canonical.restrictions.monthlySpendingCapUsd !== null
-                ? ` · Cap $${canonical.restrictions.spentThisPeriodUsd.toFixed(0)}/$${canonical.restrictions.monthlySpendingCapUsd}`
+                ? ` · ${tb.capLabel} ${formatCurrency(canonical.restrictions.spentThisPeriodUsd, activeLocale)}/${formatCurrency(canonical.restrictions.monthlySpendingCapUsd, activeLocale)}`
+                : ''
+            }`,
+        isPaygSelected && canonical.rateLimits
+          ? `${ab.rateLimitsLabel}: RPM ${canonical.rateLimits.rpmUsed}/${canonical.rateLimits.rpmLimit}${
+              canonical.rateLimits.rpdLimit !== null
+                ? ` · RPD ${canonical.rateLimits.rpdUsed}/${canonical.rateLimits.rpdLimit}`
                 : ''
             }`
           : null,
         isAiBlocked
-          ? `${isVi ? 'Chặn' : 'Blocked'}: ${isVi ? canonical.statusBadgeVi : canonical.statusBadgeEn}`
+          ? `${tb.blockedPrefix}: ${isVi ? canonical.statusBadgeVi : canonical.statusBadgeEn}`
           : null,
       ]
         .filter(Boolean)
         .join('\n')
-    : isVi
-    ? 'Mở Quản lý Tài khoản & Mô hình AI'
-    : 'Open AI Accounts & Models';
+    : tb.openAiTooltip;
 
   const energyPct = Math.max(0, Math.min(100, state.calendar.energy));
   const energyLow = energyPct < 25;
+
+  const shortcutOverrides = shortcutManager.getOverrides();
+  const financeKeyHint = getEffectivePrimaryCombo('nav.finance', shortcutOverrides);
+  const guideKeyHint = getEffectivePrimaryCombo('nav.guide', shortcutOverrides);
+  const escKeyHint = getEffectivePrimaryCombo('nav.escape', shortcutOverrides);
+  const withKey = (text: string, combo: string | null) =>
+    combo ? `${text} (${formatComboForDisplay(combo)})` : text;
 
   return (
     <header className="hud-top-bar hud-glass" data-testid="hud-top-bar">
@@ -160,7 +239,38 @@ export const TopBar = memo(function TopBar({
             <span>{d.tiers[state.studioTier]}</span>
             <span aria-hidden="true">·</span>
             <Star size={10} color="#F59E0B" />
-            <span className="mono">{state.reputation}</span>
+            <span className="mono">{formatNumber(state.reputation, activeLocale)}</span>
+            {isDemoEdition() && (() => {
+              const launched = getDemoLaunchesCompleted(state);
+              const done = Boolean(state.demoState?.demoCompleted);
+              return (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <button
+                    type="button"
+                    data-testid="hud-demo-pill"
+                    className={`pill mono ${done ? 'pill-amber' : 'pill-teal'}`}
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 7px',
+                      cursor: done && onReopenDemoEnding ? 'pointer' : 'default',
+                      fontWeight: 800,
+                    }}
+                    onClick={done && onReopenDemoEnding ? onReopenDemoEnding : undefined}
+                    title={
+                      done
+                        ? tb.demoReopenTooltip
+                        : interpolate(tb.demoProgressTooltip, {
+                            launched,
+                            max: DEMO_MAX_LAUNCHED_PRODUCTS,
+                          })
+                    }
+                  >
+                    DEMO {launched}/{DEMO_MAX_LAUNCHED_PRODUCTS}{done ? ' ✓' : ''}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -168,39 +278,80 @@ export const TopBar = memo(function TopBar({
       {/* Zone 2: Consolidated Core Macro Metrics (Cash · AI Capacity · Energy) */}
       <div className="hud-resource-group">
         {/* Cash Balance */}
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            data-testid="hud-balance-btn"
-            className="resource-chip resource-chip-btn"
-            onClick={onOpenFinancialLedger}
-            title={
-              isVi
-                ? 'Mở Sổ cái Tài chính & Báo cáo Dòng tiền'
-                : 'Open Financial Ledger & Cash Flow'
-            }
-          >
-            <DollarSign size={13} color="#4ADE80" />
-            <div style={{ textAlign: 'left' }}>
-              <div className="resource-label">{d.hud.balance}</div>
-              <div className="resource-value mono">
-                {formatCurrency(state.money, state.locale)}
-              </div>
+        {(() => {
+          const isNegativeBalance = state.money < 0;
+          const distressDays = state.financialDistress?.isInDistress
+            ? state.financialDistress.consecutiveNegativeDays
+            : 0;
+          return (
+            <div className="hud-balance-anchor" data-testid="hud-balance-anchor">
+              <button
+                type="button"
+                data-testid="hud-balance-btn"
+                className={`resource-chip resource-chip-btn resource-chip-balance${
+                  isNegativeBalance ? ' resource-chip-danger' : ''
+                }`}
+                onClick={onOpenFinancialLedger}
+                title={`${withKey(tb.openLedgerTooltip, financeKeyHint)} (${formatExactCurrency(state.money, activeLocale)})`}
+              >
+                {isNegativeBalance ? (
+                  <AlertTriangle size={13} color="var(--status-danger)" />
+                ) : (
+                  <DollarSign size={13} color="#4ADE80" />
+                )}
+                <div className="hud-balance-text-col">
+                  <div className="resource-label">{d.hud.balance}</div>
+                  <div className="hud-balance-value-wrap" data-testid="hud-balance-value-wrap">
+                    <div
+                      data-testid="hud-balance-value"
+                      className={`resource-value mono${
+                        isNegativeBalance ? ' resource-value-negative' : ''
+                      }`}
+                      title={formatExactCurrency(state.money, activeLocale)}
+                    >
+                      {formatCurrency(state.money, activeLocale)}
+                    </div>
+                    {cashPopups.length > 0 && (
+                      <div
+                        className="cash-gain-stack"
+                        data-testid="hud-cash-feedback-stack"
+                        aria-live="polite"
+                      >
+                        {cashPopups.map((popup) => {
+                          const isGain = popup.amountUsd >= 0;
+                          return (
+                            <span
+                              key={popup.id}
+                              data-testid={isGain ? 'hud-cash-gain-fx' : 'hud-cash-loss-fx'}
+                              className={`cash-gain-fx mono${isGain ? '' : ' cash-loss-fx'}`}
+                            >
+                              {isGain
+                                ? `+${formatCurrency(popup.amountUsd, activeLocale)}`
+                                : `-${formatCurrency(Math.abs(popup.amountUsd), activeLocale)}`}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </button>
+              {isNegativeBalance && onOpenFinancialDistress && (
+                <button
+                  type="button"
+                  data-testid="hud-distress-alert-btn"
+                  className="hud-distress-badge mono"
+                  onClick={onOpenFinancialDistress}
+                  title={tb.openLedgerTooltip}
+                >
+                  !{distressDays > 0 ? ` D${distressDays}` : ''}
+                </button>
+              )}
             </div>
-          </button>
+          );
+        })()}
 
-          {cashPopups.length > 0 && (
-            <div className="cash-gain-stack" aria-live="polite">
-              {cashPopups.map((popup) => (
-                <span key={popup.id} className="cash-gain-fx mono">
-                  +{formatCurrency(popup.amountUsd, state.locale)}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Single Unified AI Capacity Indicator (detailed breakdown on hover / click) */}
+        {/* Single Unified AI Capacity Indicator */}
         <button
           type="button"
           data-testid="hud-ai-capacity-btn"
@@ -225,7 +376,7 @@ export const TopBar = memo(function TopBar({
             <div className="resource-label">
               {selectedAccount
                 ? `AI · ${providerName}${activeAccounts.length > 1 ? ` (${activeAccounts.length})` : ''}`
-                : 'AI Capacity'}
+                : tb.aiCapacityLabel}
             </div>
             <div
               className="resource-value mono"
@@ -239,27 +390,24 @@ export const TopBar = memo(function TopBar({
               }}
             >
               {!selectedAccount || !canonical
-                ? isVi
-                  ? 'Chưa kích hoạt'
-                  : 'No Plan'
+                ? tb.noPlanLabel
                 : isAiBlocked
                 ? isVi
                   ? canonical.statusBadgeVi
                   : canonical.statusBadgeEn
-                : `${formatCompactTokens(sessRemaining, state.locale)}/${formatCompactTokens(sessTotal, state.locale)}${
-                    canonical.credit.isPaygApi
-                      ? ` · $${(canonical.credit.prepaidCreditBalanceUsd ?? 0).toFixed(0)}`
-                      : ` · ${sessPct}%`
-                  }`}
+                : isPaygSelected
+                ? `API · ${formatCurrency(canonical.credit.prepaidCreditBalanceUsd ?? 0, activeLocale)}${
+                    canonical.billingProfile
+                      ? ` · T${canonical.billingProfile.usageTierLevel}`
+                      : ''
+                  }`
+                : `${formatCompactTokens(sessRemaining, activeLocale)}/${formatCompactTokens(sessTotal, activeLocale)} · ${sessPct}%`}
             </div>
           </div>
         </button>
 
         {/* Energy Meter with compact visual bar */}
-        <div
-          className="resource-chip"
-          title={isVi ? 'Năng lượng cá nhân (hồi phục khi nghỉ hoặc ngủ)' : 'Personal Energy (restored by resting or sleeping)'}
-        >
+        <div className="resource-chip" title={tb.energyTooltip}>
           <BatteryCharging size={13} color={energyLow ? 'var(--status-danger)' : 'var(--primary-accent)'} />
           <div style={{ minWidth: 62 }}>
             <div className="resource-label" style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
@@ -290,44 +438,43 @@ export const TopBar = memo(function TopBar({
         </div>
       </div>
 
-      {/* Zone 3: Clean Utility Controls (Guide · Language · Audio · Menu) */}
+      {/* Zone 3: Clean Utility Controls (News · Guide · Theme · Menu) */}
       <div className="hud-mini-actions">
+        {!isDemoEdition() && onOpenEconomyNews && (() => {
+          const unreadCount = getUnreadNewsCount(state);
+          return (
+            <button
+              type="button"
+              data-testid="hud-news-btn"
+              aria-pressed={newsOpen}
+              className={`hud-news-btn${newsOpen ? ' is-active' : unreadCount > 0 ? ' has-unread' : ''}`}
+              onClick={onOpenEconomyNews}
+              title={isVi ? 'Trung tâm Tin tức & Thị trường' : 'News Center & Market Events'}
+            >
+              <Newspaper size={14} />
+              <span>{isVi ? 'Tin tức' : 'News'}</span>
+              {unreadCount > 0 && (
+                <span className="hud-news-badge mono" data-testid="hud-news-unread-badge">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          );
+        })()}
+
         {onOpenGuide && (
           <button
             type="button"
             data-testid="hud-guide-btn"
             className="btn btn-outline btn-sm"
             onClick={() => onOpenGuide()}
-            title={isVi ? 'Mở Trung tâm Hướng dẫn & Chế độ Cầm tay chỉ việc' : 'Open Guide Center & Interactive Walkthroughs'}
+            title={withKey(tb.guideTooltip, guideKeyHint)}
             style={{ height: 30, padding: '0 10px', gap: 5, fontSize: 11.5 }}
           >
             <HelpCircle size={13} color="var(--status-info)" />
-            <span>{isVi ? 'Hướng dẫn' : 'Guide'}</span>
+            <span>{tb.guideBtn}</span>
           </button>
         )}
-
-        <div className="speed-group" role="group" aria-label="Language">
-          {(['vi', 'en'] as const).map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              className={`speed-btn ${state.locale === loc ? 'active' : ''}`}
-              onClick={() => onToggleLocale(loc)}
-            >
-              {loc.toUpperCase()}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          className="btn-icon"
-          onClick={onToggleSound}
-          aria-label={state.soundEnabled ? d.hud.muteSound : d.hud.enableSound}
-          title={state.soundEnabled ? d.hud.muteSound : d.hud.enableSound}
-        >
-          {state.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-        </button>
 
         {onToggleTheme && (
           <button
@@ -335,24 +482,8 @@ export const TopBar = memo(function TopBar({
             className="btn-icon"
             data-testid="hud-theme-toggle-btn"
             onClick={onToggleTheme}
-            aria-label={
-              uiTheme === 'dark'
-                ? isVi
-                  ? 'Chuyển sang giao diện Sáng'
-                  : 'Switch to Light Mode'
-                : isVi
-                ? 'Chuyển sang giao diện Tối'
-                : 'Switch to Dark Mode'
-            }
-            title={
-              uiTheme === 'dark'
-                ? isVi
-                  ? 'Giao diện Tối · Bấm để chuyển sang Sáng'
-                  : 'Dark Mode · Click for Light Mode'
-                : isVi
-                ? 'Giao diện Sáng · Bấm để chuyển sang Tối'
-                : 'Light Mode · Click for Dark Mode'
-            }
+            aria-label={uiTheme === 'dark' ? tb.switchLight : tb.switchDark}
+            title={uiTheme === 'dark' ? tb.switchLight : tb.switchDark}
           >
             {uiTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
@@ -364,8 +495,8 @@ export const TopBar = memo(function TopBar({
             className="btn-icon"
             data-testid="hud-pause-menu-btn"
             onClick={onOpenPauseMenu}
-            aria-label={isVi ? 'Menu Tạm Dừng (Esc)' : 'Pause Menu (Esc)'}
-            title={isVi ? 'Menu Tạm Dừng (Esc)' : 'Pause Menu (Esc)'}
+            aria-label={tb.pauseMenuTooltip}
+            title={withKey(tb.pauseMenuTooltip, escKeyHint)}
           >
             <Menu size={14} />
           </button>

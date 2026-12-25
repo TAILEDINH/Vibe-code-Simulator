@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import { getAccountDisplayName, getModelDisplayName, selectAndExecuteRoute } from '../ai';
 import type { AiCoreState, TaskCategory } from '../ai/types';
 import { scheduleActivity } from '../clock';
@@ -102,9 +104,9 @@ export interface ClientContractDef {
 
 export function getLocalizedClientContract(
   contract: ClientContractDef,
-  locale: 'en' | 'vi'
+  locale: Locale
 ): { title: string; description: string } {
-  return locale === 'vi'
+  return isVietnameseLocale(locale)
     ? { title: contract.title, description: contract.description }
     : { title: contract.titleEn, description: contract.descriptionEn };
 }

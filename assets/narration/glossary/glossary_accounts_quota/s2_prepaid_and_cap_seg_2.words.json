@@ -1,0 +1,84 @@
+{
+  "segmentId": "s2_prepaid_and_cap_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "ddd55fb2a7e46026",
+  "text": "Even with 100% quota and fresh credit, exceeding your monthly cap blocks calls until raised.",
+  "durationSec": 6.792,
+  "words": [
+    {
+      "text": "Even",
+      "offset_s": 0.1,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "with",
+      "offset_s": 0.4,
+      "dur_s": 0.1375
+    },
+    {
+      "text": "100%",
+      "offset_s": 0.55,
+      "dur_s": 0.875
+    },
+    {
+      "text": "quota",
+      "offset_s": 1.4375,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "and",
+      "offset_s": 1.8375,
+      "dur_s": 0.125
+    },
+    {
+      "text": "fresh",
+      "offset_s": 1.975,
+      "dur_s": 0.325
+    },
+    {
+      "text": "credit",
+      "offset_s": 2.3125,
+      "dur_s": 0.375
+    },
+    {
+      "text": "exceeding",
+      "offset_s": 2.975,
+      "dur_s": 0.4625
+    },
+    {
+      "text": "your",
+      "offset_s": 3.45,
+      "dur_s": 0.125
+    },
+    {
+      "text": "monthly",
+      "offset_s": 3.5875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "cap",
+      "offset_s": 3.9625,
+      "dur_s": 0.3125
+    },
+    {
+      "text": "blocks",
+      "offset_s": 4.2875,
+      "dur_s": 0.3875
+    },
+    {
+      "text": "calls",
+      "offset_s": 4.6875,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "until",
+      "offset_s": 5.0625,
+      "dur_s": 0.325
+    },
+    {
+      "text": "raised",
+      "offset_s": 5.4,
+      "dur_s": 0.5125
+    }
+  ]
+}

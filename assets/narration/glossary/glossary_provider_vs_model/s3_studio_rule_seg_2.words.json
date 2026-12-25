@@ -1,0 +1,74 @@
+{
+  "segmentId": "s3_studio_rule_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "3f059d1e7891dadd",
+  "text": "Separating Provider from Model gives your Vibe Studio full cost and quality control.",
+  "durationSec": 5.688,
+  "words": [
+    {
+      "text": "Separating",
+      "offset_s": 0.1,
+      "dur_s": 0.6625
+    },
+    {
+      "text": "Provider",
+      "offset_s": 0.775,
+      "dur_s": 0.475
+    },
+    {
+      "text": "from",
+      "offset_s": 1.2625,
+      "dur_s": 0.15
+    },
+    {
+      "text": "Model",
+      "offset_s": 1.425,
+      "dur_s": 0.35
+    },
+    {
+      "text": "gives",
+      "offset_s": 1.7875,
+      "dur_s": 0.225
+    },
+    {
+      "text": "your",
+      "offset_s": 2.025,
+      "dur_s": 0.125
+    },
+    {
+      "text": "Vibe",
+      "offset_s": 2.1625,
+      "dur_s": 0.3125
+    },
+    {
+      "text": "Studio",
+      "offset_s": 2.4875,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "full",
+      "offset_s": 2.9875,
+      "dur_s": 0.275
+    },
+    {
+      "text": "cost",
+      "offset_s": 3.275,
+      "dur_s": 0.425
+    },
+    {
+      "text": "and",
+      "offset_s": 3.7125,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "quality",
+      "offset_s": 3.8125,
+      "dur_s": 0.425
+    },
+    {
+      "text": "control",
+      "offset_s": 4.25,
+      "dur_s": 0.575
+    }
+  ]
+}

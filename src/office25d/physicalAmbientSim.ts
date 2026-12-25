@@ -6,11 +6,14 @@ export type CardinalDir = 'N' | 'S' | 'E' | 'W';
 export type IsoFacingDir = 'NE' | 'SE' | 'SW' | 'NW';
 
 export type VehicleArchetype =
+  | 'compact_car'
   | 'compact_hatch'
   | 'sedan'
   | 'small_suv'
   | 'delivery_van'
-  | 'scooter';
+  | 'scooter'
+  | 'motorcycle'
+  | 'bicycle';
 
 export type VehicleMotionState =
   | 'cruising'
@@ -61,15 +64,15 @@ export interface PhysicalAmbientConfig {
 }
 
 export const DEFAULT_PHYSICAL_AMBIENT_CONFIG: PhysicalAmbientConfig = {
-  maxVehicles: 12,
-  maxPedestrians: 22,
-  pairSpawnChance: 0.28,
+  maxVehicles: 16,
+  maxPedestrians: 32,
+  pairSpawnChance: 0.30,
   fixedStepSec: 1 / 30,
-  minVehicleFollowGapTiles: 1.55,
-  vehicleLookaheadTiles: 4.4,
+  minVehicleFollowGapTiles: 1.45,
+  vehicleLookaheadTiles: 4.2,
   crosswalkStopDistanceTiles: 1.05,
-  pedestrianSafeVehicleGapTiles: 3.1,
-  intersectionDeadlockTimeoutSec: 5.5,
+  pedestrianSafeVehicleGapTiles: 3.0,
+  intersectionDeadlockTimeoutSec: 4.5,
   ambientSpeedScale: {
     0: 0,
     0.25: 0.55,
@@ -79,13 +82,16 @@ export const DEFAULT_PHYSICAL_AMBIENT_CONFIG: PhysicalAmbientConfig = {
     4: 1.95,
   },
   vehicleSpeedByType: {
+    compact_car: 2.65,
     compact_hatch: 2.55,
     sedan: 2.75,
     small_suv: 2.45,
     delivery_van: 2.1,
-    scooter: 2.95,
+    scooter: 2.85,
+    motorcycle: 3.15,
+    bicycle: 1.55,
   },
-  pedestrianSpeedRange: [0.76, 1.06],
+  pedestrianSpeedRange: [0.76, 1.08],
 };
 
 export interface VehicleStyleSpec {
@@ -100,7 +106,29 @@ export interface VehicleStyleSpec {
 }
 
 const VEHICLE_PALETTES: VehicleStyleSpec[] = [
-  // Sage green & cream hood compact hatchback (matches Nano Banana 3 ref)
+  // Compact city car — soft ivory & warm navy roof
+  {
+    archetype: 'compact_car',
+    halfLen: 0.58,
+    halfWid: 0.30,
+    bodyHeightZ: 5.9,
+    cabinHeightZ: 5.3,
+    colorA: '#e5dec9',
+    colorB: '#bfb69e',
+    colorAccent: '#48627a',
+  },
+  // Compact city car — dusty coral
+  {
+    archetype: 'compact_car',
+    halfLen: 0.58,
+    halfWid: 0.30,
+    bodyHeightZ: 5.9,
+    cabinHeightZ: 5.3,
+    colorA: '#d4826a',
+    colorB: '#a85f4a',
+    colorAccent: '#f2e6d8',
+  },
+  // Sage green & cream hood compact hatchback
   {
     archetype: 'compact_hatch',
     halfLen: 0.64,
@@ -118,11 +146,11 @@ const VEHICLE_PALETTES: VehicleStyleSpec[] = [
     halfWid: 0.31,
     bodyHeightZ: 6.2,
     cabinHeightZ: 5.6,
-    colorA: '#92b6c7',
-    colorB: '#6d91a3',
+    colorA: '#8db2c4',
+    colorB: '#668b9e',
     colorAccent: '#e6edf0',
   },
-  // Terracotta city sedan (matches Nano Banana 3 ref)
+  // Terracotta city sedan
   {
     archetype: 'sedan',
     halfLen: 0.76,
@@ -144,7 +172,29 @@ const VEHICLE_PALETTES: VehicleStyleSpec[] = [
     colorB: '#ab8b4f',
     colorAccent: '#ead19c',
   },
-  // Slate charcoal urban mini-SUV (matches Nano Banana 3 ref)
+  // Deep steel-blue sedan
+  {
+    archetype: 'sedan',
+    halfLen: 0.76,
+    halfWid: 0.33,
+    bodyHeightZ: 5.8,
+    cabinHeightZ: 5.0,
+    colorA: '#5c7894',
+    colorB: '#415970',
+    colorAccent: '#86a2bd',
+  },
+  // Burgundy sedan
+  {
+    archetype: 'sedan',
+    halfLen: 0.76,
+    halfWid: 0.33,
+    bodyHeightZ: 5.8,
+    cabinHeightZ: 5.0,
+    colorA: '#9a5458',
+    colorB: '#733b3f',
+    colorAccent: '#ba7a7d',
+  },
+  // Slate charcoal urban mini-SUV
   {
     archetype: 'small_suv',
     halfLen: 0.72,
@@ -166,7 +216,18 @@ const VEHICLE_PALETTES: VehicleStyleSpec[] = [
     colorB: '#59684d',
     colorAccent: '#9aa88c',
   },
-  // Cream & teal neighborhood delivery van (matches Nano Banana 3 ref)
+  // Forest teal SUV
+  {
+    archetype: 'small_suv',
+    halfLen: 0.72,
+    halfWid: 0.35,
+    bodyHeightZ: 6.8,
+    cabinHeightZ: 6.4,
+    colorA: '#4e7d7a',
+    colorB: '#385e5c',
+    colorAccent: '#78a8a4',
+  },
+  // Cream & teal neighborhood delivery van
   {
     archetype: 'delivery_van',
     halfLen: 0.86,
@@ -177,27 +238,82 @@ const VEHICLE_PALETTES: VehicleStyleSpec[] = [
     colorB: '#d1cabd',
     colorAccent: '#3a827d',
   },
-  // Mint urban scooter with rider (matches Nano Banana 3 ref)
+  // Warm sand & terracotta parcel van
+  {
+    archetype: 'delivery_van',
+    halfLen: 0.86,
+    halfWid: 0.36,
+    bodyHeightZ: 7.4,
+    cabinHeightZ: 7.8,
+    colorA: '#ebe3d3',
+    colorB: '#c8beac',
+    colorAccent: '#c46a49',
+  },
+  // Mint urban scooter with rider
   {
     archetype: 'scooter',
-    halfLen: 0.4,
-    halfWid: 0.18,
+    halfLen: 0.44,
+    halfWid: 0.19,
     bodyHeightZ: 5.2,
     cabinHeightZ: 4.0,
-    colorA: '#8ec9b0',
-    colorB: '#5fa186',
+    colorA: '#7cc2a5',
+    colorB: '#4f9678',
     colorAccent: '#d97757',
   },
-  // Coral urban scooter with rider
+  // Warm mustard urban scooter with rider
   {
     archetype: 'scooter',
-    halfLen: 0.4,
-    halfWid: 0.18,
+    halfLen: 0.44,
+    halfWid: 0.19,
     bodyHeightZ: 5.2,
     cabinHeightZ: 4.0,
-    colorA: '#d98874',
-    colorB: '#b06351',
-    colorAccent: '#4b6b82',
+    colorA: '#d9b15f',
+    colorB: '#ad893d',
+    colorAccent: '#3e5e78',
+  },
+  // Crimson commuter motorcycle with rider
+  {
+    archetype: 'motorcycle',
+    halfLen: 0.48,
+    halfWid: 0.20,
+    bodyHeightZ: 5.6,
+    cabinHeightZ: 4.4,
+    colorA: '#b84a45',
+    colorB: '#87312d',
+    colorAccent: '#364152',
+  },
+  // Slate cobalt motorcycle with rider
+  {
+    archetype: 'motorcycle',
+    halfLen: 0.48,
+    halfWid: 0.20,
+    bodyHeightZ: 5.6,
+    cabinHeightZ: 4.4,
+    colorA: '#4b6c8f',
+    colorB: '#334d69',
+    colorAccent: '#c47b49',
+  },
+  // Teal commuter bicycle with cyclist
+  {
+    archetype: 'bicycle',
+    halfLen: 0.38,
+    halfWid: 0.16,
+    bodyHeightZ: 4.6,
+    cabinHeightZ: 3.6,
+    colorA: '#4d918b',
+    colorB: '#366b66',
+    colorAccent: '#d99a4e',
+  },
+  // Terracotta commuter bicycle with cyclist
+  {
+    archetype: 'bicycle',
+    halfLen: 0.38,
+    halfWid: 0.16,
+    bodyHeightZ: 4.6,
+    cabinHeightZ: 3.6,
+    colorA: '#c26d55',
+    colorB: '#944d39',
+    colorAccent: '#587894',
   },
 ];
 
@@ -300,6 +416,94 @@ const PEDESTRIAN_APPEARANCES: PedestrianAppearance[] = [
     topShade: '#537858',
     bottomColor: '#4c515c',
     accessory: 'coffee',
+  },
+  // Burgundy knit sweater commuter
+  {
+    variant: 'commuter_backpack',
+    skinTone: '#d9a47e',
+    hairColor: '#231b18',
+    hairStyle: 'ponytail',
+    topColor: '#9c525e',
+    topShade: '#753943',
+    bottomColor: '#374151',
+    accessory: 'backpack',
+  },
+  // Warm cream trench & tote walker
+  {
+    variant: 'tote_shopper',
+    skinTone: '#f4cfb3',
+    hairColor: '#6b4a33',
+    hairStyle: 'bob',
+    topColor: '#dfd3bc',
+    topShade: '#b8aa91',
+    bottomColor: '#4a5568',
+    accessory: 'tote',
+  },
+  // Navy windbreaker coffee walker
+  {
+    variant: 'coffee_walker',
+    skinTone: '#b07954',
+    hairColor: '#1f1917',
+    hairStyle: 'short',
+    topColor: '#3e5c7a',
+    topShade: '#2b4259',
+    bottomColor: '#8c7d65',
+    accessory: 'coffee',
+  },
+  // Mustard beanie casual walker
+  {
+    variant: 'casual_hoodie',
+    skinTone: '#ecc29f',
+    hairColor: '#52392b',
+    hairStyle: 'beanie',
+    topColor: '#cfa24a',
+    topShade: '#a67e32',
+    bottomColor: '#354354',
+    accessory: 'none',
+  },
+  // Dusty lavender cardigan stroller
+  {
+    variant: 'park_stroller',
+    skinTone: '#f2caa8',
+    hairColor: '#3a2b24',
+    hairStyle: 'ponytail',
+    topColor: '#8d7ea6',
+    topShade: '#6b5d82',
+    bottomColor: '#465261',
+    accessory: 'tote',
+  },
+  // Forest green parka backpacker
+  {
+    variant: 'commuter_backpack',
+    skinTone: '#cf956b',
+    hairColor: '#261e1a',
+    hairStyle: 'curly',
+    topColor: '#4a755b',
+    topShade: '#355742',
+    bottomColor: '#434b57',
+    accessory: 'backpack',
+  },
+  // Sky-blue oxford shirt walker
+  {
+    variant: 'ochre_jacket',
+    skinTone: '#f5d2b5',
+    hairColor: '#8a6240',
+    hairStyle: 'short',
+    topColor: '#76a4c2',
+    topShade: '#56819e',
+    bottomColor: '#3e4756',
+    accessory: 'coffee',
+  },
+  // Charcoal blazer urban commuter
+  {
+    variant: 'tote_shopper',
+    skinTone: '#8f5e3e',
+    hairColor: '#1d1715',
+    hairStyle: 'bob',
+    topColor: '#545d6b',
+    topShade: '#3b434f',
+    bottomColor: '#9c8c72',
+    accessory: 'tote',
   },
 ];
 
@@ -447,6 +651,8 @@ export interface AmbientVehicle {
   plannedTurn: RoadTurnArc | null;
   turnDist: number;
   waitTimerSec: number;
+  /** Tracks continuous stationary duration for controlled deadlock detection */
+  stuckSec: number;
   /** Tracks which intersection this vehicle currently holds occupancy on */
   occupiedIntersectionId: string | null;
   depthBucket: 'behind_apt' | 'front_apt';
@@ -1824,6 +2030,7 @@ export class PhysicalAmbientSimulation {
       plannedTurn,
       turnDist: 0,
       waitTimerSec: 0,
+      stuckSec: 0,
       occupiedIntersectionId: null,
       depthBucket: computeEntityDepthBucket(pos.x, pos.y, this.layout.playerParcelBounds),
     };
@@ -2068,7 +2275,12 @@ export class PhysicalAmbientSimulation {
    * Manages 24-hour time-of-day population schedule, morning ramp-up recovery across multi-day
    * cycles and sleep jumps, and smooth late-night boundary wind-down.
    */
-  onClockTick(simSpeed: GameSpeedMultiplier, isPaused: boolean, simEpochMs?: number): void {
+  onClockTick(
+    simSpeed: GameSpeedMultiplier,
+    isPaused: boolean,
+    simEpochMs?: number,
+    isAccelerating = false
+  ): void {
     if (typeof simEpochMs === 'number' && Number.isFinite(simEpochMs)) {
       const d = new Date(simEpochMs);
       this.currentHourOfDay = d.getUTCHours() + d.getUTCMinutes() / 60;
@@ -2088,14 +2300,14 @@ export class PhysicalAmbientSimulation {
         isInitialEpochSync &&
         (!this.currentTargets.allowNewSpawns || this.currentTargets.phase === 'overnight_quiet')
       ) {
-        this.vehicles = this.vehicles.slice(0, this.currentTargets.targetVehicles);
+        this.trimVehiclesToCount(this.currentTargets.targetVehicles);
         this.pedestrians = this.pedestrians.slice(0, this.currentTargets.targetPedestrians);
       }
 
-      // Clean population re-sync on sleep/time-skip jumps (e.g., sleeping 23:00 -> 08:00 next morning)
-      if (jumpedForwardMs >= 30 * 60_000) {
+      // Clean population re-sync on large time-skip jumps (30+ sim min in a single tick)
+      if (!isAccelerating && jumpedForwardMs >= 30 * 60_000) {
         if (!this.currentTargets.allowNewSpawns || this.currentTargets.phase === 'overnight_quiet') {
-          this.vehicles = this.vehicles.slice(0, this.currentTargets.targetVehicles);
+          this.trimVehiclesToCount(this.currentTargets.targetVehicles);
           this.pedestrians = this.pedestrians.slice(0, this.currentTargets.targetPedestrians);
         } else {
           // Ensure morning/daytime immediately wakes with lively streets rather than empty roads!
@@ -2112,6 +2324,7 @@ export class PhysicalAmbientSimulation {
             if (!this.spawnOnePedestrianAtClearEntry(this.currentTargets.targetPedestrians)) break;
           }
         }
+        this.reconcileIntersectionLocks();
       }
     } else {
       this.currentTargets = computeDailyTrafficTargets(
@@ -2121,7 +2334,7 @@ export class PhysicalAmbientSimulation {
       );
     }
 
-    if (isPaused || simSpeed === 0) return;
+    if (!isAccelerating && (isPaused || simSpeed === 0)) return;
     if (!this.currentTargets.allowNewSpawns) return;
 
     // 1. Spawn vehicles smoothly up to the current hour's target (up to 2 per tick during morning ramp recovery)
@@ -2147,36 +2360,59 @@ export class PhysicalAmbientSimulation {
 
   /**
    * Advances the centralized simulation using fixed-timestep stepping.
-   * - Pedestrian locomotion uses an independent 60 Hz real-time fixed timestep so changing
-   *   GameClock speed (0.25x..4x) never causes sudden pedestrian velocity jumps.
-   * - GameClock still controls pause freezing and the 24-hour population schedule.
+   * - Supports global world time acceleration (`worldMotionScale`) with safe fixed substeps
+   *   so vehicles and pedestrians visibly speed up without teleporting, clipping, or skipping
+   *   intersections/crosswalks.
+   * - Preserves normal 0.25x..4x speed behavior and pause freezing when not accelerating.
    */
-  advanceFrame(realDtSec: number, simSpeed: GameSpeedMultiplier, isPaused: boolean): void {
-    if (isPaused || simSpeed === 0) return;
+  advanceFrame(
+    realDtSec: number,
+    simSpeed: GameSpeedMultiplier,
+    isPaused: boolean,
+    options?: {
+      worldMotionScale?: number;
+      maxVehicleSubsteps?: number;
+      maxPedSubsteps?: number;
+      isAccelerating?: boolean;
+    }
+  ): void {
+    const isAccelerating = Boolean(options?.isAccelerating);
+    if (!isAccelerating && (isPaused || simSpeed === 0)) return;
     const clampedRealDt = Math.min(0.1, Math.max(0, realDtSec));
     if (clampedRealDt <= 0) return;
 
-    // 1. Pedestrian locomotion: stable 60 Hz real-time fixed timestep independent of GameClock acceleration
-    const pedStep = this.pedFixedStepSec;
-    this.pedAccumulatorSec += clampedRealDt;
-    let maxPedSubSteps = 8;
-    while (this.pedAccumulatorSec >= pedStep && maxPedSubSteps > 0) {
-      this.simTimeSec += pedStep;
-      this.stepPedestrianTick(pedStep);
-      this.pedAccumulatorSec -= pedStep;
-      maxPedSubSteps--;
-    }
-    if (this.pedAccumulatorSec > pedStep) {
-      this.pedAccumulatorSec = pedStep * 0.99;
+    const customMotionScale = options?.worldMotionScale;
+
+    // 1. Pedestrian locomotion: fixed 60 Hz substeps scaled smoothly by global world motion scale
+    const pedScale =
+      customMotionScale !== undefined
+        ? Math.max(0, customMotionScale)
+        : 1.0;
+    if (pedScale > 0) {
+      const pedStep = this.pedFixedStepSec;
+      this.pedAccumulatorSec += clampedRealDt * pedScale;
+      let maxPedSubSteps = options?.maxPedSubsteps ?? (isAccelerating ? 28 : 8);
+      while (this.pedAccumulatorSec >= pedStep && maxPedSubSteps > 0) {
+        this.simTimeSec += pedStep;
+        this.stepPedestrianTick(pedStep);
+        this.pedAccumulatorSec -= pedStep;
+        maxPedSubSteps--;
+      }
+      if (this.pedAccumulatorSec > pedStep) {
+        this.pedAccumulatorSec = pedStep * 0.99;
+      }
     }
 
-    // 2. Road vehicles: fixed-step stepping with clamped ambient speed scale
-    const speedScale = this.config.ambientSpeedScale[simSpeed] ?? 1.0;
+    // 2. Road vehicles: fixed 30 Hz substeps scaled by global world motion scale
+    const speedScale =
+      customMotionScale !== undefined
+        ? Math.max(0, customMotionScale)
+        : this.config.ambientSpeedScale[simSpeed] ?? 1.0;
     if (speedScale > 0) {
       const scaledDt = clampedRealDt * speedScale;
       this.accumulatorSec += scaledDt;
       const vehStep = this.config.fixedStepSec;
-      let maxVehSubSteps = 6;
+      let maxVehSubSteps = options?.maxVehicleSubsteps ?? (isAccelerating ? 24 : 6);
       while (this.accumulatorSec >= vehStep && maxVehSubSteps > 0) {
         this.stepVehicleTick(vehStep);
         this.accumulatorSec -= vehStep;
@@ -2382,10 +2618,18 @@ export class PhysicalAmbientSimulation {
       // Before stepping into a zebra crosswalk, check approaching vehicles for safety
       if (isCrosswalkEdge && p.segProgress <= 0.02) {
         const cwId = edge!.crosswalkId!;
-        const safe = this.isCrosswalkSafeForPedestrian(cwId, p.waitTimerSec >= 6.0);
+        const safe = this.isCrosswalkSafeForPedestrian(cwId, p.waitTimerSec >= 4.5);
         if (!safe) {
           p.state = 'waiting_crosswalk';
           p.waitTimerSec += dt;
+          // Controlled anti-deadlock replan: if a crosswalk remains blocked for too long,
+          // smoothly route along another walkable sidewalk path instead of standing frozen forever.
+          if (p.waitTimerSec >= 8.5 && this.pedGraph.destinationIds.length > 1) {
+            const altGoal = this.rng.pick(this.pedGraph.destinationIds);
+            if (altGoal && altGoal !== fromId && this.replanPedestrianPath(p.id, altGoal)) {
+              continue;
+            }
+          }
           p.speed = Math.max(0, p.speed - PED_DECEL * dt);
           p.vx = 0;
           p.vy = 0;
@@ -2759,6 +3003,85 @@ export class PhysicalAmbientSimulation {
     toRemove.add(p.id);
   }
 
+  private trimVehiclesToCount(maxCount: number): void {
+    const keep = Math.max(0, maxCount);
+    if (this.vehicles.length <= keep) return;
+    const dropped = this.vehicles.slice(keep);
+    for (const v of dropped) {
+      for (const set of this.intersectionOccupants.values()) {
+        set.delete(v.id);
+      }
+    }
+    this.vehicles = this.vehicles.slice(0, keep);
+  }
+
+  /**
+   * Guarantees intersection lock hygiene on every simulation tick:
+   * - Removes stale locks for despawned/trimmed vehicles or vehicles no longer at that intersection.
+   * - Ensures every vehicle currently executing a turn is properly registered in its intersection lock.
+   */
+  private reconcileIntersectionLocks(): void {
+    const activeVehById = new Map<string, AmbientVehicle>();
+    for (const v of this.vehicles) {
+      activeVehById.set(v.id, v);
+      if (v.phase === 'turn' && v.activeTurn) {
+        v.occupiedIntersectionId = v.activeTurn.intersectionId;
+        this.intersectionOccupants.get(v.activeTurn.intersectionId)?.add(v.id);
+      }
+    }
+    for (const [ixId, occSet] of this.intersectionOccupants.entries()) {
+      for (const id of occSet) {
+        const v = activeVehById.get(id);
+        if (!v) {
+          occSet.delete(id);
+          continue;
+        }
+        if (v.phase === 'turn') {
+          if (v.activeTurn?.intersectionId !== ixId) {
+            occSet.delete(id);
+          }
+        } else {
+          const seg = this.roadGraph.segmentById.get(v.segmentId);
+          if (
+            v.occupiedIntersectionId !== ixId ||
+            !seg ||
+            seg.toIntersectionId !== ixId
+          ) {
+            occSet.delete(id);
+            if (v.occupiedIntersectionId === ixId) {
+              v.occupiedIntersectionId = null;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private pickUnblockedTurnForSegment(
+    seg: RoadStraightSegment,
+    selfId: string,
+    excludeTurnId?: string
+  ): RoadTurnArc | null {
+    const arcs = this.roadGraph.turnsByFromSegment.get(seg.id);
+    if (!arcs || arcs.length === 0) return null;
+    const candidates = arcs.filter(
+      (a) =>
+        a.id !== excludeTurnId &&
+        !this.isOutgoingSegmentEntranceBlocked(a.toSegId, selfId) &&
+        !this.activeCrosswalks.has(a.exitCrosswalkId)
+    );
+    if (candidates.length > 0) {
+      return candidates[Math.floor(this.rng.next() * candidates.length)]!;
+    }
+    const exitClearOnly = arcs.filter(
+      (a) => a.id !== excludeTurnId && !this.isOutgoingSegmentEntranceBlocked(a.toSegId, selfId)
+    );
+    if (exitClearOnly.length > 0) {
+      return exitClearOnly[0]!;
+    }
+    return null;
+  }
+
   /**
    * Checks whether it is safe for a pedestrian at the curb to step onto crosswalk `cwId`.
    * Returns false if a vehicle physically occupies the crosswalk (NEVER overridden) or if a moving
@@ -2768,13 +3091,22 @@ export class PhysicalAmbientSimulation {
     const cw = this.roadGraph.crosswalkById.get(cwId);
     if (!cw) return true;
 
+    const halfBandX = (cw.bounds.maxX - cw.bounds.minX) * 0.5;
+    const halfBandY = (cw.bounds.maxY - cw.bounds.minY) * 0.5;
+
     for (const v of this.vehicles) {
-      // NEVER step into a vehicle already physically overlapping or right beside the crosswalk band!
+      // NEVER step into a vehicle physically occupying the crosswalk strip itself!
       const dx = v.x - cw.cx;
       const dy = v.y - cw.cy;
+      const vHalfX =
+        Math.abs(Math.cos(v.headingRad)) * v.style.halfLen +
+        Math.abs(Math.sin(v.headingRad)) * v.style.halfWid;
+      const vHalfY =
+        Math.abs(Math.sin(v.headingRad)) * v.style.halfLen +
+        Math.abs(Math.cos(v.headingRad)) * v.style.halfWid;
       if (
-        Math.abs(dx) < (cw.bounds.maxX - cw.bounds.minX) * 0.5 + v.style.halfLen + 0.55 &&
-        Math.abs(dy) < (cw.bounds.maxY - cw.bounds.minY) * 0.5 + v.style.halfLen + 0.55
+        Math.abs(dx) < halfBandX + vHalfX + 0.22 &&
+        Math.abs(dy) < halfBandY + vHalfY + 0.22
       ) {
         return false;
       }
@@ -2783,27 +3115,32 @@ export class PhysicalAmbientSimulation {
         return false;
       }
 
-      if (allowApproachingOverride) continue;
-
       // Check approaching vehicles heading directly toward this crosswalk
       if (v.phase === 'segment') {
         const seg = this.roadGraph.segmentById.get(v.segmentId)!;
         if (seg.endCrosswalkId === cwId) {
           const distToEnd = seg.length - v.segmentDist - v.style.halfLen;
-          // If the car is stopped and yielding well behind the zebra strip, it's SAFE to cross!
-          if (v.speed < 0.25 && distToEnd >= 0.75) continue;
-          // If the car is moving fast and too close to stop cleanly before the crosswalk, wait!
-          if (distToEnd > -0.4 && distToEnd < this.config.pedestrianSafeVehicleGapTiles) {
+          // If the car is stopped behind the zebra strip, it's SAFE to cross!
+          if (v.speed < 0.25 && distToEnd >= 0.45) continue;
+          // Even with approaching override, NEVER step in front of a fast vehicle right at the strip
+          if (allowApproachingOverride) {
+            if (v.speed > 0.55 && distToEnd > -0.3 && distToEnd < 1.8) {
+              return false;
+            }
+            continue;
+          }
+          if (distToEnd > -0.35 && distToEnd < this.config.pedestrianSafeVehicleGapTiles) {
             return false;
           }
         }
-        if (seg.startCrosswalkId === cwId && v.segmentDist < v.style.halfLen + 1.0) {
+        if (allowApproachingOverride) continue;
+        if (seg.startCrosswalkId === cwId && v.segmentDist < v.style.halfLen + 0.85) {
           return false;
         }
         if (
           v.plannedTurn?.exitCrosswalkId === cwId &&
-          seg.length - v.segmentDist < 2.2 &&
-          v.speed > 0.35
+          seg.length - v.segmentDist < 2.0 &&
+          v.speed > 0.45
         ) {
           return false;
         }
@@ -2819,10 +3156,37 @@ export class PhysicalAmbientSimulation {
     curY: number
   ): boolean {
     for (const v of this.vehicles) {
-      const safeDist = Math.max(v.style.halfLen, v.style.halfWid) + 0.45;
-      const nextDist = Math.hypot(nextX - v.x, nextY - v.y);
+      const fx = Math.cos(v.headingRad);
+      const fy = Math.sin(v.headingRad);
+      const rx = -fy;
+      const ry = fx;
+
+      const ndx = nextX - v.x;
+      const ndy = nextY - v.y;
+      const nfwd = ndx * fx + ndy * fy;
+      const nlat = Math.abs(ndx * rx + ndy * ry);
+
+      const leadPad = v.speed > 0.2 ? 0.44 : 0.05;
+      const rearPad = v.speed > 0.2 ? 0.16 : 0.04;
+      const latPad = v.speed > 0.2 ? 0.26 : 0.08;
+
+      const nextDist = Math.hypot(ndx, ndy);
       const curDist = Math.hypot(curX - v.x, curY - v.y);
-      if (nextDist < safeDist && nextDist <= curDist + 0.05) {
+      const minSafeCenterDist = v.style.halfWid + 0.22;
+
+      const insideNext =
+        (nfwd > -(v.style.halfLen + rearPad) &&
+          nfwd < v.style.halfLen + leadPad &&
+          nlat < v.style.halfWid + latPad) ||
+        nextDist < minSafeCenterDist;
+
+      if (!insideNext) continue;
+
+      // Allow a pedestrian already past/beside a stopped yielding vehicle to finish clearing the crosswalk
+      if (v.speed < 0.15 && nextDist > curDist + 0.005 && nextDist >= minSafeCenterDist) {
+        continue;
+      }
+      if (nextDist <= curDist + 0.04) {
         return true;
       }
     }
@@ -2830,6 +3194,7 @@ export class PhysicalAmbientSimulation {
   }
 
   private stepVehicles(dt: number): void {
+    this.reconcileIntersectionLocks();
     this.vehToRemove.clear();
     const toRemove = this.vehToRemove;
 
@@ -2887,23 +3252,6 @@ export class PhysicalAmbientSimulation {
       const stopLineDist = this.config.crosswalkStopDistanceTiles + v.style.halfLen;
       const distToStopLine = distToSegEnd - stopLineDist;
 
-      // Check pedestrian on entry crosswalk OR our planned turn's exit crosswalk
-      const pedBlockingCrosswalk =
-        (seg.endCrosswalkId !== null && this.activeCrosswalks.has(seg.endCrosswalkId)) ||
-        this.activeCrosswalks.has(v.plannedTurn.exitCrosswalkId) ||
-        this.isAnyPedestrianNearCrosswalkAhead(seg);
-
-      if (pedBlockingCrosswalk && distToStopLine < 3.6 && distToSegEnd > 0.65) {
-        if (distToStopLine <= 0.35) {
-          targetSpeed = 0;
-          nextState = 'stopped_crosswalk';
-        } else {
-          const frac = Math.max(0.15, distToStopLine / 3.6);
-          targetSpeed = Math.min(targetSpeed, v.maxSpeed * frac);
-          if (nextState === 'cruising') nextState = 'slowing';
-        }
-      }
-
       // Check intersection occupancy & downstream congestion (reserve BEFORE crossing stop line!)
       const ixOccupants = this.intersectionOccupants.get(seg.toIntersectionId);
       const alreadyReserved = v.occupiedIntersectionId === seg.toIntersectionId;
@@ -2911,14 +3259,50 @@ export class PhysicalAmbientSimulation {
         ixOccupants !== undefined &&
         ixOccupants.size > 0 &&
         !ixOccupants.has(v.id);
-      const exitBlocked = this.isOutgoingSegmentEntranceBlocked(v.plannedTurn.toSegId, v.id);
+      let exitBlocked = this.isOutgoingSegmentEntranceBlocked(v.plannedTurn.toSegId, v.id);
 
-      if (!alreadyReserved && distToStopLine < 2.8 && distToSegEnd > 0.05) {
-        if (
-          (hasConflictingOccupant || exitBlocked) &&
-          v.waitTimerSec < this.config.intersectionDeadlockTimeoutSec
-        ) {
-          if (distToStopLine <= 0.45) {
+      // Smart anti-deadlock exit rerouting: if waiting at stop line because our planned exit is congested,
+      // smoothly choose an unblocked outgoing arc at this intersection instead of blocking traffic behind us!
+      if (
+        !alreadyReserved &&
+        exitBlocked &&
+        distToStopLine <= 0.65 &&
+        v.waitTimerSec >= 1.4
+      ) {
+        const altTurn = this.pickUnblockedTurnForSegment(seg, v.id, v.plannedTurn.id);
+        if (altTurn) {
+          v.plannedTurn = altTurn;
+          exitBlocked = false;
+        }
+      }
+
+      // Check pedestrian on entry crosswalk OR our planned turn's exit crosswalk
+      const pedBlockingCrosswalk =
+        (seg.endCrosswalkId !== null && this.activeCrosswalks.has(seg.endCrosswalkId)) ||
+        this.activeCrosswalks.has(v.plannedTurn.exitCrosswalkId) ||
+        this.isAnyPedestrianNearCrosswalkAhead(seg);
+
+      if (pedBlockingCrosswalk && distToStopLine < 3.6 && distToSegEnd > 0.65) {
+        if (distToStopLine <= 0.4) {
+          targetSpeed = 0;
+          nextState = 'stopped_crosswalk';
+          // If we reserved early while still behind the stop line, release the lock so cross-traffic isn't starved
+          if (alreadyReserved && distToStopLine > 0.05) {
+            ixOccupants?.delete(v.id);
+            v.occupiedIntersectionId = null;
+          }
+        } else {
+          const frac = Math.max(0.15, distToStopLine / 3.6);
+          targetSpeed = Math.min(targetSpeed, v.maxSpeed * frac);
+          if (nextState === 'cruising') nextState = 'slowing';
+        }
+      }
+
+      // NEVER bypass `hasConflictingOccupant` into an already-occupied intersection box!
+      const stillReserved = v.occupiedIntersectionId === seg.toIntersectionId;
+      if (!stillReserved && distToStopLine < 2.8 && distToSegEnd > 0.05) {
+        if (hasConflictingOccupant || exitBlocked) {
+          if (distToStopLine <= 0.48) {
             targetSpeed = 0;
             nextState = 'stopped_intersection';
             v.waitTimerSec += dt;
@@ -2927,7 +3311,7 @@ export class PhysicalAmbientSimulation {
             if (nextState === 'cruising') nextState = 'slowing';
           }
         } else if (
-          distToStopLine <= 0.45 &&
+          distToStopLine <= 0.48 &&
           !pedBlockingCrosswalk &&
           !hasConflictingOccupant &&
           !exitBlocked
@@ -2946,7 +3330,7 @@ export class PhysicalAmbientSimulation {
 
     // 3. Universal forward vehicle & pedestrian bumper safety checks (zero collisions ever!)
     let immediateStop = false;
-    const frontVehicleCheck = this.checkVehicleInFrontSafetyBox(v);
+    const frontVehicleCheck = this.checkVehicleInFrontSafetyBox(v, false);
     if (frontVehicleCheck !== 'clear') {
       targetSpeed = 0;
       nextState = 'stopped_vehicle';
@@ -2973,7 +3357,12 @@ export class PhysicalAmbientSimulation {
       v.braking = v.speed < 0.15 && targetSpeed === 0;
     }
     v.state = nextState;
-    if (v.speed > 0.35) v.waitTimerSec = 0;
+    if (v.speed > 0.35) {
+      v.waitTimerSec = 0;
+      v.stuckSec = 0;
+    } else if (v.speed < 0.15) {
+      v.stuckSec += dt;
+    }
 
     // 5. Advance position along lane centerline
     v.segmentDist += v.speed * dt;
@@ -2991,6 +3380,7 @@ export class PhysicalAmbientSimulation {
       v.activeTurn = turn;
       v.turnDist = Math.min(turn.length * 0.5, overshoot);
       v.occupiedIntersectionId = turn.intersectionId;
+      v.waitTimerSec = 0;
       this.intersectionOccupants.get(turn.intersectionId)?.add(v.id);
 
       const pt = evalQuadBezier(
@@ -3022,24 +3412,55 @@ export class PhysicalAmbientSimulation {
     }
 
     let targetSpeed =
-      turn.turnKind === 'straight' ? v.maxSpeed : v.maxSpeed * 0.65;
+      turn.turnKind === 'straight' ? v.maxSpeed : v.maxSpeed * 0.68;
     let nextState: VehicleMotionState = 'cruising';
     let immediateStop = false;
 
-    // Forward vehicle safety box during turns / lane merges
-    const frontVehicleCheck = this.checkVehicleInFrontSafetyBox(v);
-    if (frontVehicleCheck !== 'clear') {
+    // A vehicle already inside an intersection turn has right-of-way to clear the box.
+    // Use tight clearance checks against non-conflicting stopped vehicles behind perpendicular stop lines.
+    const relaxBrakeBuffer = v.stuckSec >= 2.2;
+    const frontVehicleCheck = this.checkVehicleInFrontSafetyBox(v, relaxBrakeBuffer);
+    if (frontVehicleCheck === 'critical') {
       targetSpeed = 0;
       nextState = 'stopped_vehicle';
-      if (frontVehicleCheck === 'critical') immediateStop = true;
+      immediateStop = true;
+    } else if (frontVehicleCheck === 'brake') {
+      if (relaxBrakeBuffer) {
+        // Controlled smooth creep to clear the intersection without overlapping or teleporting
+        targetSpeed = Math.min(targetSpeed, 0.95);
+        nextState = 'slowing';
+      } else {
+        targetSpeed = 0;
+        nextState = 'stopped_vehicle';
+      }
     }
 
-    // Emergency pedestrian yield if a pedestrian is on the exit crosswalk or ahead of bumper
+    // Pedestrian yield if a crossing pedestrian is directly ahead of bumper or still crossing ahead on exit crosswalk
     const frontPedCheck = this.checkPedestrianInFrontSafetyBox(v);
+    let exitCrosswalkAheadOccupied = false;
     if (
-      frontPedCheck !== 'clear' ||
-      (this.activeCrosswalks.has(turn.exitCrosswalkId) && turn.length - v.turnDist < 1.1)
+      frontPedCheck === 'clear' &&
+      this.activeCrosswalks.has(turn.exitCrosswalkId) &&
+      turn.length - v.turnDist < 1.05
     ) {
+      const fx = Math.cos(v.headingRad);
+      const fy = Math.sin(v.headingRad);
+      const rx = -fy;
+      const ry = fx;
+      for (const p of this.pedestrians) {
+        if (p.state !== 'crossing' || p.activeCrosswalkId !== turn.exitCrosswalkId) continue;
+        const dx = p.x - v.x;
+        const dy = p.y - v.y;
+        const fwd = dx * fx + dy * fy;
+        const lat = Math.abs(dx * rx + dy * ry);
+        // Only hold inside the intersection if the pedestrian is still ahead & near our lane path
+        if (fwd > 0.15 && fwd < v.style.halfLen + 1.75 && lat < v.style.halfWid + 0.95) {
+          exitCrosswalkAheadOccupied = true;
+          break;
+        }
+      }
+    }
+    if (frontPedCheck !== 'clear' || exitCrosswalkAheadOccupied) {
       targetSpeed = 0;
       nextState = 'stopped_crosswalk';
       if (frontPedCheck === 'critical') immediateStop = true;
@@ -3058,6 +3479,11 @@ export class PhysicalAmbientSimulation {
       v.braking = v.speed < 0.15 && targetSpeed === 0;
     }
     v.state = nextState;
+    if (v.speed < 0.15) {
+      v.stuckSec += dt;
+    } else if (v.speed > 0.35) {
+      v.stuckSec = 0;
+    }
 
     v.turnDist += v.speed * dt;
     if (v.turnDist >= turn.length) {
@@ -3073,6 +3499,7 @@ export class PhysicalAmbientSimulation {
       v.segmentDist = Math.min(nextSeg.length * 0.5, overshoot);
       v.activeTurn = null;
       v.plannedTurn = this.pickNextTurnForSegment(nextSeg);
+      v.stuckSec = 0;
       const pos = this.evalSegmentPos(nextSeg, v.segmentDist);
       v.x = pos.x;
       v.y = pos.y;
@@ -3127,7 +3554,7 @@ export class PhysicalAmbientSimulation {
   private isOutgoingSegmentEntranceBlocked(toSegId: string, selfId: string): boolean {
     for (const other of this.vehicles) {
       if (other.id === selfId) continue;
-      if (other.phase === 'segment' && other.segmentId === toSegId && other.segmentDist < 2.6) {
+      if (other.phase === 'segment' && other.segmentId === toSegId && other.segmentDist < 2.35) {
         return true;
       }
       if (other.phase === 'turn' && other.activeTurn?.toSegId === toSegId) {
@@ -3156,7 +3583,10 @@ export class PhysicalAmbientSimulation {
     return false;
   }
 
-  private checkVehicleInFrontSafetyBox(v: AmbientVehicle): 'clear' | 'brake' | 'critical' {
+  private checkVehicleInFrontSafetyBox(
+    v: AmbientVehicle,
+    tightForTurnClearance = false
+  ): 'clear' | 'brake' | 'critical' {
     const fx = Math.cos(v.headingRad);
     const fy = Math.sin(v.headingRad);
     const rx = -fy;
@@ -3167,13 +3597,37 @@ export class PhysicalAmbientSimulation {
       const dx = o.x - v.x;
       const dy = o.y - v.y;
       const fwd = dx * fx + dy * fy;
+      if (fwd <= 0.05) continue;
       const lat = Math.abs(dx * rx + dy * ry);
+
+      // Ignore vehicles passing safely in the opposing lane (prevents opposite-direction false freezes!)
+      const headingDot = fx * Math.cos(o.headingRad) + fy * Math.sin(o.headingRad);
+      if (headingDot < -0.62 && lat > v.style.halfWid + o.style.halfWid + 0.14) {
+        continue;
+      }
+
+      // While executing a turn inside the intersection, do not false-freeze on perpendicular vehicles
+      // properly stopped behind their own stop lines outside our actual swept corridor.
+      const isNonConflictingStoppedWaiter =
+        v.phase === 'turn' &&
+        o.phase === 'segment' &&
+        o.speed < 0.15 &&
+        o.segmentId !== v.activeTurn?.toSegId &&
+        o.occupiedIntersectionId !== v.occupiedIntersectionId;
+
       const minCenterDist = v.style.halfLen + o.style.halfLen;
-      const latLimit = v.style.halfWid + o.style.halfWid + 0.28;
-      if (fwd > 0.05 && fwd < minCenterDist + 0.45 && lat < latLimit) {
+      const critFwdPad = tightForTurnClearance || isNonConflictingStoppedWaiter ? 0.16 : 0.42;
+      const critLatLimit =
+        v.style.halfWid + o.style.halfWid + (tightForTurnClearance || isNonConflictingStoppedWaiter ? 0.08 : 0.22);
+
+      if (fwd < minCenterDist + critFwdPad && lat < critLatLimit) {
         return 'critical';
       }
-      if (fwd > 0.05 && fwd < minCenterDist + 1.05 && lat < latLimit + 0.12) {
+      if (
+        !isNonConflictingStoppedWaiter &&
+        fwd < minCenterDist + (tightForTurnClearance ? 0.55 : 0.98) &&
+        lat < critLatLimit + 0.10
+      ) {
         status = 'brake';
       }
     }
@@ -3187,16 +3641,17 @@ export class PhysicalAmbientSimulation {
     const ry = fx;
     let status: 'clear' | 'brake' | 'critical' = 'clear';
     for (const p of this.pedestrians) {
-      // Only check pedestrians actually off the curb (crossing asphalt)
-      if (p.elevatedCurb && p.state !== 'crossing') continue;
+      // Only yield to pedestrians actually crossing road asphalt — never stop inside an intersection
+      // for pedestrians standing safely on sidewalks or waiting at the curb (`waiting_crosswalk`).
+      if (p.state !== 'crossing') continue;
       const dx = p.x - v.x;
       const dy = p.y - v.y;
       const fwd = dx * fx + dy * fy;
       const lat = Math.abs(dx * rx + dy * ry);
-      if (fwd > v.style.halfLen * 0.3 && fwd < v.style.halfLen + 0.72 && lat < v.style.halfWid + 0.42) {
+      if (fwd > v.style.halfLen * 0.3 && fwd < v.style.halfLen + 0.68 && lat < v.style.halfWid + 0.38) {
         return 'critical';
       }
-      if (fwd > v.style.halfLen * 0.4 && fwd < v.style.halfLen + 1.25 && lat < v.style.halfWid + 0.5) {
+      if (fwd > v.style.halfLen * 0.4 && fwd < v.style.halfLen + 1.18 && lat < v.style.halfWid + 0.45) {
         status = 'brake';
       }
     }

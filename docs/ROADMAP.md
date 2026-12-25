@@ -1,5 +1,7 @@
 # Phase 2 Development Roadmap — Idle Vibe Code Simulator
 
+> **Consolidation Status (2026-12-22):** `d:\Vibe code Simulator` (branch `integration/demo-to-full-game`) is now the primary consolidated Full Game baseline, incorporating all verified Demo Edition improvements (dual-time clock, AI billing/overages, financial distress, product iteration loops, 15 locales/multi-currency, visual guide, and Tauri v2 hardening). The standalone Demo repository (`Vibe-Code-Simulator-Demo-GitHub`) is frozen/archived.
+
 This roadmap details the four approved Phase 2 expansions, including data structures (`src/types/roadmap.ts`), engine extension points, dependencies, and implementation order.
 
 ---

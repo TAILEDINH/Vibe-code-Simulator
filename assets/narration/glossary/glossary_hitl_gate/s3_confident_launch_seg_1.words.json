@@ -1,0 +1,79 @@
+{
+  "segmentId": "s3_confident_launch_seg_1",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "1505c57a4f7886b7",
+  "text": "Once verified, one clear approval opens the gate straight onto the production launch pad.",
+  "durationSec": 6.024,
+  "words": [
+    {
+      "text": "Once",
+      "offset_s": 0.1,
+      "dur_s": 0.3375
+    },
+    {
+      "text": "verified",
+      "offset_s": 0.45,
+      "dur_s": 0.65
+    },
+    {
+      "text": "one",
+      "offset_s": 1.35,
+      "dur_s": 0.3
+    },
+    {
+      "text": "clear",
+      "offset_s": 1.6625,
+      "dur_s": 0.2875
+    },
+    {
+      "text": "approval",
+      "offset_s": 1.9625,
+      "dur_s": 0.4875
+    },
+    {
+      "text": "opens",
+      "offset_s": 2.4625,
+      "dur_s": 0.35
+    },
+    {
+      "text": "the",
+      "offset_s": 2.825,
+      "dur_s": 0.1
+    },
+    {
+      "text": "gate",
+      "offset_s": 2.9375,
+      "dur_s": 0.25
+    },
+    {
+      "text": "straight",
+      "offset_s": 3.2,
+      "dur_s": 0.35
+    },
+    {
+      "text": "onto",
+      "offset_s": 3.5625,
+      "dur_s": 0.2125
+    },
+    {
+      "text": "the",
+      "offset_s": 3.7875,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "production",
+      "offset_s": 3.8875,
+      "dur_s": 0.5
+    },
+    {
+      "text": "launch",
+      "offset_s": 4.4,
+      "dur_s": 0.3
+    },
+    {
+      "text": "pad",
+      "offset_s": 4.7125,
+      "dur_s": 0.45
+    }
+  ]
+}

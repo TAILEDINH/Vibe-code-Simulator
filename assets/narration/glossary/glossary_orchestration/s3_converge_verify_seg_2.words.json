@@ -1,0 +1,69 @@
+{
+  "segmentId": "s3_converge_verify_seg_2",
+  "voice": "en-US-ChristopherNeural",
+  "hash": "5c72d79b5a9f5a6b",
+  "text": "Well-orchestrated teams feel like a coordinated studio instead of noisy isolated chats.",
+  "durationSec": 6.048,
+  "words": [
+    {
+      "text": "Well-orchestrated",
+      "offset_s": 0.1,
+      "dur_s": 0.9
+    },
+    {
+      "text": "teams",
+      "offset_s": 1.0125,
+      "dur_s": 0.375
+    },
+    {
+      "text": "feel",
+      "offset_s": 1.4,
+      "dur_s": 0.2
+    },
+    {
+      "text": "like",
+      "offset_s": 1.6125,
+      "dur_s": 0.15
+    },
+    {
+      "text": "a",
+      "offset_s": 1.775,
+      "dur_s": 0.0625
+    },
+    {
+      "text": "coordinated",
+      "offset_s": 1.85,
+      "dur_s": 0.625
+    },
+    {
+      "text": "studio",
+      "offset_s": 2.4875,
+      "dur_s": 0.55
+    },
+    {
+      "text": "instead",
+      "offset_s": 3.05,
+      "dur_s": 0.3625
+    },
+    {
+      "text": "of",
+      "offset_s": 3.425,
+      "dur_s": 0.0875
+    },
+    {
+      "text": "noisy",
+      "offset_s": 3.525,
+      "dur_s": 0.45
+    },
+    {
+      "text": "isolated",
+      "offset_s": 3.9875,
+      "dur_s": 0.6
+    },
+    {
+      "text": "chats",
+      "offset_s": 4.6,
+      "dur_s": 0.5875
+    }
+  ]
+}

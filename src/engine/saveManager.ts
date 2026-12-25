@@ -1,4 +1,11 @@
+import { isDemoEdition } from '../core/demo';
 import { simClockToCalendarView } from '../core/clock';
+import { getUi, isVietnameseLocale, tp } from '../i18n';
+import type { Locale } from '../i18n/types';
+
+function getSlotStorageKey(key: string): string {
+  return isDemoEdition() ? `demo_${key}` : key;
+}
 import { APP_DISPLAY_VERSION } from '../core/settings/appSettings';
 import type { GameState, StudioTier, WorldStageId } from '../types/game';
 import { GAME_VERSION } from './simulation';
@@ -185,7 +192,7 @@ function readIndexRaw(): string | null {
     // Fallback to localStorage
   }
   try {
-    return window.localStorage?.getItem(SAVE_INDEX_STORAGE_KEY) ?? null;
+    return window.localStorage?.getItem(getSlotStorageKey(SAVE_INDEX_STORAGE_KEY)) ?? null;
   } catch {
     return null;
   }
@@ -200,7 +207,7 @@ function writeIndexRaw(index: SaveSlotIndex): void {
     // Fallback cleanly
   }
   try {
-    window.localStorage?.setItem(SAVE_INDEX_STORAGE_KEY, serialized);
+    window.localStorage?.setItem(getSlotStorageKey(SAVE_INDEX_STORAGE_KEY), serialized);
   } catch {
     // Ignore quota errors
   }
@@ -222,8 +229,8 @@ function readSlotPayloadRaw(slotId: string, backup = false): string | null {
   }
   try {
     const key = backup
-      ? `${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`
-      : `${SAVE_SLOT_KEY_PREFIX}${safeId}`;
+      ? getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`)
+      : getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}`);
     return window.localStorage?.getItem(key) ?? null;
   } catch {
     return null;
@@ -252,8 +259,8 @@ function writeSlotPayloadSync(slotId: string, serialized: string): boolean {
     }
     try {
       if (window.localStorage) {
-        const key = `${SAVE_SLOT_KEY_PREFIX}${safeId}`;
-        const bakKey = `${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`;
+        const key = getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}`);
+        const bakKey = getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`);
         const prev = window.localStorage.getItem(key);
         // Only rotate previous primary into _bak when previous primary itself is structurally valid
         if (prev && validateSerializedGameState(prev)) {
@@ -280,8 +287,8 @@ function deleteSlotPayload(slotId: string): void {
     // Ignore
   }
   try {
-    window.localStorage?.removeItem(`${SAVE_SLOT_KEY_PREFIX}${safeId}`);
-    window.localStorage?.removeItem(`${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`);
+    window.localStorage?.removeItem(getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}`));
+    window.localStorage?.removeItem(getSlotStorageKey(`${SAVE_SLOT_KEY_PREFIX}${safeId}_bak`));
   } catch {
     // Ignore
   }
@@ -371,7 +378,9 @@ export function ensureLegacySaveMigrated(now = Date.now()): SaveSlotIndex {
         : now;
     const meta = extractSlotMetadataFromState(hydrated, {
       id: AUTOSAVE_SLOT_ID,
-      name: hydrated.locale === 'vi' ? 'Tự động lưu (Tiến trình hiện có)' : 'Autosave (Existing Progress)',
+      name: isVietnameseLocale(hydrated.locale)
+        ? 'Tự động lưu (Tiến trình hiện có)'
+        : `${getUi(hydrated.locale).common.autosavePrefix} (${getUi(hydrated.locale).saveManager.defaultSaveName})`,
       kind: 'autosave',
       createdAt: savedAt,
       savedAt,
@@ -866,15 +875,15 @@ export function commitImportedSave(
   });
 }
 
-export function formatPlaytime(seconds: number, locale: 'vi' | 'en'): string {
+export function formatPlaytime(seconds: number, locale: Locale): string {
   const s = Math.max(0, Math.floor(seconds));
   const hrs = Math.floor(s / 3600);
   const mins = Math.floor((s % 3600) / 60);
   if (hrs > 0) {
-    return locale === 'vi' ? `${hrs}g ${mins}p` : `${hrs}h ${mins}m`;
+    return isVietnameseLocale(locale) ? `${hrs}g ${mins}p` : `${hrs}h ${mins}m`;
   }
   if (mins > 0) {
-    return locale === 'vi' ? `${mins} phút` : `${mins} min`;
+    return tp(locale, 'minutes', mins);
   }
-  return locale === 'vi' ? '< 1 phút' : '< 1 min';
+  return isVietnameseLocale(locale) ? '< 1 phút' : '< 1 min';
 }

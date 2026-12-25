@@ -1,3 +1,5 @@
+import { isVietnameseLocale } from '../../i18n/locales';
+import type { Locale } from '../../i18n/types';
 import type { StudioIdeaCategory } from '../projects/ideaCatalog';
 import type { ProductOperationsState } from '../operations/productOperations';
 import type { ProductRecord } from '../products/productRegistry';
@@ -661,9 +663,9 @@ export function suggestStudioUpgradesForProduct(params: {
   product?: ProductRecord | null;
   project?: StudioProject | null;
   office: VirtualOfficeState;
-  locale: 'en' | 'vi';
+  locale: Locale;
 }): string[] {
-  const isVi = params.locale === 'vi';
+  const isVi = isVietnameseLocale(params.locale);
   const suggestions: string[] = [];
   const depts = new Set(params.office.rooms.map((r) => r.departmentId));
   const scope = params.project?.scope ?? 'standard';

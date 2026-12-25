@@ -1,81 +1,108 @@
 # Vibe Code Simulator
 
-**Build and operate an AI-powered software studio — from a rented starter apartment to a multi-product 2.5D office tower.**
+**Build and operate an AI-powered software studio — from a rented apartment to a multi-product 2.5D office tower.**
 
-**Vibe Code Simulator** is an offline-first desktop management and business simulation game built with **React 19**, **TypeScript**, **HTML5 2D Canvas**, and **Tauri v2 (Rust)**. Start as a solo developer with limited cash, earn seed capital, subscribe to a fictional ecosystem of AI providers and models, research finite markets, develop and ship software products, manage live customer businesses, navigate world events, taxes, and banking, and build practical skills along the way.
+![Vibe Code Simulator — Main Gameplay (Dark Mode)](docs/screenshots/dark/main-gameplay.png)
 
-> **Evaluation Package (Official Full Game):** This README and the paired **Light & Dark (`1920×1080`)** screenshot suite under [`docs/screenshots/light/`](docs/screenshots/light/) and [`docs/screenshots/dark/`](docs/screenshots/dark/) document the current Full Game codebase for independent human and AI review. See the [Screenshot Index](docs/screenshots/SCREENSHOT_INDEX.md) and [AI Review Guide](docs/AI_REVIEW_GUIDE.md).
+**Vibe Code Simulator** is an offline-first desktop management and business simulation game built with **Tauri v2 (Rust)**, **React 19**, **TypeScript**, and **HTML5 2D Canvas**. Start solo with limited resources, take on early gigs, manage a fictional ecosystem of AI providers and tools, research real-world-inspired markets, build and ship software products, coordinate autonomous agent teams, navigate corporate taxes, banking, and dynamic world news, and level up through five practical skill academies.
 
-| Light Mode (Editorial) | Dark Mode (Soft Cyber Layers) |
-| :---: | :---: |
-| ![Vibe Code Simulator — Main Gameplay (Light)](docs/screenshots/light/main-gameplay.png) | ![Vibe Code Simulator — Main Gameplay (Dark)](docs/screenshots/dark/main-gameplay.png) |
-| *Warm editorial Light Mode over the live 2.5D starter neighborhood.* | *Stepped slate-navy Dark Mode with preserved isometric world art.* |
-
----
-
-## Game Overview
-
-In **Vibe Code Simulator**, you manage both the **maker** side of software creation and the **operator** side of running a software company:
-
-- **Physical Space** tracks your founder's living and working progression in a 2.5D isometric neighborhood.
-- **Virtual Studio & Build Studio** let you organize products across Industry Divisions and design modular 2.5D office floors on a `32×32` grid.
-- **Fictional AI Ecosystem** simulates subscription vs. pay-as-you-go API economics across 13 original fictional providers, rolling session/weekly quotas, prepaid credits, and model lifecycle archiving (Active / Deprecated / Legacy Archive).
-- **Dynamic Economy & World Simulation** connects finite market pools, market research, competitive positioning, corporate taxation, tiered banking, and color-coded world news events.
-
-All AI providers, models, and workflows run **100% deterministically offline** — no external API keys are required to play.
+> **Official Full Game Showcase:** Browse the complete **24-pair (`48 PNG`) Light & Dark `1920×1080` gallery** in [`docs/screenshots/SCREENSHOT_INDEX.md`](docs/screenshots/SCREENSHOT_INDEX.md), or use the structured [`docs/AI_REVIEW_GUIDE.md`](docs/AI_REVIEW_GUIDE.md) for independent product and UX evaluation.
 
 ---
 
 ## Core Gameplay Loop
 
-1. **Fund Your Start:** Begin in a starter apartment, take shifts or freelance jobs (`jobs-and-income.png`), and manage founder energy on a unified `GameClock`.
-2. **Acquire AI Capacity:** Choose fictional AI providers, monthly plans, or prepaid pay-as-you-go API accounts (`ai-providers-accounts.png`) and select/compare models across lifecycle states (`ai-model-catalog.png`).
-3. **Research & Scope:** Select a product category and run category-integrated **Market Research** (`market-research.png`) to inspect demand and opportunity before starting development (`project-creation.png`).
-4. **Build & Ship Products:** Orchestrate multi-stage development workflows with specialized agent roles, approval gates, QA scoring, and token cost accounting.
-5. **Operate & Optimize:** Monitor delivered products from the simplified **Product Detail** dashboard (`product-detail.png`), respond to customer reviews (`product-reviews-quality.png`), manage autonomous **AI Operations** (`product-ai-operations.png`), and audit cash flow, renewals, and conversion in **Business Reports** (`business-report-financials.png`).
-6. **Grow the Business:** Handle progressive taxes (`tax-overview.png`), evaluate tiered bank loans (`banking-overview.png`), react to dynamic world news (`news-center.png`), expand your 2.5D studio (`virtual-studio.png`, `virtual-office-floor.png`), and level up through 5 practical **Skill Academies** (`academy-overview.png`).
+1. **Earn Seed Capital** — Start in a humble apartment, complete early jobs, and manage founder energy across a unified simulation clock.
+2. **Manage Fictional AI Tools** — Choose among original fictional AI providers, subscription plans, and pay-as-you-go accounts to power your studio's development workflows.
+3. **Research Markets & Scope Products** — Select a product category and run pre-project market research before unlocking project setup.
+4. **Develop & Launch Software** — Orchestrate multi-stage development pipelines with specialized agent roles, approval checkpoints, and quality reviews.
+5. **Operate Live Products** — Track revenue, customer ratings, competitive positioning, autonomous operational teams, and version upgrades from a streamlined Product Detail dashboard.
+6. **Scale Your Company** — Design modular 2.5D office floors in Build Studio, manage taxes and tiered business financing, react to dynamic world events, and master five practical Skill Academies.
 
 ---
 
-## Major Game Systems
+## Key Features at a Glance
 
-| System | Status | What Players Do | Representative View |
-| :--- | :---: | :--- | :--- |
-| **Main Menu, HUD & Dual Themes** | Implemented | Manage studio identity, balance, clock speeds, objective tracker, dismissible top-right news briefing, and Light/Dark theme switching | [Light](docs/screenshots/light/main-gameplay.png) · [Dark](docs/screenshots/dark/main-gameplay.png) |
-| **Physical Space & Starter Jobs** | Implemented | Live 2.5D isometric apartment & neighborhood with ambient pedestrians/vehicles and income gigs | [Light](docs/screenshots/light/jobs-and-income.png) · [Dark](docs/screenshots/dark/jobs-and-income.png) |
-| **Vibe Studio Hierarchy & 2.5D Office** | Implemented | Organize products by Industry Division (Root → Division → Product Studio) and expand 42nd-floor workspaces | [Root](docs/screenshots/dark/virtual-studio.png) · [Floor](docs/screenshots/dark/virtual-office-floor.png) |
-| **Build Studio (`32×32` Grid)** | Implemented | Draw rooms, place walls/doors/windows, and furnish workstations from a categorized catalog | [Light](docs/screenshots/light/build-studio.png) · [Dark](docs/screenshots/dark/build-studio.png) |
-| **AI Provider Store & Model Lifecycle** | Implemented | Manage 13 fictional providers, subscriptions/API credits, and Active/Deprecated/Legacy Archive model states | [Providers](docs/screenshots/dark/ai-providers-accounts.png) · [Catalog](docs/screenshots/dark/ai-model-catalog.png) |
-| **Project Creation & Market Research** | Implemented | Select product categories, run pre-project market research, and configure project scope | [Research](docs/screenshots/light/market-research.png) · [Setup](docs/screenshots/dark/project-creation.png) |
-| **Product Portfolio & Simplified Detail** | Implemented | View 4 executive KPIs, 5 above-the-fold tabs, overflow `⋯` archive menu, reviews, versions, and specs | [Light](docs/screenshots/light/product-detail.png) · [Dark](docs/screenshots/dark/product-detail.png) |
-| **Autonomous Product AI Operations** | Implemented | Configure post-launch operational teams, budgets, and human-in-the-loop task approvals | [Light](docs/screenshots/light/product-ai-operations.png) · [Dark](docs/screenshots/dark/product-ai-operations.png) |
-| **Business Reports & Strategy Simulator** | Implemented | Inspect rolling 15d/30d renewals, Monthly/Quarterly/Yearly cash inflows, conversion vs. actual cost (with stable fixed-height info rows), and strategy forecasts | [Actuals](docs/screenshots/dark/business-report-financials.png) · [Simulator](docs/screenshots/light/business-strategy-simulator.png) |
-| **Finance Center, Tax & Banking** | Implemented | Audit ledger transactions, manage progressive corporate tax brackets and Auto Tax Reserve, and evaluate 5 tiered banks | [Tax](docs/screenshots/dark/tax-overview.png) · [Banking](docs/screenshots/light/banking-overview.png) |
-| **Dynamic World & Economy News** | Implemented | Follow 16 color-coded world/economy categories, World Timeline, AI Release Calendar, and dismissible HUD notifications | [Light](docs/screenshots/light/news-center.png) · [Dark](docs/screenshots/dark/news-center.png) |
-| **Five Practical Skill Academies** | Implemented | Complete 42 lessons across Design, Technical, Product, Business, and AI tracks plus 6 interactive labs and 15 bilingual explainer videos | [Light](docs/screenshots/light/academy-overview.png) · [Dark](docs/screenshots/dark/academy-overview.png) |
-| **Settings, Saves & Localization** | Implemented | Configure Light/Dark theme, UI scale, audio, multi-slot saves, keyboard shortcuts, and English/Vietnamese localization | [Light](docs/screenshots/light/settings.png) · [Dark](docs/screenshots/dark/settings.png) |
+- **Two Connected 2.5D Worlds:** Separate your founder's living space (**Physical Office**) from your multi-product company tower (**Vibe Studio**).
+- **Modular Build Studio:** Draw rooms, place walls, doors, and windows, and furnish workstations on a `32×32` isometric grid.
+- **100% Fictional AI Ecosystem:** Operate entirely offline with original fictional providers, accounts, and models — no external API keys required.
+- **Category-Integrated Market Research:** Explore target industries, customer segments, demand trends, and opportunity estimates before committing to a build.
+- **Simplified Product Management:** Manage live products with four executive KPIs, five clear tabs, an overflow action menu, customer review workflows, and version history.
+- **Post-Launch Autonomous Operations:** Assign operational agent teams with approval gates to handle marketing, support, and ongoing improvements.
+- **Deep Business Reporting:** Review company cash flow, product-level revenue, rolling upcoming renewals, cash inflow composition, and conversion vs. cost charts with stable fixed-height readouts.
+- **Dynamic Economy, Tax & Banking:** Navigate corporate tax reserves, five tiered banks, credit scores, and 16 color-coded world & economy news categories.
+- **Practical Skill Academies:** Build real studio bonuses through five skill tracks, interactive labs, and bundled bilingual explainer videos.
+- **Dual Visual Themes & Localization:** Switch instantly between warm editorial **Light Mode** and slate-navy **Dark Mode**, with full English and Vietnamese support.
 
 ---
 
-## Visual Design & Dual Themes
+## Virtual Studio, Build Studio & Team Coordination
 
-The interface pairs two cohesive themes toggled live from the top bar or Settings:
+Organize products across Industry Divisions at **Level 1 (Vibe Studio Root)**, zoom into a 42nd-floor cutaway glass office tower at **Level 3**, customize layouts inside **Build Studio**, and coordinate directly with your agent team in **Company Chat**.
 
-- **Light Mode:** Warm cream and soft beige surfaces with sage-green primary actions and dark slate typography.
-- **Dark Mode (*Soft Cyber Layers*):** Stepped slate-navy translucent glass panels with restrained cyan/emerald/violet semantic accents while preserving the isometric world art.
+| Feature | Light Mode | Dark Mode |
+| :--- | :---: | :---: |
+| **Build Studio (`32×32` Designer)** | ![Build Studio Light](docs/screenshots/light/build-studio.png) | ![Build Studio Dark](docs/screenshots/dark/build-studio.png) |
+| **2.5D Office Floor (Level 3)** | ![Virtual Office Floor Light](docs/screenshots/light/virtual-office-floor.png) | ![Virtual Office Floor Dark](docs/screenshots/dark/virtual-office-floor.png) |
+| **Company Team Chat** | ![Company Chat Light](docs/screenshots/light/company-chat.png) | ![Company Chat Dark](docs/screenshots/dark/company-chat.png) |
 
-### Curated Paired Gallery
+---
+
+## AI-Powered Software Development & Market Research
+
+Players evaluate fictional AI providers and accounts, research target markets before launching new projects, and guide software products from initial concept through delivery and iteration.
+
+| Feature | Light Mode | Dark Mode |
+| :--- | :---: | :---: |
+| **Fictional AI Providers & Accounts** | ![AI Providers Light](docs/screenshots/light/ai-providers-accounts.png) | ![AI Providers Dark](docs/screenshots/dark/ai-providers-accounts.png) |
+| **Category Market Research** | ![Market Research Light](docs/screenshots/light/market-research.png) | ![Market Research Dark](docs/screenshots/dark/market-research.png) |
+| **Project Creation** | ![Project Creation Light](docs/screenshots/light/project-creation.png) | ![Project Creation Dark](docs/screenshots/dark/project-creation.png) |
+
+---
+
+## Learning & Progression
+
+Combine hands-on studio experience with structured learning across **Design**, **Technical**, **Product**, **Business**, and **AI** Academies, supported by interactive labs and short offline explainer videos.
+
+| Light Mode | Dark Mode |
+| :---: | :---: |
+| ![Skill Academy Light](docs/screenshots/light/academy-overview.png) | ![Skill Academy Dark](docs/screenshots/dark/academy-overview.png) |
+
+---
+
+## Product & Business Management
+
+Delivered products live in a streamlined **Product Detail** dashboard designed for fast executive scanning: key cash/MRR, active & paying users, market share & rank, and product health sit above five focused tabs (**Business & Marketing**, **Market & Competition**, **AI Operations**, **Reviews & Quality**, and **Versions & Specs**).
+
+| Feature | Light Mode | Dark Mode |
+| :--- | :---: | :---: |
+| **Product Detail Dashboard** | ![Product Detail Light](docs/screenshots/light/product-detail.png) | ![Product Detail Dark](docs/screenshots/dark/product-detail.png) |
+| **Business Report & Charts** | ![Business Report Light](docs/screenshots/light/business-report-financials.png) | ![Business Report Dark](docs/screenshots/dark/business-report-financials.png) |
+| **Strategy Simulator** | ![Strategy Simulator Light](docs/screenshots/light/business-strategy-simulator.png) | ![Strategy Simulator Dark](docs/screenshots/dark/business-strategy-simulator.png) |
+
+---
+
+## Economy, Tax, Banking & World News
+
+The company operates inside a living economy where cash flow, quarterly tax obligations, tiered bank financing, and color-coded world events visibly shape business decisions.
+
+| Feature | Light Mode | Dark Mode |
+| :--- | :---: | :---: |
+| **Finance Center & Ledger** | ![Finance Ledger Light](docs/screenshots/light/finance-ledger.png) | ![Finance Ledger Dark](docs/screenshots/dark/finance-ledger.png) |
+| **Tax Reporting Center** | ![Tax Center Light](docs/screenshots/light/tax-overview.png) | ![Tax Center Dark](docs/screenshots/dark/tax-overview.png) |
+| **Banking Center** | ![Banking Center Light](docs/screenshots/light/banking-overview.png) | ![Banking Center Dark](docs/screenshots/dark/banking-overview.png) |
+| **World & Economy News** | ![News Center Light](docs/screenshots/light/news-center.png) | ![News Center Dark](docs/screenshots/dark/news-center.png) |
+
+---
+
+## Light & Dark Theme Comparison
+
+Toggle live between **Light Mode** (warm cream and beige surfaces with sage-green primary actions) and **Dark Mode** (*Soft Cyber Layers* stepped slate-navy glass panels) from the top bar or **Settings**.
 
 | Screen | Light Mode | Dark Mode |
 | :--- | :---: | :---: |
-| **Simplified Product Detail** | ![Product Detail Light](docs/screenshots/light/product-detail.png) | ![Product Detail Dark](docs/screenshots/dark/product-detail.png) |
-| **Product Business Report** | ![Business Report Light](docs/screenshots/light/business-report-financials.png) | ![Business Report Dark](docs/screenshots/dark/business-report-financials.png) |
-| **Tax Reporting Center** | ![Tax Center Light](docs/screenshots/light/tax-overview.png) | ![Tax Center Dark](docs/screenshots/dark/tax-overview.png) |
-| **Banking Center** | ![Banking Center Light](docs/screenshots/light/banking-overview.png) | ![Banking Center Dark](docs/screenshots/dark/banking-overview.png) |
-| **World & Economy News Center** | ![News Center Light](docs/screenshots/light/news-center.png) | ![News Center Dark](docs/screenshots/dark/news-center.png) |
-| **Five Skill Academies** | ![Academy Light](docs/screenshots/light/academy-overview.png) | ![Academy Dark](docs/screenshots/dark/academy-overview.png) |
-
-For all **24 paired Light/Dark screenshots (48 PNGs)**, see the [Screenshot Index](docs/screenshots/SCREENSHOT_INDEX.md), or browse [`docs/screenshots/light/`](docs/screenshots/light/) and [`docs/screenshots/dark/`](docs/screenshots/dark/) directly.
+| **Main Menu** | ![Main Menu Light](docs/screenshots/light/main-menu.png) | ![Main Menu Dark](docs/screenshots/dark/main-menu.png) |
+| **Settings** | ![Settings Light](docs/screenshots/light/settings.png) | ![Settings Dark](docs/screenshots/dark/settings.png) |
 
 ---
 
@@ -83,76 +110,57 @@ For all **24 paired Light/Dark screenshots (48 PNGs)**, see the [Screenshot Inde
 
 Verified directly from [`package.json`](package.json) and [`src-tauri/tauri.conf.json`](src-tauri/tauri.conf.json):
 
-- **Frontend & UI:** React `19`, TypeScript `~5.7.2`, Vite `6.1.0`, `lucide-react`, bundled `@fontsource/be-vietnam-pro` & `@fontsource/jetbrains-mono`
-- **2.5D Isometric Engine:** Custom HTML5 2D Canvas renderer (`src/office25d/`)
-- **Desktop Runtime & Packaging:** Tauri v2 (`@tauri-apps/api`, `@tauri-apps/cli`, Rust backend in `src-tauri/`) targeting Windows x64 NSIS installers and WebView2
-- **Testing & Quality:** Vitest `3.0.5`, Cargo unit tests (`npm run test:rust`), TypeScript strict check (`tsc --noEmit`), and automated branding audit (`scripts/audit-branding.mjs`)
+- **Desktop Runtime:** Tauri v2 (`@tauri-apps/api`, `@tauri-apps/cli`, Rust backend in `src-tauri/`) with Windows x64 NSIS installer and WebView2
+- **Frontend & UI:** React 19, TypeScript `~5.7.2`, Vite `6.1.0`, `lucide-react`, bundled `@fontsource/be-vietnam-pro` & `@fontsource/jetbrains-mono`
+- **2.5D Renderer:** Custom HTML5 2D Canvas isometric engine (`src/office25d/`)
+- **Testing & Quality:** Vitest `3.0.5`, Cargo unit tests, strict TypeScript checking, and automated branding verification
 
 ---
 
-## Running & Building the Project
+## Running & Building
 
 ### Prerequisites
 - **Node.js** (18+ / 20+ recommended) and **npm**
-- **Rust** (`x86_64-pc-windows-msvc` stable toolchain) + **Visual Studio C++ Build Tools** (for Tauri desktop builds)
-- **Windows x64** with **Microsoft Edge WebView2 Runtime** (embedded bootstrapper configured for NSIS)
+- **Rust** (`x86_64-pc-windows-msvc` stable) and **Visual Studio C++ Build Tools** (for Tauri desktop builds)
+- **Windows x64** with **Microsoft Edge WebView2 Runtime**
 
 ### Commands
 ```bash
 # Install dependencies
 npm install
 
-# Web development server (http://localhost:5173/)
+# Run web dev server (http://localhost:5173/)
 npm run dev
 
-# Desktop development window (Tauri v2)
+# Run Tauri v2 desktop app in dev mode
 npm run tauri:dev
 
-# Type check, unit tests, Rust tests & branding audit
+# Run checks & automated tests
 npx tsc --noEmit
 npm test
 npm run test:rust
 npm run audit:branding
 
-# Production web bundle & Windows x64 release executable
+# Build production web bundle & Windows x64 release executable
 npm run build
-npm run audit:branding -- --check-dist
 npm run release:win
 ```
 
-Canonical Windows x64 output: `release/Vibe Code Simulator.exe` (generated locally by `npm run release:win`; not committed to Git).
+The standalone Windows executable is produced locally at `release/Vibe Code Simulator.exe` and is not committed to Git.
 
 ---
 
-## Verified Controls & Keyboard Shortcuts
+## Evaluation & Documentation Links
 
-Verified from [`src/core/shortcuts/registry.ts`](src/core/shortcuts/registry.ts) (customizable in **Settings → Controls**):
-
-| Shortcut | Action | Scope |
-| :--- | :--- | :--- |
-| `Escape` | Close topmost modal / panel / drawer | Global |
-| `F1` | Open Guide Center | Global |
-| `Ctrl+,` | Open Settings | Global |
-| `F` | Open Finance Center & Cash Ledger | Gameplay |
-| `Alt+1` – `Alt+6` | Switch bottom dock windows (`Jobs`, `Build`, `Products`, `AI & Ops`, `Studio`, `Academy`) | Gameplay |
-| `Space` | Toggle simulation pause / resume | Gameplay |
-| `ArrowLeft` / `ArrowRight` / `Home` / `End` / `Escape` | Step / pin / clear selected column in focused Business Report charts | Focused Chart |
-
----
-
-## Evaluation Resources
-
-- **[Screenshot Index (24 Light/Dark pairs)](docs/screenshots/SCREENSHOT_INDEX.md)**
-- **[Light Theme Screenshots (`docs/screenshots/light/`)](docs/screenshots/light/)**
-- **[Dark Theme Screenshots (`docs/screenshots/dark/`)](docs/screenshots/dark/)**
+- **[Complete Dual-Theme Screenshot Index (24 pairs / 48 PNGs)](docs/screenshots/SCREENSHOT_INDEX.md)**
+- **[Light Theme Gallery (`docs/screenshots/light/`)](docs/screenshots/light/)**
+- **[Dark Theme Gallery (`docs/screenshots/dark/`)](docs/screenshots/dark/)**
 - **[AI Review Guide & Copy-Ready Reviewer Prompt](docs/AI_REVIEW_GUIDE.md)**
-- **[Developer & Architecture Guide](docs/PROJECT_GUIDE.md)**
 
 ---
 
-## Current Limitations
+## Known Limitations
 
-- **Desktop-first layout:** Designed for landscape desktop viewports (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted.
-- **Active development & balancing:** Advanced economy calibration (e.g., long-run market share ratios after 300+ simulated days visible in `product-portfolio.png`) and visual polish remain under active iteration.
-- **Automated browser capture notes:** Screenshots in this package were captured from a sanitized English (`en-US` / USD) evaluation copy of a real Day-306+ save. Some older historical screenshots remain directly inside `docs/screenshots/` for archival context.
-- **No public roadmap or private credentials:** Internal balancing tables, event-generation rules, and private saves are intentionally excluded from this public documentation package.
+- **Desktop-first design:** Built for landscape desktop displays (`1280×720` to `2560×1440`); mobile portrait layouts are not targeted.
+- **Active balance calibration:** Long-run economy scaling (such as multi-hundred-day market share ratios visible in `product-portfolio.png`) is actively being refined.
+- **Showcase capture notes:** All paired screenshots come from a sanitized, read-only English (`en-US` / USD) copy of a real mid-game save; internal balancing constants, pricing tables, and raw event-generation rules are intentionally omitted from public documentation.
